@@ -1,0 +1,11 @@
+# Checks applied by `flutter analyze`. This starts from the recommended set for
+# Flutter apps; individual rules can be switched on or off under `linter: rules:`
+# (see https://dart.dev/lints for the list).
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  # The Flutter tool adds these itself: build output and platform folders are
+  # not analyzed.
+  exclude:
+    - build/**
+    - web/**
