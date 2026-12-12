@@ -1,0 +1,84 @@
+# Builds the Flutter web app and publishes it to GitHub Pages on every push to main.
+# Needs Settings > Pages > Build and deployment > Source set to "GitHub Actions".
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # adds a "Run workflow" button on the Actions tab
+
+# Read-only by default; each job below asks only for what it needs.
+permissions:
+  contents: read
+
+# One deployment at a time. A run that is already going is allowed to finish;
+# of the runs waiting behind it, only the newest is kept.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pages: read # lets configure-pages read the site's base path
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up Flutter
+        # Third-party action, so pinned to an exact commit (the one behind v2.23.0).
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          channel: stable
+          flutter-version-file: pubspec.yaml # reads "environment: flutter:"
+          cache: true
+
+      - name: Get dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Test
+        run: flutter test
+
+      - name: Read GitHub Pages settings
+        id: pages
+        uses: actions/configure-pages@v6
+
+      - name: Build
+        env:
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}
+        run: |
+          # --wasm                   WebAssembly build for browsers that can run it;
+          #                          a JavaScript build is produced alongside as the fallback
+          # --no-web-resources-cdn   serve the rendering engine from this site, not www.gstatic.com
+          # --web-content-hash       hashed file names, so a reload always gets the new build
+          # --base-href              the site lives under /<repository>/, not at the domain root
+          # --dart-define=BUILD_SHA  shown on screen, to tell which commit is live
+          flutter build web --release --wasm --no-web-resources-cdn --web-content-hash \
+            --base-href "${BASE_PATH}/" \
+            --dart-define=BUILD_SHA="${GITHUB_SHA::7}"
+
+      - name: Upload site
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: build/web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write # create the deployment
+      id-token: write # proves to Pages which workflow and branch is deploying
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v5
