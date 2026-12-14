@@ -1,0 +1,6 @@
+# How the table is laid out for each number of players: coloured tokens of
+# each resource, wild tokens, and patrons put out.
+players,tokens_per_resource,wild_tokens,patrons
+2,4,5,3
+3,5,5,4
+4,7,5,5
