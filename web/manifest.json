@@ -2,11 +2,11 @@
     "name": "Luminor",
     "short_name": "Luminor",
     "start_url": ".",
-    "display": "standalone",
+    "display": "fullscreen",
     "background_color": "#17130b",
     "theme_color": "#17130b",
     "description": "Luminor, a pass-and-play board game.",
-    "orientation": "any",
+    "orientation": "landscape",
     "prefer_related_applications": false,
     "icons": [
         {

@@ -1,68 +1,54 @@
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
 
-/// Short commit id baked in by the deploy workflow, so a glance at the screen
-/// shows which build is running. Local builds show "dev".
-const String buildStamp = String.fromEnvironment(
-  'BUILD_SHA',
-  defaultValue: 'dev',
-);
+import 'game/game.dart';
+import 'platform/immersive.dart';
+import 'platform/storage.dart';
+import 'ui/app.dart';
+import 'ui/palette.dart';
 
-void main() {
-  runApp(const LuminorApp());
-}
-
-class LuminorApp extends StatelessWidget {
-  const LuminorApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Luminor',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFFFFC857),
-          brightness: Brightness.dark,
-        ),
-      ),
-      home: const PlaceholderScreen(),
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final GameData data;
+  try {
+    data = GameData.parse(
+      cards: await rootBundle.loadString('assets/data/cards.csv'),
+      patrons: await rootBundle.loadString('assets/data/patrons.csv'),
+      setup: await rootBundle.loadString('assets/data/setup.csv'),
     );
+  } on Object catch (problem) {
+    // A mistake in a data table: say what it is rather than show nothing.
+    runApp(_Broken('$problem'));
+    return;
   }
+  runApp(
+    await openApp(
+      rules: Rules(data),
+      storage: DeviceStorage(),
+      immersive: Immersive(),
+    ),
+  );
 }
 
-/// Fills whatever space the window gives it and scales its content to fit,
-/// so nothing ever needs to scroll.
-class PlaceholderScreen extends StatelessWidget {
-  const PlaceholderScreen({super.key});
+class _Broken extends StatelessWidget {
+  const _Broken(this.problem);
+
+  final String problem;
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return Scaffold(
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final size = constraints.biggest;
-            return Center(
-              child: FractionallySizedBox(
-                widthFactor: 0.8,
-                heightFactor: 0.5,
-                child: FittedBox(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text('Luminor', style: textTheme.displayLarge),
-                      Text(
-                        '${size.width.round()} x ${size.height.round()}'
-                        '  ·  build $buildStamp',
-                        style: textTheme.titleMedium,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: ColoredBox(
+        color: backgroundColour,
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              'Luminor could not start.\n\n$problem',
+              style: const TextStyle(fontSize: 16, color: textColour),
+            ),
+          ),
         ),
       ),
     );

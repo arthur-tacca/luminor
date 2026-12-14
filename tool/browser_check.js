@@ -1,0 +1,354 @@
+// Plays the built web app in headless Chromium and reports what happened.
+// It finds things on screen by their accessibility labels, the same labels a
+// screen reader would speak, and taps them like a mouse would.
+//
+// Needs Node with Playwright (both are present in the cloud environment) and
+// a release build in build/web made with the flags in the deploy workflow:
+//
+//   node tool/browser_check.js                      a tour of the board, 780x360, 4 players
+//   node tool/browser_check.js --size 1280x800      another screen size
+//   node tool/browser_check.js --players 2          another number of players
+//   node tool/browser_check.js --game               also play a whole game to the end
+//   node tool/browser_check.js --js                 load the JavaScript build, as Firefox and Safari do
+//   node tool/browser_check.js --shots <folder>     save a screenshot of each step there
+//   node tool/browser_check.js --url <address>      check a deployed copy instead of build/web
+//
+// It prints the build id shown on the set-up screen, and exits with status 1
+// if anything went wrong.
+
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { chromium } = require('playwright');
+
+const args = process.argv.slice(2);
+const option = (name, fallback) => {
+  const at = args.indexOf(name);
+  return at >= 0 && at + 1 < args.length ? args[at + 1] : fallback;
+};
+const [width, height] = option('--size', '780x360').split('x').map(Number);
+const players = Number(option('--players', '4'));
+const shots = option('--shots', null);
+const forceJs = args.includes('--js');
+const wholeGame = args.includes('--game');
+const deployed = option('--url', null);
+const root = path.resolve(__dirname, '..', 'build', 'web');
+
+const types = {
+  '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript',
+  '.json': 'application/json', '.wasm': 'application/wasm', '.png': 'image/png',
+  '.ttf': 'font/ttf', '.otf': 'font/otf', '.csv': 'text/csv',
+};
+const loaded = [];
+const server = http.createServer((request, response) => {
+  let file = decodeURIComponent(new URL(request.url, 'http://x').pathname);
+  if (!file.startsWith('/luminor/')) { response.writeHead(404); response.end(); return; }
+  file = file.slice('/luminor'.length);
+  if (file.endsWith('/')) file += 'index.html';
+  const full = path.join(root, file);
+  if (!full.startsWith(root) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) {
+    response.writeHead(404); response.end(); return;
+  }
+  let body = fs.readFileSync(full);
+  if (forceJs && file === '/index.html') {
+    // Switch WebAssembly off in the loader, which is what it does by itself
+    // in browsers other than Chromium.
+    const call = '_flutter.loader.load({';
+    const html = body.toString('utf8');
+    if (!html.includes(call)) throw new Error('loader call not found in index.html');
+    body = Buffer.from(html.replace(call, call + 'config: {wasmAllowList: {blink: false}},'));
+  }
+  response.writeHead(200, { 'Content-Type': types[path.extname(full)] || 'application/octet-stream' });
+  response.end(body);
+});
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const exactly = (label) => new RegExp('^' + escape(label) + '$');
+
+async function main() {
+  if (deployed && forceJs) throw new Error('--js only works with the local build.');
+  if (!deployed && !fs.existsSync(path.join(root, 'index.html'))) {
+    throw new Error('No build found in build/web. Build the web app first.');
+  }
+  if (shots) fs.mkdirSync(shots, { recursive: true });
+  if (!deployed) await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const url = deployed || `http://127.0.0.1:${server.address().port}/luminor/`;
+  // A deployed copy is reached through the proxy the environment provides.
+  const proxy = deployed && process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY } : undefined;
+  const browser = await chromium.launch({ proxy });
+  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2 });
+  await context.addInitScript(() => {
+    window.firstFrame = false;
+    window.addEventListener('flutter-first-frame', () => { window.firstFrame = true; });
+  });
+  const page = await context.newPage();
+  const problems = [];
+  const elsewhere = new Set();
+  page.on('console', (message) => { if (message.type() === 'error') problems.push(message.text().slice(0, 300)); });
+  page.on('pageerror', (error) => problems.push('page error: ' + error.message.slice(0, 300)));
+  page.on('request', (request) => {
+    const origin = new URL(request.url()).origin;
+    if (origin !== new URL(url).origin) elsewhere.add(origin);
+    if (/main\.dart\.[0-9a-f]+\.(wasm|js)$/.test(request.url())) loaded.push(path.extname(request.url()).slice(1));
+  });
+
+  // Flutter draws on a canvas. Its accessibility tree, which is what this
+  // script reads and taps, only appears once its hidden switch is clicked.
+  const open = async () => {
+    await page.waitForFunction(() => window.firstFrame, null, { timeout: 60000 });
+    await sleep(500);
+    await page.evaluate(() => {
+      const button = document.querySelector('flt-semantics-placeholder');
+      const box = button.getBoundingClientRect();
+      button.dispatchEvent(new MouseEvent('click', {
+        bubbles: true, cancelable: true,
+        clientX: box.left + box.width / 2, clientY: box.top + box.height / 2,
+      }));
+      window.labelOf = (node) => {
+        const spoken = node.getAttribute('aria-label');
+        if (spoken) return spoken.trim();
+        if (node.querySelector('flt-semantics')) return null;
+        const input = node.querySelector('input,textarea');
+        return ((input && input.getAttribute('aria-label')) || node.textContent || '').trim() || null;
+      };
+    });
+    await sleep(800);
+  };
+  const labels = () => page.evaluate(
+    () => [...document.querySelectorAll('flt-semantics')].map(window.labelOf).filter(Boolean));
+  const find = (pattern) => page.evaluate((source) => {
+    const wanted = new RegExp(source);
+    for (const node of document.querySelectorAll('flt-semantics')) {
+      const label = window.labelOf(node);
+      if (label && wanted.test(label)) {
+        const box = node.getBoundingClientRect();
+        return {
+          label, x: box.left + box.width / 2, y: box.top + box.height / 2,
+          tappable: node.hasAttribute('flt-tappable'),
+        };
+      }
+    }
+    return null;
+  }, pattern.source);
+  const tap = async (pattern) => {
+    const target = await find(pattern);
+    if (!target) throw new Error('nothing on screen is labelled ' + pattern);
+    await page.mouse.click(target.x, target.y);
+    await sleep(140);
+    return target.label;
+  };
+  const hold = async (pattern, task) => {
+    const target = await find(pattern);
+    if (!target) throw new Error('nothing on screen is labelled ' + pattern);
+    await page.mouse.move(target.x, target.y);
+    await page.mouse.down();
+    await sleep(900);
+    await task();
+    await page.mouse.up();
+    await sleep(200);
+  };
+  const shot = async (name) => {
+    await sleep(150);
+    if (shots) await page.screenshot({ path: path.join(shots, `${name}-${width}x${height}-${players}p.png`) });
+  };
+  const expect = (condition, what) => {
+    console.log(`${condition ? 'ok  ' : 'FAIL'} ${what}`);
+    if (!condition) problems.push(what);
+  };
+  const toPlay = async () => (await labels()).find((label) => /, to play:/.test(label)) || '';
+  const pilesLeft = async () => (await labels()).filter(
+    (label) => /^Supply: [1-9]\d* (red|orange|green|blue|purple)$/.test(label));
+  const takeTokens = async () => {
+    for (const pile of (await pilesLeft()).slice(0, 3)) await tap(exactly(pile));
+    await tap(/^Take$/);
+  };
+  const staged = async () => (await labels()).filter((label) => /^Staged: /.test(label));
+
+  await page.goto(url);
+  await open();
+  await shot('1-setup');
+  console.log('Showing: ' + ((await labels()).find((label) => /^build /.test(label)) || 'no build id'));
+  await tap(exactly(`${players} players`));
+  await tap(/^Start game$|^New game$/);
+  await sleep(300);
+  await shot('2-game');
+  expect((await labels()).filter((label) => /: 0 points, 0 tokens/.test(label)).length === players,
+    `a game for ${players} players starts`);
+
+  // ---- a tour of the staging area and everything else on the board
+  const first = (await toPlay()).split(',')[0];
+  const three = (await pilesLeft()).slice(0, 3);
+  for (const pile of three) await tap(exactly(pile));
+  await shot('3-tokens-staged');
+  expect((await staged()).length === 3 && (await find(/^Take$/)).tappable,
+    'three tapped tokens wait in the staging area, ready to take');
+  expect((await labels()).some((label) => label.startsWith(`${first}, to play: 0 points, 0 tokens`)),
+    'nothing is taken before the move is confirmed');
+  await tap(/^Take$/);
+  expect((await labels()).some((label) => label.startsWith(`${first}: 0 points, 3 tokens`)) && (await staged()).length === 0,
+    'confirming gives the tokens to the player and passes the turn');
+
+  const second = (await toPlay()).split(',')[0];
+  // Two of one resource may only be taken from a pile of four or more.
+  const pile = (await pilesLeft()).find((label) => /^Supply: ([4-9]|\d\d+) /.test(label));
+  await tap(exactly(pile));
+  await tap(new RegExp('^' + escape(pile) + ', 1 picked$'));
+  await tap(/^Take$/);
+  expect((await labels()).some((label) => label.startsWith(`${second}: 0 points, 2 tokens`)),
+    'tapping one pile twice takes two of that resource');
+
+  const third = (await toPlay()).split(',')[0];
+  const dear = await tap(/^Market: tier 3 /);
+  await shot('4-card-staged');
+  expect((await staged()).length === 1 && (await labels()).includes('Comes with a wild token')
+      && (await find(/^Reserve$/)).tappable && !(await labels()).includes(dear),
+    'a card the player cannot afford moves to the staging area to be reserved');
+  await tap(/^Reserve$/);
+  expect((await labels()).includes(`${third}: reserved card 1, face down`),
+    'a reserved card lies face down, even one taken from the market');
+
+  const fourth = (await toPlay()).split(',')[0];
+  await tap(/^Tier 1 deck/);
+  await shot('5-deck-staged');
+  expect((await staged()).join() === 'Staged: unseen tier 1 card', 'the top of a deck is staged unseen');
+  await tap(/^Reserve$/);
+  expect((await labels()).includes(`${fourth}: reserved card 1, face down`),
+    'reserving from a deck puts the card face down with its holder');
+
+  for (let turn = 0; turn < 12 && !(await toPlay()).startsWith(third + ','); turn++) await takeTokens();
+  await hold(new RegExp('^' + escape(third) + ', to play:'), async () => {
+    await shot('6-held-face-up');
+    const shown = (await labels()).filter((label) => /: reserved card 1, /.test(label));
+    expect(shown.includes(`${third}: reserved card 1, ${dear.replace('Market: ', '')}`)
+        && shown.includes(`${fourth}: reserved card 1, face down`),
+      'holding their panel turns the player\'s own reserved cards face up, and nobody else\'s');
+  });
+  expect((await labels()).includes(`${third}: reserved card 1, face down`), 'letting go turns them face down again');
+  await tap(exactly(`${third}: reserved card 1, face down`));
+  await shot('7-own-card-staged');
+  expect((await labels()).includes('Cannot afford') && !(await find(/^Confirm$/)).tappable
+      && (await staged()).join() === 'Staged: unseen tier 3 card',
+    'a reserved card the player cannot afford stays face down when staged, and cannot be confirmed');
+  await tap(/^Cancel move$/);
+  expect(!(await labels()).some((label) => /can afford/.test(label)), 'no card is marked as affordable');
+
+  await tap(/^Menu/);
+  await shot('8-menu');
+  await tap(/^New game$/);
+  await tap(/^Keep playing$/);
+  await tap(/^Back to the game$/);
+
+  const picture = async () => (await labels()).filter(
+    (label) => /: \d+ points|^Supply|^Market|deck,|reserved card/.test(label)).join('\n');
+  const before = await picture();
+  await page.reload();
+  await open();
+  expect((await labels()).includes('Resume game'), 'after a reload the game is offered again');
+  await tap(/^Resume game$/);
+  await sleep(300);
+  expect((await picture()) === before, 'the resumed game is exactly as it was left');
+  await shot('9-resumed');
+
+  // ---- a whole game: buy whatever can be afforded, otherwise collect tokens
+  if (wholeGame) {
+    // What the player to move can afford is worked out here from what is on
+    // screen, since the game itself does not mark it.
+    const holdings = (all) => {
+      const name = (all.find((label) => /, to play:/.test(label)) || '').split(',')[0];
+      const have = { wild: 0 };
+      for (const label of all) {
+        let found = label.match(new RegExp('^' + escape(name) + ': (\\d+) (\\w+) bonuses, (\\d+) \\w+ tokens$'));
+        if (found) have[found[2]] = [Number(found[1]), Number(found[3])];
+        found = label.match(new RegExp('^' + escape(name) + ': (\\d+) wild tokens$'));
+        if (found) have.wild = Number(found[1]);
+      }
+      return { name, have };
+    };
+    const affordable = (label, have) => {
+      let missing = 0;
+      for (const [, amount, colour] of label.matchAll(/(\d+) (red|orange|green|blue|purple)(?= |$)/g)) {
+        missing += Math.max(0, Number(amount) - have[colour][0] - have[colour][1]);
+      }
+      return missing <= have.wild;
+    };
+    let turns = 0;
+    let finished = null;
+    const seen = { buys: 0, reserves: 0, handBacks: 0, patronChoices: 0, skips: 0 };
+    for (let step = 0; step < 2500 && !finished; step++) {
+      const all = await labels();
+      finished = all.find((label) => /( wins| share the win)$/.test(label)) || null;
+      if (finished) break;
+      if (all.includes('Skip turn')) { await tap(/^Skip turn$/); seen.skips++; continue; }
+      if (all.some((label) => /^Keeping: /.test(label))) {
+        if (seen.handBacks++ === 0) await shot('10-hand-back');
+        for (let i = 0; i < 4 && !(await find(/^Give back$/)).tappable; i++) {
+          const kept = (await labels()).find((label) => /^Keeping: [1-9]\d* (red|orange|green|blue|purple)/.test(label));
+          await tap(exactly(kept));
+        }
+        await tap(/^Give back$/);
+        continue;
+      }
+      if (all.some((label) => /^Choose patron: /.test(label))) {
+        if (seen.patronChoices++ === 0) await shot('11-patron-choice');
+        await tap(/^Choose patron: /);
+        await tap(/^Take patron$/);
+        continue;
+      }
+      turns++;
+      const { name, have } = holdings(all);
+      const inMarket = all.find((label) => /^Market: /.test(label) && affordable(label.split('costs ')[1], have));
+      const mine = all.filter((label) => new RegExp('^' + escape(name) + ': reserved card \\d, face down$').test(label));
+      const piles = all.filter((label) => /^Supply: [1-9]\d* (red|orange|green|blue|purple)$/.test(label));
+      if (inMarket) {
+        await tap(exactly(inMarket));
+        if (seen.buys === 0) await shot('12-buy-staged');
+        await tap(/^Buy$/);
+        seen.buys++;
+        continue;
+      }
+      // Reserved cards are face down, so the only way to find out is to try.
+      let bought = false;
+      for (const card of turns % 4 === 0 ? mine : []) {
+        await tap(exactly(card));
+        const buy = await find(/^Buy$/);
+        if (buy && buy.tappable) { await tap(/^Buy$/); seen.buys++; bought = true; break; }
+        await tap(/^Cancel move$/);
+      }
+      if (bought) continue;
+      if (piles.length && turns % 9 !== 0) {
+        // Start from a different pile each turn so that every resource gets collected.
+        for (let i = 0; i < Math.min(3, piles.length); i++) await tap(exactly(piles[(turns + i) % piles.length]));
+        await tap(/^Take$/);
+        continue;
+      }
+      await tap(/^Market: tier [23] /);
+      const reserve = await find(/^Reserve$/);
+      if (reserve && reserve.tappable) { await tap(/^Reserve$/); seen.reserves++; continue; }
+      await tap(/^Cancel move$/);
+      await takeTokens();
+    }
+    await shot('13-game-over');
+    expect(finished !== null, `a whole game finishes (${turns} turns: ${JSON.stringify(seen)}): ${finished}`);
+    await tap(/^Play again$/);
+    await sleep(300);
+    expect((await labels()).filter((label) => /: 0 points, 0 tokens/.test(label)).length === players,
+      'playing again deals a fresh game for the same players');
+  }
+
+  expect(loaded.every((kind) => kind === (forceJs ? 'js' : 'wasm')) && loaded.length > 0,
+    `the ${forceJs ? 'JavaScript' : 'WebAssembly'} build was the one loaded`);
+  expect(elsewhere.size === 0, 'nothing was requested from another site ' + [...elsewhere].join(' '));
+  await browser.close();
+  server.close();
+  if (problems.length) {
+    console.log('\nProblems:\n  ' + problems.join('\n  '));
+    process.exit(1);
+  }
+  console.log('\nAll checks passed.');
+}
+
+main().catch((error) => {
+  console.error('The check could not run: ' + error.message);
+  process.exit(1);
+});
