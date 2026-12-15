@@ -70,7 +70,6 @@ void main() {
             'card ${t + 1}/$s': (layout.cards[t][s], layout.cardThickness),
         for (var i = 0; i <= players; i++)
           'patron $i': (layout.patrons[i], layout.patronThickness),
-        'staging area': (layout.mat, 0),
         // A pile as high as it is at the start of a game for four.
         for (var i = 0; i < layout.piles.length; i++)
           'pile $i': (layout.pileToken(i, 0), 7 * layout.tokenThickness),
@@ -133,14 +132,23 @@ void main() {
             reason: '$name is seen at $shown, outside ${layout.view}',
           );
         }
-        // The menu button is clear of the nearest pile, even a full one.
-        final pile = seen(
-          layout,
-          layout.pileToken(0, 0),
-          7 * layout.tokenThickness,
-        );
-        final overlap = pile.intersect(layout.menu);
-        expect(overlap.width <= 0.5 || overlap.height <= 0.5, isTrue);
+        // The menu button is clear of the piles, even full ones.
+        for (var kind = 0; kind < tokenKinds; kind++) {
+          final pile = seen(
+            layout,
+            layout.pileToken(kind, 0),
+            7 * layout.tokenThickness,
+          );
+          final overlap = pile.intersect(layout.menu);
+          expect(
+            overlap.width <= 0.5 || overlap.height <= 0.5,
+            isTrue,
+            reason: 'the menu button ${layout.menu} is over pile $kind $pile',
+          );
+        }
+        // It is a button, not a column: wider than it is high.
+        expect(layout.menu.height, lessThan(layout.menu.width));
+        expect(layout.menu.height, lessThan(size.height * 0.15));
       });
 
       test('the parts of a hand lie inside its panel on $name', () {
@@ -179,62 +187,97 @@ void main() {
         }
       });
 
-      test('what is staged lies on the mat on $name', () {
+      test('the staging area is off the table, under the view of it, and '
+          'holds its parts on $name', () {
         final layout = layoutFor(size, players);
-        for (final part in [
-          layout.matCaption,
-          layout.matCard,
-          layout.matTokens,
-          layout.matNote,
-          layout.confirm,
-          layout.cancel,
-        ]) {
+        final screen = Offset.zero & size;
+        final stage = layout.stage;
+        expect(within(stage, screen), isTrue, reason: '$stage');
+        // It is below everything on the table, and beside or above the
+        // hands.
+        expect(stage.top, greaterThan(layout.view.bottom));
+        expect(
+          stage.top,
+          greaterThan(layout.camera.project(layout.table.bottomLeft).dy),
+        );
+        for (var i = 0; i < players; i++) {
+          final overlap = layout.panels[i].intersect(stage);
           expect(
-            within(part, layout.mat),
+            overlap.width <= 0 || overlap.height <= 0,
             isTrue,
-            reason: '$part is off the mat ${layout.mat}',
+            reason: 'hand $i lies over the staging area',
           );
         }
-        expect(layout.matCard.size, layout.card);
-        expect(layout.matCard.bottom, lessThanOrEqualTo(layout.matNote.top));
-        expect(layout.matNote.bottom, lessThanOrEqualTo(layout.confirm.top));
-        expect(layout.confirm.bottom, lessThanOrEqualTo(layout.cancel.top));
 
-        // Three tokens taken, two of one kind taken, the dearest price
-        // there could be, and the wild token that comes with a reservation.
-        final staged = [
-          (Tokens(Counts([1, 0, 1, 0, 1])), false),
-          (Tokens(Counts([0, 2, 0, 0, 0])), false),
-          (Tokens(Counts([7, 3, 3, 3, 3]), 5), true),
-          (const Tokens(Counts.zero, 1), true),
-        ];
-        for (final (tokens, withCard) in staged) {
+        final parts = <String, Rect>{
+          'pieces': layout.stagePieces,
+          'cancel': layout.cancel,
+          'reserve': layout.reserve,
+          'buy': layout.buy,
+        };
+        final names = parts.keys.toList();
+        for (final name in names) {
+          final part = parts[name]!;
+          expect(part.width, greaterThan(0), reason: name);
+          expect(part.height, greaterThan(0), reason: name);
+          expect(within(part, stage), isTrue, reason: '$name $part');
+        }
+        for (var a = 0; a < names.length; a++) {
+          for (var b = a + 1; b < names.length; b++) {
+            final overlap = parts[names[a]]!.intersect(parts[names[b]]!);
+            expect(
+              overlap.width <= 0.01 || overlap.height <= 0.01,
+              isTrue,
+              reason: '${names[a]} overlaps ${names[b]}',
+            );
+          }
+        }
+        // From the left: the pieces, the cross, reserving, buying. Taking
+        // tokens has the room of the last two.
+        expect(layout.stagePieces.right, lessThanOrEqualTo(layout.cancel.left));
+        expect(layout.cancel.right, lessThanOrEqualTo(layout.reserve.left));
+        expect(layout.reserve.right, lessThanOrEqualTo(layout.buy.left));
+        expect(layout.take, layout.reserve.expandToInclude(layout.buy));
+        // Every button is large enough to hit.
+        for (final button in [layout.cancel, layout.reserve, layout.buy]) {
+          expect(button.height, greaterThanOrEqualTo(44));
+          expect(button.width, greaterThanOrEqualTo(36));
+        }
+
+        // A staged card is a card, with room beside it for a note.
+        expect(within(layout.stageCard, layout.stagePieces), isTrue);
+        expect(
+          layout.stageCard.width / layout.stageCard.height,
+          closeTo(layout.card.width / layout.card.height, 0.0001),
+        );
+        expect(within(layout.stageNote, layout.stagePieces), isTrue);
+        expect(
+          layout.stageNote.left,
+          greaterThanOrEqualTo(layout.stageCard.right),
+        );
+
+        // Three tokens taken, and two of one kind: each in its own spot.
+        for (final tokens in [
+          Tokens(Counts([1, 0, 1, 0, 1])),
+          Tokens(Counts([0, 2, 0, 0, 0])),
+        ]) {
+          final spots = <Rect>[];
           for (var kind = 0; kind < tokenKinds; kind++) {
             for (var i = 0; i < tokensOfKind(tokens, kind); i++) {
-              final place = AmongStaged(
-                kind,
-                i,
-                all: tokens,
-                withCard: withCard,
+              final rect = layout.stagedToken(
+                AmongStaged(kind, i, all: tokens),
               );
-              final rect = layout.stagedToken(place);
               expect(rect.width, greaterThan(0));
               expect(rect.width, closeTo(rect.height, 0.001));
               expect(
-                within(rect, layout.mat) &&
-                    rect.bottom <= layout.matNote.top + 0.01 &&
-                    (!withCard || rect.top >= layout.matCard.bottom - 0.01),
+                within(rect, layout.stagePieces),
                 isTrue,
                 reason: 'token $kind/$i of $tokens at $rect',
               );
-              // Tokens of a kind staged with a card are one pile.
-              final pose = layout.poseOf(place, PieceType.token);
-              expect(
-                pose.lift,
-                withCard
-                    ? closeTo(i * layout.tokenThickness * pose.scale, 0.001)
-                    : 0,
-              );
+              for (final other in spots) {
+                expect(rect.overlaps(other), isFalse);
+              }
+              spots.add(rect);
             }
           }
         }
@@ -260,26 +303,68 @@ void main() {
     expect(far.width, lessThan(near.width * 0.97));
   });
 
-  test('the staging area lies between the market and the supply, as deep as '
-      'the market and wide enough for a card', () {
+  test('the patrons lie one behind another, between the market and the '
+      'supply', () {
     for (final size in sizes) {
-      final layout = layoutFor(size, 4);
-      expect(layout.mat.left, greaterThan(layout.cards[0].last.right));
-      expect(layout.mat.right, lessThan(layout.piles.first.left));
-      expect(layout.mat.width, greaterThan(layout.card.width));
-      expect(layout.mat.top, layout.cards[tierCount - 1][0].top);
-      expect(layout.mat.bottom, layout.cards[0][0].bottom);
+      for (var players = 2; players <= 4; players++) {
+        final layout = layoutFor(size, players);
+        expect(layout.patrons, hasLength(players + 1));
+        for (var i = 0; i < layout.patrons.length; i++) {
+          final patron = layout.patrons[i];
+          expect(patron.left, greaterThan(layout.cards[0].last.right));
+          expect(patron.right, lessThan(layout.piles.first.left));
+          // No further off than the far row of the market, no nearer than
+          // the near one.
+          expect(
+            patron.top,
+            greaterThanOrEqualTo(layout.cards[tierCount - 1][0].top),
+          );
+          expect(patron.bottom, lessThanOrEqualTo(layout.cards[0][0].bottom));
+          if (i > 0) {
+            expect(patron.top, greaterThan(layout.patrons[i - 1].bottom));
+            expect(patron.size, layout.patrons[0].size);
+          }
+        }
+        // A tile is no narrower than a card, and nearly square.
+        expect(
+          layout.patronSize.width,
+          greaterThanOrEqualTo(layout.card.width),
+        );
+        expect(
+          layout.patronSize.height,
+          lessThanOrEqualTo(layout.patronSize.width),
+        );
+      }
     }
   });
 
-  test('the patrons lie along the far edge, beyond the market and staging '
-      'area', () {
-    final layout = layoutFor(const Size(780, 360), 4);
-    for (final patron in layout.patrons) {
-      expect(patron.bottom, lessThan(layout.mat.top));
-      expect(patron.bottom, lessThan(layout.cards[2][0].top));
-      expect(patron.width, greaterThan(patron.height));
+  test('the supply stands two piles abreast where that costs the cards '
+      'nothing, and in single file where it would', () {
+    final roomy = layoutFor(const Size(915, 412), 2);
+    expect(roomy.piles[1].top, roomy.piles[0].top);
+    expect(roomy.piles[1].left, greaterThan(roomy.piles[0].right));
+    expect(roomy.piles[2].top, greaterThan(roomy.piles[0].bottom));
+    expect(roomy.piles[2].left, roomy.piles[0].left);
+
+    final tight = layoutFor(const Size(780, 360), 4);
+    for (var kind = 1; kind < tokenKinds; kind++) {
+      expect(tight.piles[kind].left, tight.piles[0].left);
+      expect(tight.piles[kind].top, greaterThan(tight.piles[kind - 1].bottom));
     }
+    // Abreast, the tokens are the larger for it.
+    expect(
+      roomy.token / roomy.card.width,
+      greaterThan(tight.token / tight.card.width),
+    );
+  });
+
+  test('the menu button stays a button when the view is much higher than '
+      'the table needs', () {
+    // An upright window on a computer: nothing asks for it to be turned.
+    final layout = layoutFor(const Size(412, 915), 2);
+    expect(layout.menu.height, lessThan(48));
+    expect(layout.menu.top, layout.view.top);
+    expect(layout.menu.right, layout.view.right);
   });
 
   test('on a wide screen the hands are stacked down the side in turn order, '
@@ -383,20 +468,15 @@ void main() {
     final places = <(Place, PieceType)>[
       (const OnDeck(1, 41), PieceType.card),
       (const InMarket(3, 3), PieceType.card),
-      (const OnMat(faceUp: true), PieceType.card),
+      (const OnStage(faceUp: true), PieceType.card),
       (const HeldCards(3, Resource.purple), PieceType.card),
       (const HeldReserved(2, 2), PieceType.card),
-      (const InRow(4), PieceType.patron),
+      (const InLine(4), PieceType.patron),
       (const HeldPatrons(1), PieceType.patron),
       (const InPile(wildKind, 4), PieceType.token),
       (const HeldTokens(0, wildKind), PieceType.token),
       (
-        AmongStaged(
-          0,
-          0,
-          all: Tokens(Counts([1, 1, 1, 0, 0])),
-          withCard: false,
-        ),
+        AmongStaged(0, 0, all: Tokens(Counts([1, 1, 1, 0, 0]))),
         PieceType.token,
       ),
     ];
@@ -407,6 +487,10 @@ void main() {
       expect(pose.scale, greaterThan(0), reason: '$place');
       // What is in a hand is not drawn as a piece.
       expect(pose.opacity, place is InHand ? 0 : 1, reason: '$place');
+      // What is off the table is held up to face the viewer.
+      final offTable =
+          place is InHand || place is OnStage || place is AmongStaged;
+      expect(pose.facing, offTable ? 1 : 0, reason: '$place');
     }
     // Cards lie face down on a deck and in a hand's reserve.
     expect(layout.poseOf(const OnDeck(1, 5), PieceType.card).turned, 1);
@@ -423,10 +507,24 @@ void main() {
       landed.scale * layout.token * layout.camera.scaleAt(landed.centre),
       closeTo(dot.width, 0.001),
     );
+    // The same goes for the staging area: a staged card is seen where the
+    // layout says it lies, and as large, face up or down as it was staged.
+    final staged = layout.poseOf(const OnStage(faceUp: false), PieceType.card);
+    final lies = layout.camera.project(staged.centre);
+    expect(lies.dx, closeTo(layout.stageCard.center.dx, 0.001));
+    expect(lies.dy, closeTo(layout.stageCard.center.dy, 0.001));
+    expect(
+      staged.scale * layout.card.width * layout.camera.scaleAt(staged.centre),
+      closeTo(layout.stageCard.width, 0.001),
+    );
+    expect(staged.turned, 1);
+    expect(staged.opacity, 1);
+    // It is clear of the tray, and throws a shadow on it.
+    expect(staged.ground, lessThan(staged.lift));
   });
 
-  test('a piece on its way rises from the table, turns over in the air and '
-      'fades into the hand', () {
+  test('a piece on its way rises from the table, turns over in the air, '
+      'turns up to face the viewer and fades into the hand', () {
     final layout = layoutFor(const Size(915, 412), 2);
     final from = layout.poseOf(const InMarket(1, 0), PieceType.card);
     final to = layout.poseOf(const HeldReserved(0, 0), PieceType.card);
@@ -436,16 +534,19 @@ void main() {
     expect(at(0).centre, from.centre);
     expect(at(0).lift, 0);
     expect(at(0).turned, 0);
+    expect(at(0).facing, 0);
     expect(at(0).opacity, 1);
     expect(at(0.5).lift, closeTo(layout.hopOf(PieceType.card), 0.001));
     // Its shadow stays on the table while it is in the air.
     expect(at(0.5).ground, 0);
     expect(at(0.5).turned, closeTo(0.5, 0.001));
+    expect(at(0.5).facing, closeTo(0.5, 0.001));
     expect(at(0.5).opacity, 1);
     expect(at(0.9).opacity, lessThan(1));
     expect(at(1).centre.dx, closeTo(to.centre.dx, 0.001));
     expect(at(1).lift, closeTo(0, 0.001));
     expect(at(1).turned, 1);
+    expect(at(1).facing, 1);
     expect(at(1).opacity, 0);
     expect(at(1).scale, closeTo(to.scale, 0.001));
   });

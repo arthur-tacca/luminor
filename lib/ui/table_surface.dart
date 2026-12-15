@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:flutter/widgets.dart';
 
 import '../game/game.dart';
@@ -9,10 +7,9 @@ import 'palette.dart';
 import 'solids.dart';
 
 /// The table itself, with nothing on it: the cloth the game is laid out on,
-/// faint marks where the decks, the market cards and the piles of tokens go,
-/// and the mat of the staging area. All of it lies flat on the table and is
-/// seen through the camera, so the edges of the cloth draw together into the
-/// distance.
+/// with faint marks where the decks, the market cards, the patrons and the
+/// piles of tokens go. All of it lies flat on the table and is seen through
+/// the camera, so the edges of the cloth draw together into the distance.
 class TableSurface extends StatelessWidget {
   const TableSurface({super.key, required this.layout});
 
@@ -80,37 +77,16 @@ class _SurfacePainter extends CustomPainter {
       );
     }
 
-    // The mat lies on the cloth: a little lighter, with a stitched border.
-    final mat = RRect.fromRectAndRadius(
-      layout.mat,
-      Radius.circular(layout.gap * 2),
-    );
-    canvas.drawRRect(
-      mat.shift(lightSlant * 4),
-      Paint()
-        ..color = const Color(0x80000000)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
-    );
-    canvas.drawRRect(mat, Paint()..color = matColour);
-    final stitch = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1
-      ..color = matLineColour;
-    final inset = min(layout.gap * 0.55, layout.mat.shortestSide / 4);
-    _dashed(canvas, Path()..addRRect(mat.deflate(inset)), stitch);
-    canvas.drawRRect(cardShaped(layout.matCard), mark);
-    canvas.restore();
-  }
-
-  /// Strokes [path] as a row of short dashes.
-  void _dashed(Canvas canvas, Path path, Paint paint) {
-    const dash = 4.0;
-    const space = 3.0;
-    for (final metric in path.computeMetrics()) {
-      for (var at = 0.0; at < metric.length; at += dash + space) {
-        canvas.drawPath(metric.extractPath(at, at + dash), paint);
-      }
+    for (final patron in layout.patrons) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          patron.deflate(1.5),
+          Radius.circular(patron.shortestSide * TilePiece.roundness),
+        ),
+        mark,
+      );
     }
+    canvas.restore();
   }
 
   @override

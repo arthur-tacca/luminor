@@ -33,9 +33,9 @@ class StagedFromReserve extends StagedCard {
 /// their turn, and tells the screen when either changes.
 ///
 /// A move is staged before it is made. Tokens picked from the supply, or a
-/// card that was tapped, wait in the staging area until the player confirms.
-/// What a staged card will do is decided for the player: it is bought if
-/// they can afford it, and reserved if they cannot.
+/// card that was tapped, wait in the staging area until the player says what
+/// to do with them: take the tokens, or buy or reserve the card. Each of
+/// those is a move of its own, there to be made when the rules allow it.
 ///
 /// Whether the player is holding their reserved cards face up is kept here
 /// too, because it has to end with the move, like everything else here.
@@ -74,30 +74,34 @@ class GameController extends ChangeNotifier {
     StagedFromReserve(:final index) => player.reserved[index],
   };
 
-  /// The move that confirming would make, or null while what is staged is
-  /// not a complete, legal move.
-  Move? get stagedMove {
-    if (_state.phase != Phase.action) return null;
-    final id = stagedCardId;
-    final affordable =
-        id != null && rules.payment(player, rules.data.card(id)) != null;
-    final room = rules.hasRoomToReserve(_state);
-    return switch (_card) {
-      null => rules.mayTake(_state, _picked) ? TakeTokens(_picked) : null,
-      StagedFromMarket(:final tier, :final slot) =>
-        affordable
-            ? BuyFromMarket(tier, slot)
-            : (room ? ReserveFromMarket(tier, slot) : null),
-      StagedFromDeck(:final tier) => room ? ReserveFromDeck(tier) : null,
-      StagedFromReserve(:final index) => affordable ? BuyReserved(index) : null,
-    };
-  }
+  /// Taking the staged tokens, or null while they are not ones that may be
+  /// taken together.
+  Move? get takeMove => _card == null ? _ifAllowed(TakeTokens(_picked)) : null;
 
-  /// Why the staged card can be neither bought nor reserved, for telling the
-  /// player. Null when there is no such problem.
+  /// Buying the staged card, or null if it cannot be bought. The top of a
+  /// deck is unseen, and never can.
+  Move? get buyMove => _ifAllowed(switch (_card) {
+    StagedFromMarket(:final tier, :final slot) => BuyFromMarket(tier, slot),
+    StagedFromReserve(:final index) => BuyReserved(index),
+    StagedFromDeck() || null => null,
+  });
+
+  /// Reserving the staged card, or null if it cannot be reserved. A card
+  /// that is reserved already cannot be again.
+  Move? get reserveMove => _ifAllowed(switch (_card) {
+    StagedFromMarket(:final tier, :final slot) => ReserveFromMarket(tier, slot),
+    StagedFromDeck(:final tier) => ReserveFromDeck(tier),
+    StagedFromReserve() || null => null,
+  });
+
+  Move? _ifAllowed(Move? move) =>
+      move != null && rules.whyNot(_state, move) == null ? move : null;
+
+  /// Why nothing can be done with the staged card, for telling the player.
+  /// Null when there is no such problem.
   String? get stagedProblem {
     final card = _card;
-    if (card == null || stagedMove != null) return null;
+    if (card == null || buyMove != null || reserveMove != null) return null;
     return switch (card) {
       // Too dear to buy, and three cards are already reserved.
       StagedFromMarket() => 'Cannot buy or reserve',
@@ -105,17 +109,6 @@ class GameController extends ChangeNotifier {
       StagedFromReserve() => 'Cannot afford',
     };
   }
-
-  /// The tokens that go with the staged move: those picked, the wild token
-  /// that comes with reserving, or the price of the card being bought.
-  Tokens get stagedTokens => switch (stagedMove) {
-    TakeTokens() || null => Tokens(_picked),
-    ReserveFromMarket() ||
-    ReserveFromDeck() => Tokens(Counts.zero, _state.supply.wild > 0 ? 1 : 0),
-    BuyFromMarket() ||
-    BuyReserved() => rules.payment(player, rules.data.card(stagedCardId!))!,
-    _ => Tokens.none,
-  };
 
   /// Picks a token from a pile, or puts it back if it was already picked.
   ///
@@ -179,12 +172,6 @@ class GameController extends ChangeNotifier {
     _picked = Counts.zero;
     _card = null;
     notifyListeners();
-  }
-
-  /// Makes the staged move, if there is a complete one.
-  void confirmStage() {
-    final move = stagedMove;
-    if (move != null) play(move);
   }
 
   /// Makes a move. The move must be legal.

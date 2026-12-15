@@ -32,9 +32,9 @@ const Color tableEdgeColour = Color(0xFF1F2127);
 const Color tableShadeColour = Color(0xFF111215);
 const Color markColour = Color(0x1FFFFFFF);
 
-/// The mat that the staging area is.
-const Color matColour = Color(0xFF30343D);
-const Color matLineColour = Color(0xFF545A66);
+/// The tray that the staging area is, and its stitching.
+const Color trayColour = Color(0xFF30343D);
+const Color trayLineColour = Color(0xFF545A66);
 
 /// The sides of things: card, the cards of a deck, and a patron tile.
 const Color cardSideColour = Color(0xFFA4A9B5);
@@ -51,7 +51,7 @@ const Color dimTextColour = Color(0xFFA9ADB8);
 /// Text drawn on top of a resource colour.
 const Color inkColour = Color(0xFF14161A);
 
-/// Marks the player whose turn it is and whatever is ready to be confirmed.
+/// Marks the player whose turn it is and the button to press.
 /// It is plain white: every strong colour already stands for a resource.
 const Color accentColour = Color(0xFFFFFFFF);
 

@@ -136,7 +136,7 @@ async function main() {
   // tell whose turn it is and what the game is waiting for.
   const lost = async (pattern) => new Error(
     'nothing on screen is labelled ' + pattern + '\n  On screen: ' + (await labels()).filter((label) =>
-      /, to play:|^Staged: |^(Take|Buy|Reserve|Confirm|Give back|Take patron|Skip turn|Play again)$|possible move|^Keeping|^Choose patron|Cannot|No room|^Pays|^Free$|wild token$/
+      /, to play:|^Staged: |^(Take|Buy|Reserve|Give back|Take patron|Skip turn|Play again)$|possible move|^Keeping|^Choose patron|Cannot|No room/
         .test(label)).join(' | '));
   const tap = async (pattern) => {
     const target = await find(pattern);
@@ -284,9 +284,9 @@ async function main() {
   const third = (await toPlay()).split(',')[0];
   const dear = await tap(/^Market: tier 3 /);
   await shot('4-card-staged');
-  expect((await staged()).length === 1 && (await labels()).includes('Comes with a wild token')
-      && (await find(/^Reserve$/)).tappable && !(await labels()).includes(dear),
-    'a card the player cannot afford moves to the staging area to be reserved');
+  expect((await staged()).length === 1 && (await find(/^Reserve$/)).tappable && !(await find(/^Buy$/)).tappable
+      && !(await labels()).includes(dear),
+    'a card the player cannot afford moves to the staging area, where it can be reserved but not bought');
   await confirm(/^Reserve$/, '4-reserving');
   expect((await labels()).includes(`${third}: reserved card 1, face down`),
     'a reserved card lies face down, even one taken from the market');
@@ -310,9 +310,9 @@ async function main() {
   expect((await labels()).includes(`${third}: reserved card 1, face down`), 'letting go turns them face down again');
   await tap(exactly(`${third}: reserved card 1, face down`));
   await shot('7-own-card-staged');
-  expect((await labels()).includes('Cannot afford') && !(await find(/^Confirm$/)).tappable
-      && (await staged()).join() === 'Staged: unseen tier 3 card',
-    'a reserved card the player cannot afford stays face down when staged, and cannot be confirmed');
+  expect((await labels()).includes('Cannot afford') && !(await find(/^Buy$/)).tappable
+      && !(await find(/^Reserve$/)).tappable && (await staged()).join() === 'Staged: unseen tier 3 card',
+    'a reserved card the player cannot afford stays face down when staged, and nothing can be done with it');
   await tap(/^Cancel move$/);
   expect(!(await labels()).some((label) => /can afford/.test(label)), 'no card is marked as affordable');
 
@@ -320,7 +320,7 @@ async function main() {
   await shot('8-menu');
   await tap(/^New game$/);
   await tap(/^Keep playing$/);
-  await tap(/^Back to the game$/);
+  await tap(/^Back to game$/);
 
   const position = async () => (await labels()).filter(
     (label) => /: \d+ points|^Supply|^Market|deck,|reserved card/.test(label)).join('\n');
@@ -357,7 +357,7 @@ async function main() {
     };
     let turns = 0;
     let finished = null;
-    const seen = { buys: 0, reserves: 0, handBacks: 0, patronChoices: 0, skips: 0 };
+    const seen = { buys: 0, reserves: 0, reservedThoughAffordable: 0, handBacks: 0, patronChoices: 0, skips: 0 };
     for (let step = 0; step < 2500 && !finished; step++) {
       const all = await labels();
       finished = all.find((label) => /( wins| share the win)$/.test(label)) || null;
@@ -385,7 +385,19 @@ async function main() {
       const piles = all.filter((label) => /^Supply: [1-9]\d* (red|orange|green|blue|purple)$/.test(label));
       if (inMarket) {
         await tap(exactly(inMarket));
-        if (seen.buys === 0) await shot('12-buy-staged');
+        const reserve = await find(/^Reserve$/);
+        if (seen.buys === 0) {
+          await shot('12-buy-staged');
+          const room = mine.length < 3;
+          expect((await find(/^Buy$/)).tappable && reserve.tappable === room,
+            `a card the player can afford can be bought, and reserved instead ${room ? 'too' : 'only with room for it'}`);
+        }
+        // Now and then a card that could be bought is reserved instead.
+        if (turns % 11 === 5 && reserve.tappable) {
+          await confirm(/^Reserve$/);
+          seen.reservedThoughAffordable++;
+          continue;
+        }
         await confirm(/^Buy$/, seen.buys === 0 ? '12-buying' : null);
         seen.buys++;
         continue;

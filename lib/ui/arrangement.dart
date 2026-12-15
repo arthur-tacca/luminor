@@ -61,8 +61,8 @@ class InMarket extends Place {
 }
 
 /// The card in the staging area.
-class OnMat extends Place {
-  const OnMat({required this.faceUp});
+class OnStage extends Place {
+  const OnStage({required this.faceUp});
 
   final bool faceUp;
 
@@ -70,9 +70,9 @@ class OnMat extends Place {
   List<Object?> get parts => [faceUp];
 }
 
-/// A patron tile in the row of patrons.
-class InRow extends Place {
-  const InRow(this.index);
+/// A patron tile on the table, in the line of patrons.
+class InLine extends Place {
+  const InLine(this.index);
 
   final int index;
 
@@ -92,15 +92,10 @@ class InPile extends Place {
 }
 
 /// A token in the staging area: number [index] of its kind there. Where it
-/// lies depends on everything else that is staged, so that is part of the
-/// place: when a token joins or leaves, the others move to make room.
+/// lies depends on the others staged with it, so they are part of the place:
+/// when a token joins or leaves, the others move to make room.
 class AmongStaged extends Place {
-  const AmongStaged(
-    this.kind,
-    this.index, {
-    required this.all,
-    required this.withCard,
-  });
+  const AmongStaged(this.kind, this.index, {required this.all});
 
   final int kind;
   final int index;
@@ -108,11 +103,8 @@ class AmongStaged extends Place {
   /// All the tokens in the staging area.
   final Tokens all;
 
-  /// Whether a card is staged with them.
-  final bool withCard;
-
   @override
-  List<Object?> get parts => [kind, index, all, withCard];
+  List<Object?> get parts => [kind, index, all];
 }
 
 /// A place in a player's hand. Hands are drawn as symbols and numbers, so a
@@ -179,9 +171,9 @@ class Midway extends Place {
 /// Where every piece is: the state of the game, together with what the
 /// player to move has put in the staging area.
 ///
-/// Staging moves pieces without changing the game. Tokens picked from the
-/// supply lie in the staging area, and so do the tokens that will pay for a
-/// staged card, which have left the player's hand for it.
+/// Staging moves pieces without changing the game. Only what is being
+/// acquired is staged: tokens picked from the supply, or a card. What a card
+/// costs stays in the hand until it is bought.
 class Arrangement {
   Arrangement({
     required this.data,
@@ -189,21 +181,21 @@ class Arrangement {
     this.stagedCard,
     this.stagedFaceUp = true,
     this.staged = Tokens.none,
-    this.fromHand = Tokens.none,
   });
 
   factory Arrangement.of(GameController game) {
-    final move = game.stagedMove;
-    final buying = move is BuyFromMarket || move is BuyReserved;
     final card = game.stagedCard;
     return Arrangement(
       data: game.rules.data,
       state: game.state,
       stagedCard: game.stagedCardId,
+      // The top of a deck is unseen, and so is a reserved card that cannot
+      // be bought after all: staging it must not show it to everyone for
+      // nothing.
       stagedFaceUp:
-          card is StagedFromMarket || (card is StagedFromReserve && buying),
-      staged: game.stagedTokens,
-      fromHand: buying ? game.stagedTokens : Tokens.none,
+          card is StagedFromMarket ||
+          (card is StagedFromReserve && game.buyMove != null),
+      staged: Tokens(game.picked),
     );
   }
 
@@ -214,20 +206,11 @@ class Arrangement {
   final int? stagedCard;
   final bool stagedFaceUp;
 
-  /// The tokens in the staging area.
+  /// The tokens in the staging area. They have left the supply for it.
   final Tokens staged;
 
-  /// Those of [staged] that came out of the hand of the player to move. The
-  /// rest came from the supply.
-  final Tokens fromHand;
-
   /// The tokens lying in the supply piles.
-  Tokens get supply => state.supply - (staged - fromHand);
-
-  /// The tokens in a player's hand.
-  Tokens held(int player) => player == state.current
-      ? state.players[player].tokens - fromHand
-      : state.players[player].tokens;
+  Tokens get supply => state.supply - staged;
 
   /// How many cards lie in the deck of [tier].
   int deckHeight(int tier) {
@@ -248,13 +231,13 @@ class Arrangement {
       }
     }
     final staged = stagedCard;
-    if (staged != null) cards[staged] = OnMat(faceUp: stagedFaceUp);
+    if (staged != null) cards[staged] = OnStage(faceUp: stagedFaceUp);
     return cards;
   }
 
   /// Where a card is. A card inside a deck counts as on top of it.
   Place? placeOf(int card) {
-    if (card == stagedCard) return OnMat(faceUp: stagedFaceUp);
+    if (card == stagedCard) return OnStage(faceUp: stagedFaceUp);
     for (var tier = 1; tier <= state.market.length; tier++) {
       final slot = state.market[tier - 1].indexOf(card);
       if (slot >= 0) return InMarket(tier, slot);
@@ -275,16 +258,16 @@ class Arrangement {
     return null;
   }
 
-  /// Every patron in the game, in the order of their places in the row. A
-  /// patron keeps its place when others are taken.
-  List<int> get patronRow =>
+  /// Every patron in the game, in the order of their places on the table.
+  /// A patron keeps its place when others are taken.
+  List<int> get patronLine =>
       [...state.patrons, for (final player in state.players) ...player.patrons]
         ..sort();
 
   /// Where a patron is.
   Place? patronPlace(int patron) {
     if (state.patrons.contains(patron)) {
-      return InRow(patronRow.indexOf(patron));
+      return InLine(patronLine.indexOf(patron));
     }
     for (var player = 0; player < state.players.length; player++) {
       if (state.players[player].patrons.contains(patron)) {

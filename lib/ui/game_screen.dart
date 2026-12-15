@@ -19,13 +19,15 @@ import 'staging_area.dart';
 import 'table_surface.dart';
 
 /// The game itself, on one screen that never scrolls: the table, seen from
-/// above and a little to the front, and every player's hand.
+/// above and a little to the front, every player's hand, and the staging
+/// area.
 ///
-/// On the table lie the decks, the market, the patrons, the supply of tokens
-/// and the staging area, drawn as the things they are. The hands are panels
-/// of symbols and numbers. A move is made in two steps: tapping tokens in the
-/// supply, a card in the market, a deck or one of the player's own reserved
-/// cards moves it to the staging area; confirming there makes the move.
+/// On the table lie the decks, the market, the patrons and the supply of
+/// tokens, drawn as the things they are. The hands are panels of symbols and
+/// numbers. A move is made in two steps: tapping tokens in the supply, a
+/// card in the market, a deck or one of the player's own reserved cards
+/// moves it off the table to the staging area; a button there makes the
+/// move.
 ///
 /// Whenever the game or the staging area changes, [Motion] sends the pieces
 /// that have changed place on their way. What can be tapped, and what is
@@ -133,10 +135,11 @@ class _GameScreenState extends State<GameScreen>
                 data: _rules.data,
                 moving: moving,
               );
-              // From the table upwards: the cloth, what is written on it
-              // and can be tapped, the pieces that lie still, then those on
+              // From the table upwards: the cloth, the places on it that
+              // can be tapped, the pieces that lie still, then those on
               // their way, and over everything a sheet if there is one. The
-              // hands and the menu button are flat on the screen.
+              // hands, the staging area and the menu button are flat on the
+              // screen, under the pieces.
               return Stack(
                 children: [
                   Positioned.fill(child: TableSurface(layout: layout)),
@@ -151,25 +154,23 @@ class _GameScreenState extends State<GameScreen>
                       transform: layout.camera.matrix,
                       child: Stack(
                         clipBehavior: Clip.none,
-                        children: [
-                          Positioned.fill(
-                            child: StagingArea(
-                              game: _game,
-                              layout: layout,
-                              mover: _mover(state),
-                              atRest: !_motion.isMoving,
-                            ),
-                          ),
-                          ..._places(state, layout, arrangement),
-                        ],
+                        children: _places(state, layout, arrangement),
                       ),
                     ),
                   ),
                   ..._hands(state, layout, arrangement),
-                  _menuButton(state, layout),
+                  Positioned.fill(
+                    child: StagingArea(
+                      game: _game,
+                      layout: layout,
+                      mover: _mover(state),
+                      atRest: !_motion.isMoving,
+                    ),
+                  ),
+                  _menuButton(state, layout, constraints.biggest),
                   Positioned.fill(child: _decks(layout, arrangement)),
                   Positioned.fill(child: pieces(moving: false)),
-                  ..._counts(layout, arrangement),
+                  ..._counts(layout),
                   Positioned.fill(child: pieces(moving: true)),
                   ?_sheet(state),
                 ],
@@ -199,7 +200,7 @@ class _GameScreenState extends State<GameScreen>
     final data = _rules.data;
     final acting = state.phase == Phase.action;
     final picked = _game.picked;
-    final row = arrangement.patronRow;
+    final line = arrangement.patronLine;
     // A pile is tapped where it is seen, and a high one is seen some way
     // beyond where it stands.
     Rect pile(int kind) => Rect.fromLTRB(
@@ -240,7 +241,7 @@ class _GameScreenState extends State<GameScreen>
 
       for (final id in state.patrons)
         Positioned.fromRect(
-          rect: layout.patrons[row.indexOf(id)],
+          rect: layout.patrons[line.indexOf(id)],
           child: Tappable(
             label: 'Patron: ${describePatron(data.patron(id))}',
             child: nothing,
@@ -268,41 +269,51 @@ class _GameScreenState extends State<GameScreen>
     ];
   }
 
-  Widget _menuButton(GameState state, BoardLayout layout) {
+  /// The menu button, in the far right corner of the view. It can be hit
+  /// anywhere from there out to the corner of the screen.
+  Widget _menuButton(GameState state, BoardLayout layout, Size screen) {
+    final menu = layout.menu;
     return Positioned.fromRect(
-      rect: layout.menu,
+      rect: Rect.fromLTRB(menu.left, 0, screen.width, menu.bottom),
       child: Tappable(
         label: state.finalRound ? 'Menu. Final round' : 'Menu',
         onTap: () => setState(() {
           _menuOpen = true;
           _game.clearStage();
         }),
-        child: Container(
-          alignment: Alignment.center,
-          padding: const EdgeInsets.all(2),
-          decoration: BoxDecoration(
-            color: tableShadeColour,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(
-              color: state.finalRound ? accentColour : cardLineColour,
-              width: 1.5,
-            ),
+        child: Padding(
+          padding: EdgeInsets.only(
+            top: menu.top,
+            right: max(0, screen.width - menu.right),
           ),
-          child: state.finalRound
-              ? const FitText(
-                  'Final round',
-                  size: 13,
-                  colour: accentColour,
-                  bold: true,
-                )
-              : LayoutBuilder(
-                  builder: (context, constraints) => Icon(
-                    Icons.menu,
-                    size:
-                        min(constraints.maxHeight, constraints.maxWidth) * 0.7,
-                    color: dimTextColour,
+          child: Container(
+            alignment: Alignment.center,
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
+              color: tableShadeColour,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: state.finalRound ? accentColour : cardLineColour,
+                width: 1.5,
+              ),
+            ),
+            child: state.finalRound
+                ? const FitText(
+                    'Final round',
+                    size: 13,
+                    colour: accentColour,
+                    bold: true,
+                  )
+                : LayoutBuilder(
+                    builder: (context, constraints) => Icon(
+                      Icons.settings,
+                      size:
+                          min(constraints.maxHeight, constraints.maxWidth) *
+                          0.72,
+                      color: dimTextColour,
+                    ),
                   ),
-                ),
+          ),
         ),
       ),
     );
@@ -338,17 +349,16 @@ class _GameScreenState extends State<GameScreen>
   }
 
   /// What the panel of [player] shows: the hand as it is in the game, less
-  /// whatever is still on its way there, and with the tokens that have not
-  /// set off yet.
+  /// whatever is still on its way there, and with the tokens that have been
+  /// paid but have not set off yet.
   HandView _handView(GameState state, Arrangement arrangement, int player) {
     final data = _rules.data;
     final hand = state.players[player];
-    final held = arrangement.held(player);
     int tokens(int kind) {
       final spot = HeldTokens(player, kind);
       return max(
         0,
-        tokensOfKind(held, kind) -
+        tokensOfKind(hand.tokens, kind) -
             _motion.arriving(spot) +
             _motion.settingOff(spot),
       );
@@ -419,55 +429,33 @@ class _GameScreenState extends State<GameScreen>
     );
   }
 
-  /// The numbers on the piles: how many tokens lie in each. A supply pile
-  /// has one unless it is empty; a pile in the staging area has one when it
-  /// is more than a single token. They are labels, not part of the table:
-  /// each stands upright at the far left of the top of its pile.
-  List<Widget> _counts(BoardLayout layout, Arrangement arrangement) {
+  /// The numbers on the supply piles: how many tokens lie in each, unless
+  /// it is empty. They are labels, not part of the table: each stands
+  /// upright at the far left of the top of its pile.
+  List<Widget> _counts(BoardLayout layout) {
     final camera = layout.camera;
-    final staged = arrangement.staged;
-
-    Widget label(Rect topToken, double height, int count) {
-      final corner = topToken.center - Offset(0.33, 0.33) * topToken.width;
-      final size = max(
-        13.0,
-        topToken.width * camera.scaleAt(corner, height) * 0.42,
-      );
-      return Positioned.fromRect(
-        rect: Rect.fromCenter(
-          center: camera.project(corner, height),
-          width: size,
-          height: size,
-        ),
-        child: IgnorePointer(child: ExcludeSemantics(child: CountBadge(count))),
-      );
-    }
-
-    // A pile in the staging area is smaller than one in the supply, and so
-    // are its tokens.
-    Widget onStaged(int kind, int count) {
-      final top = AmongStaged(kind, count - 1, all: staged, withCard: true);
-      final pose = layout.poseOf(top, PieceType.token);
-      return label(
-        layout.stagedToken(top),
-        pose.lift + layout.tokenThickness * pose.scale,
-        count,
-      );
-    }
-
     return [
       for (var kind = 0; kind < tokenKinds; kind++)
         if (_motion.lyingInPile(kind) case final count when count > 0)
-          label(
-            layout.pileToken(kind, count - 1),
-            count * layout.tokenThickness,
-            count,
-          ),
-      if (arrangement.stagedCard != null)
-        for (var kind = 0; kind < tokenKinds; kind++)
-          if (tokensOfKind(staged, kind) > 1)
-            if (_motion.lyingStaged(kind) case final count when count > 1)
-              onStaged(kind, count),
+          () {
+            final top = layout.pileToken(kind, count - 1);
+            final height = count * layout.tokenThickness;
+            final corner = top.center - Offset(0.33, 0.33) * top.width;
+            final size = max(
+              13.0,
+              top.width * camera.scaleAt(corner, height) * 0.42,
+            );
+            return Positioned.fromRect(
+              rect: Rect.fromCenter(
+                center: camera.project(corner, height),
+                width: size,
+                height: size,
+              ),
+              child: IgnorePointer(
+                child: ExcludeSemantics(child: CountBadge(count)),
+              ),
+            );
+          }(),
     ];
   }
 

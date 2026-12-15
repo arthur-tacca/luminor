@@ -41,6 +41,11 @@ class Table {
   /// Lets everything arrive.
   void settle() => wait(const Duration(seconds: 5));
 
+  /// Presses one of the buttons of the staging area.
+  void take() => game.play(game.takeMove!);
+  void buy() => game.play(game.buyMove!);
+  void reserve() => game.play(game.reserveMove!);
+
   List<Sprite> tokens(int kind) => [
     for (final sprite in motion.sprites)
       if (sprite.type == PieceType.token && sprite.id == kind) sprite,
@@ -65,12 +70,7 @@ class Table {
           for (var i = 0; i < tokensOfKind(now.supply, kind); i++)
             InPile(kind, i),
           for (var i = 0; i < tokensOfKind(now.staged, kind); i++)
-            AmongStaged(
-              kind,
-              i,
-              all: now.staged,
-              withCard: now.stagedCard != null,
-            ),
+            AmongStaged(kind, i, all: now.staged),
         },
         reason: 'tokens of kind $kind',
       );
@@ -83,13 +83,13 @@ class Table {
       for (final sprite in motion.sprites)
         if (sprite.type == PieceType.card) sprite.id: sprite.to,
     }, now.looseCards);
-    final row = now.patronRow;
+    final line = now.patronLine;
     expect(
       {
         for (final sprite in motion.sprites)
           if (sprite.type == PieceType.patron) sprite.id: sprite.to,
       },
-      {for (final id in game.state.patrons) id: InRow(row.indexOf(id))},
+      {for (final id in game.state.patrons) id: InLine(line.indexOf(id))},
     );
     for (var player = 0; player < game.state.players.length; player++) {
       expect(motion.arrivingFor(player), isEmpty);
@@ -212,7 +212,7 @@ void main() {
       table.game.tapPile(r);
     }
     table.settle();
-    table.game.confirmStage();
+    table.take();
 
     final motion = table.motion;
     expect(motion.isResolving, isTrue);
@@ -234,8 +234,8 @@ void main() {
     table.expectAtRest();
   });
 
-  test('a staged card the player can afford brings its price out of their '
-      'hand, and buying sends everything on its way', () {
+  test('what a staged card costs stays in the hand until it is bought, and '
+      'then goes straight to the supply', () {
     late GameCard card;
     final start = () {
       final dealt = newGame(2);
@@ -245,19 +245,33 @@ void main() {
     final table = Table(start);
     final motion = table.motion;
     final top = start.decks[0].last;
+    final tokens = [for (var kind = 0; kind < tokenKinds; kind++) kind];
 
+    // Staging moves the card and nothing else: only what is being acquired
+    // lies in the staging area.
     table.game.stage(const StagedFromMarket(1, 0));
-    expect(table.card(card.id).to, const OnMat(faceUp: true));
-    // The tokens that will pay for it come out of the hand.
+    expect(table.card(card.id).to, const OnStage(faceUp: true));
+    expect(table.arrangement.staged, Tokens.none);
+    for (final kind in tokens) {
+      expect(table.tokens(kind).every((s) => s.from == s.to), isTrue);
+      expect(motion.settingOff(HeldTokens(0, kind)), 0);
+    }
+    table.settle();
+    table.expectAtRest();
+
+    table.buy();
+    expect(motion.isResolving, isTrue);
+    // The price leaves the hand for the supply, the card goes to the hand.
     for (final r in card.cost.present) {
       final paying = table
           .tokens(r.index)
-          .where((s) => s.to is AmongStaged)
+          .where((s) => s.from == HeldTokens(0, r.index))
           .toList();
       expect(paying, hasLength(card.cost[r]));
-      expect(paying.every((s) => s.from == HeldTokens(0, r.index)), isTrue);
+      expect(paying.every((s) => s.to is InPile && s.resolving), isTrue);
     }
-    // One sets off straight away; the others wait their turn in the hand.
+    // One sets off straight away; the others wait their turn in the hand,
+    // which goes on counting them until they do.
     expect(
       card.cost.present.fold<int>(
         0,
@@ -265,18 +279,6 @@ void main() {
       ),
       card.cost.total - 1,
     );
-    table.settle();
-    table.expectAtRest();
-
-    table.game.confirmStage();
-    expect(motion.isResolving, isTrue);
-    // The price goes to the supply, the card to the hand.
-    for (final r in card.cost.present) {
-      expect(
-        table.tokens(r.index).where((s) => s.to is InPile),
-        hasLength(table.arrangement.supply.colours[r]),
-      );
-    }
     final bought = motion.sprites.singleWhere(
       (s) => s.type == PieceType.card && s.id == card.id,
     );
@@ -293,7 +295,6 @@ void main() {
     final paid = card.cost.present.first;
     final before = start.supply.colours[paid];
     expect(motion.lyingInPile(paid.index), before);
-    expect(motion.lyingStaged(paid.index), 0);
 
     table.wait(Motion.cardFlight + ms(1));
     expect(motion.arriving(HeldCards(0, card.bonus)), 0);
@@ -304,25 +305,86 @@ void main() {
     table.expectAtRest();
   });
 
-  test('a card too dear to buy is staged with a wild token from the supply, '
-      'and both go to the hand', () {
+  test('a reserved card goes to the hand, and a wild token with it, straight '
+      'from the supply', () {
     final start = newGame(2);
     final id = start.market[2][1]!;
     final table = Table(start);
     final motion = table.motion;
 
+    // The wild token is not staged with the card: it is not known yet that
+    // the card will be reserved.
     table.game.stage(const StagedFromMarket(3, 1));
-    final wild = table.tokens(wildKind).singleWhere((s) => s.from != s.to);
-    expect(wild.from, const InPile(wildKind, 4));
-    expect(wild.to, isA<AmongStaged>());
+    expect(table.tokens(wildKind).every((s) => s.from == s.to), isTrue);
+    expect(table.arrangement.staged, Tokens.none);
     table.settle();
 
-    table.game.confirmStage();
+    table.reserve();
     expect(table.game.state.players[0].reserved, [id]);
     expect(motion.arriving(const HeldReserved(0, 0)), 1);
     expect(motion.arriving(const HeldTokens(0, wildKind)), 1);
+    final wild = table.tokens(wildKind).singleWhere((s) => s.from != s.to);
+    expect(wild.from, const InPile(wildKind, 4));
+    expect(wild.to, const HeldTokens(0, wildKind));
     table.settle();
     table.expectAtRest();
+  });
+
+  test('a card the player can afford may be bought or reserved, whichever '
+      'they choose', () {
+    late GameCard card;
+    final start = () {
+      final dealt = newGame(2);
+      card = rules.data.card(dealt.market[0][0]!);
+      return withTokens(dealt, Tokens(card.cost));
+    }();
+    final table = Table(start);
+    final game = table.game;
+
+    game.stage(const StagedFromMarket(1, 0));
+    expect(game.buyMove, const TypeMatcher<BuyFromMarket>());
+    expect(game.reserveMove, const TypeMatcher<ReserveFromMarket>());
+    expect(game.takeMove, isNull);
+    expect(game.stagedProblem, isNull);
+    table.settle();
+
+    table.reserve();
+    final player = game.state.players[0];
+    expect(player.reserved, [card.id]);
+    expect(player.cards, isEmpty);
+    // Nothing was paid, and a wild token came with the card.
+    expect(player.tokens, Tokens(card.cost, 1));
+    table.settle();
+    table.expectAtRest();
+  });
+
+  test('each button of the staging area is there only for what it can do', () {
+    final table = Table(newGame(2));
+    final game = table.game;
+    expect([
+      game.takeMove,
+      game.buyMove,
+      game.reserveMove,
+    ], everyElement(isNull));
+
+    // Tokens can only be taken, and only once they make a whole move.
+    game.tapPile(Resource.red);
+    expect(game.takeMove, isNull);
+    game.tapPile(Resource.green);
+    game.tapPile(Resource.blue);
+    expect(game.takeMove, const TypeMatcher<TakeTokens>());
+    expect([game.buyMove, game.reserveMove], everyElement(isNull));
+
+    // A card nobody could afford yet can only be reserved.
+    game.stage(const StagedFromMarket(3, 0));
+    expect(game.takeMove, isNull);
+    expect(game.buyMove, isNull);
+    expect(game.reserveMove, const TypeMatcher<ReserveFromMarket>());
+
+    // The top of a deck is unseen: it can be reserved, never bought.
+    game.stage(const StagedFromDeck(1));
+    expect(game.buyMove, isNull);
+    expect(game.reserveMove, const TypeMatcher<ReserveFromDeck>());
   });
 
   test('the top of a deck goes to the staging area and back, and is one '
@@ -334,7 +396,7 @@ void main() {
 
     table.game.stage(const StagedFromDeck(2));
     expect(table.card(top).from, OnDeck(2, start.decks[1].length));
-    expect(table.card(top).to, const OnMat(faceUp: false));
+    expect(table.card(top).to, const OnStage(faceUp: false));
     table.wait(Motion.cardFlight ~/ 2);
 
     table.game.clearStage();
@@ -381,7 +443,10 @@ void main() {
 
     table.game.stage(const StagedFromReserve(0));
     expect(table.card(card.id).from, const HeldReserved(0, 0));
-    expect(table.card(card.id).to, const OnMat(faceUp: true));
+    expect(table.card(card.id).to, const OnStage(faceUp: true));
+    // Its own reserved card is the player's already: it cannot be reserved
+    // again.
+    expect(table.game.reserveMove, isNull);
     table.settle();
 
     table.game.clearStage();
@@ -391,7 +456,7 @@ void main() {
 
     table.game.stage(const StagedFromReserve(0));
     table.settle();
-    table.game.confirmStage();
+    table.buy();
     expect(table.motion.arriving(HeldCards(0, card.bonus)), 1);
     table.settle();
     table.expectAtRest();
@@ -456,8 +521,8 @@ void main() {
 
     table.game.stage(StagedFromMarket(winning.tier, 0));
     table.settle();
-    expect(table.game.stagedMove, isA<BuyFromMarket>());
-    table.game.confirmStage();
+    expect(table.game.buyMove, isA<BuyFromMarket>());
+    table.buy();
 
     expect(table.game.state.players[0].patrons, [patron.id]);
     final tile = motion.sprites.singleWhere(
@@ -524,8 +589,16 @@ void main() {
             break;
         }
         dawdle();
-        if (game.stagedMove != null) {
-          game.confirmStage();
+        // The move is made with the button for it, where there is one.
+        final staged = switch (move) {
+          TakeTokens() => game.takeMove,
+          BuyFromMarket() || BuyReserved() => game.buyMove,
+          ReserveFromMarket() || ReserveFromDeck() => game.reserveMove,
+          ReturnTokens() || ChoosePatron() || Pass() => null,
+        };
+        if (staged != null) {
+          expect(staged.runtimeType, move.runtimeType);
+          game.play(staged);
         } else {
           game.clearStage();
           game.play(move);

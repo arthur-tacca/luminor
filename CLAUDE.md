@@ -53,14 +53,16 @@ These were decided together. Ask before changing any of them.
   came from the market or unseen from a deck. The player whose turn it is
   presses and holds their own panel to turn theirs face up where they lie,
   for as long as they hold. There is no popup for this.
-- A move is put together in the staging area, the column between the market
-  and the supply, and is made when it is confirmed there. Tapping tokens in
-  the supply, a card in the market, a deck or one of the player's own reserved
-  cards moves it to the staging area. There are no popups for making a move,
-  and there is no undo once it is confirmed.
-- A tapped card is bought if the player can afford it and reserved if they
-  cannot; the confirm button says which. A card that can be afforded cannot
-  be reserved instead.
+- A move is put together in the staging area and made with a button there.
+  The staging area is off the table, at the bottom of the screen, as if in
+  front of the player. Tapping tokens in the supply, a card in the market, a
+  deck or one of the player's own reserved cards moves it there. There are no
+  popups for making a move, and there is no undo once it is made.
+- The staging area shows only what is being acquired: never what is paid for
+  it, nor the wild token that comes with reserving.
+- Buying and reserving are separate buttons. Each can be pressed when the
+  rules allow it, so a card that can be afforded may be reserved instead.
+  Staged tokens have one button, to take them.
 - Nothing marks which cards a player can afford, and nothing records what a
   player did on their last turn.
 - Paying for a card is automatic: coloured tokens first, wild tokens only for
@@ -74,6 +76,8 @@ These were decided together. Ask before changing any of them.
   the player to move and the button to press.
 - On a phone or tablet the page first invites a tap to go full screen and lock
   to landscape. Held upright, it asks to be turned.
+- The set-up screen lists the players' names one under another. The menu is
+  behind a cog.
 
 ## The table
 
@@ -85,16 +89,23 @@ None of this is settled the way the list above is.
   draw together into the distance, and whatever stands up from the table
   leans outward from the middle of the view. How far the eye is tilted and
   how much smaller the far edge is are two numbers in `camera.dart`.
-- The hands, the menu button and the sheets are not on the table. They are
-  flat on the screen.
+- The hands, the staging area, the menu button and the sheets are not on the
+  table. They are flat on the screen. A piece that leaves the table is turned
+  up to face the viewer on its way.
+- The staging area is a tray under the view of the table, no wider than what
+  it holds. Empty and at rest, it names the player to move.
+- On the table, the market is a deck and four cards for each tier. Beside it
+  the patrons lie one behind another, in the column the staging area used to
+  have, and the supply is at the right edge: in single file, or two piles
+  abreast where the table is wide enough for that to cost the cards nothing.
 - A deck is a pile as high as the cards in it, and shows no number. A pile of
   tokens is a stack of chips with a small label saying how many.
 - Pieces travel when they change place, and turn over in the air when they
   have to. A piece that goes into a hand shrinks into the symbol it joins,
   and the number there changes when it lands. A new game has its market dealt.
-- Staging a card that can be bought brings the tokens that pay for it out of
-  the hand to lie under it; one staged to be reserved gets its wild token from
-  the supply.
+- What a card costs goes straight from the hand to the supply when it is
+  bought, and the wild token that comes with reserving goes straight from the
+  supply to the hand.
 - The mark of the player to move, and any sheet the rules call for, wait until
   the last move has been carried out on the table.
 - The hands are down the left side on a wide screen. On a squarer one, where
@@ -108,8 +119,10 @@ None of this is settled the way the list above is.
   each with a test.
 - `lib/ui/` draws a `GameState`. `GameController` holds the state and what
   belongs to the turn in progress: whatever is in the staging area, and whether
-  the player is holding their reserved cards face up. It works out which move
-  confirming would make, and clears all of it when a move is made.
+  the player is holding their reserved cards face up. It works out which
+  moves the buttons there would make (`takeMove`, `buyMove`, `reserveMove`,
+  each null while the rules do not allow it), and clears all of it when a
+  move is made.
 - The pieces on the table are drawn in three steps, each knowing nothing of
   the next. `Arrangement` says where every piece is, in terms of the game: in
   a pile, in a market slot, in a hand. `Motion` is shown each new arrangement
@@ -121,12 +134,17 @@ None of this is settled the way the list above is.
 - `BoardLayout` lays the table out flat, as on a plan, in the table's own
   measure. `Camera` is what puts the table on the screen: a matrix that takes
   a point of the table, and its height above it, to where it is seen. Things
-  that lie flat on the table (the cloth, the mat and its buttons, the places
-  to tap) are ordinary widgets inside one `Transform` with that matrix. A
-  piece is drawn by its top, moved up to its height first; `solids.dart`
-  draws its sides by drawing its outline again lower down, and its shadow is
-  a separate widget on whatever is under it. What is printed on the pieces
-  comes from `pieces.dart`.
+  that lie flat on the table (the cloth and the places to tap) are ordinary
+  widgets inside one `Transform` with that matrix. A piece is drawn by its
+  top, moved up to its height first; `solids.dart` draws its sides by drawing
+  its outline again lower down, and its shadow is a separate widget on
+  whatever is under it. What is printed on the pieces comes from
+  `pieces.dart`.
+- A place off the table (a symbol in a hand, a spot in the staging area) is a
+  rectangle on the screen. Its `Pose` is still on the table, at the point
+  seen behind it, with `facing` 1: the piece is drawn flat on the screen
+  there, and one on its way between the two is drawn part one way and part
+  the other.
 - What can be tapped, and what is spoken, follows the game at once and does
   not wait for the pieces. The places to tap are see-through and lie under the
   pieces, which let taps through. The exceptions are the two things that wait
@@ -203,6 +221,9 @@ None of this is settled the way the list above is.
 - Whatever stands up near the edge of the table is seen leaning outward, and
   a high pile is seen beyond where it stands. Leave room for that at the
   edges, and make a pile's place to tap reach as far as the pile is seen.
+- On a phone on its side, height is what there is least of. Whatever is put
+  above or below the table makes every card smaller; with two or three
+  players there is usually width to spare instead.
 - A widget test that taps and then pumps once sees the game changed but the
   pieces not yet moved. Use `pumpAndSettle` to see the table at rest. The
   browser check waits for a move to be carried out by watching for the mark of

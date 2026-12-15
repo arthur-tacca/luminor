@@ -333,11 +333,16 @@ class PatronTile extends StatelessWidget {
         final h = constraints.maxHeight;
         final needs = patron.requirement.present;
         final wide = w > h * 1.3;
-        // Upright, up to three requirements sit in one row and four go two
-        // by two. Lying down, they are all in one row.
-        final perRow = wide || needs.length <= 3 ? needs.length : 2;
-        final rows = (needs.length / perRow).ceil();
-        final chipH = wide ? h * 0.62 : min(h * 0.5 / rows, w * 0.3);
+        // Lying down, the requirement is all in one row. Upright, it is in
+        // one row or two, whichever lets its chips be larger.
+        double chipHeight(int rows) {
+          final across = (needs.length / rows).ceil();
+          return min(h * 0.5 / rows, (w * 0.8 / across - 2) * 1.25);
+        }
+
+        final rows = wide || chipHeight(1) >= chipHeight(2) ? 1 : 2;
+        final perRow = (needs.length / rows).ceil();
+        final chipH = wide ? h * 0.62 : chipHeight(rows);
         final chipW = chipH / 1.25;
         final points = Text(
           '${patron.points}',

@@ -61,9 +61,10 @@ class Sprite {
 ///
 /// It is shown each new [Arrangement] in turn. Whatever is somewhere else
 /// than before is sent on its way: a token from its pile to the staging
-/// area, a card from there to the hand that bought it. Nothing here knows
-/// about the screen. Sprites travel between places, and the layout says
-/// where on the screen a place is.
+/// area, a card from there to the hand that bought it, what it cost from
+/// that hand to the supply. Nothing here knows about the screen. Sprites
+/// travel between places, and the layout says where on the screen a place
+/// is.
 ///
 /// Hands are drawn as numbers, and a number has to change when the piece
 /// lands, not when it sets off. [arriving] and [settingOff] say how many
@@ -149,14 +150,10 @@ class Motion extends ChangeNotifier {
       .where((sprite) => sprite.from == hand && sprite.isWaiting(_now))
       .length;
 
-  /// How many tokens of one kind lie in their supply pile, and how many in
-  /// the staging area. One on its way there is not counted until it lands.
-  int lyingInPile(int kind) => _lying(_piles[kind]);
-
-  int lyingStaged(int kind) => _lying(_staged[kind]);
-
-  int _lying(List<Sprite> tokens) =>
-      tokens.where((token) => !token.isTravelling(_now)).length;
+  /// How many tokens of one kind lie in their supply pile. One on its way
+  /// there is not counted until it lands.
+  int lyingInPile(int kind) =>
+      _piles[kind].where((token) => !token.isTravelling(_now)).length;
 
   /// How many cards are on their way back onto the deck of [tier].
   int returningToDeck(int tier) => _leaving.where((sprite) {
@@ -231,9 +228,9 @@ class Motion extends ChangeNotifier {
     next.looseCards.forEach((id, place) {
       _cards[id] = _sprite(PieceType.card, id, place);
     });
-    final row = next.patronRow;
+    final line = next.patronLine;
     for (final id in next.state.patrons) {
-      _patrons[id] = _sprite(PieceType.patron, id, InRow(row.indexOf(id)));
+      _patrons[id] = _sprite(PieceType.patron, id, InLine(line.indexOf(id)));
     }
     _turn = next.state.current;
   }
@@ -272,12 +269,8 @@ class Motion extends ChangeNotifier {
   Sprite _sprite(PieceType type, int id, Place place) =>
       Sprite._(_serial++, type, id, place);
 
-  Place _stagedPlace(Arrangement next, int kind, int index) => AmongStaged(
-    kind,
-    index,
-    all: next.staged,
-    withCard: next.stagedCard != null,
-  );
+  Place _stagedPlace(Arrangement next, int kind, int index) =>
+      AmongStaged(kind, index, all: next.staged);
 
   /// Sends a sprite from wherever it is now to [to].
   void _send(
@@ -321,8 +314,8 @@ class Motion extends ChangeNotifier {
     for (var player = 0; player < next.state.players.length; player++) {
       tally(
         player,
-        tokensOfKind(next.held(player), kind) -
-            tokensOfKind(last.held(player), kind),
+        tokensOfKind(next.state.players[player].tokens, kind) -
+            tokensOfKind(last.state.players[player].tokens, kind),
       );
     }
 
@@ -436,7 +429,7 @@ class Motion extends ChangeNotifier {
   }
 
   void _movePatrons(Arrangement next, bool moved) {
-    final row = next.patronRow;
+    final line = next.patronLine;
     for (final id in _patrons.keys.toList()) {
       if (next.state.patrons.contains(id)) continue;
       final patron = _patrons.remove(id)!;
@@ -453,7 +446,7 @@ class Motion extends ChangeNotifier {
       _leaving.add(patron);
     }
     for (final id in next.state.patrons) {
-      _patrons[id] ??= _sprite(PieceType.patron, id, InRow(row.indexOf(id)));
+      _patrons[id] ??= _sprite(PieceType.patron, id, InLine(line.indexOf(id)));
     }
   }
 

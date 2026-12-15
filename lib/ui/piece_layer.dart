@@ -16,6 +16,10 @@ import 'solids.dart';
 /// [pose] says where on the table it is and how it is turned; the camera
 /// does the rest. Its shadow falls on whatever is under it, off to the side
 /// the light does not come from, and further off the higher the thing is.
+///
+/// A thing that has left the table is held up to face the viewer, and is
+/// seen straight on, with no side showing. On its way there it is seen part
+/// one way and part the other.
 List<Widget> standing({
   required Object key,
   required Camera camera,
@@ -29,31 +33,29 @@ List<Widget> standing({
   final scale = pose.scale;
   final faceUp = pose.turned < 0.5;
   final turning = pose.turned > 0.001 && pose.turned < 0.999;
+  // Turning over: edge-on at the halfway point, where the other side takes
+  // over.
+  final turn = turning ? pi * (faceUp ? pose.turned : pose.turned - 1) : 0.0;
   final toMiddle = Matrix4.translationValues(
     -size.width / 2,
     -size.height / 2,
     0,
   );
+  final above = max(0.0, pose.lift - pose.ground);
+  final reach = above + thickness * scale;
+  final narrowed = turning ? max(0.05, cos(pi * pose.turned).abs()) : 1.0;
 
-  // The thing is drawn by its top, which is its thickness above its
-  // underside.
+  // Lying on the table, the thing is drawn by its top, which is its
+  // thickness above its underside.
   final top = Matrix4.translationValues(
     pose.centre.dx,
     pose.centre.dy,
     pose.lift + thickness * scale,
   )..rotateZ(pose.tilt);
-  if (turning) {
-    // Turning over: edge-on at the halfway point, where the other side
-    // takes over.
-    top.rotateY(pi * (faceUp ? pose.turned : pose.turned - 1));
-  }
+  if (turning) top.rotateY(turn);
   top
     ..multiply(Matrix4.diagonal3Values(scale, scale, scale))
     ..multiply(toMiddle);
-
-  final above = max(0.0, pose.lift - pose.ground);
-  final reach = above + thickness * scale;
-  final narrowed = turning ? max(0.05, cos(pi * pose.turned).abs()) : 1.0;
   final shade =
       Matrix4.translationValues(
           pose.centre.dx + reach * lightSlant.dx,
@@ -63,6 +65,29 @@ List<Widget> standing({
         ..rotateZ(pose.tilt)
         ..multiply(Matrix4.diagonal3Values(scale * narrowed, scale, 1))
         ..multiply(toMiddle);
+  var seenTop = camera.matrix.multiplied(top);
+  var seenShade = camera.matrix.multiplied(shade);
+
+  if (pose.facing > 0) {
+    // Held up, it is drawn flat on the screen, as large as it is seen to be
+    // where it is, with its shadow just behind it.
+    final at = camera.project(pose.centre, pose.lift);
+    final across = scale * camera.scaleAt(pose.centre, pose.lift);
+    final heldTop = Matrix4.translationValues(at.dx, at.dy, 0)
+      ..rotateZ(pose.tilt);
+    if (turning) heldTop.rotateY(turn);
+    heldTop
+      ..multiply(Matrix4.diagonal3Values(across, across, across))
+      ..multiply(toMiddle);
+    final behind = lightSlant * (reach * across / scale);
+    final heldShade =
+        Matrix4.translationValues(at.dx + behind.dx, at.dy + behind.dy, 0)
+          ..rotateZ(pose.tilt)
+          ..multiply(Matrix4.diagonal3Values(across * narrowed, across, 1))
+          ..multiply(toMiddle);
+    seenTop = _between(seenTop, heldTop, pose.facing, size);
+    seenShade = _between(seenShade, heldShade, pose.facing, size);
+  }
 
   Widget placed(Object key, Matrix4 where, Widget child) => Positioned(
     key: ValueKey(key),
@@ -70,14 +95,14 @@ List<Widget> standing({
     top: 0,
     width: size.width,
     height: size.height,
-    child: Transform(transform: camera.matrix.multiplied(where), child: child),
+    child: Transform(transform: where, child: child),
   );
 
   final opacity = pose.opacity.clamp(0.0, 1.0);
   return [
     placed(
       (key, 'shadow'),
-      shade,
+      seenShade,
       CastShadow(
         round: round,
         roundness: roundness,
@@ -87,10 +112,28 @@ List<Widget> standing({
     ),
     placed(
       key,
-      top,
+      seenTop,
       opacity < 1 ? Opacity(opacity: opacity, child: child) : child,
     ),
   ];
+}
+
+/// How a thing [size] across is drawn when it is [facing] of the way from
+/// lying on the table, drawn by [lying], to held up, drawn by [held].
+///
+/// A matrix and any multiple of it draw the same picture, so before the two
+/// are mixed they are made to agree: each leaves the middle of the thing at
+/// a depth of one. [held] does already.
+Matrix4 _between(Matrix4 lying, Matrix4 held, double facing, Size size) {
+  if (facing >= 1) return held;
+  final from = lying.storage;
+  final to = held.storage;
+  final depth = from[3] * size.width / 2 + from[7] * size.height / 2 + from[15];
+  final mixed = Matrix4.zero();
+  for (var i = 0; i < 16; i++) {
+    mixed.storage[i] = from[i] / depth * (1 - facing) + to[i] * facing;
+  }
+  return mixed;
 }
 
 /// Draws the loose pieces: either those lying still or those on their way.

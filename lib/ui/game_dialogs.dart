@@ -491,7 +491,7 @@ class _MenuSheetState extends State<MenuSheet> {
               : [
                   button(
                     BoardButton(
-                      label: 'Back to the game',
+                      label: 'Back to game',
                       strong: true,
                       onTap: widget.onClose,
                     ),
