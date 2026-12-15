@@ -7,7 +7,9 @@ build comes once the game is substantially complete. Expansions to the base
 game are planned for later.
 
 The work goes in three steps: the design, then the whole game with its layout
-and mechanics but no visual styling (done), then the visual styling.
+and mechanics but no visual styling (done), then the visual styling. The
+styling has two parts: how the pieces lie and move on the table (a first
+attempt is in, see "The table" below), then what is printed on them.
 
 ## Working agreement
 
@@ -38,6 +40,12 @@ These were decided together. Ask before changing any of them.
 - The cards and patrons are Luminor's own set, kept in `assets/data/` with the
   set-up for each number of players. The set treats all five resources alike
   (a test checks this) and was tuned with `tool/simulate.dart`.
+- It should look like a real board game: cards, round tokens a bit like poker
+  chips, and a slight depth to everything, as if the table were seen from
+  almost but not quite overhead. What nobody has claimed yet (the cards, the
+  tokens, the patron tiles) is drawn realistically, and the staging area
+  fairly so. The players' hands are the opposite: compact, and shown in
+  symbols.
 - Every player's tokens, bonuses and points are on screen all the time, and
   the panels never move. The player to move is marked; nothing else about
   them changes.
@@ -67,18 +75,62 @@ These were decided together. Ask before changing any of them.
 - On a phone or tablet the page first invites a tap to go full screen and lock
   to landscape. Held upright, it asks to be turned.
 
+## The table
+
+How the table is drawn is a first attempt, made to be looked at and changed.
+None of this is settled the way the list above is.
+
+- The table is drawn in real perspective, as seen by an eye above it and a
+  little in front (`Camera`). Far things are smaller, the edges of the cloth
+  draw together into the distance, and whatever stands up from the table
+  leans outward from the middle of the view. How far the eye is tilted and
+  how much smaller the far edge is are two numbers in `camera.dart`.
+- The hands, the menu button and the sheets are not on the table. They are
+  flat on the screen.
+- A deck is a pile as high as the cards in it, and shows no number. A pile of
+  tokens is a stack of chips with a small label saying how many.
+- Pieces travel when they change place, and turn over in the air when they
+  have to. A piece that goes into a hand shrinks into the symbol it joins,
+  and the number there changes when it lands. A new game has its market dealt.
+- Staging a card that can be bought brings the tokens that pay for it out of
+  the hand to lie under it; one staged to be reserved gets its wild token from
+  the supply.
+- The mark of the player to move, and any sheet the rules call for, wait until
+  the last move has been carried out on the table.
+- The hands are down the left side on a wide screen. On a squarer one, where
+  that leaves the cards more room, they are in a row along the bottom.
+
 ## Code
 
 - `lib/game/` is plain Dart with no Flutter imports. A `GameState` never
   changes: `Rules.apply(state, move)` returns the next one, and `Rules.whyNot`
   is the one place that decides whether a move is allowed. New rules go there,
   each with a test.
-- `lib/ui/` draws a `GameState`. `BoardLayout` works out where everything goes
-  from the screen size alone, and each widget sizes itself from the space it is
-  given. `GameController` holds the state and what belongs to the turn in
-  progress: whatever is in the staging area, and whether the player is holding
-  their reserved cards face up. It works out which move confirming would make,
-  and clears all of it when a move is made.
+- `lib/ui/` draws a `GameState`. `GameController` holds the state and what
+  belongs to the turn in progress: whatever is in the staging area, and whether
+  the player is holding their reserved cards face up. It works out which move
+  confirming would make, and clears all of it when a move is made.
+- The pieces on the table are drawn in three steps, each knowing nothing of
+  the next. `Arrangement` says where every piece is, in terms of the game: in
+  a pile, in a market slot, in a hand. `Motion` is shown each new arrangement
+  and sends whatever has changed place on its way, as sprites that travel from
+  one place to another. `BoardLayout` says where a place is, from the screen
+  size alone (`PanelLayout` does the inside of a hand), and `PieceLayer` draws
+  the sprites there. So a new kind of move needs no animation of its own, and
+  a new screen shape needs no change to the motion.
+- `BoardLayout` lays the table out flat, as on a plan, in the table's own
+  measure. `Camera` is what puts the table on the screen: a matrix that takes
+  a point of the table, and its height above it, to where it is seen. Things
+  that lie flat on the table (the cloth, the mat and its buttons, the places
+  to tap) are ordinary widgets inside one `Transform` with that matrix. A
+  piece is drawn by its top, moved up to its height first; `solids.dart`
+  draws its sides by drawing its outline again lower down, and its shadow is
+  a separate widget on whatever is under it. What is printed on the pieces
+  comes from `pieces.dart`.
+- What can be tapped, and what is spoken, follows the game at once and does
+  not wait for the pieces. The places to tap are see-through and lie under the
+  pieces, which let taps through. The exceptions are the two things that wait
+  for a move to be carried out: the mark of the player to move, and sheets.
 - Everything that can be tapped is a `Tappable` with a spoken label. The widget
   tests and `tool/browser_check.js` find things by those labels, so keep them
   meaningful, and change the tests when a label changes.
@@ -96,9 +148,11 @@ These were decided together. Ask before changing any of them.
   points come from, and whether any game stalls.
 - After a change to anything visible, build with the flags in the workflow and
   run `node tool/browser_check.js --shots <folder>`, then look at the
-  screenshots. Add `--game` to play a whole game and `--js` for the build that
-  browsers other than Chromium get. The tightest screen is 780x360 with four
-  players.
+  screenshots. Some moves are filmed as well, eight frames to a sheet: that is
+  the way to see pieces on their way, which a screenshot is too slow to catch.
+  Add `--game` to play a whole game and `--js` for the build that browsers
+  other than Chromium get. The tightest screen is 780x360 with four players,
+  and 1024x768 with two or three has the hands along the bottom.
 - Full screen and the landscape lock cannot be tried on a real phone from the
   cloud environment. Say so when they are touched, so that they get tried by
   hand.
@@ -139,3 +193,19 @@ These were decided together. Ask before changing any of them.
   is never told that the finger was lifted. Whatever a press switches on must
   also be switched off by the move that ends its purpose, as
   `GameController.play` does for reserved cards held face up.
+- Pieces fly to where the layout says a symbol is, so nothing may shift what
+  is inside a hand's panel. A `Container` with a border pushes its child in by
+  the width of the border; the panels use a `DecoratedBox`, which does not.
+- A place on the table is not a place on the screen. Go through the camera
+  (`project`, `unproject`, `scaleAt`) to get from one to the other; a hand's
+  symbol, which is on the screen, is reached by a piece at the point of the
+  table that is seen there.
+- Whatever stands up near the edge of the table is seen leaning outward, and
+  a high pile is seen beyond where it stands. Leave room for that at the
+  edges, and make a pile's place to tap reach as far as the pile is seen.
+- A widget test that taps and then pumps once sees the game changed but the
+  pieces not yet moved. Use `pumpAndSettle` to see the table at rest. The
+  browser check waits for a move to be carried out by watching for the mark of
+  the player to move to pass on, or for a sheet to come up. A sheet hides the
+  hands from screen readers, so while one is up, whose move it is has to be
+  read from the sheet.

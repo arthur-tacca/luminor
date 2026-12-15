@@ -7,7 +7,9 @@ import 'package:luminor/game/game.dart';
 import 'package:luminor/platform/immersive.dart';
 import 'package:luminor/platform/storage.dart';
 import 'package:luminor/ui/app.dart';
+import 'package:luminor/ui/motion.dart';
 import 'package:luminor/ui/pieces.dart';
+import 'package:luminor/ui/solids.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../game/data_test.dart' show shippedData;
@@ -63,9 +65,10 @@ Future<MemoryStorage> pumpApp(
 
 Finder labelled(Pattern label) => find.bySemanticsLabel(label);
 
+/// Taps what is labelled [label], and waits for the pieces to come to rest.
 Future<void> tapLabel(WidgetTester tester, Pattern label) async {
   await tester.tap(labelled(label).first);
-  await tester.pump();
+  await tester.pumpAndSettle();
 }
 
 bool canTap(WidgetTester tester, Pattern label) => tester
@@ -80,6 +83,7 @@ Future<TestGesture> hold(WidgetTester tester, Pattern label) async {
     tester.getCenter(labelled(label).first),
   );
   await tester.pump(const Duration(milliseconds: 700));
+  await tester.pumpAndSettle();
   return gesture;
 }
 
@@ -318,11 +322,16 @@ void main() {
     await tapLabel(tester, 'Resume game');
 
     final cardsShown = find.byType(CardFace).evaluate().length;
+    // The decks are drawn from the far one to the near one: tier 1 is last.
+    double deckHeight() =>
+        tester.widget<DeckPile>(find.byType(DeckPile).last).thickness;
+    final full = deckHeight();
     await tapLabel(tester, 'Tier 1 deck, $count cards left');
     expect(labelled('Staged: unseen tier 1 card'), findsOneWidget);
     // It stays unseen in the staging area too.
     expect(find.byType(CardFace), findsNWidgets(cardsShown));
-    expect(find.text('${count - 1}'), findsWidgets);
+    // The deck is one card lower for it.
+    expect(deckHeight(), lessThan(full));
     await tapLabel(tester, 'Reserve');
 
     expect(labelled('Ann: reserved card 1, face down'), findsOneWidget);
@@ -379,7 +388,7 @@ void main() {
 
     // Letting go turns them down again.
     await press.up();
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.byType(CardFace), findsNWidgets(cardsShown));
     expect(labelled('Ann: reserved card 1, face down'), findsOneWidget);
 
@@ -387,7 +396,7 @@ void main() {
     press = await hold(tester, 'Ann: reserved card 2, face down');
     expect(find.byType(CardFace), findsNWidgets(cardsShown + 2));
     await press.up();
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.byType(CardFace), findsNWidgets(cardsShown));
     expect(labelled(RegExp(r'^Staged: ')), findsNothing);
 
@@ -396,11 +405,11 @@ void main() {
     press = await hold(tester, RegExp(r'^Bob: 0 points'));
     expect(find.byType(CardFace), findsNWidgets(cardsShown));
     await press.up();
-    await tester.pump();
+    await tester.pumpAndSettle();
     press = await hold(tester, 'Bob: reserved card 1, face down');
     expect(find.byType(CardFace), findsNWidgets(cardsShown));
     await press.up();
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(labelled(RegExp(r'^Staged: ')), findsNothing);
     handle.dispose();
   });
@@ -437,7 +446,7 @@ void main() {
     expect(labelled('Ann: reserved card 1, face down'), findsOneWidget);
     expect(labelled('Bob: reserved card 1, face down'), findsOneWidget);
     await press.up();
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.byType(CardFace), findsNWidgets(cardsShown));
 
     // Nor does her card turn up by itself when her turn comes round again.
@@ -756,6 +765,249 @@ void main() {
     await pumpApp(tester, size: const Size(412, 915));
     await tester.pump();
     expect(find.text('Turn your device sideways to play'), findsNothing);
+  });
+
+  testWidgets('the table is seen in perspective: the far row of the market '
+      'is drawn smaller than the near row, and things are tapped where they '
+      'are seen', (tester) async {
+    final handle = tester.ensureSemantics();
+    final start = withTokens(
+      game(['Ann', 'Bob']),
+      const Tokens(Counts.zero, 1),
+    );
+    await pumpApp(tester, savedGame: start);
+    await tapLabel(tester, 'Resume game');
+
+    Finder slot(int tier, int slot) => labelled(
+      'Market: ${describeCard(rules.data.card(start.market[tier - 1][slot]!))}',
+    );
+    double farEdge(Finder f) =>
+        tester.getTopRight(f).dx - tester.getTopLeft(f).dx;
+    double nearEdge(Finder f) =>
+        tester.getBottomRight(f).dx - tester.getBottomLeft(f).dx;
+
+    // A card further off is smaller, and its own far end is narrower than
+    // its near end.
+    expect(nearEdge(slot(3, 1)), lessThan(nearEdge(slot(1, 1)) * 0.97));
+    expect(farEdge(slot(1, 1)), lessThan(nearEdge(slot(1, 1))));
+    // The columns draw together: the far row is nearer the middle.
+    expect(
+      tester.getCenter(slot(3, 3)).dx - tester.getCenter(slot(3, 0)).dx,
+      lessThan(
+        tester.getCenter(slot(1, 3)).dx - tester.getCenter(slot(1, 0)).dx,
+      ),
+    );
+
+    // Each card is drawn where its place to tap is.
+    final drawn = [
+      for (final element in find.byType(CardPiece).evaluate())
+        tester.getCenter(find.byElementPredicate((e) => e == element)),
+    ];
+    for (var tier = 1; tier <= 3; tier++) {
+      for (var i = 0; i < 4; i++) {
+        final at = tester.getCenter(slot(tier, i));
+        expect(
+          drawn.any((centre) => (centre - at).distance < 3),
+          isTrue,
+          reason: 'no card is drawn at $at, in tier $tier',
+        );
+      }
+    }
+
+    // Far and near, a tap finds its card.
+    final far = rules.data.card(start.market[2][3]!);
+    final near = rules.data.card(start.market[0][0]!);
+    await tapLabel(tester, 'Market: ${describeCard(far)}');
+    expect(labelled('Staged: ${describeCard(far)}'), findsOneWidget);
+    await tapLabel(tester, 'Cancel move');
+    await tapLabel(tester, 'Market: ${describeCard(near)}');
+    expect(labelled('Staged: ${describeCard(near)}'), findsOneWidget);
+    // The hands are not on the table: their panels are flat on the screen.
+    final panel = labelled(RegExp(r'^Ann, to play:'));
+    expect(farEdge(panel), closeTo(nearEdge(panel), 0.001));
+    handle.dispose();
+  });
+
+  group('pieces travel', () {
+    /// Taps without waiting: one frame, in which nothing has moved yet.
+    Future<void> tapOnly(WidgetTester tester, Pattern label) async {
+      await tester.tap(labelled(label).first);
+      await tester.pump();
+    }
+
+    List<Offset> tokensOnTable(WidgetTester tester) => [
+      for (final element in find.byType(TokenPiece).evaluate())
+        tester.getCenter(find.byElementPredicate((e) => e == element)),
+    ];
+
+    testWidgets('the market of a new game is dealt from the decks', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpApp(tester, names: ['Ann', 'Bob']);
+      await tapOnly(tester, 'Start game');
+
+      // Dealing has not begun: every card is still face down on its deck.
+      expect(find.byType(CardFace), findsNothing);
+      expect(find.byType(CardPiece), findsNWidgets(12));
+      expect(labelled(RegExp(r'^Market: ')), findsNWidgets(12));
+      // Nothing is asked of the player while cards are in the air.
+      expect(find.text('Tap tokens or a card'), findsNothing);
+
+      await tester.pump(Motion.dealDelay + Motion.dealFlight);
+      final dealt = find.byType(CardFace).evaluate().length;
+      expect(dealt, inInclusiveRange(1, 11));
+
+      await tester.pumpAndSettle();
+      expect(find.byType(CardFace), findsNWidgets(12));
+      expect(find.text('Tap tokens or a card'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('a tapped token crosses from its pile to the staging area', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpApp(
+        tester,
+        savedGame: withTokens(
+          game(['Ann', 'Bob']),
+          const Tokens(Counts.zero, 1),
+        ),
+      );
+      await tapLabel(tester, 'Resume game');
+      final pile = tester.getRect(labelled('Supply: 4 red'));
+      final before = tokensOnTable(tester);
+      expect(before, hasLength(24));
+
+      await tapOnly(tester, 'Supply: 4 red');
+      // It is staged at once as far as the game goes, and can be put back.
+      expect(labelled('Staged: red token'), findsOneWidget);
+      final spot = tester.getRect(labelled('Staged: red token'));
+      expect(spot.right, lessThan(pile.left));
+
+      await tester.pump(Motion.tokenFlight ~/ 2);
+      final midway = tokensOnTable(tester);
+      expect(midway, hasLength(24));
+      final moved = [
+        for (final token in midway)
+          if (!before.contains(token)) token,
+      ];
+      expect(moved, hasLength(1));
+      expect(moved.single.dx, greaterThan(spot.center.dx));
+      expect(moved.single.dx, lessThan(pile.center.dx));
+
+      await tester.pumpAndSettle();
+      final landed = [
+        for (final token in tokensOnTable(tester))
+          if (!before.contains(token)) token,
+      ];
+      expect(landed, hasLength(1));
+      expect(spot.contains(landed.single), isTrue);
+      handle.dispose();
+    });
+
+    testWidgets('a hand counts a token when it lands, and the mark passes '
+        'on when the move has been carried out', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpApp(
+        tester,
+        savedGame: withTokens(
+          game(['Ann', 'Bob']),
+          const Tokens(Counts.zero, 1),
+        ),
+      );
+      await tapLabel(tester, 'Resume game');
+      for (final name in ['red', 'green', 'blue']) {
+        await tapLabel(tester, RegExp('^Supply: 4 $name'));
+      }
+      expect(find.text('1/10'), findsOneWidget);
+
+      await tapOnly(tester, 'Take');
+      // The game has moved on, but on the table the tokens have not left
+      // the staging area: Ann is still marked, and her panel shows what
+      // she held.
+      expect(
+        labelled(RegExp(r'^Ann, to play: 0 points, 4 tokens')),
+        findsOneWidget,
+      );
+      expect(labelled(RegExp(r'^Bob, to play')), findsNothing);
+      expect(find.text('1/10'), findsOneWidget);
+      expect(find.text('Ann'), findsNWidgets(2));
+
+      // The first has landed, the last has not.
+      await tester.pump(Motion.tokenFlight + const Duration(milliseconds: 10));
+      await tester.pump();
+      expect(find.text('2/10'), findsOneWidget);
+      expect(labelled(RegExp(r'^Ann, to play')), findsOneWidget);
+
+      await tester.pumpAndSettle();
+      expect(find.text('4/10'), findsOneWidget);
+      expect(labelled(RegExp(r'^Bob, to play')), findsOneWidget);
+      // The mat is the next player's now.
+      expect(find.text('Bob'), findsNWidgets(2));
+      handle.dispose();
+    });
+
+    testWidgets('a sheet waits until the move has been carried out', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final start = game([
+        'Ann',
+        'Bob',
+      ], (state) => withTokens(state, Tokens(Counts([2, 2, 2, 1, 1]))));
+      await pumpApp(tester, savedGame: start);
+      await tapLabel(tester, 'Resume game');
+      for (final name in ['red', 'orange', 'purple']) {
+        await tapLabel(tester, RegExp('^Supply: \\d+ $name'));
+      }
+
+      await tapOnly(tester, 'Take');
+      // Eleven tokens: one must go back, but not before the three she took
+      // have reached her.
+      expect(find.textContaining('to give back'), findsNothing);
+      await tester.pump(Motion.tokenFlight ~/ 2);
+      expect(find.textContaining('to give back'), findsNothing);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('tap one to give back'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('a bought card goes to the hand and a new one is dealt in '
+        'its place, turning over on the way', (tester) async {
+      final handle = tester.ensureSemantics();
+      late GameCard card;
+      final start = game(['Ann', 'Bob'], (state) {
+        card = rules.data.card(state.market[0][0]!);
+        return withTokens(state, Tokens(card.cost));
+      });
+      final next = rules.data.card(start.decks[0].last);
+      await pumpApp(tester, savedGame: start);
+      await tapLabel(tester, 'Resume game');
+      await tapLabel(tester, 'Market: ${describeCard(card)}');
+      expect(
+        labelled('Pays ${describeTokens(Tokens(card.cost))}'),
+        findsOneWidget,
+      );
+      // The price has left her hand for the staging area.
+      expect(find.text('0/10'), findsNWidgets(2));
+      expect(find.byType(CardFace), findsNWidgets(12));
+
+      await tapOnly(tester, 'Buy');
+      expect(labelled('Market: ${describeCard(next)}'), findsOneWidget);
+      // The new card lies face down on its deck until its turn comes.
+      expect(find.byType(CardFace), findsNWidgets(12));
+      await tester.pump(Motion.cardFlight + const Duration(milliseconds: 10));
+      await tester.pump();
+      expect(find.byType(CardFace), findsNWidgets(11));
+      expect(find.byType(CardPiece), findsNWidgets(12));
+
+      await tester.pumpAndSettle();
+      expect(find.byType(CardFace), findsNWidgets(12));
+      expect(labelled(RegExp(r'^Bob, to play')), findsOneWidget);
+      handle.dispose();
+    });
   });
 
   group('nothing overflows', () {

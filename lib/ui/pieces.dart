@@ -289,48 +289,26 @@ class TierPips extends StatelessWidget {
   }
 }
 
-/// The back of a card, showing only its tier: a reserved card lying face
-/// down or, with a [count], a whole deck.
+/// The back of a card, showing only its tier.
 class CardBack extends StatelessWidget {
-  const CardBack({super.key, required this.tier, this.count});
+  const CardBack({super.key, required this.tier});
 
   final int tier;
-  final int? count;
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final w = constraints.maxWidth;
-        final empty = count == 0;
-        return Opacity(
-          opacity: empty ? 0.35 : 1,
-          child: Container(
-            decoration: BoxDecoration(
-              color: empty ? null : cardBandColour,
-              borderRadius: BorderRadius.circular(w * 0.1),
-              border: Border.all(
-                color: cardLineColour,
-                width: max(1, w * 0.02),
-              ),
-            ),
-            padding: EdgeInsets.all(w * 0.08),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                TierPips(tier, size: w * 0.16),
-                if (count != null) ...[
-                  SizedBox(height: w * 0.08),
-                  FitText(
-                    '$count',
-                    size: w * 0.42,
-                    colour: dimTextColour,
-                    bold: true,
-                  ),
-                ],
-              ],
-            ),
+        return Container(
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: cardBandColour,
+            borderRadius: BorderRadius.circular(w * 0.08),
+            border: Border.all(color: cardLineColour, width: max(1, w * 0.02)),
           ),
+          padding: EdgeInsets.all(w * 0.08),
+          child: TierPips(tier, size: w * 0.16),
         );
       },
     );

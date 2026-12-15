@@ -8,8 +8,10 @@ are no accounts and no network play.
 
 Players collect tokens of five resources, spend them on cards that make later
 cards cheaper, attract patrons, and race to 15 points. The game is fully
-playable but has not been given its look yet: the resources are plain colours
-named by their initials.
+playable. The table is drawn in perspective, with pieces that have some
+thickness and travel when they change place, but nothing is printed on them
+yet beyond the bare facts: the resources are plain colours named by their
+initials.
 
 ## Development
 
@@ -28,8 +30,8 @@ dart run tool/simulate.dart    # thousands of games between simple computer play
 - `lib/game/` is the game itself: its state, the moves and the rules. It is
   plain Dart with no Flutter in it.
 - `lib/ui/` is the screens: the full-screen invitation, setting up a game, and
-  the board, where each move is put together in a staging area and then
-  confirmed.
+  the table, where each move is put together in a staging area and then
+  confirmed, and the pieces travel to wherever the move takes them.
 - `lib/platform/` is what differs between browsers and devices: full screen,
   and what is kept between visits.
 - `assets/data/` holds the cards, the patrons and the set-up for each number

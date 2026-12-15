@@ -170,6 +170,8 @@ class _FlowState extends State<_Flow> {
         onResume: () => _play(saved!),
       ),
       _Stage.game => GameScreen(
+        // A new game gets a new screen, with nothing left on the table.
+        key: ObjectKey(_game),
         controller: _game!,
         immersive: _immersive,
         onPlayAgain: () => _start(_names),

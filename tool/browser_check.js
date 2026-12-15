@@ -10,7 +10,8 @@
 //   node tool/browser_check.js --players 2          another number of players
 //   node tool/browser_check.js --game               also play a whole game to the end
 //   node tool/browser_check.js --js                 load the JavaScript build, as Firefox and Safari do
-//   node tool/browser_check.js --shots <folder>     save a screenshot of each step there
+//   node tool/browser_check.js --shots <folder>     save a screenshot of each step there, and
+//                                                   film some moves: eight frames to a sheet
 //   node tool/browser_check.js --url <address>      check a deployed copy instead of build/web
 //
 // It prints the build id shown on the set-up screen, and exits with status 1
@@ -131,37 +132,117 @@ async function main() {
     }
     return null;
   }, pattern.source);
+  // What to say when something expected is not on screen: the labels that
+  // tell whose turn it is and what the game is waiting for.
+  const lost = async (pattern) => new Error(
+    'nothing on screen is labelled ' + pattern + '\n  On screen: ' + (await labels()).filter((label) =>
+      /, to play:|^Staged: |^(Take|Buy|Reserve|Confirm|Give back|Take patron|Skip turn|Play again)$|possible move|^Keeping|^Choose patron|Cannot|No room|^Pays|^Free$|wild token$/
+        .test(label)).join(' | '));
   const tap = async (pattern) => {
     const target = await find(pattern);
-    if (!target) throw new Error('nothing on screen is labelled ' + pattern);
+    if (!target) throw await lost(pattern);
     await page.mouse.click(target.x, target.y);
     await sleep(140);
     return target.label;
   };
   const hold = async (pattern, task) => {
     const target = await find(pattern);
-    if (!target) throw new Error('nothing on screen is labelled ' + pattern);
+    if (!target) throw await lost(pattern);
     await page.mouse.move(target.x, target.y);
     await page.mouse.down();
     await sleep(900);
     await task();
     await page.mouse.up();
-    await sleep(200);
+    await sleep(400);
   };
+  const picture = (name) => page.screenshot({ path: path.join(shots, `${name}-${width}x${height}-${players}p.png`) });
+  // Films what the page draws while [action] runs and for a moment after,
+  // and saves eight of the frames side by side, each with its time. This is
+  // how to see pieces on their way: a screenshot is too slow to catch them.
+  const debugging = await context.newCDPSession(page);
+  const film = async (name, action) => {
+    const frames = [];
+    const keep = (event) => {
+      frames.push({ at: event.metadata.timestamp, data: event.data });
+      debugging.send('Page.screencastFrameAck', { sessionId: event.sessionId }).catch(() => {});
+    };
+    debugging.on('Page.screencastFrame', keep);
+    await debugging.send('Page.startScreencast', { format: 'png', everyNthFrame: 1 });
+    await sleep(120);
+    const from = Date.now() / 1000 - 0.02;
+    const result = await action();
+    await sleep(1500);
+    await debugging.send('Page.stopScreencast');
+    debugging.off('Page.screencastFrame', keep);
+    const during = frames.filter((frame) => frame.at >= from);
+    if (during.length < 2) return result;
+    const count = Math.min(8, during.length);
+    const picked = [];
+    for (let i = 0; i < count; i++) picked.push(during[Math.round(i * (during.length - 1) / (count - 1))]);
+    const sheet = await browser.newPage({
+      viewport: { width: width * 2 + 12, height: (height + 22) * Math.ceil(count / 2) + 4 },
+    });
+    await sheet.setContent('<body style="margin:4px;background:#000;color:#fff;font:12px sans-serif">' +
+      picked.map((frame) => '<div style="display:inline-block;margin:0 2px 2px 0"><div>' +
+        Math.round((frame.at - during[0].at) * 1000) + ' ms</div><img width="' + width + '" height="' + height +
+        '" src="data:image/png;base64,' + frame.data + '"></div>').join('') + '</body>');
+    await sheet.screenshot({ path: path.join(shots, `${name}-${width}x${height}-${players}p.png`) });
+    await sheet.close();
+    return result;
+  };
+  // A screenshot of the table at rest: pieces sent to the staging area take
+  // a moment to get there.
   const shot = async (name) => {
-    await sleep(150);
-    if (shots) await page.screenshot({ path: path.join(shots, `${name}-${width}x${height}-${players}p.png`) });
+    await sleep(600);
+    if (shots) await picture(name);
   };
   const expect = (condition, what) => {
     console.log(`${condition ? 'ok  ' : 'FAIL'} ${what}`);
     if (!condition) problems.push(what);
   };
   const toPlay = async () => (await labels()).find((label) => /, to play:/.test(label)) || '';
+  // Whose move it is, going by the labels on screen: the player marked as
+  // the one to play or, while a sheet hides the hands, the player the sheet
+  // is for.
+  const whoseMove = (all) => {
+    for (const label of all) {
+      const found = label.match(/^(.*), to play:/) || label.match(/^(.*) has no possible move\.$/)
+        || label.match(/^(.*): over \d+ tokens, /) || label.match(/^(.*): choose one patron$/);
+      if (found) return found[1];
+    }
+    return '';
+  };
+  // Taps a button that makes a move, and waits until the move has been
+  // carried out on the table. The pieces take a moment to travel; when they
+  // have landed, either the mark of the player to move passes on or a sheet
+  // comes up. With [filmed], the move is filmed under that name.
+  const confirm = async (pattern, filmed) => {
+    const mover = whoseMove(await labels());
+    const target = await find(pattern);
+    if (!target) throw await lost(pattern);
+    const click = () => page.mouse.click(target.x, target.y);
+    if (filmed && shots) await film(filmed, click); else await click();
+    // A button on a sheet takes its sheet with it: that one has to go
+    // before another sheet for the same player counts.
+    let closing = /^(Give back|Take patron|Skip turn)$/.test(target.label);
+    for (let waited = 0; waited < 5000; waited += 50) {
+      await sleep(50);
+      const all = await labels();
+      if (all.includes('Play again')) break;
+      const now = whoseMove(all);
+      if (now && now !== mover) break;
+      if (closing && all.includes(target.label)) continue;
+      closing = false;
+      if (all.some((label) => /^(Give back|Take patron|Skip turn)$/.test(label))) break;
+    }
+    await sleep(150);
+    return target.label;
+  };
   const pilesLeft = async () => (await labels()).filter(
     (label) => /^Supply: [1-9]\d* (red|orange|green|blue|purple)$/.test(label));
   const takeTokens = async () => {
     for (const pile of (await pilesLeft()).slice(0, 3)) await tap(exactly(pile));
-    await tap(/^Take$/);
+    await confirm(/^Take$/);
   };
   const staged = async () => (await labels()).filter((label) => /^Staged: /.test(label));
 
@@ -170,8 +251,10 @@ async function main() {
   await shot('1-setup');
   console.log('Showing: ' + ((await labels()).find((label) => /^build /.test(label)) || 'no build id'));
   await tap(exactly(`${players} players`));
-  await tap(/^Start game$|^New game$/);
-  await sleep(300);
+  // The market is dealt card by card.
+  const start = () => tap(/^Start game$|^New game$/);
+  if (shots) await film('2-dealing', start); else await start();
+  await sleep(1500);
   await shot('2-game');
   expect((await labels()).filter((label) => /: 0 points, 0 tokens/.test(label)).length === players,
     `a game for ${players} players starts`);
@@ -185,7 +268,7 @@ async function main() {
     'three tapped tokens wait in the staging area, ready to take');
   expect((await labels()).some((label) => label.startsWith(`${first}, to play: 0 points, 0 tokens`)),
     'nothing is taken before the move is confirmed');
-  await tap(/^Take$/);
+  await confirm(/^Take$/, '3-taking');
   expect((await labels()).some((label) => label.startsWith(`${first}: 0 points, 3 tokens`)) && (await staged()).length === 0,
     'confirming gives the tokens to the player and passes the turn');
 
@@ -194,7 +277,7 @@ async function main() {
   const pile = (await pilesLeft()).find((label) => /^Supply: ([4-9]|\d\d+) /.test(label));
   await tap(exactly(pile));
   await tap(new RegExp('^' + escape(pile) + ', 1 picked$'));
-  await tap(/^Take$/);
+  await confirm(/^Take$/);
   expect((await labels()).some((label) => label.startsWith(`${second}: 0 points, 2 tokens`)),
     'tapping one pile twice takes two of that resource');
 
@@ -204,7 +287,7 @@ async function main() {
   expect((await staged()).length === 1 && (await labels()).includes('Comes with a wild token')
       && (await find(/^Reserve$/)).tappable && !(await labels()).includes(dear),
     'a card the player cannot afford moves to the staging area to be reserved');
-  await tap(/^Reserve$/);
+  await confirm(/^Reserve$/, '4-reserving');
   expect((await labels()).includes(`${third}: reserved card 1, face down`),
     'a reserved card lies face down, even one taken from the market');
 
@@ -212,7 +295,7 @@ async function main() {
   await tap(/^Tier 1 deck/);
   await shot('5-deck-staged');
   expect((await staged()).join() === 'Staged: unseen tier 1 card', 'the top of a deck is staged unseen');
-  await tap(/^Reserve$/);
+  await confirm(/^Reserve$/);
   expect((await labels()).includes(`${fourth}: reserved card 1, face down`),
     'reserving from a deck puts the card face down with its holder');
 
@@ -239,15 +322,15 @@ async function main() {
   await tap(/^Keep playing$/);
   await tap(/^Back to the game$/);
 
-  const picture = async () => (await labels()).filter(
+  const position = async () => (await labels()).filter(
     (label) => /: \d+ points|^Supply|^Market|deck,|reserved card/.test(label)).join('\n');
-  const before = await picture();
+  const before = await position();
   await page.reload();
   await open();
   expect((await labels()).includes('Resume game'), 'after a reload the game is offered again');
   await tap(/^Resume game$/);
   await sleep(300);
-  expect((await picture()) === before, 'the resumed game is exactly as it was left');
+  expect((await position()) === before, 'the resumed game is exactly as it was left');
   await shot('9-resumed');
 
   // ---- a whole game: buy whatever can be afforded, otherwise collect tokens
@@ -279,20 +362,20 @@ async function main() {
       const all = await labels();
       finished = all.find((label) => /( wins| share the win)$/.test(label)) || null;
       if (finished) break;
-      if (all.includes('Skip turn')) { await tap(/^Skip turn$/); seen.skips++; continue; }
+      if (all.includes('Skip turn')) { await confirm(/^Skip turn$/); seen.skips++; continue; }
       if (all.some((label) => /^Keeping: /.test(label))) {
         if (seen.handBacks++ === 0) await shot('10-hand-back');
         for (let i = 0; i < 4 && !(await find(/^Give back$/)).tappable; i++) {
           const kept = (await labels()).find((label) => /^Keeping: [1-9]\d* (red|orange|green|blue|purple)/.test(label));
           await tap(exactly(kept));
         }
-        await tap(/^Give back$/);
+        await confirm(/^Give back$/);
         continue;
       }
       if (all.some((label) => /^Choose patron: /.test(label))) {
         if (seen.patronChoices++ === 0) await shot('11-patron-choice');
         await tap(/^Choose patron: /);
-        await tap(/^Take patron$/);
+        await confirm(/^Take patron$/);
         continue;
       }
       turns++;
@@ -303,7 +386,7 @@ async function main() {
       if (inMarket) {
         await tap(exactly(inMarket));
         if (seen.buys === 0) await shot('12-buy-staged');
-        await tap(/^Buy$/);
+        await confirm(/^Buy$/, seen.buys === 0 ? '12-buying' : null);
         seen.buys++;
         continue;
       }
@@ -312,19 +395,19 @@ async function main() {
       for (const card of turns % 4 === 0 ? mine : []) {
         await tap(exactly(card));
         const buy = await find(/^Buy$/);
-        if (buy && buy.tappable) { await tap(/^Buy$/); seen.buys++; bought = true; break; }
+        if (buy && buy.tappable) { await confirm(/^Buy$/); seen.buys++; bought = true; break; }
         await tap(/^Cancel move$/);
       }
       if (bought) continue;
       if (piles.length && turns % 9 !== 0) {
         // Start from a different pile each turn so that every resource gets collected.
         for (let i = 0; i < Math.min(3, piles.length); i++) await tap(exactly(piles[(turns + i) % piles.length]));
-        await tap(/^Take$/);
+        await confirm(/^Take$/);
         continue;
       }
       await tap(/^Market: tier [23] /);
       const reserve = await find(/^Reserve$/);
-      if (reserve && reserve.tappable) { await tap(/^Reserve$/); seen.reserves++; continue; }
+      if (reserve && reserve.tappable) { await confirm(/^Reserve$/); seen.reserves++; continue; }
       await tap(/^Cancel move$/);
       await takeTokens();
     }

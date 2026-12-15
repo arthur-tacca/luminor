@@ -3,26 +3,46 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../game/game.dart';
+import 'arrangement.dart';
+import 'board_layout.dart';
 import 'game_controller.dart';
 import 'palette.dart';
 import 'pieces.dart';
 
-/// Where the current player's move is put together before it is made.
+/// What the staging area has besides the pieces lying on it: whose move it
+/// is, the two buttons, and the places to tap.
 ///
 /// Tokens tapped in the supply and a card tapped in the market, on a deck or
-/// among the player's own reserved cards come here first. The button
+/// among the player's own reserved cards come to lie on the mat. The button
 /// underneath says what confirming will do (take, buy or reserve) and makes
-/// the move; the cross puts everything back.
+/// the move; the cross puts everything back. So does tapping what is staged.
+///
+/// The pieces themselves are drawn with all the other loose pieces. This
+/// fills the whole screen and puts its parts where the layout says the mat
+/// is.
 class StagingArea extends StatelessWidget {
-  const StagingArea({super.key, required this.game, required this.cardSize});
+  const StagingArea({
+    super.key,
+    required this.game,
+    required this.layout,
+    required this.mover,
+    required this.atRest,
+  });
 
   final GameController game;
+  final BoardLayout layout;
 
-  /// The size of a card in the market: a staged card is drawn the same size.
-  final Size cardSize;
+  /// The player marked as the one to move, if anyone is: the mat is theirs
+  /// until the mark passes on.
+  final int? mover;
+
+  /// Whether every piece is lying still. While some are on their way, the
+  /// mat does not ask for more.
+  final bool atRest;
 
   @override
   Widget build(BuildContext context) {
+    final state = game.state;
     final move = game.stagedMove;
     final verb = switch (move) {
       TakeTokens() => 'Take',
@@ -30,122 +50,88 @@ class StagingArea extends StatelessWidget {
       ReserveFromMarket() || ReserveFromDeck() => 'Reserve',
       _ => null,
     };
+    final cardSize = layout.card;
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final w = constraints.maxWidth;
-        final h = constraints.maxHeight;
-        final inset = (w - cardSize.width) / 2;
-        final caption = cardSize.height * 0.17;
-        final strip = cardSize.width * 0.36;
-        final note = cardSize.height * 0.15;
-        final button = min(cardSize.width * 0.62, h * 0.15);
-        return Container(
-          decoration: BoxDecoration(
-            color: panelColour,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: panelLineColour, width: 1.5),
+    return Stack(
+      children: [
+        Positioned.fromRect(
+          rect: layout.matCaption,
+          child: FitText(
+            mover == null ? '' : state.players[mover!].name,
+            size: layout.matCaption.height * 0.8,
+            bold: true,
           ),
-          padding: EdgeInsets.symmetric(horizontal: inset, vertical: inset),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(
-                height: caption,
-                child: FitText(
-                  game.state.isOver ? '' : game.player.name,
-                  size: caption * 0.78,
-                  bold: true,
+        ),
+        if (game.isStageEmpty && atRest && state.phase == Phase.action)
+          Positioned.fromRect(
+            rect: layout.matCard,
+            child: Center(
+              child: Padding(
+                padding: EdgeInsets.all(cardSize.width * 0.1),
+                child: Text(
+                  'Tap tokens or a card',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: max(9, cardSize.width * 0.15),
+                    height: 1.2,
+                    color: dimTextColour,
+                  ),
                 ),
               ),
-              SizedBox(height: inset * 0.5),
-              SizedBox(
-                height: cardSize.height + strip,
-                child: _contents(move, strip),
-              ),
-              SizedBox(
-                height: note,
-                child: FitText(
-                  game.stagedProblem ?? '',
-                  size: note * 0.72,
-                  colour: dimTextColour,
-                ),
-              ),
-              const Spacer(),
-              SizedBox(
-                height: button,
-                child: BoardButton(
-                  label: verb ?? 'Confirm',
-                  strong: true,
-                  onTap: move == null ? null : game.confirmStage,
-                ),
-              ),
-              SizedBox(height: inset),
-              SizedBox(
-                height: button,
-                child: BoardButton(
-                  label: 'Cancel move',
-                  icon: Icons.close,
-                  onTap: game.isStageEmpty ? null : game.clearStage,
-                ),
-              ),
-            ],
+            ),
           ),
-        );
-      },
+        ..._staged(move),
+        Positioned.fromRect(
+          rect: layout.matNote,
+          child: FitText(
+            game.stagedProblem ?? '',
+            size: layout.matNote.height * 0.76,
+            colour: dimTextColour,
+          ),
+        ),
+        Positioned.fromRect(
+          rect: layout.confirm,
+          child: BoardButton(
+            label: verb ?? 'Confirm',
+            strong: true,
+            onTap: move == null ? null : game.confirmStage,
+          ),
+        ),
+        Positioned.fromRect(
+          rect: layout.cancel,
+          child: BoardButton(
+            label: 'Cancel move',
+            icon: Icons.close,
+            onTap: game.isStageEmpty ? null : game.clearStage,
+          ),
+        ),
+      ],
     );
   }
 
-  /// What is staged: a card with the tokens that go with it, the tokens
-  /// picked from the supply, or nothing yet.
-  Widget _contents(Move? move, double strip) {
+  /// The places to tap on what is staged, and what the tokens under a
+  /// staged card are for.
+  List<Widget> _staged(Move? move) {
+    const nothing = SizedBox.expand();
     final id = game.stagedCardId;
     final tokens = game.stagedTokens;
 
     if (id == null) {
-      final picked = [
+      // The tokens picked from the supply. Tapping one puts it back.
+      return [
         for (final r in Resource.values)
-          for (var i = 0; i < game.picked[r]; i++) r,
-      ];
-      if (picked.isEmpty) {
-        return DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: panelLineColour),
-          ),
-          child: Center(
-            child: Padding(
-              padding: EdgeInsets.all(cardSize.width * 0.08),
-              child: Text(
-                game.state.phase == Phase.action ? 'Tap tokens or a card' : '',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: max(9, cardSize.width * 0.15),
-                  height: 1.2,
-                  color: dimTextColour,
-                ),
+          for (var i = 0; i < game.picked[r]; i++)
+            Positioned.fromRect(
+              rect: layout.stagedToken(
+                AmongStaged(r.index, i, all: tokens, withCard: false),
               ),
-            ),
-          ),
-        );
-      }
-      // The picked tokens, large, one above the other. Tapping one puts it
-      // back.
-      final dot = min(cardSize.width * 0.62, (cardSize.height + strip) / 3.3);
-      return Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          for (final r in picked)
-            Padding(
-              padding: EdgeInsets.symmetric(vertical: dot * 0.04),
               child: Tappable(
                 label: 'Staged: ${r.name} token',
                 onTap: () => game.putBack(r),
-                child: TokenDot.of(r, size: dot, text: initialOf(r)),
+                child: nothing,
               ),
             ),
-        ],
-      );
+      ];
     }
 
     final card = game.rules.data.card(id);
@@ -155,71 +141,43 @@ class StagingArea extends StatelessWidget {
     final unseen =
         game.stagedCard is StagedFromDeck ||
         (game.stagedCard is StagedFromReserve && !buying);
-    return Column(
-      children: [
-        SizedBox(
-          width: cardSize.width,
-          height: cardSize.height,
-          child: Tappable(
-            label: unseen
-                ? 'Staged: unseen tier ${card.tier} card'
-                : 'Staged: ${describeCard(card)}',
-            onTap: game.clearStage,
-            child: unseen ? CardBack(tier: card.tier) : CardFace(card),
-          ),
+    final free = buying && tokens.total == 0;
+    return [
+      Positioned.fromRect(
+        rect: layout.matCard,
+        child: Tappable(
+          label: unseen
+              ? 'Staged: unseen tier ${card.tier} card'
+              : 'Staged: ${describeCard(card)}',
+          onTap: game.clearStage,
+          child: nothing,
         ),
-        // Under the card: what buying it costs, or the wild token that comes
-        // with reserving it.
-        Expanded(
-          child: Semantics(
-            container: true,
-            label: buying
-                ? (tokens.total == 0
-                      ? 'Free'
-                      : 'Pays ${describeTokens(tokens)}')
-                : (tokens.wild > 0 ? 'Comes with a wild token' : ''),
-            excludeSemantics: true,
-            child: Padding(
-              padding: EdgeInsets.only(top: strip * 0.12),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: buying && tokens.total == 0
-                    ? Text(
-                        'free',
-                        style: TextStyle(
-                          fontSize: strip * 0.6,
-                          color: dimTextColour,
-                        ),
-                      )
-                    : Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          for (final r in Resource.values)
-                            if (tokens.colours[r] > 0)
-                              Padding(
-                                padding: EdgeInsets.all(strip * 0.04),
-                                child: TokenDot.of(
-                                  r,
-                                  size: strip * 0.8,
-                                  text: '-${tokens.colours[r]}',
-                                ),
-                              ),
-                          if (tokens.wild > 0)
-                            Padding(
-                              padding: EdgeInsets.all(strip * 0.04),
-                              child: TokenDot.of(
-                                null,
-                                size: strip * 0.8,
-                                text: buying ? '-${tokens.wild}' : '+1',
-                              ),
-                            ),
-                        ],
-                      ),
-              ),
-            ),
-          ),
+      ),
+      // Under the card lie the tokens that pay for it, or the wild token
+      // that comes with reserving it.
+      Positioned.fromRect(
+        rect: layout.matTokens,
+        child: Semantics(
+          container: true,
+          label: buying
+              ? (free ? 'Free' : 'Pays ${describeTokens(tokens)}')
+              : (tokens.wild > 0 ? 'Comes with a wild token' : ''),
+          excludeSemantics: true,
+          child: free
+              ? Align(
+                  alignment: Alignment.topCenter,
+                  child: SizedBox(
+                    height: layout.card.height * 0.2,
+                    child: FitText(
+                      'free',
+                      size: layout.card.height * 0.15,
+                      colour: dimTextColour,
+                    ),
+                  ),
+                )
+              : nothing,
         ),
-      ],
-    );
+      ),
+    ];
   }
 }

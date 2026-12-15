@@ -23,6 +23,23 @@ const Color wildColour = Color(0xFFFFD93B);
 const String wildInitial = 'Y';
 
 const Color backgroundColour = Color(0xFF1B1D22);
+
+/// The cloth the game is laid out on, lighter in the middle than at its
+/// edges; the table beyond the cloth; and the faint marks on the cloth that
+/// show where things go.
+const Color tableColour = Color(0xFF2A2D35);
+const Color tableEdgeColour = Color(0xFF1F2127);
+const Color tableShadeColour = Color(0xFF111215);
+const Color markColour = Color(0x1FFFFFFF);
+
+/// The mat that the staging area is.
+const Color matColour = Color(0xFF30343D);
+const Color matLineColour = Color(0xFF545A66);
+
+/// The sides of things: card, the cards of a deck, and a patron tile.
+const Color cardSideColour = Color(0xFFA4A9B5);
+const Color deckLineColour = Color(0xFF6F7480);
+const Color tileSideColour = Color(0xFF7B808C);
 const Color panelColour = Color(0xFF25282F);
 const Color panelLineColour = Color(0xFF4A4E59);
 const Color cardColour = Color(0xFF2D3038);
