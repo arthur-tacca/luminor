@@ -6,7 +6,8 @@ import 'pieces.dart';
 /// The longest name a player can enter.
 const int maxNameLength = 12;
 
-/// Where a game is set up: how many players, and their names in turn order.
+/// Where a game is set up: how many players, and their names, listed one
+/// under another in turn order.
 class SetupScreen extends StatefulWidget {
   const SetupScreen({
     super.key,
@@ -74,110 +75,148 @@ class _SetupScreenState extends State<SetupScreen> {
       child: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
-            // Sized for a screen 360 high; larger screens get larger controls.
-            final scale = (constraints.maxWidth / 780).clamp(0.6, 1.8);
+            // Sized for a screen 360 high on its side; larger screens get
+            // larger controls. An upright one has a single column to fill.
+            final upright = constraints.maxHeight > constraints.maxWidth;
+            final scale = (constraints.maxWidth / (upright ? 440 : 780)).clamp(
+              0.6,
+              1.8,
+            );
             final row = 46.0 * scale;
             final gap = 14.0 * scale;
+
+            final title = SizedBox(
+              height: row,
+              child: FitText(
+                'Luminor',
+                size: row * 0.7,
+                bold: true,
+                alignment: Alignment.centerLeft,
+              ),
+            );
+            final count = SizedBox(
+              height: row,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: FitText(
+                      'Players',
+                      size: row * 0.4,
+                      colour: dimTextColour,
+                      alignment: Alignment.centerRight,
+                    ),
+                  ),
+                  for (final count in widget.playerCounts)
+                    Padding(
+                      padding: EdgeInsets.only(left: gap * 0.6),
+                      child: SizedBox(
+                        width: row * 1.3,
+                        child: BoardButton(
+                          label: '$count players',
+                          text: '$count',
+                          strong: count == _count,
+                          onTap: () => setState(() => _count = count),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            );
+            // The names, one under another in the order of play.
+            final names = Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < _count; i++)
+                  Padding(
+                    padding: EdgeInsets.only(bottom: gap * 0.5),
+                    child: _nameBox(i, row),
+                  ),
+                Text(
+                  'Turns are taken in this order. '
+                  'Who goes first is drawn at random.',
+                  style: TextStyle(fontSize: row * 0.3, color: dimTextColour),
+                ),
+              ],
+            );
+            Widget button(Widget child) => Padding(
+              padding: EdgeInsets.only(bottom: gap * 0.7),
+              child: SizedBox(height: row * 1.15, child: child),
+            );
+            final buttons = Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (widget.canResume)
+                  button(
+                    BoardButton(label: 'Resume game', onTap: widget.onResume),
+                  ),
+                button(
+                  BoardButton(
+                    label: widget.canResume ? 'New game' : 'Start game',
+                    strong: true,
+                    onTap: _start,
+                  ),
+                ),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    'build ${widget.buildStamp}',
+                    style: TextStyle(
+                      fontSize: row * 0.26,
+                      color: dimTextColour,
+                    ),
+                  ),
+                ),
+              ],
+            );
+
             // Everything hangs from the top, so that the name boxes stay in
             // view when an on-screen keyboard covers the lower half. What
             // does not fit is cut off rather than squeezed.
             return SingleChildScrollView(
               physics: const NeverScrollableScrollPhysics(),
               padding: EdgeInsets.all(gap * 1.2),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(
-                    height: row,
-                    child: Row(
+              child: upright
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(
-                          'Luminor',
-                          style: TextStyle(
-                            fontSize: row * 0.7,
-                            height: 1.1,
-                            fontWeight: FontWeight.w700,
-                            color: textColour,
-                          ),
-                        ),
-                        const Spacer(),
-                        Text(
-                          'Players',
-                          style: TextStyle(
-                            fontSize: row * 0.4,
-                            color: dimTextColour,
-                          ),
-                        ),
-                        for (final count in widget.playerCounts)
-                          Padding(
-                            padding: EdgeInsets.only(left: gap * 0.6),
-                            child: SizedBox(
-                              width: row * 1.3,
-                              child: BoardButton(
-                                label: '$count players',
-                                text: '$count',
-                                strong: count == _count,
-                                onTap: () => setState(() => _count = count),
-                              ),
-                            ),
-                          ),
+                        title,
+                        count,
+                        SizedBox(height: gap),
+                        names,
+                        SizedBox(height: gap * 1.5),
+                        buttons,
                       ],
-                    ),
-                  ),
-                  SizedBox(height: gap),
-                  Row(
-                    children: [
-                      for (var i = 0; i < _count; i++) ...[
-                        if (i > 0) SizedBox(width: gap * 0.7),
-                        Expanded(child: _nameBox(i, row)),
-                      ],
-                    ],
-                  ),
-                  SizedBox(height: gap * 0.6),
-                  Text(
-                    'Turns are taken in this order. Who goes first is drawn at random.',
-                    style: TextStyle(fontSize: row * 0.3, color: dimTextColour),
-                  ),
-                  SizedBox(height: gap),
-                  SizedBox(
-                    height: row * 1.15,
-                    child: Row(
+                    )
+                  : Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        // The names on the left, where they stay clear of
+                        // the buttons however many there are.
                         Expanded(
-                          child: Align(
-                            alignment: Alignment.bottomLeft,
-                            child: Text(
-                              'build ${widget.buildStamp}',
-                              style: TextStyle(
-                                fontSize: row * 0.26,
-                                color: dimTextColour,
-                              ),
-                            ),
+                          flex: 5,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              title,
+                              SizedBox(height: gap * 0.6),
+                              names,
+                            ],
                           ),
                         ),
-                        if (widget.canResume) ...[
-                          SizedBox(
-                            width: row * 5,
-                            child: BoardButton(
-                              label: 'Resume game',
-                              onTap: widget.onResume,
-                            ),
-                          ),
-                          SizedBox(width: gap),
-                        ],
-                        SizedBox(
-                          width: row * 5,
-                          child: BoardButton(
-                            label: widget.canResume ? 'New game' : 'Start game',
-                            strong: true,
-                            onTap: _start,
+                        SizedBox(width: gap * 2.5),
+                        Expanded(
+                          flex: 4,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              count,
+                              SizedBox(height: gap * 1.6),
+                              buttons,
+                            ],
                           ),
                         ),
                       ],
                     ),
-                  ),
-                ],
-              ),
             );
           },
         ),

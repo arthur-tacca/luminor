@@ -120,6 +120,14 @@ void main() {
 
     await tapLabel(tester, '3 players');
     expect(find.byType(TextField), findsNWidgets(3));
+    // The names are listed one under another, in the order of play.
+    for (var i = 1; i < 3; i++) {
+      final above = tester.getRect(find.byType(TextField).at(i - 1));
+      final below = tester.getRect(find.byType(TextField).at(i));
+      expect(below.top, greaterThanOrEqualTo(above.bottom));
+      expect(below.left, above.left);
+      expect(below.width, above.width);
+    }
     await tester.enterText(find.byType(TextField).at(0), '  Zed ');
     await tapLabel(tester, 'Start game');
 
