@@ -75,7 +75,9 @@ These were decided together. Ask before changing any of them.
   that is not a resource is drawn without colour, so that white is what marks
   the player to move and the button to press.
 - On a phone or tablet the page first invites a tap to go full screen and lock
-  to landscape. Held upright, it asks to be turned.
+  to landscape. Held upright, it asks to be turned, and offers full screen
+  there too. Both screens can be passed with "Continue": the game then goes
+  on in the browser window, or upright.
 - The set-up screen lists the players' names one under another. The menu is
   behind a cog.
 

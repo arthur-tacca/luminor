@@ -91,7 +91,8 @@ class LuminorApp extends StatelessWidget {
 enum _Stage { invitation, setup, game }
 
 /// Moves between the three screens: the full-screen invitation (phones and
-/// tablets only), setting up a game, and the game itself.
+/// tablets only), setting up a game, and the game itself. Over any of them,
+/// a phone or tablet held upright is asked to turn.
 class _Flow extends StatefulWidget {
   const _Flow({required this.app});
 
@@ -111,6 +112,9 @@ class _FlowState extends State<_Flow> {
       _immersive.isHandheld && _immersive.isSupported && !_immersive.isActive
       ? _Stage.invitation
       : _Stage.setup;
+
+  /// Whether the player has chosen to go on with the device held upright.
+  bool _playingUpright = false;
 
   Rules get _rules => widget.app.rules;
   Storage get _storage => widget.app.storage;
@@ -160,6 +164,7 @@ class _FlowState extends State<_Flow> {
           _immersive.enter();
           setState(() => _stage = _Stage.setup);
         },
+        onDecline: () => setState(() => _stage = _Stage.setup),
       ),
       _Stage.setup => SetupScreen(
         playerCounts: _rules.data.playerCounts,
@@ -181,69 +186,127 @@ class _FlowState extends State<_Flow> {
     return LayoutBuilder(
       builder: (context, constraints) {
         // The game is laid out for a screen on its side. A phone or tablet
-        // held upright is asked to turn; a narrow window on a computer just
-        // gets a small board.
+        // held upright is asked to turn, unless its player has said to go
+        // on as it is; a narrow window on a computer just gets a small
+        // board.
         final upright = constraints.maxHeight > constraints.maxWidth;
         final askToTurn =
-            upright && _immersive.isHandheld && _stage != _Stage.invitation;
+            upright &&
+            _immersive.isHandheld &&
+            _stage != _Stage.invitation &&
+            !_playingUpright;
         return Stack(
           fit: StackFit.expand,
-          children: [screen, if (askToTurn) const _TurnPrompt()],
+          children: [
+            screen,
+            if (askToTurn)
+              // Going full screen locks the screen on its side where the
+              // browser can do that, which answers the request by itself.
+              ListenableBuilder(
+                listenable: _immersive,
+                builder: (context, _) => _TurnPrompt(
+                  onFullScreen: _immersive.isSupported && !_immersive.isActive
+                      ? _immersive.enter
+                      : null,
+                  onContinue: () => setState(() => _playingUpright = true),
+                ),
+              ),
+          ],
         );
       },
     );
   }
 }
 
-/// The first screen on a phone or tablet: one tap goes full screen.
+/// The first screen on a phone or tablet: an invitation to go full screen,
+/// which can be turned down.
 class _Invitation extends StatelessWidget {
-  const _Invitation({required this.onAccept});
+  const _Invitation({required this.onAccept, required this.onDecline});
 
   final VoidCallback onAccept;
+  final VoidCallback onDecline;
 
   @override
   Widget build(BuildContext context) {
-    return Tappable(
-      label: 'Play full screen',
-      onTap: onAccept,
-      child: ColoredBox(
-        color: backgroundColour,
-        child: Center(
-          child: FractionallySizedBox(
-            widthFactor: 0.8,
-            heightFactor: 0.6,
-            child: FittedBox(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text(
-                    'Luminor',
-                    style: TextStyle(
-                      fontSize: 56,
-                      fontWeight: FontWeight.w700,
-                      color: textColour,
-                    ),
+    return ColoredBox(
+      color: backgroundColour,
+      child: Center(
+        child: FractionallySizedBox(
+          widthFactor: 0.8,
+          heightFactor: 0.7,
+          child: FittedBox(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Luminor',
+                  style: TextStyle(
+                    fontSize: 56,
+                    fontWeight: FontWeight.w700,
+                    color: textColour,
                   ),
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 22,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
+                ),
+                const SizedBox(height: 12),
+                _MainButton(label: 'Play full screen', onTap: onAccept),
+                const SizedBox(height: 6),
+                _TextButton(label: 'Continue', onTap: onDecline),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Covers the app while a phone or tablet is held upright. It asks for the
+/// device to be turned, offers full screen where that is to be had, and lets
+/// the player go on upright all the same.
+class _TurnPrompt extends StatelessWidget {
+  const _TurnPrompt({required this.onFullScreen, required this.onContinue});
+
+  /// Null when full screen is not on offer: it cannot be had here, or the
+  /// page is full screen already.
+  final VoidCallback? onFullScreen;
+  final VoidCallback onContinue;
+
+  @override
+  Widget build(BuildContext context) {
+    final onFullScreen = this.onFullScreen;
+    return BlockSemantics(
+      // Nothing underneath can be tapped while this is up.
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTap: () {},
+        child: ColoredBox(
+          color: backgroundColour,
+          child: Center(
+            child: FractionallySizedBox(
+              widthFactor: 0.8,
+              heightFactor: 0.7,
+              child: FittedBox(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.screen_rotation,
+                      size: 64,
                       color: accentColour,
-                      borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Text(
-                      'Tap to play full screen',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                        color: inkColour,
-                      ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Turn your device sideways to play',
+                      style: TextStyle(fontSize: 22, color: textColour),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 18),
+                    if (onFullScreen != null) ...[
+                      _MainButton(label: 'Full screen', onTap: onFullScreen),
+                      const SizedBox(height: 6),
+                    ],
+                    _TextButton(label: 'Continue', onTap: onContinue),
+                  ],
+                ),
               ),
             ),
           ),
@@ -253,34 +316,59 @@ class _Invitation extends StatelessWidget {
   }
 }
 
-/// Covers the app while a phone or tablet is held upright.
-class _TurnPrompt extends StatelessWidget {
-  const _TurnPrompt();
+/// The button to press on a screen that asks something of the player.
+class _MainButton extends StatelessWidget {
+  const _MainButton({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return BlockSemantics(
-      child: Tappable(
-        label: 'Turn your device sideways to play',
-        child: ColoredBox(
-          color: backgroundColour,
-          child: Center(
-            child: FractionallySizedBox(
-              widthFactor: 0.8,
-              child: FittedBox(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: const [
-                    Icon(Icons.screen_rotation, size: 64, color: accentColour),
-                    SizedBox(height: 12),
-                    Text(
-                      'Turn your device sideways to play',
-                      style: TextStyle(fontSize: 22, color: textColour),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+    return Tappable(
+      label: label,
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 12),
+        decoration: BoxDecoration(
+          color: accentColour,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Text(
+          label,
+          style: const TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+            color: inkColour,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The way past such a screen without doing what it asks: plain text, with
+/// room around it to be hit.
+class _TextButton extends StatelessWidget {
+  const _TextButton({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tappable(
+      label: label,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 12),
+        child: Text(
+          label,
+          style: const TextStyle(
+            fontSize: 17,
+            color: textColour,
+            decoration: TextDecoration.underline,
+            decorationColor: dimTextColour,
           ),
         ),
       ),

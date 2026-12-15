@@ -790,7 +790,7 @@ void main() {
     final handle = tester.ensureSemantics();
     final device = FakeHandheld();
     await pumpApp(tester, immersive: device);
-    expect(find.text('Tap to play full screen'), findsOneWidget);
+    expect(find.text('Play full screen'), findsOneWidget);
     expect(labelled('Start game'), findsNothing);
 
     await tapLabel(tester, 'Play full screen');
@@ -807,11 +807,29 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('the invitation can be turned down: the game goes on in the '
+      'browser window', (tester) async {
+    final handle = tester.ensureSemantics();
+    final device = FakeHandheld();
+    await pumpApp(tester, immersive: device);
+    expect(labelled('Play full screen'), findsOneWidget);
+
+    await tapLabel(tester, 'Continue');
+    expect(device.entered, 0);
+    expect(find.text('Play full screen'), findsNothing);
+    expect(labelled('Start game'), findsOneWidget);
+    // Full screen is still to be had from the menu.
+    await tapLabel(tester, 'Start game');
+    await tapLabel(tester, 'Menu');
+    expect(labelled('Full screen'), findsOneWidget);
+    handle.dispose();
+  });
+
   testWidgets('a device that is already full screen skips the invitation', (
     tester,
   ) async {
     await pumpApp(tester, immersive: FakeHandheld()..isActive = true);
-    expect(find.text('Tap to play full screen'), findsNothing);
+    expect(find.text('Play full screen'), findsNothing);
     expect(find.text('Luminor'), findsOneWidget);
   });
 
@@ -828,6 +846,36 @@ void main() {
     await pumpApp(tester, size: const Size(412, 915));
     await tester.pump();
     expect(find.text('Turn your device sideways to play'), findsNothing);
+  });
+
+  testWidgets('a phone held upright can go full screen from there, or go on '
+      'upright all the same', (tester) async {
+    final handle = tester.ensureSemantics();
+    final device = FakeHandheld();
+    await pumpApp(tester, size: const Size(412, 915), immersive: device);
+
+    // The invitation comes first, and is turned down.
+    await tapLabel(tester, 'Continue');
+    expect(find.text('Turn your device sideways to play'), findsOneWidget);
+    // Nothing behind the request can be reached.
+    expect(labelled('Start game'), findsNothing);
+
+    // Full screen is on offer here too. Where the browser can, that locks
+    // the screen on its side; here the window stays as it is.
+    await tapLabel(tester, 'Full screen');
+    expect(device.entered, 1);
+    expect(find.text('Turn your device sideways to play'), findsOneWidget);
+    // Once the page is full screen there is nothing more to offer.
+    expect(labelled('Full screen'), findsNothing);
+
+    // Going on upright: the request goes away, and stays away.
+    await tapLabel(tester, 'Continue');
+    expect(find.text('Turn your device sideways to play'), findsNothing);
+    await tapLabel(tester, 'Start game');
+    expect(find.text('Turn your device sideways to play'), findsNothing);
+    expect(labelled(RegExp(r', to play:')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    handle.dispose();
   });
 
   testWidgets('the table is seen in perspective: the far row of the market '
