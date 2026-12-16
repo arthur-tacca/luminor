@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../game/game.dart';
 import '../platform/immersive.dart';
 import '../platform/storage.dart';
+import 'board_layout.dart';
 import 'game_controller.dart';
 import 'game_screen.dart';
 import 'palette.dart';
@@ -22,6 +23,7 @@ const String buildStamp = String.fromEnvironment(
 /// Where things are kept between visits.
 const String _namesKey = 'names';
 const String _gameKey = 'game';
+const String _stagingKey = 'staging';
 
 /// Reads what the last visit left behind and builds the app around it.
 Future<LuminorApp> openApp({
@@ -36,12 +38,14 @@ Future<LuminorApp> openApp({
   } on Object {
     // Unreadable names are simply forgotten.
   }
+  final staging = await storage.read(_stagingKey);
   return LuminorApp(
     rules: rules,
     storage: storage,
     immersive: immersive,
     names: names,
     savedGame: restoreGame(rules, await storage.read(_gameKey)),
+    staging: StagingStyle.values.asNameMap()[staging] ?? StagingStyle.beside,
   );
 }
 
@@ -53,6 +57,7 @@ class LuminorApp extends StatelessWidget {
     required this.immersive,
     this.names = const [],
     this.savedGame,
+    this.staging = StagingStyle.beside,
     this.random,
   });
 
@@ -65,6 +70,10 @@ class LuminorApp extends StatelessWidget {
 
   /// An unfinished game from the last visit, if there is one.
   final GameState? savedGame;
+
+  /// Where a move is put together: the way chosen last time, of those being
+  /// tried out.
+  final StagingStyle staging;
 
   /// The source of shuffles. Tests pass a seeded one.
   final Random? random;
@@ -106,6 +115,7 @@ class _FlowState extends State<_Flow> {
   late final Random _random = widget.app.random ?? Random();
   late List<String> _names = widget.app.names;
   late GameState? _saved = widget.app.savedGame;
+  late StagingStyle _staging = widget.app.staging;
   GameController? _game;
 
   late _Stage _stage =
@@ -154,6 +164,11 @@ class _FlowState extends State<_Flow> {
     setState(() => _stage = _Stage.setup);
   }
 
+  void _stageBy(StagingStyle style) {
+    _storage.write(_stagingKey, style.name);
+    setState(() => _staging = style);
+  }
+
   @override
   Widget build(BuildContext context) {
     final saved = _saved;
@@ -181,6 +196,8 @@ class _FlowState extends State<_Flow> {
         immersive: _immersive,
         onPlayAgain: () => _start(_names),
         onLeave: _leave,
+        staging: _staging,
+        onStaging: _stageBy,
       ),
     };
     return LayoutBuilder(

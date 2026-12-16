@@ -86,22 +86,79 @@ class Pose {
       t < 0.5 ? 4 * t * t * t : 1 - pow(-2 * t + 2, 3) / 2;
 }
 
+/// Where a move is put together before it is made. More than one way is
+/// being tried out, to be chosen between.
+enum StagingStyle {
+  /// Beside the hand of the player to move, in a lane kept clear for it
+  /// between the hands and the table.
+  beside('Beside the hand'),
+
+  /// Beside that hand too, but held over the edge of the table. Nothing is
+  /// kept clear for it, so the table is larger, and what is staged hides
+  /// the edge of the table while it is there.
+  over('Over the table'),
+
+  /// On a tray of its own under the table, wherever the hands are.
+  tray('Tray below');
+
+  const StagingStyle(this.title);
+
+  /// What the choice is called where it is made.
+  final String title;
+}
+
+/// Where the pieces of one player's move in the making lie, and the buttons
+/// that go with them. All of it is on the screen, not on the table.
+class StageSpots {
+  const StageSpots({
+    required this.bounds,
+    required this.card,
+    required this.tokens,
+    required this.cancel,
+    required this.reserve,
+    required this.buy,
+  });
+
+  /// The room all of it takes.
+  final Rect bounds;
+
+  /// Where a staged card lies.
+  final Rect card;
+
+  /// Where staged tokens lie, in the order of their kinds. Three is the
+  /// most that are ever taken.
+  final List<Rect> tokens;
+
+  /// The buttons. Taking tokens has the room of buying and reserving a card
+  /// together: the two are never there at once. So has the word that takes
+  /// their place when a staged card can be neither bought nor reserved.
+  final Rect cancel;
+  final Rect reserve;
+  final Rect buy;
+
+  Rect get take => reserve.expandToInclude(buy);
+}
+
 /// Where everything on the game screen goes, for a given screen size.
 ///
 /// The hands are compact panels, flat on the screen and kept apart from the
 /// table: stacked down the left side or, on a squarer screen where that
-/// leaves the cards more room, in a row along the bottom. The staging area
-/// is off the table too, a tray in front of it: under the view of the table,
-/// as if before the player. The rest of the screen is the [view] of the
-/// table, which the [camera] shows in perspective.
+/// leaves the cards more room, in a row along the bottom. The rest of the
+/// screen is the [view] of the table, which the [camera] shows in
+/// perspective, less whatever the staging area takes: see [StagingStyle].
 ///
 /// The table itself is laid out flat, as on a plan, from its far left
-/// corner. The market is a deck and four cards for each tier. On its right
-/// the patrons lie one behind another, and the token supply runs down the
-/// right edge. Nothing ever scrolls: the cards are made as large as the view
-/// allows.
+/// corner. The market is a deck and four cards for each tier, and the token
+/// supply is at the right edge. The patrons lie along the far edge or one
+/// behind another beside the market, whichever leaves the cards larger.
+/// Nothing ever scrolls: the cards are made as large as the view allows.
 class BoardLayout {
-  BoardLayout(Size size, {required int playerCount, required int patronCount}) {
+  BoardLayout(
+    Size size, {
+    required int playerCount,
+    required int patronCount,
+    this.staging = StagingStyle.beside,
+  }) {
     final w = size.width;
     final h = size.height;
     final pad = max(4.0, (h * 0.015).roundToDouble());
@@ -112,18 +169,83 @@ class BoardLayout {
     final inner = Rect.fromLTRB(pad, pad, w - pad, h - pad);
     final between = (playerCount - 1) * gap;
 
-    // The staging area is as high as it takes to show a card clearly. The
-    // cloth reaches a little past the view of the table, so the two are
-    // kept that much further apart.
-    final stageH = max(
-      (h * 0.19).clamp(min(60.0, h * 0.3), 110.0),
-      h * 0.13,
-    ).roundToDouble();
-    final underView = stageH + (gap * 2.5).roundToDouble();
-
     // The menu button has room kept for it on the table, at the far end of
     // the supply. However small the tokens, it is deep enough to be hit.
     final menuRoom = (min(w, h) * 0.105).roundToDouble();
+    final patronRow = (h * 0.1).clamp(30.0, 84.0).roundToDouble();
+    _Fit fitIn(Rect view, {double widest = double.infinity}) =>
+        _Fit(Camera.roomIn(view.size), gap, menuRoom, patronRow, widest);
+
+    // The cloth reaches a little past the view of the table, so whatever
+    // lies under the view is kept that much further from it.
+    final clothRoom = (gap * 2.5).roundToDouble();
+
+    // What the staging area takes of the room the hands leave free, and how
+    // large the cards can be in the rest.
+    ({Rect view, Rect lane, _Fit fit}) around(Rect free, {required bool low}) {
+      if (staging == StagingStyle.tray) {
+        // A tray under the table, as high as it takes to show a card
+        // clearly.
+        final high = max(
+          (h * 0.19).clamp(min(60.0, h * 0.3), 110.0),
+          h * 0.13,
+        ).roundToDouble();
+        final view = Rect.fromLTRB(
+          free.left,
+          free.top,
+          free.right,
+          free.bottom - high - clothRoom,
+        );
+        return (
+          view: view,
+          lane: Rect.fromLTWH(free.left, free.bottom - high, free.width, high),
+          fit: fitIn(view),
+        );
+      }
+      // A lane on the side of the table that the hands are on: beside them
+      // when they are down the side, above them when they are along the
+      // bottom. It holds a card as large as those on the table, so its size
+      // and theirs depend on each other. Held over the table, what is
+      // staged needs no lane, except above the hands: there it would hide
+      // the nearest row of the market.
+      Rect laneFor(double cardWidth) => low
+          ? Rect.fromLTRB(
+              free.left,
+              free.bottom - (cardWidth / cardShape).floorToDouble() - 2 * gap,
+              free.right,
+              free.bottom,
+            )
+          : Rect.fromLTWH(
+              free.left,
+              free.top,
+              cardWidth + 2 * gap,
+              free.height,
+            );
+      Rect viewFor(Rect lane) => low
+          ? Rect.fromLTRB(free.left, free.top, free.right, lane.top - clothRoom)
+          : staging == StagingStyle.over
+          ? free
+          : Rect.fromLTRB(lane.right + gap, free.top, free.right, free.bottom);
+      // The widest card that fits beside a lane made for it is found by
+      // halving: one too wide gets too wide a lane, and no longer fits.
+      var cardWidth = 8.0;
+      var tooWide = fitIn(free).cardWidth + 1;
+      while (tooWide - cardWidth > 1) {
+        final tried = ((cardWidth + tooWide) / 2).floorToDouble();
+        if (fitIn(viewFor(laneFor(tried))).cardWidth >= tried) {
+          cardWidth = tried;
+        } else {
+          tooWide = tried;
+        }
+      }
+      // The cards are no larger than the lane was made for.
+      final lane = laneFor(cardWidth);
+      return (
+        view: viewFor(lane),
+        lane: lane,
+        fit: fitIn(viewFor(lane), widest: cardWidth),
+      );
+    }
 
     // Hands down the left side. A panel that is tall enough can be narrow,
     // with the reserved cards under the columns. That leaves the table more
@@ -135,20 +257,23 @@ class BoardLayout {
         PanelLayout.tallest * unitCap,
       ).floorToDouble(),
     );
-    Rect besideHands(double width) => Rect.fromLTRB(
-      inner.left + width + gap,
-      inner.top,
-      inner.right,
-      inner.bottom - underView,
-    );
-    ({double width, double unit, _Fit fit}) atSideWith(double wanted) {
+    ({double width, double unit, ({Rect view, Rect lane, _Fit fit}) laid})
+    atSideWith(double wanted) {
       final most = min(wanted, w * 0.38).ceilToDouble();
       final panel = PanelLayout(Size(most, sideH), unitCap: unitCap);
       final width = min(most, panel.contentWidth.ceilToDouble());
       return (
         width: width,
         unit: panel.unit,
-        fit: _Fit(Camera.roomIn(besideHands(width).size), gap, menuRoom),
+        laid: around(
+          Rect.fromLTRB(
+            inner.left + width + gap,
+            inner.top,
+            inner.right,
+            inner.bottom,
+          ),
+          low: false,
+        ),
       );
     }
 
@@ -156,13 +281,12 @@ class BoardLayout {
     var side = atSideWith(widths.first);
     for (final width in widths.skip(1)) {
       final narrow = atSideWith(width);
-      final cards = narrow.fit.cardWidth / side.fit.cardWidth;
+      final cards = narrow.laid.fit.cardWidth / side.laid.fit.cardWidth;
       if (cards > 1.06 || (cards >= 1 && narrow.unit >= side.unit * 0.95)) {
         side = narrow;
       }
     }
     final sideW = side.width;
-    final atSide = side.fit;
 
     // Hands in a row along the bottom, each as low as its width lets it be.
     final rowW = max(
@@ -173,15 +297,17 @@ class BoardLayout {
       PanelLayout.heightFor(rowW, unitCap: unitCap),
       h * 0.4,
     ).ceilToDouble();
-    final aboveHands = Rect.fromLTRB(
-      inner.left,
-      inner.top,
-      inner.right,
-      inner.bottom - rowH - gap - underView,
+    final bottom = around(
+      Rect.fromLTRB(
+        inner.left,
+        inner.top,
+        inner.right,
+        inner.bottom - rowH - gap,
+      ),
+      low: true,
     );
 
-    final atBottom = _Fit(Camera.roomIn(aboveHands.size), gap, menuRoom);
-    handsBelow = atBottom.cardWidth > atSide.cardWidth * 1.08;
+    handsBelow = bottom.fit.cardWidth > side.laid.fit.cardWidth * 1.08;
     panels = [
       for (var i = 0; i < playerCount; i++)
         handsBelow
@@ -199,16 +325,10 @@ class BoardLayout {
               ),
     ];
     hand = PanelLayout(panels.first.size, unitCap: unitCap);
-    view = handsBelow ? aboveHands : besideHands(sideW);
-    _layTable(handsBelow ? atBottom : atSide, patronCount);
-    _layStage(
-      Rect.fromLTWH(
-        view.left,
-        view.bottom + underView - stageH,
-        view.width,
-        stageH,
-      ),
-    );
+    final laid = handsBelow ? bottom : side.laid;
+    view = laid.view;
+    _layTable(laid.fit, patronCount);
+    _layStage(laid.lane);
   }
 
   /// The share of a card's height left between the rows of the market, so
@@ -234,7 +354,7 @@ class BoardLayout {
   /// Tokens are no bigger than suits the cards.
   static const double _suitedCell = 0.72;
 
-  /// How far what is staged is from the tray behind it, as a share of a
+  /// How far what is staged is from what is behind it, as a share of a
   /// card's height: enough for it to throw a little shadow there.
   static const double _stageClear = 0.05;
 
@@ -260,22 +380,19 @@ class BoardLayout {
   /// leaves room for it.
   late final Rect menu;
 
-  /// The staging area: the tray on which the current move is put together
-  /// before it is made. It is off the table, and flat on the screen.
-  late final Rect stage;
+  /// Where a move is put together.
+  final StagingStyle staging;
 
-  /// The part of the staging area that the staged pieces lie in, where in
-  /// it a card lies, and the room beside the card for a note about it.
-  late final Rect stagePieces;
-  late final Rect stageCard;
-  late final Rect stageNote;
+  /// The staging area of each player: where what they have staged lies, and
+  /// the buttons for it. With a tray it is the same for everyone. Otherwise
+  /// it is beside the player's own hand.
+  late final List<StageSpots> stages;
 
-  /// The buttons of the staging area. Taking tokens has the room of buying
-  /// and reserving a card together: the two are never there at once.
-  late final Rect cancel;
-  late final Rect reserve;
-  late final Rect buy;
-  late final Rect take;
+  /// The tray, where the staging area is one.
+  late final Rect? tray;
+
+  /// Whether what is staged lies over the table rather than clear of it.
+  bool get stagesOverTable => staging == StagingStyle.over && !handsBelow;
 
   // ---- On the table, measured flat from its far left corner
 
@@ -296,7 +413,9 @@ class BoardLayout {
   /// The market slots of each tier, tier 1 first.
   late final List<List<Rect>> cards;
 
-  /// The patron tiles, the far one first, and how thick they are.
+  /// The patron tiles, and how thick they are. They lie in a row along the
+  /// far edge, from the left, or one behind another beside the market, the
+  /// far one first.
   late final List<Rect> patrons;
   late final double patronThickness;
 
@@ -326,14 +445,21 @@ class BoardLayout {
     cardThickness = max(1.6, cardH * 0.02);
 
     // The rows of the market, with room between them for the decks to stand.
+    // Patrons in a row lie beyond them, along the far edge.
+    final inRow = fit.patronsInRow;
+    final rowDepth = inRow ? fit.patronHeight + gap : 0.0;
     var rowGap = gap + (cardH * _deckRoom).ceilToDouble();
-    final spareH = room.height - 3 * cardH - 2 * rowGap;
+    final spareH = room.height - rowDepth - 3 * cardH - 2 * rowGap;
     if (spareH < 0) {
-      rowGap = max(1.0, ((room.height - 3 * cardH) / 2).floorToDouble());
+      rowGap = max(
+        1.0,
+        ((room.height - rowDepth - 3 * cardH) / 2).floorToDouble(),
+      );
     } else {
       rowGap += min(spareH / 2, cardH * 0.06).floorToDouble();
     }
     final gridH = 3 * cardH + 2 * rowGap;
+    final blockH = rowDepth + gridH;
 
     // The right edge: room for the menu button, then the piles of tokens,
     // one behind another or two abreast, with a little space before the
@@ -353,7 +479,7 @@ class BoardLayout {
         max(
           0.0,
           min(
-            (gridH - fixed - (ranks - 1) * gap) / (ranks - 1),
+            (blockH - fixed - (ranks - 1) * gap) / (ranks - 1),
             cell * (abreast == 1 ? 0.25 : 0.5),
           ).floorToDouble(),
         );
@@ -361,9 +487,10 @@ class BoardLayout {
 
     // The table is as deep as the deeper of the two, with the other in the
     // middle of it.
-    final depth = max(gridH, columnH);
+    final depth = max(blockH, columnH);
     table = Rect.fromLTWH(0, 0, room.width, depth);
-    final gridTop = ((depth - gridH) / 2).floorToDouble();
+    final blockTop = ((depth - blockH) / 2).floorToDouble();
+    final gridTop = blockTop + rowDepth;
     final columnTop = ((depth - columnH) / 2).floorToDouble();
     final firstPile = columnTop + menuH + headroom;
     piles = [
@@ -376,15 +503,20 @@ class BoardLayout {
         ),
     ];
 
-    // Six columns: the decks, four of the market, and the patrons. Width to
-    // spare goes between the columns first, then to the patrons.
+    // The columns: the decks and four of the market, and the patrons where
+    // they are not in a row. Width to spare goes between the columns first.
+    final columns = inRow ? 5 : 6;
     final areaW = supplyX - gap;
     final lean = (cardW * _leanRoom).ceilToDouble();
-    var spareW = max(0.0, areaW - lean - 6 * cardW - 5 * gap);
-    final colGap = gap + min(spareW / 5, cardW * 0.1).floorToDouble();
-    spareW -= 5 * (colGap - gap);
-    final patronW = cardW + min(spareW, cardW * 0.2).floorToDouble();
-    spareW -= patronW - cardW;
+    var spareW = max(0.0, areaW - lean - columns * cardW - (columns - 1) * gap);
+    final colGap =
+        gap + min(spareW / (columns - 1), cardW * 0.1).floorToDouble();
+    spareW -= (columns - 1) * (colGap - gap);
+    // Patrons in a column may be a little wider than a card.
+    final besideW = inRow
+        ? 0.0
+        : cardW + min(spareW, cardW * 0.2).floorToDouble();
+    if (!inRow) spareW -= besideW - cardW;
     final left = lean + (spareW / 2).floorToDouble();
     double rowY(int tier) => gridTop + (tierCount - tier) * (cardH + rowGap);
     decks = [
@@ -404,36 +536,62 @@ class BoardLayout {
         ],
     ];
 
-    // The patrons: tiles nearly square, one behind another beside the
-    // market, in the middle of its depth.
-    final patronH = max(
-      6.0,
-      min(
-        patronW * _tileShape,
-        (gridH - (patronCount - 1) * gap) / patronCount,
-      ).floorToDouble(),
-    );
-    patronThickness = max(2.0, patronH * 0.07);
-    final apart = patronCount < 2
-        ? 0.0
-        : max(
-            0.0,
-            min(
-              (gridH - patronCount * patronH) / (patronCount - 1),
-              max(gap, patronH * 0.22),
-            ).floorToDouble(),
-          );
-    final lineH = patronCount * patronH + (patronCount - 1) * apart;
-    final firstPatron = gridTop + ((gridH - lineH) / 2).floorToDouble();
-    patrons = [
-      for (var i = 0; i < patronCount; i++)
-        Rect.fromLTWH(
-          left + 5 * (cardW + colGap),
-          firstPatron + i * (patronH + apart),
-          patronW,
-          patronH,
-        ),
-    ];
+    if (inRow) {
+      // The patrons: low, wide tiles in a row beyond the market, in the
+      // middle of its width.
+      final patronH = fit.patronHeight;
+      patronThickness = max(2.0, patronH * 0.1);
+      final across = cards[0].last.right - left;
+      final patronW = max(
+        8.0,
+        min(
+          (across - (patronCount - 1) * gap) / patronCount,
+          patronH * 2.6,
+        ).floorToDouble(),
+      );
+      final lineW = patronCount * patronW + (patronCount - 1) * gap;
+      final firstPatron = left + ((across - lineW) / 2).floorToDouble();
+      patrons = [
+        for (var i = 0; i < patronCount; i++)
+          Rect.fromLTWH(
+            firstPatron + i * (patronW + gap),
+            blockTop,
+            patronW,
+            patronH,
+          ),
+      ];
+    } else {
+      // The patrons: tiles nearly square, one behind another beside the
+      // market, in the middle of its depth.
+      final patronH = max(
+        6.0,
+        min(
+          besideW * _tileShape,
+          (gridH - (patronCount - 1) * gap) / patronCount,
+        ).floorToDouble(),
+      );
+      patronThickness = max(2.0, patronH * 0.07);
+      final apart = patronCount < 2
+          ? 0.0
+          : max(
+              0.0,
+              min(
+                (gridH - patronCount * patronH) / (patronCount - 1),
+                max(gap, patronH * 0.22),
+              ).floorToDouble(),
+            );
+      final lineH = patronCount * patronH + (patronCount - 1) * apart;
+      final firstPatron = gridTop + ((gridH - lineH) / 2).floorToDouble();
+      patrons = [
+        for (var i = 0; i < patronCount; i++)
+          Rect.fromLTWH(
+            left + 5 * (cardW + colGap),
+            firstPatron + i * (patronH + apart),
+            besideW,
+            patronH,
+          ),
+      ];
+    }
 
     // The eye is placed to see all of this. The menu button goes in the far
     // right corner of the view, over the room kept for it on the table: no
@@ -455,54 +613,156 @@ class BoardLayout {
     );
   }
 
-  /// The parts of the staging area, in the room there is for it: a strip
-  /// across the screen, under the view of the table. The tray is no wider
-  /// than what it holds, and lies in the middle of the strip. From the
-  /// left, it holds the staged pieces and then the buttons.
-  void _layStage(Rect strip) {
+  /// Lays out the staging area of each player in the [lane] there is for it:
+  /// the strip of the screen under the view of the table, or the one on the
+  /// side that the hands are on.
+  void _layStage(Rect lane) {
+    if (staging == StagingStyle.tray) {
+      // One tray for everyone, no wider than what it holds, in the middle
+      // of the strip. What lies on it is as large as the tray allows.
+      final spots = _across(lane, fill: true);
+      tray = spots.bounds;
+      stages = List.filled(panels.length, spots);
+      return;
+    }
+    tray = null;
+    stages = [
+      for (final panel in panels)
+        handsBelow ? _across(lane, over: panel) : _down(lane, beside: panel),
+    ];
+  }
+
+  /// A staging area set out from left to right in a [strip] of the screen:
+  /// the staged pieces, the cross, reserving, buying.
+  ///
+  /// With [fill], the pieces are as large as the strip is high and the whole
+  /// lies in the middle of it. Otherwise they are as large as on the table,
+  /// and it starts over the left edge of the hand [over] which it lies.
+  StageSpots _across(Rect strip, {bool fill = false, Rect? over}) {
     final high = max(8.0, strip.height - 2 * gap);
     final most = max(16.0, strip.width - 2 * gap);
-    // A button is as easy to hit as it need be, not as high as the tray.
-    final press = min(high, max(52.0, high * 0.62)).floorToDouble();
+    // A button is as easy to hit as it need be, not as high as the strip.
+    final press = min(high, max(52.0, min(high * 0.62, 64.0))).floorToDouble();
     final act = min(press * 1.9, most * 0.24).floorToDouble();
     final stop = min(press, most * 0.13).floorToDouble();
     final buttons = 2 * act + stop + 2 * gap;
-    final pieces = max(
-      high * cardShape + 2 * gap,
-      min(high * 3, most - buttons - gap),
-    ).floorToDouble();
+    final room = max(8.0, most - buttons - gap);
+    // A staged card is shaped exactly as the cards on the table are. On a
+    // tray it is as high as the tray allows, and tokens lie in a row beside
+    // where it would be; otherwise both lie in one place, at their size on
+    // the table.
+    final cardSize = fill ? Size(high * card.width / card.height, high) : card;
+    final pieces = fill
+        ? max(cardSize.width + 2 * gap, min(high * 3, room)).floorToDouble()
+        : min(room, cardSize.width + 2 * gap);
     final width = min(strip.width, pieces + gap + buttons + 2 * gap);
-    stage = Rect.fromLTWH(
-      (strip.center.dx - width / 2).floorToDouble(),
+    final left = over == null
+        ? strip.center.dx - width / 2
+        : over.left.clamp(strip.left, max(strip.left, strip.right - width));
+    final bounds = Rect.fromLTWH(
+      left.floorToDouble(),
       strip.top,
       width,
       strip.height,
     );
-    final inside = stage.deflate(gap);
+    final inside = bounds.deflate(gap);
     final top = (inside.center.dy - press / 2).floorToDouble();
-    buy = Rect.fromLTWH(inside.right - act, top, act, press);
-    reserve = Rect.fromLTWH(buy.left - gap - act, top, act, press);
-    cancel = Rect.fromLTWH(reserve.left - gap - stop, top, stop, press);
-    take = Rect.fromLTRB(reserve.left, top, buy.right, top + press);
-    stagePieces = Rect.fromLTRB(
+    final buy = Rect.fromLTWH(inside.right - act, top, act, press);
+    final reserve = Rect.fromLTWH(buy.left - gap - act, top, act, press);
+    final cancel = Rect.fromLTWH(reserve.left - gap - stop, top, stop, press);
+    final zone = Rect.fromLTRB(
       inside.left,
       inside.top,
       max(inside.left + 1, cancel.left - gap),
       inside.bottom,
     );
-    // A staged card is as high as the tray allows, and shaped exactly as
-    // the cards on the table are.
-    stageCard = Rect.fromLTWH(
-      stagePieces.left + gap,
-      stagePieces.top,
-      high * card.width / card.height,
-      high,
+    final lies = Rect.fromLTWH(
+      fill ? zone.left + gap : zone.center.dx - cardSize.width / 2,
+      zone.center.dy - cardSize.height / 2,
+      cardSize.width,
+      cardSize.height,
     );
-    stageNote = Rect.fromLTRB(
-      min(stageCard.right + gap, stagePieces.right - 1),
-      stagePieces.top,
-      stagePieces.right,
-      stagePieces.bottom,
+    final chip = max(2.0, min(high * 0.76, (zone.width - 2 * gap) / 3.24));
+    return StageSpots(
+      bounds: bounds,
+      card: lies,
+      tokens: fill
+          ? [
+              for (var i = 0; i < 3; i++)
+                Rect.fromLTWH(
+                  zone.left + gap + i * chip * 1.12,
+                  zone.center.dy - chip / 2,
+                  chip,
+                  chip,
+                ),
+            ]
+          : _cluster(lies, zone.width),
+      cancel: cancel,
+      reserve: reserve,
+      buy: buy,
+    );
+  }
+
+  /// Where up to three tokens lie in the place of a card: two side by side
+  /// and one under them, as large as on the table if there is [width] for
+  /// that.
+  List<Rect> _cluster(Rect lies, double width) {
+    final chip = max(2.0, min(token, (width - gap) / 2));
+    final middle = lies.center;
+    return [
+      Rect.fromLTWH(middle.dx - chip - gap / 4, middle.dy - chip, chip, chip),
+      Rect.fromLTWH(middle.dx + gap / 4, middle.dy - chip, chip, chip),
+      Rect.fromLTWH(middle.dx - chip / 2, middle.dy + gap / 2, chip, chip),
+    ];
+  }
+
+  /// A staging area set out along a [lane] one card wide: the staged pieces
+  /// at the height of the hand they lie [beside], and the buttons going on
+  /// from there towards the middle of the lane, where there is most room.
+  /// Buying comes nearest the pieces, then reserving, then the cross.
+  StageSpots _down(Rect lane, {required Rect beside}) {
+    // Beside a hand in the upper half, the pieces lie level with its top
+    // and the buttons come under them. In the lower half it is the other
+    // way up.
+    final upper = beside.center.dy <= lane.center.dy;
+    final lies = Rect.fromLTWH(
+      lane.center.dx - card.width / 2,
+      (upper ? beside.top : beside.bottom - card.height)
+          .clamp(lane.top, max(lane.top, lane.bottom - card.height))
+          .floorToDouble(),
+      card.width,
+      card.height,
+    );
+    final wide = max(8.0, lane.width - gap);
+    final room = upper ? lane.bottom - lies.bottom : lies.top - lane.top;
+    final press = max(
+      8.0,
+      min(
+        (wide * 0.62).clamp(40.0, 54.0),
+        (room - 3 * gap) / 3,
+      ).floorToDouble(),
+    );
+    Rect button(int place) => Rect.fromLTWH(
+      lane.center.dx - wide / 2,
+      upper
+          ? lies.bottom + gap + place * (press + gap)
+          : lies.top - gap - press - place * (press + gap),
+      wide,
+      press,
+    );
+    final buy = button(0);
+    final reserve = button(1);
+    final cancel = button(2);
+    return StageSpots(
+      bounds: lies
+          .expandToInclude(cancel)
+          .inflate(gap)
+          .intersect(lane.inflate(gap)),
+      card: lies,
+      tokens: _cluster(lies, wide),
+      cancel: cancel,
+      reserve: reserve,
+      buy: buy,
     );
   }
 
@@ -517,25 +777,15 @@ class BoardLayout {
     );
   }
 
-  /// Where a token in the staging area is seen. The tokens staged lie in a
-  /// row, in the order of their kinds.
+  /// Where a token in the staging area is seen. The tokens staged lie in the
+  /// order of their kinds.
   Rect stagedToken(AmongStaged place) {
     var position = place.index;
     for (var kind = 0; kind < place.kind; kind++) {
       position += tokensOfKind(place.all, kind);
     }
-    final zone = stagePieces;
-    // Three is the most that are ever taken.
-    final width = max(
-      2.0,
-      min(zone.height * 0.76, (zone.width - 2 * gap) / 3.24),
-    );
-    return Rect.fromLTWH(
-      zone.left + gap + position * width * 1.12,
-      zone.center.dy - width / 2,
-      width,
-      width,
-    );
+    final spots = stages[place.player.clamp(0, stages.length - 1)].tokens;
+    return spots[position.clamp(0, spots.length - 1)];
   }
 
   /// Where a place is, for a piece of the given type.
@@ -585,9 +835,9 @@ class BoardLayout {
           cards[tier - 1][slot].center,
           tilt: _tilt(tier * marketSize + slot),
         );
-      case OnStage(:final faceUp):
+      case OnStage(:final player, :final faceUp):
         return held(
-          stageCard,
+          stages[player.clamp(0, stages.length - 1)].card,
           card.width,
           turned: faceUp ? 0 : 1,
           clear: card.height * _stageClear,
@@ -650,18 +900,26 @@ class BoardLayout {
   static double _tilt(int seed) => ((seed * 37) % 7 - 3) * 0.004;
 }
 
-/// How large the cards and the tokens can be on a table of a given size.
+/// How large the cards and the tokens can be on a table of a given size,
+/// and how the table is best set out for that.
 class _Fit {
-  _Fit(this.room, double gap, this.leastMenu) {
-    final single = _with(1, gap);
-    final double = _with(2, gap);
-    // Piles two abreast need less depth, so their tokens can be larger.
-    // They are set out that way when it costs the cards next to nothing.
-    final wide =
-        double.card >= single.card * 0.97 && double.cell > single.cell * 1.05;
-    abreast = wide ? 2 : 1;
-    cell = (wide ? double : single).cell;
-    cardWidth = (wide ? double : single).card;
+  _Fit(
+    this.room,
+    double gap,
+    this.leastMenu,
+    this.patronHeight, [
+    double widest = double.infinity,
+  ]) {
+    // The patrons lie in a row along the far edge unless the cards are
+    // larger with them in a column beside the market, which takes width
+    // instead of depth.
+    final row = _with(gap, inRow: true);
+    final column = _with(gap, inRow: false);
+    final best = column.card > row.card * 1.02 ? column : row;
+    patronsInRow = identical(best, row);
+    abreast = best.abreast;
+    cell = best.cell;
+    cardWidth = min(best.card, widest);
   }
 
   /// The stretch of table there is room for.
@@ -669,6 +927,20 @@ class _Fit {
 
   /// The least depth of table to keep for the menu button.
   final double leastMenu;
+
+  /// How deep a patron tile is where the patrons lie in a row.
+  final double patronHeight;
+
+  /// Whether the patrons lie in a row along the far edge, rather than one
+  /// behind another beside the market.
+  late final bool patronsInRow;
+
+  /// How many supply piles stand side by side.
+  late final int abreast;
+
+  /// The room for one supply pile.
+  late final double cell;
+  late final double cardWidth;
 
   /// The depth of table kept for the menu button, beyond the first pile.
   double get menuRoom => max(leastMenu, (cell * _menuShare).floorToDouble());
@@ -680,14 +952,27 @@ class _Fit {
   static const double _menuShare = 0.7;
   static const double _headroom = 0.27;
 
-  /// How many supply piles stand side by side.
-  late final int abreast;
+  /// The best that can be done with the patrons one way or the other.
+  ({double card, double cell, int abreast}) _with(
+    double gap, {
+    required bool inRow,
+  }) {
+    final single = _piles(1, gap, inRow: inRow);
+    final double = _piles(2, gap, inRow: inRow);
+    // Piles two abreast need less depth, so their tokens can be larger.
+    // They are set out that way when it costs the cards next to nothing.
+    final wide =
+        double.card >= single.card * 0.97 && double.cell > single.cell * 1.05;
+    return wide
+        ? (card: double.card, cell: double.cell, abreast: 2)
+        : (card: single.card, cell: single.cell, abreast: 1);
+  }
 
-  /// The room for one supply pile.
-  late final double cell;
-  late final double cardWidth;
-
-  ({double card, double cell}) _with(int abreast, double gap) {
+  ({double card, double cell}) _piles(
+    int abreast,
+    double gap, {
+    required bool inRow,
+  }) {
     // The menu, the piles and the space between them, down the right edge:
     // that is the most the room for a pile can be.
     final ranks = tokenKinds ~/ abreast;
@@ -697,12 +982,21 @@ class _Fit {
       most = (free - leastMenu) / (ranks + _headroom);
     }
     final deepest = max(8.0, most.floorToDouble());
+    // The decks and four cards of the market side by side, and the patrons
+    // too where they are in a column; three rows of them, behind the
+    // patrons where those are in a row.
+    final columns = (inRow ? 5 : 6) + BoardLayout._leanRoom;
+    final between = (inRow ? 5 : 6) * gap;
+    final byHeight =
+        (room.height - (inRow ? patronHeight + gap : 0) - 2 * gap) /
+        (3 + 2 * BoardLayout._deckRoom) *
+        cardShape;
     // First the cards as they would be beside piles as large as suits
     // them, then the piles, then the cards beside the piles there are.
-    final beside = room.width - (abreast - 1) * gap - 6 - 7 * gap;
+    final beside = room.width - (abreast - 1) * gap - 6 - gap - between;
     final card = min(
-      _byHeight(gap),
-      beside / (_columns + BoardLayout._suitedCell * abreast),
+      byHeight,
+      beside / (columns + BoardLayout._suitedCell * abreast),
     );
     final cell = min(
       deepest,
@@ -712,18 +1006,11 @@ class _Fit {
     return (
       card: max(
         8.0,
-        min(_byHeight(gap), (areaW - 6 * gap) / _columns).floorToDouble(),
+        min(byHeight, (areaW - between) / columns).floorToDouble(),
       ),
       cell: cell,
     );
   }
-
-  /// The decks, four cards of the market and the patrons, side by side.
-  static const double _columns = 6 + BoardLayout._leanRoom;
-
-  /// How wide a card can be for three rows of them to fit.
-  double _byHeight(double gap) =>
-      (room.height - 2 * gap) / (3 + 2 * BoardLayout._deckRoom) * cardShape;
 }
 
 /// Where things are inside the panel of one hand.

@@ -54,10 +54,12 @@ These were decided together. Ask before changing any of them.
   presses and holds their own panel to turn theirs face up where they lie,
   for as long as they hold. There is no popup for this.
 - A move is put together in the staging area and made with a button there.
-  The staging area is off the table, at the bottom of the screen, as if in
-  front of the player. Tapping tokens in the supply, a card in the market, a
-  deck or one of the player's own reserved cards moves it there. There are no
-  popups for making a move, and there is no undo once it is made.
+  The staging area is off the table. Where exactly is being tried out (see
+  "The table"): the wish is for it to be near the player to move, to take
+  little room, and to show a staged card at about the size it has on the
+  table. Tapping tokens in the supply, a card in the market, a deck or one of
+  the player's own reserved cards moves it there. There are no popups for
+  making a move, and there is no undo once it is made.
 - The staging area shows only what is being acquired: never what is paid for
   it, nor the wild token that comes with reserving.
 - Buying and reserving are separate buttons. Each can be pressed when the
@@ -94,12 +96,28 @@ None of this is settled the way the list above is.
 - The hands, the staging area, the menu button and the sheets are not on the
   table. They are flat on the screen. A piece that leaves the table is turned
   up to face the viewer on its way.
-- The staging area is a tray under the view of the table, no wider than what
-  it holds. Empty and at rest, it names the player to move.
-- On the table, the market is a deck and four cards for each tier. Beside it
-  the patrons lie one behind another, in the column the staging area used to
-  have, and the supply is at the right edge: in single file, or two piles
-  abreast where the table is wide enough for that to cost the cards nothing.
+- Three places for the staging area are in, to be chosen between
+  (`StagingStyle`). The players pick one in the menu, and it is kept between
+  visits. When one is settled on, the other two are to be taken out.
+  - Beside: beside the hand of the player to move, in a lane kept clear
+    between the hands and the table. What is staged is as large as on the
+    table. An empty one is marked out, with what to do written in it.
+  - Over: in the same place, but held over the edge of the table with
+    nothing kept clear for it. The table is larger for that, and what is
+    staged hides the decks under it for as long as it is there.
+  - Tray: on a tray under the table, the same for every player. What is
+    staged is smaller than on the table. Empty and at rest, the tray names
+    the player to move.
+- Where the hands lie along the bottom, beside and over are the same: a lane
+  above the hands. Held over the table there, what is staged would hide the
+  nearest row of the market.
+- On the table, the market is a deck and four cards for each tier, and the
+  supply is at the right edge: in single file, or two piles abreast where the
+  table is wide enough for that to cost the cards nothing. The patrons lie in
+  a row along the far edge, or one behind another beside the market,
+  whichever leaves the cards larger. A lane takes width, so with one they
+  are along the far edge; a tray takes depth, so with one they are beside
+  the market.
 - A deck is a pile as high as the cards in it, and shows no number. A pile of
   tokens is a stack of chips with a small label saying how many.
 - Pieces travel when they change place, and turn over in the air when they
@@ -147,6 +165,11 @@ None of this is settled the way the list above is.
   seen behind it, with `facing` 1: the piece is drawn flat on the screen
   there, and one on its way between the two is drawn part one way and part
   the other.
+- The staging area belongs to a player: `BoardLayout.stages` has the spots
+  for each (`StageSpots`: the card, the tokens, the buttons), and the places
+  `OnStage` and `AmongStaged` name the player. What lies there is drawn
+  after the staging area itself, which is drawn after everything on the
+  table, since it may be held over the table.
 - What can be tapped, and what is spoken, follows the game at once and does
   not wait for the pieces. The places to tap are see-through and lie under the
   pieces, which let taps through. The exceptions are the two things that wait
@@ -170,8 +193,9 @@ None of this is settled the way the list above is.
   run `node tool/browser_check.js --shots <folder>`, then look at the
   screenshots. Some moves are filmed as well, eight frames to a sheet: that is
   the way to see pieces on their way, which a screenshot is too slow to catch.
-  Add `--game` to play a whole game and `--js` for the build that browsers
-  other than Chromium get. The tightest screen is 780x360 with four players,
+  Add `--game` to play a whole game, `--js` for the build that browsers
+  other than Chromium get, and `--staging beside`, `over` or `tray` for each
+  way of staging a move. The tightest screen is 780x360 with four players,
   and 1024x768 with two or three has the hands along the bottom.
 - Full screen and the landscape lock cannot be tried on a real phone from the
   cloud environment. Say so when they are touched, so that they get tried by

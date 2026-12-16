@@ -70,7 +70,7 @@ class Table {
           for (var i = 0; i < tokensOfKind(now.supply, kind); i++)
             InPile(kind, i),
           for (var i = 0; i < tokensOfKind(now.staged, kind); i++)
-            AmongStaged(kind, i, all: now.staged),
+            AmongStaged(game.state.current, kind, i, all: now.staged),
         },
         reason: 'tokens of kind $kind',
       );
@@ -250,7 +250,7 @@ void main() {
     // Staging moves the card and nothing else: only what is being acquired
     // lies in the staging area.
     table.game.stage(const StagedFromMarket(1, 0));
-    expect(table.card(card.id).to, const OnStage(faceUp: true));
+    expect(table.card(card.id).to, const OnStage(0, faceUp: true));
     expect(table.arrangement.staged, Tokens.none);
     for (final kind in tokens) {
       expect(table.tokens(kind).every((s) => s.from == s.to), isTrue);
@@ -396,7 +396,7 @@ void main() {
 
     table.game.stage(const StagedFromDeck(2));
     expect(table.card(top).from, OnDeck(2, start.decks[1].length));
-    expect(table.card(top).to, const OnStage(faceUp: false));
+    expect(table.card(top).to, const OnStage(0, faceUp: false));
     table.wait(Motion.cardFlight ~/ 2);
 
     table.game.clearStage();
@@ -443,7 +443,7 @@ void main() {
 
     table.game.stage(const StagedFromReserve(0));
     expect(table.card(card.id).from, const HeldReserved(0, 0));
-    expect(table.card(card.id).to, const OnStage(faceUp: true));
+    expect(table.card(card.id).to, const OnStage(0, faceUp: true));
     // Its own reserved card is the player's already: it cannot be reserved
     // again.
     expect(table.game.reserveMove, isNull);

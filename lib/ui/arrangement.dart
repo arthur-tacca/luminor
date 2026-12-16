@@ -60,14 +60,15 @@ class InMarket extends Place {
   List<Object?> get parts => [tier, slot];
 }
 
-/// The card in the staging area.
+/// The card in the staging area of [player], the player to move.
 class OnStage extends Place {
-  const OnStage({required this.faceUp});
+  const OnStage(this.player, {required this.faceUp});
 
+  final int player;
   final bool faceUp;
 
   @override
-  List<Object?> get parts => [faceUp];
+  List<Object?> get parts => [player, faceUp];
 }
 
 /// A patron tile on the table, in the line of patrons.
@@ -91,12 +92,14 @@ class InPile extends Place {
   List<Object?> get parts => [kind, level];
 }
 
-/// A token in the staging area: number [index] of its kind there. Where it
-/// lies depends on the others staged with it, so they are part of the place:
-/// when a token joins or leaves, the others move to make room.
+/// A token in the staging area of [player]: number [index] of its kind
+/// there. Where it lies depends on the others staged with it, so they are
+/// part of the place: when a token joins or leaves, the others move to make
+/// room.
 class AmongStaged extends Place {
-  const AmongStaged(this.kind, this.index, {required this.all});
+  const AmongStaged(this.player, this.kind, this.index, {required this.all});
 
+  final int player;
   final int kind;
   final int index;
 
@@ -104,7 +107,7 @@ class AmongStaged extends Place {
   final Tokens all;
 
   @override
-  List<Object?> get parts => [kind, index, all];
+  List<Object?> get parts => [player, kind, index, all];
 }
 
 /// A place in a player's hand. Hands are drawn as symbols and numbers, so a
@@ -212,6 +215,13 @@ class Arrangement {
   /// The tokens lying in the supply piles.
   Tokens get supply => state.supply - staged;
 
+  /// Where the staged card is: with the player to move.
+  Place get _onStage => OnStage(state.current, faceUp: stagedFaceUp);
+
+  /// Where staged token number [index] of its [kind] is.
+  Place stagedPlace(int kind, int index) =>
+      AmongStaged(state.current, kind, index, all: staged);
+
   /// How many cards lie in the deck of [tier].
   int deckHeight(int tier) {
     final deck = state.decks[tier - 1];
@@ -231,13 +241,13 @@ class Arrangement {
       }
     }
     final staged = stagedCard;
-    if (staged != null) cards[staged] = OnStage(faceUp: stagedFaceUp);
+    if (staged != null) cards[staged] = _onStage;
     return cards;
   }
 
   /// Where a card is. A card inside a deck counts as on top of it.
   Place? placeOf(int card) {
-    if (card == stagedCard) return OnStage(faceUp: stagedFaceUp);
+    if (card == stagedCard) return _onStage;
     for (var tier = 1; tier <= state.market.length; tier++) {
       final slot = state.market[tier - 1].indexOf(card);
       if (slot >= 0) return InMarket(tier, slot);

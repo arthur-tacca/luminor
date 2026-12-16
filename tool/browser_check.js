@@ -9,6 +9,7 @@
 //   node tool/browser_check.js --size 1280x800      another screen size
 //   node tool/browser_check.js --players 2          another number of players
 //   node tool/browser_check.js --game               also play a whole game to the end
+//   node tool/browser_check.js --staging over       stage moves another way: beside, over or tray
 //   node tool/browser_check.js --js                 load the JavaScript build, as Firefox and Safari do
 //   node tool/browser_check.js --shots <folder>     save a screenshot of each step there, and
 //                                                   film some moves: eight frames to a sheet
@@ -30,6 +31,7 @@ const option = (name, fallback) => {
 const [width, height] = option('--size', '780x360').split('x').map(Number);
 const players = Number(option('--players', '4'));
 const shots = option('--shots', null);
+const staging = { beside: 'Beside the hand', over: 'Over the table', tray: 'Tray below' }[option('--staging', 'beside')];
 const forceJs = args.includes('--js');
 const wholeGame = args.includes('--game');
 const deployed = option('--url', null);
@@ -155,7 +157,8 @@ async function main() {
     await page.mouse.up();
     await sleep(400);
   };
-  const picture = (name) => page.screenshot({ path: path.join(shots, `${name}-${width}x${height}-${players}p.png`) });
+  const tag = `${option('--staging', 'beside')}-${width}x${height}-${players}p`;
+  const picture = (name) => page.screenshot({ path: path.join(shots, `${name}-${tag}.png`) });
   // Films what the page draws while [action] runs and for a moment after,
   // and saves eight of the frames side by side, each with its time. This is
   // how to see pieces on their way: a screenshot is too slow to catch them.
@@ -186,7 +189,7 @@ async function main() {
       picked.map((frame) => '<div style="display:inline-block;margin:0 2px 2px 0"><div>' +
         Math.round((frame.at - during[0].at) * 1000) + ' ms</div><img width="' + width + '" height="' + height +
         '" src="data:image/png;base64,' + frame.data + '"></div>').join('') + '</body>');
-    await sheet.screenshot({ path: path.join(shots, `${name}-${width}x${height}-${players}p.png`) });
+    await sheet.screenshot({ path: path.join(shots, `${name}-${tag}.png`) });
     await sheet.close();
     return result;
   };
@@ -255,9 +258,15 @@ async function main() {
   const start = () => tap(/^Start game$|^New game$/);
   if (shots) await film('2-dealing', start); else await start();
   await sleep(1500);
-  await shot('2-game');
   expect((await labels()).filter((label) => /: 0 points, 0 tokens/.test(label)).length === players,
     `a game for ${players} players starts`);
+  // The way of staging a move is chosen in the menu, and kept.
+  if (!staging) throw new Error('--staging takes beside, over or tray');
+  await tap(/^Menu/);
+  await tap(new RegExp('^Staging: ' + escape(staging)));
+  expect((await labels()).includes(`Staging: ${staging}, chosen`), `moves are staged the chosen way: ${staging}`);
+  await tap(/^Back to game$/);
+  await shot('2-game');
 
   // ---- a tour of the staging area and everything else on the board
   const first = (await toPlay()).split(',')[0];
@@ -310,8 +319,8 @@ async function main() {
   expect((await labels()).includes(`${third}: reserved card 1, face down`), 'letting go turns them face down again');
   await tap(exactly(`${third}: reserved card 1, face down`));
   await shot('7-own-card-staged');
-  expect((await labels()).includes('Cannot afford') && !(await find(/^Buy$/)).tappable
-      && !(await find(/^Reserve$/)).tappable && (await staged()).join() === 'Staged: unseen tier 3 card',
+  expect((await labels()).includes('Cannot afford') && !(await find(/^Buy$/)) && !(await find(/^Reserve$/))
+      && (await staged()).join() === 'Staged: unseen tier 3 card',
     'a reserved card the player cannot afford stays face down when staged, and nothing can be done with it');
   await tap(/^Cancel move$/);
   expect(!(await labels()).some((label) => /can afford/.test(label)), 'no card is marked as affordable');

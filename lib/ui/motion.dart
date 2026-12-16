@@ -270,7 +270,7 @@ class Motion extends ChangeNotifier {
       Sprite._(_serial++, type, id, place);
 
   Place _stagedPlace(Arrangement next, int kind, int index) =>
-      AmongStaged(kind, index, all: next.staged);
+      next.stagedPlace(kind, index);
 
   /// Sends a sprite from wherever it is now to [to].
   void _send(

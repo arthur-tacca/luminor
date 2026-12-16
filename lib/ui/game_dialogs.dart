@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../game/game.dart';
+import 'board_layout.dart';
 import 'palette.dart';
 import 'pieces.dart';
 
@@ -427,16 +428,23 @@ class GameOverSheet extends StatelessWidget {
   }
 }
 
-/// The menu: full screen, and leaving the game.
+/// The menu: full screen, leaving the game, and for now the choice between
+/// the ways of staging a move that are being tried out.
 class MenuSheet extends StatefulWidget {
   const MenuSheet({
     super.key,
+    required this.staging,
+    required this.onStaging,
     required this.canGoFullScreen,
     required this.onFullScreen,
     required this.onLeave,
     required this.onClose,
   });
 
+  /// Where a move is put together now, and what to call to change that.
+  /// Without the second there is no choice to offer.
+  final StagingStyle staging;
+  final void Function(StagingStyle style)? onStaging;
   final bool canGoFullScreen;
   final VoidCallback onFullScreen;
   final VoidCallback onLeave;
@@ -451,14 +459,15 @@ class _MenuSheetState extends State<MenuSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final choose = widget.onStaging;
     return Sheet(
       onDismiss: widget.onClose,
-      width: 0.5,
-      height: 0.8,
+      width: 0.62,
+      height: 0.9,
       builder: (context, unit) {
         Widget button(Widget child) => Padding(
-          padding: EdgeInsets.only(bottom: unit * 4),
-          child: SizedBox(height: unit * 17, child: child),
+          padding: EdgeInsets.only(bottom: unit * 3.5),
+          child: SizedBox(height: unit * 15, child: child),
         );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -509,6 +518,36 @@ class _MenuSheetState extends State<MenuSheet> {
                       onTap: () => setState(() => _leaving = true),
                     ),
                   ),
+                  if (choose != null) ...[
+                    SizedBox(
+                      height: unit * 7,
+                      child: FitText(
+                        'Where a move is staged (trying out)',
+                        size: unit * 4.6,
+                        colour: dimTextColour,
+                      ),
+                    ),
+                    SizedBox(
+                      height: unit * 13,
+                      child: Row(
+                        children: [
+                          for (final style in StagingStyle.values) ...[
+                            if (style.index > 0) SizedBox(width: unit * 2.5),
+                            Expanded(
+                              child: BoardButton(
+                                label:
+                                    'Staging: ${style.title}'
+                                    '${style == widget.staging ? ', chosen' : ''}',
+                                text: style.title,
+                                strong: style == widget.staging,
+                                onTap: () => choose(style),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
                 ],
         );
       },

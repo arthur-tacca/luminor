@@ -40,6 +40,8 @@ class GameScreen extends StatefulWidget {
     required this.immersive,
     required this.onPlayAgain,
     required this.onLeave,
+    this.staging = StagingStyle.beside,
+    this.onStaging,
   });
 
   /// The game to show. A new game needs a new screen: give it a key that
@@ -52,6 +54,11 @@ class GameScreen extends StatefulWidget {
 
   /// Goes back to the set-up screen, abandoning the game.
   final VoidCallback onLeave;
+
+  /// Where a move is put together, and what to call when the players choose
+  /// another way from the menu. More than one is being tried out.
+  final StagingStyle staging;
+  final void Function(StagingStyle style)? onStaging;
 
   @override
   State<GameScreen> createState() => _GameScreenState();
@@ -70,6 +77,7 @@ class _GameScreenState extends State<GameScreen>
 
   BoardLayout? _layout;
   Size? _laidOutFor;
+  StagingStyle? _laidOutAs;
 
   GameController get _game => widget.controller;
   Rules get _rules => _game.rules;
@@ -108,12 +116,16 @@ class _GameScreenState extends State<GameScreen>
 
   BoardLayout _layoutFor(Size size, GameState state) {
     final layout = _layout;
-    if (layout != null && _laidOutFor == size) return layout;
+    if (layout != null && _laidOutFor == size && _laidOutAs == widget.staging) {
+      return layout;
+    }
     _laidOutFor = size;
+    _laidOutAs = widget.staging;
     return _layout = BoardLayout(
       size,
       playerCount: state.players.length,
       patronCount: _rules.data.setupFor(state.players.length).patrons,
+      staging: widget.staging,
     );
   }
 
@@ -129,17 +141,18 @@ class _GameScreenState extends State<GameScreen>
               final state = _game.state;
               final layout = _layoutFor(constraints.biggest, state);
               final arrangement = Arrangement.of(_game);
-              PieceLayer pieces({required bool moving}) => PieceLayer(
+              PieceLayer pieces(PieceGroup group) => PieceLayer(
                 motion: _motion,
                 layout: layout,
                 data: _rules.data,
-                moving: moving,
+                group: group,
               );
               // From the table upwards: the cloth, the places on it that
-              // can be tapped, the pieces that lie still, then those on
-              // their way, and over everything a sheet if there is one. The
-              // hands, the staging area and the menu button are flat on the
-              // screen, under the pieces.
+              // can be tapped, and the pieces that lie still there; then
+              // the staging area with what lies in it, which may be held
+              // over the edge of the table; then the pieces on their way,
+              // and over everything a sheet if there is one. The hands and
+              // the menu button are flat on the screen, beside the table.
               return Stack(
                 children: [
                   Positioned.fill(child: TableSurface(layout: layout)),
@@ -159,6 +172,10 @@ class _GameScreenState extends State<GameScreen>
                     ),
                   ),
                   ..._hands(state, layout, arrangement),
+                  _menuButton(state, layout, constraints.biggest),
+                  Positioned.fill(child: _decks(layout, arrangement)),
+                  Positioned.fill(child: pieces(PieceGroup.onTable)),
+                  ..._counts(layout),
                   Positioned.fill(
                     child: StagingArea(
                       game: _game,
@@ -167,11 +184,8 @@ class _GameScreenState extends State<GameScreen>
                       atRest: !_motion.isMoving,
                     ),
                   ),
-                  _menuButton(state, layout, constraints.biggest),
-                  Positioned.fill(child: _decks(layout, arrangement)),
-                  Positioned.fill(child: pieces(moving: false)),
-                  ..._counts(layout),
-                  Positioned.fill(child: pieces(moving: true)),
+                  Positioned.fill(child: pieces(PieceGroup.offTable)),
+                  Positioned.fill(child: pieces(PieceGroup.moving)),
                   ?_sheet(state),
                 ],
               );
@@ -503,6 +517,8 @@ class _GameScreenState extends State<GameScreen>
     if (!_menuOpen) return null;
     void close() => setState(() => _menuOpen = false);
     return MenuSheet(
+      staging: widget.staging,
+      onStaging: widget.onStaging,
       canGoFullScreen:
           widget.immersive.isSupported && !widget.immersive.isActive,
       onFullScreen: () {

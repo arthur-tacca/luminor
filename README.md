@@ -30,9 +30,9 @@ dart run tool/simulate.dart    # thousands of games between simple computer play
 - `lib/game/` is the game itself: its state, the moves and the rules. It is
   plain Dart with no Flutter in it.
 - `lib/ui/` is the screens: the full-screen invitation, setting up a game, and
-  the table. Each move is put together in a staging area in front of the
-  player and made with a button there, and the pieces travel to wherever the
-  move takes them.
+  the table. Each move is put together in a staging area off the table, near
+  the player making it, and made with a button there; the pieces travel to
+  wherever the move takes them.
 - `lib/platform/` is what differs between browsers and devices: full screen,
   and what is kept between visits.
 - `assets/data/` holds the cards, the patrons and the set-up for each number

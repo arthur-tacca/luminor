@@ -136,34 +136,49 @@ Matrix4 _between(Matrix4 lying, Matrix4 held, double facing, Size size) {
   return mixed;
 }
 
-/// Draws the loose pieces: either those lying still or those on their way.
+/// Which of the loose pieces a layer draws.
+enum PieceGroup {
+  /// Those lying still on the table.
+  onTable,
+
+  /// Those lying still off it, in the staging area.
+  offTable,
+
+  /// Those on their way.
+  moving,
+}
+
+/// Draws some of the loose pieces: those lying still on the table, those
+/// lying still off it, or those on their way.
 ///
-/// The two are separate layers because they are redrawn at different times.
-/// The pieces lying still change only when one sets off or arrives. Those on
-/// their way are redrawn at every tick of the clock, and always on top:
-/// whatever is in the air passes over what lies on the table.
+/// They are separate layers because they are redrawn at different times and
+/// lie at different heights. The pieces lying still change only when one
+/// sets off or arrives. What is staged lies over whatever the staging area
+/// is drawn on, which may be over the table. Those on their way are redrawn
+/// at every tick of the clock, and always on top: whatever is in the air
+/// passes over what lies still.
 class PieceLayer extends StatelessWidget {
   const PieceLayer({
     super.key,
     required this.motion,
     required this.layout,
     required this.data,
-    required this.moving,
+    required this.group,
   });
 
   final Motion motion;
   final BoardLayout layout;
   final GameData data;
+  final PieceGroup group;
 
-  /// Whether this is the layer of pieces on their way.
-  final bool moving;
+  bool get _moving => group == PieceGroup.moving;
 
   @override
   Widget build(BuildContext context) {
     return IgnorePointer(
       child: ExcludeSemantics(
         child: RepaintBoundary(
-          child: moving
+          child: _moving
               ? ListenableBuilder(
                   listenable: motion.ticks,
                   builder: (context, _) => _pieces(),
@@ -174,13 +189,19 @@ class PieceLayer extends StatelessWidget {
     );
   }
 
+  bool _draws(Sprite sprite, Duration now) {
+    if (sprite.isTravelling(now)) return _moving;
+    final offTable = sprite.to is OnStage || sprite.to is AmongStaged;
+    return group == (offTable ? PieceGroup.offTable : PieceGroup.onTable);
+  }
+
   Widget _pieces() {
     final now = motion.now;
     final sprites = [
       for (final sprite in motion.sprites)
-        if (sprite.isTravelling(now) == moving) sprite,
+        if (_draws(sprite, now)) sprite,
     ];
-    if (moving) {
+    if (_moving) {
       // Whatever set off later passes over what set off before.
       sprites.sort((a, b) {
         final order = a.begin.compareTo(b.begin);
@@ -201,7 +222,7 @@ class PieceLayer extends StatelessWidget {
   List<Widget> _piece(Sprite sprite, Duration now) {
     final type = sprite.type;
     final to = layout.poseOf(sprite.to, type);
-    final pose = moving
+    final pose = _moving
         ? Pose.between(
             layout.poseOf(sprite.from, type),
             to,
