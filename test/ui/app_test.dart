@@ -12,7 +12,6 @@ import 'package:luminor/ui/board_layout.dart';
 import 'package:luminor/ui/motion.dart';
 import 'package:luminor/ui/pieces.dart';
 import 'package:luminor/ui/player_panel.dart';
-import 'package:luminor/ui/setup_screen.dart';
 import 'package:luminor/ui/solids.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -51,7 +50,6 @@ Future<MemoryStorage> pumpApp(
   List<int> avatars = const [],
   MemoryStorage? storage,
   StagingStyle staging = StagingStyle.beside,
-  SetupLook setupLook = const SetupLook(),
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -66,7 +64,6 @@ Future<MemoryStorage> pumpApp(
       avatars: avatars,
       savedGame: savedGame,
       staging: staging,
-      setupLook: setupLook,
       random: Random(4),
     ),
   );
@@ -161,12 +158,11 @@ void main() {
   });
 
   group('who goes first', () {
-    const die = 'First player drawn at random';
     Finder place(int player) =>
         labelled(RegExp('^Player $player goes first')).first;
 
-    testWidgets('each name is followed by its place in the turn order, with '
-        'a die over them', (tester) async {
+    testWidgets('each name is followed by its place in the turn order, and '
+        'left alone no place is known', (tester) async {
       final handle = tester.ensureSemantics();
       await pumpApp(tester, names: ['Ann', 'Bob', 'Cy']);
 
@@ -177,37 +173,28 @@ void main() {
         expect(at.top, box.top);
         expect(at.bottom, box.bottom);
       }
-      final over = tester.getRect(labelled(RegExp('^$die')).first);
-      final under = tester.getRect(place(1));
-      expect(over.bottom, lessThanOrEqualTo(under.top));
-      expect(over.left, closeTo(under.left, 0.01));
-      expect(over.right, closeTo(under.right, 0.01));
-
-      // Left alone, who goes first is drawn at random: the die is lit and
-      // no place is known.
-      expect(labelled('$die, chosen'), findsOneWidget);
+      // Who goes first is drawn at random, and there is nothing else there
+      // to say so: no die, and no line of text.
       expect(find.text('?'), findsNWidgets(3));
+      expect(find.byIcon(Icons.casino), findsNothing);
+      expect(find.textContaining('Turn'), findsNothing);
       handle.dispose();
     });
 
-    testWidgets('tapping a place makes that player the first, and the die '
-        'takes it back', (tester) async {
+    testWidgets('tapping a place makes that player the first, and tapping '
+        'the first again leaves it to chance', (tester) async {
       final handle = tester.ensureSemantics();
       await pumpApp(tester, names: ['Ann', 'Bob', 'Cy']);
       double height(String text) => tester.getCenter(find.text(text)).dy;
 
-      // The others follow round the list, and the die goes out.
+      // The others follow round the list.
       await tapLabel(tester, 'Player 2 goes first');
       expect(labelled('Player 2 goes first, chosen'), findsOneWidget);
       expect(labelled('Player 3 goes first, now 2nd'), findsOneWidget);
       expect(labelled('Player 1 goes first, now 3rd'), findsOneWidget);
-      expect(labelled(die), findsOneWidget);
       expect(find.text('?'), findsNothing);
       expect(height('3rd'), lessThan(height('1st')));
       expect(height('1st'), lessThan(height('2nd')));
-      // Tapped again, the first stays the first: the die is the way back.
-      await tapLabel(tester, 'Player 2 goes first, chosen');
-      expect(labelled('Player 2 goes first, chosen'), findsOneWidget);
 
       // Another place takes it over.
       await tapLabel(tester, 'Player 3 goes first, now 2nd');
@@ -215,9 +202,9 @@ void main() {
       expect(labelled('Player 1 goes first, now 2nd'), findsOneWidget);
       expect(labelled('Player 2 goes first, now 3rd'), findsOneWidget);
 
-      await tapLabel(tester, die);
-      expect(labelled('$die, chosen'), findsOneWidget);
+      await tapLabel(tester, 'Player 3 goes first, chosen');
       expect(find.text('?'), findsNWidgets(3));
+      expect(labelled('Player 3 goes first'), findsOneWidget);
       handle.dispose();
     });
 
@@ -227,7 +214,6 @@ void main() {
       await pumpApp(tester, names: ['Ann', 'Bob', 'Cy']);
       await tapLabel(tester, 'Player 3 goes first');
       await tapLabel(tester, '2 players');
-      expect(labelled('$die, chosen'), findsOneWidget);
       expect(find.text('?'), findsNWidgets(2));
 
       // One who still is keeps the place.
@@ -256,7 +242,7 @@ void main() {
     }
 
     testWidgets('the choice is for one game: back at the set-up screen it is '
-        'left to the die again', (tester) async {
+        'left to chance again', (tester) async {
       final handle = tester.ensureSemantics();
       await pumpApp(tester, names: names);
       await tapLabel(tester, 'Player 3 goes first');
@@ -266,7 +252,7 @@ void main() {
       await tapLabel(tester, RegExp(r'^Menu'));
       await tapLabel(tester, 'New game');
       await tapLabel(tester, 'Abandon game');
-      expect(labelled('$die, chosen'), findsOneWidget);
+      expect(find.text('?'), findsNWidgets(3));
       handle.dispose();
     });
   });
@@ -276,10 +262,8 @@ void main() {
     Rect count(WidgetTester tester, int players) =>
         tester.getRect(labelled('$players players').first);
 
-    testWidgets('the buttons for the number of players stand a little to '
-        'the left of it, each by the row of the last of that many', (
-      tester,
-    ) async {
+    testWidgets('the buttons for the number of players stand well to the '
+        'left of it, each by the row of the last of that many', (tester) async {
       final handle = tester.ensureSemantics();
       await pumpApp(tester, names: ['Ann', 'Bob']);
       // Two are playing. Their button is by the second row, and the others
@@ -289,10 +273,12 @@ void main() {
       expect(count(tester, 2).bottom, tester.getRect(box(1)).bottom);
       expect(count(tester, 3).top - count(tester, 2).top, closeTo(apart, 0.01));
       expect(count(tester, 4).top - count(tester, 3).top, closeTo(apart, 0.01));
+      expect(count(tester, 3).left, count(tester, 2).left);
+      // They stand off from the row by a good deal more than the parts of
+      // the row do from each other.
       final avatar = tester.getRect(labelled('Avatar for Player 2').first);
       final between = tester.getRect(box(1)).left - avatar.right;
-      expect(count(tester, 2).right, lessThan(avatar.left - between));
-      expect(count(tester, 3).left, count(tester, 2).left);
+      expect(avatar.left - count(tester, 2).right, greaterThan(between * 3));
 
       // With four playing, none of them has moved, and each is by its row.
       final before = [for (var n = 2; n <= 4; n++) count(tester, n)];
@@ -305,84 +291,92 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('they are drawn as a person and how many, or as that many '
-        'people', (tester) async {
+    testWidgets('each of those buttons shows that many people, one behind '
+        'another', (tester) async {
       final handle = tester.ensureSemantics();
-      Finder people(int players) => find.descendant(
-        of: labelled('$players players'),
-        matching: find.byIcon(Icons.person),
-      );
-      final storage = await pumpApp(tester);
+      await pumpApp(tester);
       for (var players = 2; players <= 4; players++) {
-        expect(people(players), findsOneWidget);
-        expect(find.text('×$players'), findsOneWidget);
-      }
-
-      // The other way is chosen on the screen itself, and kept.
-      expect(labelled('Count buttons: Person ×n, chosen'), findsOneWidget);
-      await tapLabel(tester, 'Count buttons: That many people');
-      expect(
-        labelled('Count buttons: That many people, chosen'),
-        findsOneWidget,
-      );
-      expect(storage.entries['setup'], 'people');
-      for (var players = 2; players <= 4; players++) {
-        expect(people(players), findsNWidgets(players));
-        expect(find.text('×$players'), findsNothing);
+        final people = find.descendant(
+          of: labelled('$players players'),
+          matching: find.byIcon(Icons.person),
+        );
+        expect(people, findsNWidgets(players));
+        // Each is further right than the last, by less than it is wide.
+        final wide = tester.getSize(people.first).width;
+        final lefts = [
+          for (var i = 0; i < players; i++) tester.getRect(people.at(i)).left,
+        ]..sort();
+        for (var i = 1; i < players; i++) {
+          expect(lefts[i] - lefts[i - 1], greaterThan(0));
+          expect(lefts[i] - lefts[i - 1], lessThan(wide));
+        }
       }
       handle.dispose();
     });
 
-    testWidgets('with headings over the columns there is no die, and the '
-        'first player tapped again leaves it to chance', (tester) async {
+    for (final size in const [Size(915, 412), Size(412, 915)]) {
+      testWidgets('the button that starts the game is at the top, on the '
+          'line of the title, and the table is in the middle of the width: '
+          '${size.width.round()}x${size.height.round()}', (tester) async {
+        final handle = tester.ensureSemantics();
+        await pumpApp(tester, size: size, names: ['Ann', 'Bob', 'Cy']);
+        final title = tester.getRect(find.text('Luminor'));
+        final start = tester.getRect(labelled('Start game').first);
+        expect(start.center.dy, closeTo(title.center.dy, 1));
+        expect(start.left, greaterThan(title.right));
+        expect(start.bottom, lessThan(tester.getRect(box(0)).top));
+        // It is as far from the right edge as the title is from the left.
+        expect(size.width - start.right, closeTo(title.left, 0.01));
+
+        final left = count(tester, 2).left;
+        final right = tester
+            .getRect(labelled('Player 1 goes first').first)
+            .right;
+        expect((left + right) / 2, closeTo(size.width / 2, 0.01));
+        handle.dispose();
+      });
+    }
+
+    testWidgets('with a game to go back to, the button for that is beside '
+        'the one for a new game', (tester) async {
       final handle = tester.ensureSemantics();
-      final storage = await pumpApp(tester, names: ['Ann', 'Bob', 'Cy']);
-      const die = 'First player drawn at random';
-      expect(labelled(RegExp('^$die')), findsOneWidget);
-      expect(find.text('Name'), findsNothing);
-
-      await tapLabel(tester, 'Column headings: on');
-      expect(labelled('Column headings: on, chosen'), findsOneWidget);
-      expect(storage.entries['setup'], 'times+headings');
-      expect(labelled(RegExp('^$die')), findsNothing);
-      // Each heading is over its column.
-      final first = tester.getRect(find.byType(TextField).at(0));
-      void over(String heading, Rect column) {
-        final at = tester.getRect(find.text(heading));
-        expect(at.bottom, lessThanOrEqualTo(first.top));
-        expect(at.left, greaterThanOrEqualTo(column.left - 0.01));
-        expect(at.right, lessThanOrEqualTo(column.right + 0.01));
-      }
-
-      over('Players', count(tester, 2));
-      over('Avatar', tester.getRect(labelled('Avatar for Player 1').first));
-      over('Name', first);
-      over('Turn', tester.getRect(labelled('Player 1 goes first').first));
-
-      expect(find.text('?'), findsNWidgets(3));
-      await tapLabel(tester, 'Player 2 goes first');
-      expect(labelled('Player 3 goes first, now 2nd'), findsOneWidget);
-      await tapLabel(tester, 'Player 2 goes first, chosen');
-      expect(find.text('?'), findsNWidgets(3));
-
-      // Without them the die is back.
-      await tapLabel(tester, 'Column headings: off');
-      expect(storage.entries['setup'], 'times');
-      expect(labelled('$die, chosen'), findsOneWidget);
-      expect(find.text('Name'), findsNothing);
+      await pumpApp(tester, savedGame: game(['Ann', 'Bob']));
+      final resume = tester.getRect(labelled('Resume game').first);
+      final fresh = tester.getRect(labelled('New game').first);
+      expect(resume.top, fresh.top);
+      expect(resume.right, lessThan(fresh.left));
+      expect(
+        resume.center.dy,
+        closeTo(tester.getRect(find.text('Luminor')).center.dy, 1),
+      );
       handle.dispose();
     });
 
-    testWidgets('the look chosen last time is the one shown', (tester) async {
+    testWidgets('a player who typed no name is not given "Player 2" as one '
+        'they typed', (tester) async {
       final handle = tester.ensureSemantics();
-      await pumpApp(tester, setupLook: SetupLook.named('people+headings'));
-      expect(
-        labelled('Count buttons: That many people, chosen'),
-        findsOneWidget,
+      // The names of the last game, as the game had them.
+      final storage = await pumpApp(
+        tester,
+        names: ['Ann', 'Player 2', 'Player 3'],
       );
-      expect(labelled('Column headings: on, chosen'), findsOneWidget);
-      expect(SetupLook.named(null).name, 'times');
-      expect(SetupLook.named('nonsense').name, 'times');
+      String typed(int index) =>
+          tester.widget<TextField>(box(index)).controller!.text;
+      expect([typed(0), typed(1), typed(2)], ['Ann', '', '']);
+
+      // The game still calls them that, and so does what is kept.
+      await tapLabel(tester, 'Start game');
+      expect(labelled(RegExp(r'^Player 2.*: 0 points')), findsOneWidget);
+      expect(jsonDecode(storage.entries['names']!), [
+        'Ann',
+        'Player 2',
+        'Player 3',
+      ]);
+      // And back at the set-up screen their boxes are empty again.
+      await tapLabel(tester, RegExp(r'^Menu'));
+      await tapLabel(tester, 'New game');
+      await tapLabel(tester, 'Abandon game');
+      expect([typed(0), typed(1), typed(2)], ['Ann', '', '']);
       handle.dispose();
     });
   });
@@ -653,17 +647,16 @@ void main() {
       // Not a phone as far as the page knows, so nothing asks to be turned.
       const size = Size(412, 915);
       await pumpApp(tester, size: size);
-      // Upright, the button to start is under the names, not beside them.
-      bool inOneColumn() =>
-          tester.getTopLeft(find.text('Start game')).dy >=
-          tester.getRect(box(1)).bottom;
-      expect(inOneColumn(), isTrue);
+      // Upright, everything is drawn larger for the width than it is on a
+      // screen on its side.
+      double apart() => tester.getRect(box(1)).top - tester.getRect(box(0)).top;
+      final upright = apart();
 
       await tester.tap(box(1));
       await tester.enterText(box(1), 'Di');
       // A keyboard so high that what is left is wider than it is high.
       await keyboard(tester, 640);
-      expect(inOneColumn(), isTrue);
+      expect(apart(), upright);
       expect(typingIn(tester, 1), isTrue);
       expect(tester.getRect(box(1)).top, greaterThanOrEqualTo(0));
       expect(tester.getRect(box(1)).bottom, lessThanOrEqualTo(915 - 640));
@@ -1883,34 +1876,22 @@ void main() {
       return state;
     }
 
-    for (final look in [
-      'times',
-      'people',
-      'times+headings',
-      'people+headings',
-    ]) {
-      for (final size in sizes) {
-        testWidgets('${size.width.round()}x${size.height.round()}, the '
-            'set-up screen as $look, and the avatars', (tester) async {
-          final handle = tester.ensureSemantics();
-          // A game to resume makes for the most buttons.
-          await pumpApp(
-            tester,
-            size: size,
-            savedGame: busy(2),
-            setupLook: SetupLook.named(look),
-          );
-          expect(tester.takeException(), isNull);
-          await tapLabel(tester, '4 players');
-          await tapLabel(tester, 'Player 4 goes first');
-          expect(tester.takeException(), isNull);
-          await tapLabel(tester, 'Avatar for Player 4');
-          expect(tester.takeException(), isNull);
-          await tapLabel(tester, 'Avatar ${avatars.length}');
-          expect(tester.takeException(), isNull);
-          handle.dispose();
-        });
-      }
+    for (final size in sizes) {
+      testWidgets('${size.width.round()}x${size.height.round()}, the set-up '
+          'screen and the avatars', (tester) async {
+        final handle = tester.ensureSemantics();
+        // A game to resume makes for the most buttons.
+        await pumpApp(tester, size: size, savedGame: busy(2));
+        expect(tester.takeException(), isNull);
+        await tapLabel(tester, '4 players');
+        await tapLabel(tester, 'Player 4 goes first');
+        expect(tester.takeException(), isNull);
+        await tapLabel(tester, 'Avatar for Player 4');
+        expect(tester.takeException(), isNull);
+        await tapLabel(tester, 'Avatar ${avatars.length}');
+        expect(tester.takeException(), isNull);
+        handle.dispose();
+      });
     }
 
     for (final staging in StagingStyle.values) {

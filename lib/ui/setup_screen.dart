@@ -10,47 +10,14 @@ import 'pieces.dart';
 /// The longest name a player can enter.
 const int maxNameLength = 12;
 
-/// How the buttons for the number of players are drawn. Both are in, to be
-/// chosen between; the other is to be taken out when one is settled on.
-enum CountStyle {
-  /// One person and how many of them: "×3".
-  times('Person ×n'),
+/// What a player who types no name is called, such as "Player 2". Nobody
+/// types that as a name, so where it turns up as one it stands for a box
+/// that was left empty.
+final RegExp _noName = RegExp(r'^Player \d+$');
 
-  /// As many people as are to play, one behind another in a row.
-  people('That many people');
-
-  const CountStyle(this.title);
-
-  /// What the choice is called where it is made.
-  final String title;
-}
-
-/// What is being tried out on the set-up screen, to be chosen between.
-class SetupLook {
-  const SetupLook({this.count = CountStyle.times, this.headings = false});
-
-  /// The look that was kept under [name] between visits. Anything else, or
-  /// nothing, gives the look at first.
-  factory SetupLook.named(String? name) {
-    final parts = (name ?? '').split('+');
-    return SetupLook(
-      count: CountStyle.values.asNameMap()[parts.first] ?? CountStyle.times,
-      headings: parts.contains('headings'),
-    );
-  }
-
-  final CountStyle count;
-
-  /// Whether the columns of the table have headings. With them there is no
-  /// die: tapping the player who goes first leaves that to chance again.
-  final bool headings;
-
-  /// What the look is kept under between visits.
-  String get name => headings ? '${count.name}+headings' : count.name;
-}
-
-/// Where a game is set up, in one table with a row for each player: their
-/// avatar, their name and their place in the turn order.
+/// Where a game is set up. The title is at the top with the button that
+/// starts the game beside it, and under them is one table with a row for
+/// each player: their avatar, their name and their place in the turn order.
 ///
 /// How many play is chosen beside the table: the button for a number is by
 /// the row of the last of that many players. Tapping an avatar brings up
@@ -58,9 +25,8 @@ class SetupLook {
 ///
 /// While who goes first is left to chance, the places say "?", and it is
 /// drawn at random when the game starts. Tapping a place makes that player
-/// the first, and the others follow round the list. A die over the places
-/// leaves it to chance again or, where the columns have headings, tapping
-/// the first player once more does.
+/// the first, and the others follow round the list. Tapping the first again
+/// leaves it to chance once more.
 ///
 /// This is the one screen with anything to type, so the one an on-screen
 /// keyboard comes up over. On a phone on its side that leaves a strip not
@@ -74,8 +40,6 @@ class SetupScreen extends StatefulWidget {
     required this.avatars,
     required this.buildStamp,
     required this.canResume,
-    required this.look,
-    required this.onLook,
     required this.onStart,
     required this.onResume,
   });
@@ -84,7 +48,8 @@ class SetupScreen extends StatefulWidget {
   final List<int> playerCounts;
 
   /// The names used last time, in turn order. Its length is the number of
-  /// players last time.
+  /// players last time. One who typed no name is here as "Player 2", and is
+  /// given an empty box again.
   final List<String> names;
 
   /// The avatars those players had, in the same order.
@@ -95,11 +60,6 @@ class SetupScreen extends StatefulWidget {
 
   /// Whether an unfinished game is waiting to be picked up.
   final bool canResume;
-
-  /// Which of the looks being tried out is shown, and what to do when
-  /// another is chosen.
-  final SetupLook look;
-  final ValueChanged<SetupLook> onLook;
 
   /// Starts a game for [names], in turn order, each with the one of
   /// [avatars] at the same place. [first] is the place in that list of the
@@ -120,7 +80,9 @@ class _SetupScreenState extends State<SetupScreen> {
   late final List<TextEditingController> _names = [
     for (var i = 0; i < widget.playerCounts.last; i++)
       TextEditingController(
-        text: i < widget.names.length ? widget.names[i] : '',
+        text: i < widget.names.length && !_noName.hasMatch(widget.names[i])
+            ? widget.names[i]
+            : '',
       ),
   ];
 
@@ -133,11 +95,6 @@ class _SetupScreenState extends State<SetupScreen> {
 
   /// The player whose avatar is being picked, while the picker is up.
   int? _picking;
-
-  /// The table of players. It is kept the same table when the screen is laid
-  /// out differently around it, so that the box being typed in stays that
-  /// box, keyboard and all, to the browser as well as to Flutter.
-  final GlobalKey _tableKey = GlobalKey();
 
   /// A key for each row of the table, to find it by, and a focus for each
   /// name box.
@@ -252,20 +209,20 @@ class _SetupScreenState extends State<SetupScreen> {
                 onPick: (avatar) => _pick(picking, avatar),
                 onBack: () => setState(() => _picking = null),
               )
-            : LayoutBuilder(builder: _table),
+            : LayoutBuilder(builder: _screen),
       ),
     );
   }
 
-  Widget _table(BuildContext context, BoxConstraints constraints) {
+  Widget _screen(BuildContext context, BoxConstraints constraints) {
     if (_height != constraints.maxHeight) {
       _height = constraints.maxHeight;
       _keepNameInView();
     }
     // Sized for a screen 360 high on its side; larger screens get larger
-    // controls. An upright one has a single column to fill. Whether it is
-    // upright is judged with the keyboard's share of the screen put back: a
-    // keyboard does not turn the device.
+    // controls, and an upright one is measured by its width alone. Whether
+    // it is upright is judged with the keyboard's share of the screen put
+    // back: a keyboard does not turn the device.
     final view = View.of(context);
     final keyboard = view.viewInsets.bottom / view.devicePixelRatio;
     final upright = constraints.maxHeight + keyboard > constraints.maxWidth;
@@ -273,140 +230,100 @@ class _SetupScreenState extends State<SetupScreen> {
       0.6,
       1.8,
     );
-    final look = widget.look;
     final measures = _Measures(46.0 * scale, 14.0 * scale);
     final row = measures.row;
     final gap = measures.gap;
+    final across = constraints.maxWidth - gap * 2.4;
 
-    final title = FitText(
-      'Luminor',
-      size: row * 0.7,
-      bold: true,
-      alignment: Alignment.centerLeft,
-    );
-    Widget heading(String text, [Alignment alignment = Alignment.center]) =>
-        FitText(
-          text,
-          size: row * 0.28,
-          colour: dimTextColour,
-          alignment: alignment,
-        );
-    // One row for every player there can be, so that the buttons for the
-    // number of players stay where they are whatever that number is.
-    final players = _inOrder(
-      key: _tableKey,
+    // The title, and on the same line what starts a game.
+    final press = min(row * 3.2, across * 0.3);
+    final top = _inOrder(
       0,
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _inOrder(
-            0,
-            SizedBox(
-              height: row,
-              child: look.headings
-                  ? title
-                  // The die heads the column of places in the turn order.
-                  : Row(
-                      children: [
-                        Expanded(child: title),
-                        SizedBox(width: gap * 0.6),
-                        SizedBox(
-                          width: measures.place,
-                          child: BoardButton(
-                            label:
-                                'First player drawn at random'
-                                '${_first == null ? ', chosen' : ''}',
-                            icon: Icons.casino,
-                            strong: _first == null,
-                            onTap: () => setState(() => _first = null),
-                          ),
-                        ),
-                      ],
-                    ),
-            ),
-          ),
-          SizedBox(height: gap * 0.6),
-          if (look.headings) ...[
-            _inOrder(
-              1,
-              SizedBox(
-                height: row * 0.4,
-                child: Row(
-                  children: [
-                    SizedBox(width: measures.count, child: heading('Players')),
-                    SizedBox(width: measures.offset),
-                    SizedBox(width: measures.avatar, child: heading('Avatar')),
-                    SizedBox(width: measures.inner),
-                    Expanded(child: heading('Name', Alignment.centerLeft)),
-                    SizedBox(width: measures.inner),
-                    SizedBox(width: measures.place, child: heading('Turn')),
-                  ],
-                ),
+      SizedBox(
+        height: row,
+        child: Row(
+          children: [
+            Expanded(
+              child: FitText(
+                'Luminor',
+                size: row * 0.7,
+                bold: true,
+                alignment: Alignment.centerLeft,
               ),
             ),
-            SizedBox(height: gap * 0.2),
+            if (widget.canResume) ...[
+              SizedBox(width: gap * 0.6),
+              SizedBox(
+                width: press,
+                child: BoardButton(
+                  label: 'Resume game',
+                  onTap: widget.onResume,
+                ),
+              ),
+            ],
+            SizedBox(width: gap * 0.6),
+            SizedBox(
+              width: press,
+              child: BoardButton(
+                label: widget.canResume ? 'New game' : 'Start game',
+                strong: true,
+                onTap: _start,
+              ),
+            ),
           ],
-          for (var i = 0; i < _names.length; i++) _playerRow(i, measures),
-        ],
+        ),
       ),
     );
 
-    Widget button(Widget child) => Padding(
-      padding: EdgeInsets.only(bottom: gap * 0.7),
-      child: SizedBox(height: row * 1.15, child: child),
-    );
-    final buttons = _inOrder(
-      1,
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (widget.canResume)
-            button(BoardButton(label: 'Resume game', onTap: widget.onResume)),
-          button(
-            BoardButton(
-              label: widget.canResume ? 'New game' : 'Start game',
-              strong: true,
-              onTap: _start,
-            ),
-          ),
-          Align(
-            alignment: Alignment.centerRight,
-            child: Text(
-              'build ${widget.buildStamp}',
-              style: TextStyle(fontSize: row * 0.26, color: dimTextColour),
-            ),
-          ),
-          SizedBox(height: gap),
-          _trying(measures),
-        ],
-      ),
-    );
-
-    // Everything hangs from the top. What does not fit is not squeezed: the
-    // screen can be moved to it, and moves by itself to the name being
-    // typed.
+    // Everything hangs from the top, with the table in the middle of the
+    // width. What does not fit is not squeezed: the screen can be moved to
+    // it, and moves by itself to the name being typed.
     return SingleChildScrollView(
       controller: _scroll,
-      padding: EdgeInsets.all(gap * 1.2),
-      child: upright
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                players,
-                SizedBox(height: gap),
-                buttons,
-              ],
-            )
-          : Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // The players on the left, where they stay clear of the
-                // buttons however many there are.
-                Expanded(flex: 3, child: players),
-                SizedBox(width: gap * 2.5),
-                Expanded(flex: 2, child: buttons),
-              ],
+      padding: EdgeInsets.fromLTRB(gap * 1.2, gap * 1.2, gap * 1.2, gap * 0.6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          top,
+          SizedBox(height: gap * 0.6),
+          Center(
+            child: SizedBox(
+              width: min(across, measures.widest),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // One row for every player there can be, so that the
+                  // buttons for the number of players stay where they are
+                  // whatever that number is.
+                  _inOrder(
+                    1,
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var i = 0; i < _names.length; i++)
+                          _playerRow(i, measures),
+                      ],
+                    ),
+                  ),
+                  _inOrder(
+                    2,
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        'build ${widget.buildStamp}',
+                        style: TextStyle(
+                          fontSize: row * 0.26,
+                          color: dimTextColour,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -427,7 +344,7 @@ class _SetupScreenState extends State<SetupScreen> {
       // Everything is as high as the box for the name, however high that
       // turns out: the box alone gives the row its height.
       child: _inOrder(
-        2 + index,
+        index,
         Stack(
           children: [
             Padding(
@@ -490,8 +407,7 @@ class _SetupScreenState extends State<SetupScreen> {
   /// lies, and that changes as things are cut off at the edge when the
   /// screen moves. In a browser, a box that changes place among the others
   /// loses the focus, and the keyboard goes away under the name being typed.
-  Widget _inOrder(int order, Widget child, {Key? key}) => Semantics(
-    key: key,
+  Widget _inOrder(int order, Widget child) => Semantics(
     container: true,
     explicitChildNodes: true,
     sortKey: OrdinalSortKey(order.toDouble()),
@@ -528,7 +444,7 @@ class _SetupScreenState extends State<SetupScreen> {
     );
   }
 
-  /// The button for [count] players, drawn the way that is being tried.
+  /// The button for [count] players: that many people, one behind another.
   Widget _countButton(int count, _Measures measures) {
     final chosen = count == _count;
     return BoardButton(
@@ -537,35 +453,18 @@ class _SetupScreenState extends State<SetupScreen> {
       onTap: () => _setCount(count),
       content: (ink, high) => FittedBox(
         fit: BoxFit.scaleDown,
-        child: switch (widget.look.count) {
-          CountStyle.times => Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.person, size: high * 0.5, color: ink),
-              Text(
-                '×$count',
-                style: TextStyle(
-                  fontSize: high * 0.42,
-                  height: 1.1,
-                  fontWeight: FontWeight.w700,
-                  color: ink,
-                ),
-              ),
-            ],
+        child: _people(
+          count,
+          // As large as the most there can be still fit the button, so that
+          // the people are the same size on every button.
+          min(
+            high * 0.5,
+            (measures.count - high * 0.4) /
+                (1 + (widget.playerCounts.last - 1) * _step),
           ),
-          CountStyle.people => _people(
-            count,
-            // As large as the most there can be still fit the button, so
-            // that the people are the same size on every button.
-            min(
-              high * 0.5,
-              (measures.count - high * 0.4) /
-                  (1 + (widget.playerCounts.last - 1) * _step),
-            ),
-            ink,
-            chosen ? accentColour : backgroundColour,
-          ),
-        },
+          ink,
+          chosen ? accentColour : backgroundColour,
+        ),
       ),
     );
   }
@@ -622,8 +521,7 @@ class _SetupScreenState extends State<SetupScreen> {
   /// The place in the turn order of the player at [index] in the list:
   /// "1st" for whoever was chosen to go first, and so on round the list. It
   /// is "?" while who goes first is left to chance. Tapping it makes that
-  /// player the first. Where there is no die, tapping the first leaves it to
-  /// chance again.
+  /// player the first, and tapping the first leaves it to chance again.
   Widget _place(int index) {
     final first = _first;
     final place = first == null ? null : (index - first + _count) % _count + 1;
@@ -636,65 +534,7 @@ class _SetupScreenState extends State<SetupScreen> {
       label: 'Player ${index + 1} goes first$state',
       text: place == null ? '?' : _ordinal(place),
       strong: place == 1,
-      onTap: () => setState(
-        () => _first = widget.look.headings && place == 1 ? null : index,
-      ),
-    );
-  }
-
-  /// Where the looks being tried out are chosen between.
-  Widget _trying(_Measures measures) {
-    final look = widget.look;
-    Widget choice(String label, String text, SetupLook to, bool chosen) =>
-        Expanded(
-          child: BoardButton(
-            label: '$label${chosen ? ', chosen' : ''}',
-            text: text,
-            strong: chosen,
-            onTap: () => widget.onLook(to),
-          ),
-        );
-    Widget count(CountStyle style) => choice(
-      'Count buttons: ${style.title}',
-      style.title,
-      SetupLook(count: style, headings: look.headings),
-      look.count == style,
-    );
-    Widget pair(Widget one, Widget other) => SizedBox(
-      height: measures.row * 0.8,
-      child: Row(
-        children: [
-          one,
-          SizedBox(width: measures.gap * 0.5),
-          other,
-        ],
-      ),
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          'Trying out',
-          style: TextStyle(fontSize: measures.row * 0.26, color: dimTextColour),
-        ),
-        SizedBox(height: measures.gap * 0.3),
-        pair(count(CountStyle.times), count(CountStyle.people)),
-        SizedBox(height: measures.gap * 0.4),
-        pair(
-          choice(
-            'Column headings: off',
-            'No headings',
-            SetupLook(count: look.count),
-            !look.headings,
-          ),
-          choice(
-            'Column headings: on',
-            'Headings',
-            SetupLook(count: look.count, headings: true),
-            look.headings,
-          ),
-        ),
-      ],
+      onTap: () => setState(() => _first = place == 1 ? null : index),
     );
   }
 }
@@ -708,17 +548,23 @@ class _Measures {
   final double gap;
 
   /// The buttons for the number of players, and how far they stand off from
-  /// the rest: a little further than the columns are from each other.
+  /// the rest: a good deal further than the columns are from each other.
   double get count => row * 1.5;
-  double get offset => gap;
+  double get offset => gap * 2;
 
   double get avatar => row * 1.08;
 
-  /// A place in the turn order, and the die over them.
+  /// The box for a name, where there is room for all of it.
+  double get name => row * 6;
+
+  /// A place in the turn order.
   double get place => row * 1.3;
 
   /// Between the avatar, the name and the place.
   double get inner => gap * 0.55;
+
+  /// The whole table, where there is room for all of it.
+  double get widest => count + offset + avatar + inner + name + inner + place;
 }
 
 /// A place in an order, as it is written: 1st, 2nd, 3rd, 4th.

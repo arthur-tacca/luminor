@@ -80,33 +80,32 @@ These were decided together. Ask before changing any of them.
   to landscape. Held upright, it asks to be turned, and offers full screen
   there too. Both screens can be passed with "Continue": the game then goes
   on in the browser window, or upright.
-- The set-up screen is one table, with a row for each player: their avatar,
-  their name, and a button with their place in the turn order. Nothing is
-  written there about how it works. While a name is typed with an on-screen
-  keyboard up, the screen moves by itself to keep that name in view. In the
-  game, the menu is behind a cog.
+- The set-up screen has the title at the top, with the button that starts a
+  game on the same line and, when there is a game to go back to, the button
+  for that beside it. Under them, in the middle of the width, is one table
+  with a row for each player: their avatar, their name, and a button with
+  their place in the turn order. The columns have no headings, and nothing
+  is written there about how it works. While a name is typed with an
+  on-screen keyboard up, the screen moves by itself to keep that name in
+  view. In the game, the menu is behind a cog.
 - How many play is chosen in the same table. The buttons for two, three and
-  four players stand a little to the left of it, each by the row of the last
-  of that many, and stay where they are whatever the number is.
+  four players stand well to the left of it, each by the row of the last of
+  that many, and stay where they are whatever the number is. Each shows that
+  many people, one behind another in a row.
 - Each player has an avatar, to the left of their name. Tapping it brings up
   a screen of its own with all the avatars in a grid, where the ones the
   other players have cannot be picked. The avatars are stand-ins until the
   game is given its look. They are kept between visits with the names, and
   are not shown in the game yet.
+- A player who types no name is called "Player 2" in the game, and has an
+  empty box again the next time. Nobody types that as a name, so a name like
+  it is never taken for one that was typed.
 - Who goes first is drawn at random unless the players say. Left to chance,
   as it is at first, every place in the turn order says "?". Tapping a place
   makes that player the first, and the others follow round the list: 1st,
-  2nd and so on. The choice is for one game: playing again, or coming back
-  to the set-up screen, leaves it to chance.
-- Two things about the set-up screen are being tried out (`SetupLook`). They
-  are chosen between on the screen itself, under "Trying out", and kept
-  between visits. When one is settled, the other way and the buttons for
-  choosing are to be taken out.
-  - The buttons for the number of players show a person and "×3", or that
-    many people.
-  - The columns have headings, or none. Without them a die over the places
-    leaves who goes first to chance. With them there is no die, and tapping
-    the first player again does that.
+  2nd and so on. Tapping the first again leaves it to chance: there is no
+  die. The choice is for one game: playing again, or coming back to the
+  set-up screen, leaves it to chance.
 
 ## The table
 
@@ -264,10 +263,11 @@ None of this is settled the way the list above is.
   takes the focus from it and the keyboard goes away. Flutter orders what is
   spoken by where it lies unless it is told an order, and that order changes
   as things are cut off at the edge when the screen moves. So the set-up
-  screen gives its table, and the rows in it, an order of their own
-  (`_inOrder`), and keeps the table the same object when the layout around
-  it changes. The browser check has the screen reader's tree switched on, so
-  it shows this; a test in the keyboard group checks it too.
+  screen gives its parts, and the rows of its table, an order of their own
+  (`_inOrder`), and is put together the same way upright as on its side, so
+  that nothing changes what it is in. The browser check has the screen
+  reader's tree switched on, so it shows this; a test in the keyboard group
+  checks it too.
 - Every part of a row of the set-up screen is as high as the box for the
   name, and how high that is depends on the device. So the row of a player
   who is not playing has a name box too, one that is not shown and cannot be

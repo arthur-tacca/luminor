@@ -25,7 +25,6 @@ const String _namesKey = 'names';
 const String _avatarsKey = 'avatars';
 const String _gameKey = 'game';
 const String _stagingKey = 'staging';
-const String _setupKey = 'setup';
 
 /// Reads what the last visit left behind and builds the app around it.
 Future<LuminorApp> openApp({
@@ -57,7 +56,6 @@ Future<LuminorApp> openApp({
     avatars: avatars,
     savedGame: restoreGame(rules, await storage.read(_gameKey)),
     staging: StagingStyle.values.asNameMap()[staging] ?? StagingStyle.beside,
-    setupLook: SetupLook.named(await storage.read(_setupKey)),
   );
 }
 
@@ -71,7 +69,6 @@ class LuminorApp extends StatelessWidget {
     this.avatars = const [],
     this.savedGame,
     this.staging = StagingStyle.beside,
-    this.setupLook = const SetupLook(),
     this.random,
   });
 
@@ -90,10 +87,6 @@ class LuminorApp extends StatelessWidget {
   /// Where a move is put together: the way chosen last time, of those being
   /// tried out.
   final StagingStyle staging;
-
-  /// How the set-up screen looks: the way chosen last time, of those being
-  /// tried out.
-  final SetupLook setupLook;
 
   /// The source of shuffles. Tests pass a seeded one.
   final Random? random;
@@ -137,7 +130,6 @@ class _FlowState extends State<_Flow> {
   late List<int> _avatars = widget.app.avatars;
   late GameState? _saved = widget.app.savedGame;
   late StagingStyle _staging = widget.app.staging;
-  late SetupLook _setupLook = widget.app.setupLook;
   GameController? _game;
 
   late _Stage _stage =
@@ -198,11 +190,6 @@ class _FlowState extends State<_Flow> {
     setState(() => _staging = style);
   }
 
-  void _setUpBy(SetupLook look) {
-    _storage.write(_setupKey, look.name);
-    setState(() => _setupLook = look);
-  }
-
   @override
   Widget build(BuildContext context) {
     final saved = _saved;
@@ -221,8 +208,6 @@ class _FlowState extends State<_Flow> {
         avatars: _avatars,
         buildStamp: buildStamp,
         canResume: saved != null && !saved.isOver,
-        look: _setupLook,
-        onLook: _setUpBy,
         onStart: _start,
         onResume: () => _play(saved!),
       ),

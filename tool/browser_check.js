@@ -299,17 +299,17 @@ async function main() {
   await page.evaluate(() => window.showKeyboard(0));
   await sleep(600);
 
-  // ---- who goes first: left to the die, until a place in the turn order is tapped
-  const die = 'First player drawn at random';
+  // ---- who goes first: left to chance, until a place in the turn order is tapped
   const places = async () => (await labels()).filter((label) => /^Player \d+ goes first/.test(label));
-  expect((await labels()).includes(`${die}, chosen`)
-      && (await places()).length === players && (await places()).every((label) => /goes first$/.test(label)),
-    'who goes first is left to the die, and no place in the turn order is known');
+  const unknown = async () => (await places()).length === players && (await places()).every((label) => /goes first$/.test(label));
+  expect(await unknown(), 'who goes first is left to chance, and no place in the turn order is known');
   await tap(exactly(`Player ${players} goes first`));
   await shot('1-who-goes-first');
-  expect((await labels()).includes(die) && (await places()).includes(`Player ${players} goes first, chosen`)
-      && (await places()).includes('Player 1 goes first, now 2nd'),
+  expect((await places()).includes(`Player ${players} goes first, chosen`) && (await places()).includes('Player 1 goes first, now 2nd'),
     'tapping a place makes that player the first, and the others follow round the list');
+  await tap(exactly(`Player ${players} goes first, chosen`));
+  expect(await unknown(), 'tapping the first again leaves it to chance');
+  await tap(exactly(`Player ${players} goes first`));
 
   // ---- avatars: one by each name, picked on a screen of its own
   await tap(exactly(`Avatar for Player ${players}`));
@@ -321,19 +321,6 @@ async function main() {
   await sleep(300);
   expect((await labels()).includes(`Avatar for Player ${players}`) && (await places()).length === players,
     'picking one comes back to the names, with nothing else changed');
-
-  // ---- the looks being tried out: each is chosen on the screen itself
-  const looks = [['That many people', 'off'], ['That many people', 'on'], ['Person \u00d7n', 'on'], ['Person \u00d7n', 'off']];
-  for (const [count, headings] of looks) {
-    await tap(new RegExp('^Count buttons: ' + escape(count)));
-    await tap(new RegExp('^Column headings: ' + headings));
-    await shot(`1-setup-${count === 'That many people' ? 'people' : 'times'}${headings === 'on' ? '-headings' : ''}`);
-    const all = await labels();
-    expect(all.includes(`Count buttons: ${count}, chosen`) && all.includes(`Column headings: ${headings}, chosen`)
-        && all.includes('Name') === (headings === 'on') && all.some((label) => label.startsWith(die)) === (headings === 'off')
-        && all.includes(`Player ${players} goes first, chosen`),
-      `the set-up screen can be tried with count buttons as "${count}" and column headings ${headings}`);
-  }
 
   // The market is dealt card by card.
   const start = () => tap(/^Start game$|^New game$/);
