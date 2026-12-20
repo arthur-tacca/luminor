@@ -420,6 +420,7 @@ class BoardButton extends StatelessWidget {
     required this.onTap,
     this.icon,
     this.text,
+    this.content,
     this.strong = false,
   });
 
@@ -430,6 +431,10 @@ class BoardButton extends StatelessWidget {
   final VoidCallback? onTap;
   final IconData? icon;
   final String? text;
+
+  /// Draws what is on the button, where an icon or a line of text will not
+  /// do: in the colour [ink], on a button [height] high.
+  final Widget Function(Color ink, double height)? content;
 
   /// Drawn filled in, as the thing to press next.
   final bool strong;
@@ -461,7 +466,9 @@ class BoardButton extends StatelessWidget {
                   width: 1.5,
                 ),
               ),
-              child: icon != null
+              child: content != null
+                  ? content!(ink, h)
+                  : icon != null
                   ? Icon(icon, size: h * 0.6, color: ink)
                   : FitText(
                       text ?? label,

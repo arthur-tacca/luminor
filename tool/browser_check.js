@@ -311,6 +311,30 @@ async function main() {
       && (await places()).includes('Player 1 goes first, now 2nd'),
     'tapping a place makes that player the first, and the others follow round the list');
 
+  // ---- avatars: one by each name, picked on a screen of its own
+  await tap(exactly(`Avatar for Player ${players}`));
+  await shot('1-avatars');
+  expect((await labels()).includes('Avatar for Zo') && (await labels()).includes('Avatar 1, taken by Player 1')
+      && (await labels()).includes(`Avatar ${players}, chosen`) && !(await labels()).some((label) => /^Start game$|^New game$/.test(label)),
+    'tapping an avatar brings up a screen with all of them, the ones the others have marked as taken');
+  await tap(exactly('Avatar 9'));
+  await sleep(300);
+  expect((await labels()).includes(`Avatar for Player ${players}`) && (await places()).length === players,
+    'picking one comes back to the names, with nothing else changed');
+
+  // ---- the looks being tried out: each is chosen on the screen itself
+  const looks = [['That many people', 'off'], ['That many people', 'on'], ['Person \u00d7n', 'on'], ['Person \u00d7n', 'off']];
+  for (const [count, headings] of looks) {
+    await tap(new RegExp('^Count buttons: ' + escape(count)));
+    await tap(new RegExp('^Column headings: ' + headings));
+    await shot(`1-setup-${count === 'That many people' ? 'people' : 'times'}${headings === 'on' ? '-headings' : ''}`);
+    const all = await labels();
+    expect(all.includes(`Count buttons: ${count}, chosen`) && all.includes(`Column headings: ${headings}, chosen`)
+        && all.includes('Name') === (headings === 'on') && all.some((label) => label.startsWith(die)) === (headings === 'off')
+        && all.includes(`Player ${players} goes first, chosen`),
+      `the set-up screen can be tried with count buttons as "${count}" and column headings ${headings}`);
+  }
+
   // The market is dealt card by card.
   const start = () => tap(/^Start game$|^New game$/);
   if (shots) await film('2-dealing', start); else await start();

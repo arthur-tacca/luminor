@@ -80,15 +80,33 @@ These were decided together. Ask before changing any of them.
   to landscape. Held upright, it asks to be turned, and offers full screen
   there too. Both screens can be passed with "Continue": the game then goes
   on in the browser window, or upright.
-- The set-up screen lists the players' names one under another. While a name
-  is typed with an on-screen keyboard up, the screen moves by itself to keep
-  that name in view. The menu is behind a cog.
-- Who goes first is drawn at random unless the players say. After each name
-  on the set-up screen is a button with that player's place in the turn
-  order, and over those a die. With the die chosen, as it is at first, every
-  place says "?". Tapping a place makes that player the first, and the others
-  follow round the list: 1st, 2nd and so on. The choice is for one game:
-  playing again, or coming back to the set-up screen, leaves it to the die.
+- The set-up screen is one table, with a row for each player: their avatar,
+  their name, and a button with their place in the turn order. Nothing is
+  written there about how it works. While a name is typed with an on-screen
+  keyboard up, the screen moves by itself to keep that name in view. In the
+  game, the menu is behind a cog.
+- How many play is chosen in the same table. The buttons for two, three and
+  four players stand a little to the left of it, each by the row of the last
+  of that many, and stay where they are whatever the number is.
+- Each player has an avatar, to the left of their name. Tapping it brings up
+  a screen of its own with all the avatars in a grid, where the ones the
+  other players have cannot be picked. The avatars are stand-ins until the
+  game is given its look. They are kept between visits with the names, and
+  are not shown in the game yet.
+- Who goes first is drawn at random unless the players say. Left to chance,
+  as it is at first, every place in the turn order says "?". Tapping a place
+  makes that player the first, and the others follow round the list: 1st,
+  2nd and so on. The choice is for one game: playing again, or coming back
+  to the set-up screen, leaves it to chance.
+- Two things about the set-up screen are being tried out (`SetupLook`). They
+  are chosen between on the screen itself, under "Trying out", and kept
+  between visits. When one is settled, the other way and the buttons for
+  choosing are to be taken out.
+  - The buttons for the number of players show a person and "×3", or that
+    many people.
+  - The columns have headings, or none. Without them a die over the places
+    leaves who goes first to chance. With them there is no die, and tapping
+    the first player again does that.
 
 ## The table
 
@@ -240,6 +258,21 @@ None of this is settled the way the list above is.
   a phone, Flutter goes on drawing at the full height of the page whatever
   the browser does: it takes the keyboard for a part of the page that is
   covered, not for a shorter page.
+- With a screen reader on, each thing that is spoken is an element of the
+  page in the browser, and the box being typed in is one of them. If that
+  element is moved among its neighbours, or put into another, the browser
+  takes the focus from it and the keyboard goes away. Flutter orders what is
+  spoken by where it lies unless it is told an order, and that order changes
+  as things are cut off at the edge when the screen moves. So the set-up
+  screen gives its table, and the rows in it, an order of their own
+  (`_inOrder`), and keeps the table the same object when the layout around
+  it changes. The browser check has the screen reader's tree switched on, so
+  it shows this; a test in the keyboard group checks it too.
+- Every part of a row of the set-up screen is as high as the box for the
+  name, and how high that is depends on the device. So the row of a player
+  who is not playing has a name box too, one that is not shown and cannot be
+  typed in, to keep it as high as the others. A test that counts the boxes
+  has to ask for those that can be hit.
 - Never rely on text being narrow. Build rows from parts that shrink (`FitText`,
   `FittedBox`, `Expanded`). The widget tests use a font much wider than the real
   one and fail on any overflow, at every screen size and number of players.

@@ -7,10 +7,12 @@ import 'package:luminor/game/game.dart';
 import 'package:luminor/platform/immersive.dart';
 import 'package:luminor/platform/storage.dart';
 import 'package:luminor/ui/app.dart';
+import 'package:luminor/ui/avatars.dart';
 import 'package:luminor/ui/board_layout.dart';
 import 'package:luminor/ui/motion.dart';
 import 'package:luminor/ui/pieces.dart';
 import 'package:luminor/ui/player_panel.dart';
+import 'package:luminor/ui/setup_screen.dart';
 import 'package:luminor/ui/solids.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -46,8 +48,10 @@ Future<MemoryStorage> pumpApp(
   Immersive? immersive,
   GameState? savedGame,
   List<String> names = const [],
+  List<int> avatars = const [],
   MemoryStorage? storage,
   StagingStyle staging = StagingStyle.beside,
+  SetupLook setupLook = const SetupLook(),
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -59,8 +63,10 @@ Future<MemoryStorage> pumpApp(
       storage: store,
       immersive: immersive ?? NoImmersive(),
       names: names,
+      avatars: avatars,
       savedGame: savedGame,
       staging: staging,
+      setupLook: setupLook,
       random: Random(4),
     ),
   );
@@ -127,7 +133,11 @@ void main() {
     expect(labelled('Resume game'), findsNothing);
 
     await tapLabel(tester, '3 players');
-    expect(find.byType(TextField), findsNWidgets(3));
+    // A box for each of those playing. The row of the fourth is kept as high
+    // as theirs by a box that cannot be seen or typed in.
+    expect(find.byType(TextField).hitTestable(), findsNWidgets(3));
+    // Nothing is written about the turn order.
+    expect(find.textContaining('Turns'), findsNothing);
     // The names are listed one under another, in the order of play.
     for (var i = 1; i < 3; i++) {
       final above = tester.getRect(find.byType(TextField).at(i - 1));
@@ -145,6 +155,7 @@ void main() {
     expect(labelled(RegExp(r'^Player 3.*: 0 points')), findsOneWidget);
     expect(labelled(RegExp(r', to play:')), findsOneWidget);
     expect(jsonDecode(storage.entries['names']!), ['Zed', 'Bob', 'Player 3']);
+    expect(jsonDecode(storage.entries['avatars']!), [0, 1, 2]);
     expect(restoreGame(rules, storage.entries['game']), isNotNull);
     handle.dispose();
   });
@@ -194,6 +205,9 @@ void main() {
       expect(find.text('?'), findsNothing);
       expect(height('3rd'), lessThan(height('1st')));
       expect(height('1st'), lessThan(height('2nd')));
+      // Tapped again, the first stays the first: the die is the way back.
+      await tapLabel(tester, 'Player 2 goes first, chosen');
+      expect(labelled('Player 2 goes first, chosen'), findsOneWidget);
 
       // Another place takes it over.
       await tapLabel(tester, 'Player 3 goes first, now 2nd');
@@ -254,6 +268,217 @@ void main() {
       await tapLabel(tester, 'Abandon game');
       expect(labelled('$die, chosen'), findsOneWidget);
       handle.dispose();
+    });
+  });
+
+  group('the table of players', () {
+    Finder box(int index) => find.byType(TextField).at(index);
+    Rect count(WidgetTester tester, int players) =>
+        tester.getRect(labelled('$players players').first);
+
+    testWidgets('the buttons for the number of players stand a little to '
+        'the left of it, each by the row of the last of that many', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpApp(tester, names: ['Ann', 'Bob']);
+      // Two are playing. Their button is by the second row, and the others
+      // go on down where the rows of a third and a fourth would be.
+      final apart = tester.getRect(box(1)).top - tester.getRect(box(0)).top;
+      expect(count(tester, 2).top, tester.getRect(box(1)).top);
+      expect(count(tester, 2).bottom, tester.getRect(box(1)).bottom);
+      expect(count(tester, 3).top - count(tester, 2).top, closeTo(apart, 0.01));
+      expect(count(tester, 4).top - count(tester, 3).top, closeTo(apart, 0.01));
+      final avatar = tester.getRect(labelled('Avatar for Player 2').first);
+      final between = tester.getRect(box(1)).left - avatar.right;
+      expect(count(tester, 2).right, lessThan(avatar.left - between));
+      expect(count(tester, 3).left, count(tester, 2).left);
+
+      // With four playing, none of them has moved, and each is by its row.
+      final before = [for (var n = 2; n <= 4; n++) count(tester, n)];
+      await tapLabel(tester, '4 players');
+      expect([for (var n = 2; n <= 4; n++) count(tester, n)], before);
+      for (var n = 2; n <= 4; n++) {
+        expect(count(tester, n).top, tester.getRect(box(n - 1)).top);
+      }
+      expect(find.byType(TextField).hitTestable(), findsNWidgets(4));
+      handle.dispose();
+    });
+
+    testWidgets('they are drawn as a person and how many, or as that many '
+        'people', (tester) async {
+      final handle = tester.ensureSemantics();
+      Finder people(int players) => find.descendant(
+        of: labelled('$players players'),
+        matching: find.byIcon(Icons.person),
+      );
+      final storage = await pumpApp(tester);
+      for (var players = 2; players <= 4; players++) {
+        expect(people(players), findsOneWidget);
+        expect(find.text('×$players'), findsOneWidget);
+      }
+
+      // The other way is chosen on the screen itself, and kept.
+      expect(labelled('Count buttons: Person ×n, chosen'), findsOneWidget);
+      await tapLabel(tester, 'Count buttons: That many people');
+      expect(
+        labelled('Count buttons: That many people, chosen'),
+        findsOneWidget,
+      );
+      expect(storage.entries['setup'], 'people');
+      for (var players = 2; players <= 4; players++) {
+        expect(people(players), findsNWidgets(players));
+        expect(find.text('×$players'), findsNothing);
+      }
+      handle.dispose();
+    });
+
+    testWidgets('with headings over the columns there is no die, and the '
+        'first player tapped again leaves it to chance', (tester) async {
+      final handle = tester.ensureSemantics();
+      final storage = await pumpApp(tester, names: ['Ann', 'Bob', 'Cy']);
+      const die = 'First player drawn at random';
+      expect(labelled(RegExp('^$die')), findsOneWidget);
+      expect(find.text('Name'), findsNothing);
+
+      await tapLabel(tester, 'Column headings: on');
+      expect(labelled('Column headings: on, chosen'), findsOneWidget);
+      expect(storage.entries['setup'], 'times+headings');
+      expect(labelled(RegExp('^$die')), findsNothing);
+      // Each heading is over its column.
+      final first = tester.getRect(find.byType(TextField).at(0));
+      void over(String heading, Rect column) {
+        final at = tester.getRect(find.text(heading));
+        expect(at.bottom, lessThanOrEqualTo(first.top));
+        expect(at.left, greaterThanOrEqualTo(column.left - 0.01));
+        expect(at.right, lessThanOrEqualTo(column.right + 0.01));
+      }
+
+      over('Players', count(tester, 2));
+      over('Avatar', tester.getRect(labelled('Avatar for Player 1').first));
+      over('Name', first);
+      over('Turn', tester.getRect(labelled('Player 1 goes first').first));
+
+      expect(find.text('?'), findsNWidgets(3));
+      await tapLabel(tester, 'Player 2 goes first');
+      expect(labelled('Player 3 goes first, now 2nd'), findsOneWidget);
+      await tapLabel(tester, 'Player 2 goes first, chosen');
+      expect(find.text('?'), findsNWidgets(3));
+
+      // Without them the die is back.
+      await tapLabel(tester, 'Column headings: off');
+      expect(storage.entries['setup'], 'times');
+      expect(labelled('$die, chosen'), findsOneWidget);
+      expect(find.text('Name'), findsNothing);
+      handle.dispose();
+    });
+
+    testWidgets('the look chosen last time is the one shown', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpApp(tester, setupLook: SetupLook.named('people+headings'));
+      expect(
+        labelled('Count buttons: That many people, chosen'),
+        findsOneWidget,
+      );
+      expect(labelled('Column headings: on, chosen'), findsOneWidget);
+      expect(SetupLook.named(null).name, 'times');
+      expect(SetupLook.named('nonsense').name, 'times');
+      handle.dispose();
+    });
+  });
+
+  group('avatars', () {
+    Finder avatarOf(int player) => labelled('Avatar for Player $player').first;
+    Finder shows(int player, int avatar) => find.descendant(
+      of: avatarOf(player),
+      matching: find.byIcon(avatars[avatar]),
+    );
+
+    testWidgets('each player has one, to the left of their name', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpApp(tester, names: ['Ann', 'Bob', 'Cy']);
+      for (var i = 0; i < 3; i++) {
+        final box = tester.getRect(find.byType(TextField).at(i));
+        final at = tester.getRect(avatarOf(i + 1));
+        expect(at.right, lessThan(box.left));
+        expect(at.top, box.top);
+        expect(at.bottom, box.bottom);
+        // To begin with, each has a different one.
+        expect(shows(i + 1, i), findsOneWidget);
+      }
+      handle.dispose();
+    });
+
+    testWidgets('tapping one brings up a screen to pick another from', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final storage = await pumpApp(tester, names: ['Ann', 'Bob']);
+      await tapLabel(tester, 'Avatar for Player 2');
+      // A screen of its own: the names are gone, and all the avatars are
+      // there, in rows.
+      expect(find.text('Avatar for Bob'), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+      expect(labelled('Start game'), findsNothing);
+      expect(labelled(RegExp(r'^Avatar \d+')), findsNWidgets(avatars.length));
+      expect(labelled('Avatar 2, chosen'), findsOneWidget);
+      // The one another player has cannot be picked.
+      expect(canTap(tester, 'Avatar 1, taken by Ann'), isFalse);
+      expect(canTap(tester, 'Avatar 7'), isTrue);
+
+      await tapLabel(tester, 'Avatar 7');
+      expect(find.text('Avatar for Bob'), findsNothing);
+      expect(find.text('Ann'), findsOneWidget);
+      expect(find.text('Bob'), findsOneWidget);
+      expect(shows(2, 6), findsOneWidget);
+      expect(shows(1, 0), findsOneWidget);
+
+      // Leaving the screen without picking changes nothing.
+      await tapLabel(tester, 'Avatar for Player 1');
+      expect(find.text('Avatar for Ann'), findsOneWidget);
+      expect(canTap(tester, 'Avatar 7, taken by Bob'), isFalse);
+      await tapLabel(tester, 'Back to the names');
+      expect(shows(1, 0), findsOneWidget);
+
+      // They are kept with the names.
+      await tapLabel(tester, 'Start game');
+      expect(jsonDecode(storage.entries['avatars']!), [0, 6]);
+      handle.dispose();
+    });
+
+    testWidgets('the ones chosen last time are shown again', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpApp(tester, names: ['Ann', 'Bob'], avatars: [5, 3]);
+      expect(shows(1, 5), findsOneWidget);
+      expect(shows(2, 3), findsOneWidget);
+      // A third player gets the first that neither has.
+      await tapLabel(tester, '3 players');
+      expect(shows(3, 0), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('one that a player who is not playing has can be picked, and '
+        'no two ever have the same', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpApp(tester, names: ['Ann', 'Bob']);
+      // The third avatar is waiting for a third player.
+      await tapLabel(tester, 'Avatar for Player 1');
+      expect(canTap(tester, 'Avatar 3'), isTrue);
+      await tapLabel(tester, 'Avatar 3');
+      expect(shows(1, 2), findsOneWidget);
+      // The third player, when there is one, has the one that was given up.
+      await tapLabel(tester, '3 players');
+      expect(shows(3, 0), findsOneWidget);
+      handle.dispose();
+    });
+
+    test('what cannot be used is made up for with the first that are free', () {
+      expect(distinctAvatars([], 4), [0, 1, 2, 3]);
+      expect(distinctAvatars([5, 3], 4), [5, 3, 0, 1]);
+      expect(distinctAvatars([1, 1, 0], 4), [1, 2, 0, 3]);
+      expect(distinctAvatars([-1, 99, 2], 3), [0, 1, 2]);
     });
   });
 
@@ -331,15 +556,107 @@ void main() {
       handle.dispose();
     });
 
+    // In a browser with a screen reader on, each thing that is spoken is an
+    // element of the page, and the box being typed in is one of them. If it
+    // is moved among the others, or put into another, the browser takes the
+    // focus from it and the keyboard goes away. So when a keyboard comes up
+    // the box, and whatever it is in, has to stay what it was and where it
+    // was among its neighbours.
+    for (final (size, players) in const [
+      (Size(640, 360), 3),
+      (Size(780, 360), 4),
+      (Size(1280, 800), 4),
+      (Size(480, 800), 3),
+      (Size(412, 915), 4),
+    ]) {
+      for (final reported in [true, false]) {
+        testWidgets('to a screen reader the box being typed in stays where it '
+            'is among the others: ${size.width.round()}x'
+            '${size.height.round()}, $players players, the keyboard '
+            '${reported ? 'reported' : 'making the page shorter'}', (
+          tester,
+        ) async {
+          final handle = tester.ensureSemantics();
+          await pumpApp(tester, size: size);
+          await tapLabel(tester, '$players players');
+          await tester.tap(box(players - 1));
+          await tester.pumpAndSettle();
+
+          // What the box is to a screen reader, by the label it is spoken
+          // with.
+          SemanticsNode spoken() =>
+              tester.getSemantics(labelled('Player $players').first);
+
+          // The box and everything it is in, each with its neighbours in the
+          // order they are read out.
+          List<(int, List<int>)> place() {
+            final all = <(int, List<int>)>[];
+            SemanticsNode? node = spoken();
+            while (node != null && node.parent != null) {
+              all.add((
+                node.id,
+                [
+                  for (final beside in node.parent!.debugListChildrenInOrder(
+                    DebugSemanticsDumpOrder.traversalOrder,
+                  ))
+                    beside.id,
+                ],
+              ));
+              node = node.parent;
+            }
+            return all;
+          }
+
+          // The row the box is in, and the table the row is in, are read
+          // out in an order that is given, not one that goes by where
+          // things lie: that one changes as the screen moves.
+          final inRow = spoken().parent!;
+          for (final node in [inRow, inRow.parent!]) {
+            for (final beside in node.parent!.debugListChildrenInOrder(
+              DebugSemanticsDumpOrder.traversalOrder,
+            )) {
+              expect(beside.sortKey, isA<OrdinalSortKey>());
+            }
+          }
+
+          final before = place();
+          final strip = (size.height * 0.36).roundToDouble();
+          if (reported) {
+            await keyboard(tester, size.height - strip);
+          } else {
+            tester.view.physicalSize = Size(size.width, strip);
+            await tester.pumpAndSettle();
+          }
+          expect(typingIn(tester, players - 1), isTrue);
+          final after = place();
+          expect(
+            [for (final (id, _) in after) id],
+            [for (final (id, _) in before) id],
+            reason: 'the box is still the same thing, inside the same things',
+          );
+          for (var level = 0; level < before.length; level++) {
+            final was = before[level].$2;
+            final now = after[level].$2;
+            expect(
+              now.where(was.contains),
+              was.where(now.contains),
+              reason: 'what is still beside it is in the same order',
+            );
+          }
+          handle.dispose();
+        });
+      }
+    }
+
     testWidgets('on a screen held upright it does not lay the screen out as '
         'if it were on its side', (tester) async {
       // Not a phone as far as the page knows, so nothing asks to be turned.
       const size = Size(412, 915);
       await pumpApp(tester, size: size);
-      // Upright, the number of players is under the title, not beside it.
+      // Upright, the button to start is under the names, not beside them.
       bool inOneColumn() =>
-          tester.getTopLeft(find.text('Players')).dy >=
-          tester.getBottomLeft(find.text('Luminor')).dy - 1;
+          tester.getTopLeft(find.text('Start game')).dy >=
+          tester.getRect(box(1)).bottom;
       expect(inOneColumn(), isTrue);
 
       await tester.tap(box(1));
@@ -1564,6 +1881,36 @@ void main() {
         patrons: patrons,
       );
       return state;
+    }
+
+    for (final look in [
+      'times',
+      'people',
+      'times+headings',
+      'people+headings',
+    ]) {
+      for (final size in sizes) {
+        testWidgets('${size.width.round()}x${size.height.round()}, the '
+            'set-up screen as $look, and the avatars', (tester) async {
+          final handle = tester.ensureSemantics();
+          // A game to resume makes for the most buttons.
+          await pumpApp(
+            tester,
+            size: size,
+            savedGame: busy(2),
+            setupLook: SetupLook.named(look),
+          );
+          expect(tester.takeException(), isNull);
+          await tapLabel(tester, '4 players');
+          await tapLabel(tester, 'Player 4 goes first');
+          expect(tester.takeException(), isNull);
+          await tapLabel(tester, 'Avatar for Player 4');
+          expect(tester.takeException(), isNull);
+          await tapLabel(tester, 'Avatar ${avatars.length}');
+          expect(tester.takeException(), isNull);
+          handle.dispose();
+        });
+      }
     }
 
     for (final staging in StagingStyle.values) {

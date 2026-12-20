@@ -22,8 +22,10 @@ const String buildStamp = String.fromEnvironment(
 
 /// Where things are kept between visits.
 const String _namesKey = 'names';
+const String _avatarsKey = 'avatars';
 const String _gameKey = 'game';
 const String _stagingKey = 'staging';
+const String _setupKey = 'setup';
 
 /// Reads what the last visit left behind and builds the app around it.
 Future<LuminorApp> openApp({
@@ -32,11 +34,19 @@ Future<LuminorApp> openApp({
   required Immersive immersive,
 }) async {
   var names = const <String>[];
+  var avatars = const <int>[];
   try {
     final stored = await storage.read(_namesKey);
     if (stored != null) names = (jsonDecode(stored) as List).cast<String>();
+    final pictures = await storage.read(_avatarsKey);
+    if (pictures != null) {
+      avatars = [
+        for (final avatar in jsonDecode(pictures) as List)
+          (avatar as num).toInt(),
+      ];
+    }
   } on Object {
-    // Unreadable names are simply forgotten.
+    // Unreadable names and avatars are simply forgotten.
   }
   final staging = await storage.read(_stagingKey);
   return LuminorApp(
@@ -44,8 +54,10 @@ Future<LuminorApp> openApp({
     storage: storage,
     immersive: immersive,
     names: names,
+    avatars: avatars,
     savedGame: restoreGame(rules, await storage.read(_gameKey)),
     staging: StagingStyle.values.asNameMap()[staging] ?? StagingStyle.beside,
+    setupLook: SetupLook.named(await storage.read(_setupKey)),
   );
 }
 
@@ -56,8 +68,10 @@ class LuminorApp extends StatelessWidget {
     required this.storage,
     required this.immersive,
     this.names = const [],
+    this.avatars = const [],
     this.savedGame,
     this.staging = StagingStyle.beside,
+    this.setupLook = const SetupLook(),
     this.random,
   });
 
@@ -65,8 +79,10 @@ class LuminorApp extends StatelessWidget {
   final Storage storage;
   final Immersive immersive;
 
-  /// The names used last time, in turn order.
+  /// The names used last time, in turn order, and the avatars those players
+  /// had.
   final List<String> names;
+  final List<int> avatars;
 
   /// An unfinished game from the last visit, if there is one.
   final GameState? savedGame;
@@ -74,6 +90,10 @@ class LuminorApp extends StatelessWidget {
   /// Where a move is put together: the way chosen last time, of those being
   /// tried out.
   final StagingStyle staging;
+
+  /// How the set-up screen looks: the way chosen last time, of those being
+  /// tried out.
+  final SetupLook setupLook;
 
   /// The source of shuffles. Tests pass a seeded one.
   final Random? random;
@@ -114,8 +134,10 @@ class _Flow extends StatefulWidget {
 class _FlowState extends State<_Flow> {
   late final Random _random = widget.app.random ?? Random();
   late List<String> _names = widget.app.names;
+  late List<int> _avatars = widget.app.avatars;
   late GameState? _saved = widget.app.savedGame;
   late StagingStyle _staging = widget.app.staging;
+  late SetupLook _setupLook = widget.app.setupLook;
   GameController? _game;
 
   late _Stage _stage =
@@ -137,10 +159,15 @@ class _FlowState extends State<_Flow> {
   }
 
   /// Deals a new game for [names]. The player at [first] in that list goes
-  /// first; without one, who goes first is drawn at random.
-  void _start(List<String> names, [int? first]) {
+  /// first; without one, who goes first is drawn at random. The [avatars]
+  /// the players chose are kept for next time, like their names.
+  void _start(List<String> names, [int? first, List<int>? avatars]) {
     _names = names;
     _storage.write(_namesKey, jsonEncode(names));
+    if (avatars != null) {
+      _avatars = avatars;
+      _storage.write(_avatarsKey, jsonEncode(avatars));
+    }
     _play(_rules.newGame(names: names, random: _random, firstPlayer: first));
   }
 
@@ -171,6 +198,11 @@ class _FlowState extends State<_Flow> {
     setState(() => _staging = style);
   }
 
+  void _setUpBy(SetupLook look) {
+    _storage.write(_setupKey, look.name);
+    setState(() => _setupLook = look);
+  }
+
   @override
   Widget build(BuildContext context) {
     final saved = _saved;
@@ -186,8 +218,11 @@ class _FlowState extends State<_Flow> {
       _Stage.setup => SetupScreen(
         playerCounts: _rules.data.playerCounts,
         names: _names,
+        avatars: _avatars,
         buildStamp: buildStamp,
         canResume: saved != null && !saved.isOver,
+        look: _setupLook,
+        onLook: _setUpBy,
         onStart: _start,
         onResume: () => _play(saved!),
       ),
