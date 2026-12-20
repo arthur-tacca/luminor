@@ -80,8 +80,9 @@ These were decided together. Ask before changing any of them.
   to landscape. Held upright, it asks to be turned, and offers full screen
   there too. Both screens can be passed with "Continue": the game then goes
   on in the browser window, or upright.
-- The set-up screen lists the players' names one under another. The menu is
-  behind a cog.
+- The set-up screen lists the players' names one under another. While a name
+  is typed with an on-screen keyboard up, the screen moves by itself to keep
+  that name in view. The menu is behind a cog.
 
 ## The table
 
@@ -197,9 +198,11 @@ None of this is settled the way the list above is.
   other than Chromium get, and `--staging beside`, `over` or `tray` for each
   way of staging a move. The tightest screen is 780x360 with four players,
   and 1024x768 with two or three has the hands along the bottom.
-- Full screen and the landscape lock cannot be tried on a real phone from the
-  cloud environment. Say so when they are touched, so that they get tried by
-  hand.
+- Full screen, the landscape lock and the on-screen keyboard cannot be tried
+  on a real phone from the cloud environment. Say so when they are touched,
+  so that they get tried by hand. A keyboard can be imitated: in a widget
+  test with `tester.view.viewInsets`, and in the browser check, which makes
+  the visible part of the page shorter the way a keyboard does.
 
 ## Build and deploy
 
@@ -216,6 +219,14 @@ None of this is settled the way the list above is.
 
 - The page fills the viewport and never scrolls. Lay each screen out to fit the
   space it is given rather than putting whole screens in scrolling containers.
+  The set-up screen is the one exception, because of the keyboard.
+- An on-screen keyboard leaves a strip of the screen, on a phone on its side
+  hardly higher than one name box. The screen is laid out again in that
+  strip, but the browser goes by where the box being typed in is on the page:
+  if that is below the strip it shows that part of the page, where nothing is
+  drawn, and the player sees black. So whatever takes typing has to be moved
+  into the strip (`SetupScreen` does it for the name in hand), and kept the
+  same widget when the layout around it changes, or the keyboard goes away.
 - Never rely on text being narrow. Build rows from parts that shrink (`FitText`,
   `FittedBox`, `Expanded`). The widget tests use a font much wider than the real
   one and fail on any overflow, at every screen size and number of players.

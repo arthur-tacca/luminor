@@ -149,6 +149,135 @@ void main() {
     handle.dispose();
   });
 
+  group('an on-screen keyboard over the set-up screen', () {
+    /// Brings a keyboard this high up from the bottom of the screen. A
+    /// height of nothing takes it away again.
+    Future<void> keyboard(WidgetTester tester, double height) async {
+      tester.view.viewInsets = FakeViewPadding(bottom: height);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+    }
+
+    Finder box(int index) => find.byType(TextField).at(index);
+
+    bool typingIn(WidgetTester tester, int index) =>
+        tester.widget<TextField>(box(index)).focusNode!.hasFocus;
+
+    testWidgets('the name being typed is kept in view above the keyboard', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      // A phone on its side, and a keyboard that leaves a strip 140 high.
+      const size = Size(780, 360);
+      const strip = 140.0;
+      await pumpApp(tester, size: size);
+      await tapLabel(tester, '4 players');
+      // Without a keyboard everything is in view, and nothing moves.
+      expect(tester.getRect(box(3)).bottom, lessThan(size.height));
+      final title = tester.getTopLeft(find.text('Luminor'));
+
+      await tester.tap(box(2));
+      await keyboard(tester, size.height - strip);
+      // The third box would be cut off below the strip. The screen has
+      // moved to it, and it is still the one being typed in.
+      expect(typingIn(tester, 2), isTrue);
+      expect(tester.getRect(box(2)).top, greaterThanOrEqualTo(0));
+      expect(tester.getRect(box(2)).bottom, lessThanOrEqualTo(strip));
+      expect(tester.getTopLeft(find.text('Luminor')).dy, lessThan(title.dy));
+
+      await tester.enterText(box(2), 'Cy');
+      await tester.pumpAndSettle();
+      expect(tester.getRect(box(2)).bottom, lessThanOrEqualTo(strip));
+
+      // The keyboard's own key goes on to the next name, and the screen
+      // follows.
+      await tester.testTextInput.receiveAction(TextInputAction.next);
+      await tester.pumpAndSettle();
+      expect(typingIn(tester, 3), isTrue);
+      expect(tester.getRect(box(3)).top, greaterThanOrEqualTo(0));
+      expect(tester.getRect(box(3)).bottom, lessThanOrEqualTo(strip));
+
+      // A finger moves the screen too, to a name that is out of view.
+      expect(tester.getRect(box(0)).bottom, lessThan(0));
+      await tester.drag(
+        find.byType(SingleChildScrollView),
+        const Offset(0, 300),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.getRect(box(0)).top, greaterThanOrEqualTo(0));
+      await tester.tap(box(0));
+      await tester.pumpAndSettle();
+      expect(typingIn(tester, 0), isTrue);
+      expect(tester.getRect(box(0)).bottom, lessThanOrEqualTo(strip));
+
+      // With the keyboard gone the whole screen is to be seen again, and
+      // what was typed is there.
+      await keyboard(tester, 0);
+      expect(
+        tester.getTopLeft(find.text('Luminor')).dy,
+        greaterThanOrEqualTo(0),
+      );
+      expect(tester.getRect(box(3)).bottom, lessThan(size.height));
+      expect(find.text('Cy'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      handle.dispose();
+    });
+
+    testWidgets('on a screen held upright it does not lay the screen out as '
+        'if it were on its side', (tester) async {
+      // Not a phone as far as the page knows, so nothing asks to be turned.
+      const size = Size(412, 915);
+      await pumpApp(tester, size: size);
+      // Upright, the number of players is under the title, not beside it.
+      bool inOneColumn() =>
+          tester.getTopLeft(find.text('Players')).dy >=
+          tester.getBottomLeft(find.text('Luminor')).dy - 1;
+      expect(inOneColumn(), isTrue);
+
+      await tester.tap(box(1));
+      await tester.enterText(box(1), 'Di');
+      // A keyboard so high that what is left is wider than it is high.
+      await keyboard(tester, 640);
+      expect(inOneColumn(), isTrue);
+      expect(typingIn(tester, 1), isTrue);
+      expect(tester.getRect(box(1)).top, greaterThanOrEqualTo(0));
+      expect(tester.getRect(box(1)).bottom, lessThanOrEqualTo(915 - 640));
+      expect(find.text('Di'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('where the page itself is made shorter instead, the name '
+        'being typed is kept in view all the same', (tester) async {
+      final handle = tester.ensureSemantics();
+      // Some browsers shrink the page to the strip rather than reporting a
+      // keyboard: a phone asking for the desktop site does.
+      await pumpApp(tester, size: const Size(780, 360));
+      await tapLabel(tester, '4 players');
+      await tester.tap(box(3));
+      await tester.enterText(box(3), 'Di');
+      tester.view.physicalSize = const Size(780, 140);
+      await tester.pumpAndSettle();
+      expect(typingIn(tester, 3), isTrue);
+      expect(tester.getRect(box(3)).top, greaterThanOrEqualTo(0));
+      expect(tester.getRect(box(3)).bottom, lessThanOrEqualTo(140));
+
+      // Upright, the strip that is left can be wider than it is high. The
+      // screen is then laid out as on its side, and the box in hand is still
+      // the one being typed in, with what was typed.
+      tester.view.physicalSize = const Size(412, 915);
+      await tester.pumpAndSettle();
+      expect(typingIn(tester, 3), isTrue);
+      tester.view.physicalSize = const Size(412, 260);
+      await tester.pumpAndSettle();
+      expect(typingIn(tester, 3), isTrue);
+      expect(find.text('Di'), findsOneWidget);
+      expect(tester.getRect(box(3)).top, greaterThanOrEqualTo(0));
+      expect(tester.getRect(box(3)).bottom, lessThanOrEqualTo(260));
+      expect(tester.takeException(), isNull);
+      handle.dispose();
+    });
+  });
+
   testWidgets('tokens go to the staging area and are taken from there', (
     tester,
   ) async {

@@ -32,6 +32,7 @@ const [width, height] = option('--size', '780x360').split('x').map(Number);
 const players = Number(option('--players', '4'));
 const shots = option('--shots', null);
 const staging = { beside: 'Beside the hand', over: 'Over the table', tray: 'Tray below' }[option('--staging', 'beside')];
+const tag = `${option('--staging', 'beside')}-${width}x${height}-${players}p`;
 const forceJs = args.includes('--js');
 const wholeGame = args.includes('--game');
 const deployed = option('--url', null);
@@ -84,6 +85,26 @@ async function main() {
   await context.addInitScript(() => {
     window.firstFrame = false;
     window.addEventListener('flutter-first-frame', () => { window.firstFrame = true; });
+    // There is no on-screen keyboard here, so one is imitated. A keyboard
+    // makes the visible part of the page (the visual viewport) shorter and
+    // says so. showKeyboard(height) does the same, with a stand-in for the
+    // visual viewport that the page reads its size from.
+    const real = window.visualViewport;
+    const told = new EventTarget();
+    const shorter = {
+      keyboard: 0,
+      get width() { return real.width; },
+      get height() { return real.height - this.keyboard; },
+      get offsetLeft() { return 0; }, get offsetTop() { return 0; },
+      get pageLeft() { return 0; }, get pageTop() { return 0; },
+      get scale() { return 1; },
+      addEventListener: (...all) => told.addEventListener(...all),
+      removeEventListener: (...all) => told.removeEventListener(...all),
+      dispatchEvent: (event) => told.dispatchEvent(event),
+    };
+    real.addEventListener('resize', () => told.dispatchEvent(new Event('resize')));
+    Object.defineProperty(window, 'visualViewport', { get: () => shorter, configurable: true });
+    window.showKeyboard = (height) => { shorter.keyboard = height; told.dispatchEvent(new Event('resize')); };
   });
   const page = await context.newPage();
   const problems = [];
@@ -157,7 +178,6 @@ async function main() {
     await page.mouse.up();
     await sleep(400);
   };
-  const tag = `${option('--staging', 'beside')}-${width}x${height}-${players}p`;
   const picture = (name) => page.screenshot({ path: path.join(shots, `${name}-${tag}.png`) });
   // Films what the page draws while [action] runs and for a moment after,
   // and saves eight of the frames side by side, each with its time. This is
@@ -254,12 +274,34 @@ async function main() {
   await shot('1-setup');
   console.log('Showing: ' + ((await labels()).find((label) => /^build /.test(label)) || 'no build id'));
   await tap(exactly(`${players} players`));
+
+  // ---- a keyboard over the names: the one being typed has to stay in view
+  const typing = () => page.evaluate(() => {
+    const box = document.activeElement;
+    if (!box || !/^(INPUT|TEXTAREA)$/.test(box.tagName)) return null;
+    const at = box.getBoundingClientRect();
+    return { top: at.top, bottom: at.bottom };
+  });
+  const strip = Math.round(height * 0.36);
+  const inStrip = (at) => at !== null && at.top >= 0 && at.bottom <= strip;
+  await tap(exactly(`Player ${players}`));
+  await page.evaluate((keyboard) => window.showKeyboard(keyboard), height - strip);
+  await sleep(700);
+  if (shots) await page.screenshot({ path: path.join(shots, `1-typing-a-name-${tag}.png`), clip: { x: 0, y: 0, width, height: strip } });
+  expect(inStrip(await typing()), 'with a keyboard up, the name being typed is in the part of the screen that is left');
+  await page.keyboard.type('Zo');
+  await sleep(400);
+  expect(inStrip(await typing()), 'and it stays there while it is typed');
+  await page.evaluate(() => window.showKeyboard(0));
+  await sleep(600);
+
   // The market is dealt card by card.
   const start = () => tap(/^Start game$|^New game$/);
   if (shots) await film('2-dealing', start); else await start();
   await sleep(1500);
-  expect((await labels()).filter((label) => /: 0 points, 0 tokens/.test(label)).length === players,
-    `a game for ${players} players starts`);
+  expect((await labels()).filter((label) => /: 0 points, 0 tokens/.test(label)).length === players
+      && (await labels()).some((label) => /^Zo(,| 1st|:)/.test(label)),
+    `a game for ${players} players starts, the last of them with the name that was typed`);
   // The way of staging a move is chosen in the menu, and kept.
   if (!staging) throw new Error('--staging takes beside, over or tray');
   await tap(/^Menu/);
