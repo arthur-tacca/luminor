@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
@@ -11,6 +10,7 @@ import 'board_layout.dart';
 import 'controls.dart';
 import 'game_controller.dart';
 import 'game_screen.dart';
+import 'kept.dart';
 import 'palette.dart';
 import 'setup_screen.dart';
 
@@ -21,42 +21,18 @@ const String buildStamp = String.fromEnvironment(
   defaultValue: 'dev',
 );
 
-/// Where things are kept between visits.
-const String _namesKey = 'names';
-const String _avatarsKey = 'avatars';
-const String _gameKey = 'game';
-const String _stagingKey = 'staging';
-
 /// Reads what the last visit left behind and builds the app around it.
 Future<LuminorApp> openApp({
   required Rules rules,
   required Storage storage,
   required Immersive immersive,
 }) async {
-  var names = const <String>[];
-  var avatars = const <int>[];
-  try {
-    final stored = await storage.read(_namesKey);
-    if (stored != null) names = (jsonDecode(stored) as List).cast<String>();
-    final pictures = await storage.read(_avatarsKey);
-    if (pictures != null) {
-      avatars = [
-        for (final avatar in jsonDecode(pictures) as List)
-          (avatar as num).toInt(),
-      ];
-    }
-  } on Object {
-    // Unreadable names and avatars are simply forgotten.
-  }
-  final staging = await storage.read(_stagingKey);
+  final kept = Kept(storage, rules);
   return LuminorApp(
     rules: rules,
-    storage: storage,
+    kept: kept,
     immersive: immersive,
-    names: names,
-    avatars: avatars,
-    savedGame: restoreGame(rules, await storage.read(_gameKey)),
-    staging: StagingStyle.values.asNameMap()[staging] ?? StagingStyle.beside,
+    last: await kept.read(),
   );
 }
 
@@ -173,30 +149,21 @@ class LuminorApp extends StatelessWidget {
   const LuminorApp({
     super.key,
     required this.rules,
-    required this.storage,
+    required this.kept,
     required this.immersive,
-    this.names = const [],
-    this.avatars = const [],
-    this.savedGame,
-    this.staging = StagingStyle.beside,
+    this.last = const LastVisit(),
     this.random,
   });
 
   final Rules rules;
-  final Storage storage;
+
+  /// Where the names, the avatars, the game and the way of staging a move
+  /// are kept between visits.
+  final Kept kept;
   final Immersive immersive;
 
-  /// The names used last time, in turn order, and the avatars those players
-  /// had.
-  final List<String> names;
-  final List<int> avatars;
-
-  /// An unfinished game from the last visit, if there is one.
-  final GameState? savedGame;
-
-  /// Where a move is put together: the way chosen last time, of those being
-  /// tried out.
-  final StagingStyle staging;
+  /// What the last visit left behind, for this one to start from.
+  final LastVisit last;
 
   /// The source of shuffles. Tests pass a seeded one.
   final Random? random;
@@ -221,10 +188,10 @@ class _Flow extends StatefulWidget {
 
 class _FlowState extends State<_Flow> {
   late final Random _random = widget.app.random ?? Random();
-  late List<String> _names = widget.app.names;
-  late List<int> _avatars = widget.app.avatars;
-  late GameState? _saved = widget.app.savedGame;
-  late StagingStyle _staging = widget.app.staging;
+  late List<String> _names = widget.app.last.names;
+  late List<int> _avatars = widget.app.last.avatars;
+  late GameState? _saved = widget.app.last.game;
+  late StagingStyle _staging = widget.app.last.staging;
   GameController? _game;
 
   late _Stage _stage;
@@ -233,7 +200,7 @@ class _FlowState extends State<_Flow> {
   bool _playingUpright = false;
 
   Rules get _rules => widget.app.rules;
-  Storage get _storage => widget.app.storage;
+  Kept get _kept => widget.app.kept;
   Immersive get _immersive => widget.app.immersive;
 
   @override
@@ -273,10 +240,10 @@ class _FlowState extends State<_Flow> {
   /// the players chose are kept for next time, like their names.
   void _start(List<String> names, [int? first, List<int>? avatars]) {
     _names = names;
-    _storage.write(_namesKey, jsonEncode(names));
+    _kept.keepNames(names);
     if (avatars != null) {
       _avatars = avatars;
-      _storage.write(_avatarsKey, jsonEncode(avatars));
+      _kept.keepAvatars(avatars);
     }
     _play(_rules.newGame(names: names, random: _random, firstPlayer: first));
   }
@@ -297,17 +264,17 @@ class _FlowState extends State<_Flow> {
   /// back to a closed tab opens in it, where it was.
   void _save(GameState state) {
     _saved = state;
-    _storage.write(_gameKey, saveGame(_rules, state));
+    _kept.keepGame(state);
   }
 
   void _leave() {
     _saved = null;
-    _storage.write(_gameKey, null);
+    _kept.forgetGame();
     setState(() => _stage = _Stage.setup);
   }
 
   void _stageBy(StagingStyle style) {
-    _storage.write(_stagingKey, style.name);
+    _kept.keepStaging(style);
     setState(() => _staging = style);
   }
 

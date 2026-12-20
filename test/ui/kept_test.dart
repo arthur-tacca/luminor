@@ -1,0 +1,90 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:luminor/game/game.dart';
+import 'package:luminor/platform/storage.dart';
+import 'package:luminor/ui/board_layout.dart';
+import 'package:luminor/ui/kept.dart';
+
+import '../game/data_test.dart' show shippedData;
+
+void main() {
+  final rules = Rules(shippedData());
+
+  /// A game one move in.
+  GameState left() => rules.apply(
+    rules.newGame(names: ['Ann', 'Bob'], random: Random(3), firstPlayer: 0),
+    TakeTokens(Counts([1, 0, 1, 1, 0])),
+  );
+
+  test('with nothing kept, a visit starts from nothing', () async {
+    final last = await Kept(MemoryStorage(), rules).read();
+    expect(last.names, isEmpty);
+    expect(last.avatars, isEmpty);
+    expect(last.game, isNull);
+    expect(last.staging, StagingStyle.beside);
+  });
+
+  test('what one visit keeps, the next reads back', () async {
+    final storage = MemoryStorage();
+    final kept = Kept(storage, rules);
+    await kept.keepNames(['Ann', 'Bob']);
+    await kept.keepAvatars([4, 0]);
+    await kept.keepGame(left());
+    await kept.keepStaging(StagingStyle.tray);
+
+    final last = await Kept(storage, rules).read();
+    expect(last.names, ['Ann', 'Bob']);
+    expect(last.avatars, [4, 0]);
+    expect(jsonEncode(last.game!.toJson()), jsonEncode(left().toJson()));
+    expect(last.staging, StagingStyle.tray);
+  });
+
+  test('each is kept under its own name, written as it always was', () async {
+    // What players have on their devices is under these names and in these
+    // forms. A change to either loses it for them.
+    final storage = MemoryStorage();
+    final kept = Kept(storage, rules);
+    await kept.keepNames(['Ann', 'Bob']);
+    await kept.keepAvatars([4, 0]);
+    await kept.keepGame(left());
+    await kept.keepStaging(StagingStyle.over);
+    expect(storage.entries, {
+      'names': '["Ann","Bob"]',
+      'avatars': '[4,0]',
+      'game': saveGame(rules, left()),
+      'staging': 'over',
+    });
+  });
+
+  test('a game that is forgotten is no longer kept', () async {
+    final storage = MemoryStorage();
+    final kept = Kept(storage, rules);
+    await kept.keepNames(['Ann', 'Bob']);
+    await kept.keepGame(left());
+    await kept.forgetGame();
+    expect(storage.entries.keys, ['names']);
+
+    final last = await kept.read();
+    expect(last.game, isNull);
+    expect(last.names, ['Ann', 'Bob']);
+  });
+
+  test('what cannot be read is forgotten, and the rest is read', () async {
+    final storage = MemoryStorage({
+      'names': '["Ann","Bob"]',
+      'avatars': 'not a list',
+      'game': 'not a game',
+      'staging': 'elsewhere',
+    });
+    final last = await Kept(storage, rules).read();
+    expect(last.names, ['Ann', 'Bob']);
+    expect(last.avatars, isEmpty);
+    expect(last.game, isNull);
+    expect(last.staging, StagingStyle.beside);
+
+    storage.entries['names'] = '{"not": "a list"}';
+    expect((await Kept(storage, rules).read()).names, isEmpty);
+  });
+}

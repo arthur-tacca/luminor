@@ -12,6 +12,7 @@ import 'package:luminor/ui/app.dart';
 import 'package:luminor/ui/avatars.dart';
 import 'package:luminor/ui/board_layout.dart';
 import 'package:luminor/ui/controls.dart';
+import 'package:luminor/ui/kept.dart';
 import 'package:luminor/ui/motion.dart';
 import 'package:luminor/ui/pieces.dart';
 import 'package:luminor/ui/player_panel.dart';
@@ -101,12 +102,14 @@ Future<MemoryStorage> pumpApp(
   await tester.pumpWidget(
     LuminorApp(
       rules: rules,
-      storage: store,
+      kept: Kept(store, rules),
       immersive: immersive ?? NoImmersive(),
-      names: names,
-      avatars: avatars,
-      savedGame: savedGame,
-      staging: staging,
+      last: LastVisit(
+        names: names,
+        avatars: avatars,
+        game: savedGame,
+        staging: staging,
+      ),
       random: Random(4),
     ),
   );
@@ -1621,7 +1624,7 @@ void main() {
       storage: storage,
       immersive: NoImmersive(),
     );
-    expect(again.staging, StagingStyle.tray);
+    expect(again.last.staging, StagingStyle.tray);
     // Something else in its place is passed over.
     storage.entries['staging'] = 'elsewhere';
     final afresh = await openApp(
@@ -1629,7 +1632,7 @@ void main() {
       storage: storage,
       immersive: NoImmersive(),
     );
-    expect(afresh.staging, StagingStyle.beside);
+    expect(afresh.last.staging, StagingStyle.beside);
     handle.dispose();
   });
 

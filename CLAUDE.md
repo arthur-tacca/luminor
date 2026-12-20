@@ -219,6 +219,12 @@ None of this is settled the way the list above is.
   what is kept between visits, and the lock that keeps the game to one tab
   (`GameLock`). The browser gives that lock to one tab and hands it on when
   the tab is closed. `OneTab` shows the app in the tab that has it.
+- The platform only keeps pieces of text, each under a name (`Storage`).
+  `Kept`, in `lib/ui/kept.dart`, is the one place that says which names
+  there are and how each thing is written down: the players' names and
+  avatars, the game, and the way of staging a move. Something new to keep is
+  added there. Its tests spell the names and the forms out, because players
+  already have things kept under them.
 - An expansion should change the state and the rules directly. Nothing is
   abstracted in advance for one.
 
