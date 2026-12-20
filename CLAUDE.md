@@ -227,6 +227,13 @@ None of this is settled the way the list above is.
   drawn, and the player sees black. So whatever takes typing has to be moved
   into the strip (`SetupScreen` does it for the name in hand), and kept the
   same widget when the layout around it changes, or the keyboard goes away.
+- Flutter takes the viewport tag of `web/index.html` away when it starts and
+  writes its own, keeping only `viewport-fit` from ours. Anything else put
+  there is lost, so the browser cannot be told through that tag how to treat
+  an on-screen keyboard (`interactive-widget`). And while a name is typed on
+  a phone, Flutter goes on drawing at the full height of the page whatever
+  the browser does: it takes the keyboard for a part of the page that is
+  covered, not for a shorter page.
 - Never rely on text being narrow. Build rows from parts that shrink (`FitText`,
   `FittedBox`, `Expanded`). The widget tests use a font much wider than the real
   one and fail on any overflow, at every screen size and number of players.
