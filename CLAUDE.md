@@ -206,6 +206,8 @@ None of this is settled the way the list above is.
   not wait for the pieces. The places to tap are see-through and lie under the
   pieces, which let taps through. The exceptions are the two things that wait
   for a move to be carried out: the mark of the player to move, and sheets.
+- The sheets that come up over the game are in `sheets.dart`: what interrupts
+  a turn, the result, and the menu. Each is laid out in the one `Sheet`.
 - Everything that can be tapped is a `Tappable` with a spoken label. The widget
   tests and `tool/browser_check.js` find things by those labels, so keep them
   meaningful, and change the tests when a label changes.
