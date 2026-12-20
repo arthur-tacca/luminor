@@ -124,10 +124,9 @@ void main() {
     final handle = tester.ensureSemantics();
     final storage = await pumpApp(tester, names: ['Ann', 'Bob']);
 
-    // Last time's names are filled in, and there is nothing to resume.
+    // Last time's names are filled in.
     expect(find.text('Ann'), findsOneWidget);
     expect(find.text('Bob'), findsOneWidget);
-    expect(labelled('Resume game'), findsNothing);
 
     await tapLabel(tester, '3 players');
     // A box for each of those playing. The row of the fourth is kept as high
@@ -387,21 +386,6 @@ void main() {
         handle.dispose();
       });
     }
-
-    testWidgets('with a game to go back to, the button for that is beside '
-        'the one for a new game', (tester) async {
-      final handle = tester.ensureSemantics();
-      await pumpApp(tester, savedGame: game(['Ann', 'Bob']));
-      final resume = tester.getRect(labelled('Resume game').first);
-      final fresh = tester.getRect(labelled('New game').first);
-      expect(resume.top, fresh.top);
-      expect(resume.right, lessThan(fresh.left));
-      expect(
-        resume.center.dy,
-        closeTo(tester.getRect(find.text('Luminor')).center.dy, 1),
-      );
-      handle.dispose();
-    });
 
     testWidgets('a player who typed no name is not given "Player 2" as one '
         'they typed', (tester) async {
@@ -752,7 +736,7 @@ void main() {
   ) async {
     final handle = tester.ensureSemantics();
     final storage = await pumpApp(tester, savedGame: game(['Ann', 'Bob']));
-    await tapLabel(tester, 'Resume game');
+    await tester.pumpAndSettle();
     expect(
       labelled(RegExp(r'^Ann, to play: 0 points, 0 tokens')),
       findsOneWidget,
@@ -833,7 +817,7 @@ void main() {
     });
     final held = card.cost.total;
     await pumpApp(tester, savedGame: start);
-    await tapLabel(tester, 'Resume game');
+    await tester.pumpAndSettle();
 
     // Nothing marks the card out as one she can afford.
     final inMarket = 'Market: ${describeCard(card)}';
@@ -893,7 +877,7 @@ void main() {
     });
     final held = card.cost.total;
     await pumpApp(tester, savedGame: start);
-    await tapLabel(tester, 'Resume game');
+    await tester.pumpAndSettle();
 
     await tapLabel(tester, 'Market: ${describeCard(card)}');
     expect(canTap(tester, 'Buy'), isTrue);
@@ -917,7 +901,7 @@ void main() {
     final start = game(['Ann', 'Bob']);
     final card = rules.data.card(start.market[2][0]!);
     await pumpApp(tester, savedGame: start);
-    await tapLabel(tester, 'Resume game');
+    await tester.pumpAndSettle();
 
     await tapLabel(tester, 'Market: ${describeCard(card)}');
     expect(labelled('Staged: ${describeCard(card)}'), findsOneWidget);
@@ -951,7 +935,7 @@ void main() {
           );
     });
     await pumpApp(tester, savedGame: start);
-    await tapLabel(tester, 'Resume game');
+    await tester.pumpAndSettle();
 
     await tapLabel(tester, RegExp(r'^Market: tier 3 '));
     // Where the buttons would be is the reason, and only the cross.
@@ -980,7 +964,7 @@ void main() {
     final top = rules.data.card(start.decks[0].last);
     final count = start.decks[0].length;
     await pumpApp(tester, savedGame: start);
-    await tapLabel(tester, 'Resume game');
+    await tester.pumpAndSettle();
 
     final cardsShown = find.byType(CardFace).evaluate().length;
     // The decks are drawn from the far one to the near one: tier 1 is last.
@@ -1023,7 +1007,7 @@ void main() {
       );
     });
     await pumpApp(tester, savedGame: start);
-    await tapLabel(tester, 'Resume game');
+    await tester.pumpAndSettle();
 
     // Everything reserved is face down, whoever holds it.
     final cardsShown = find.byType(CardFace).evaluate().length;
@@ -1092,7 +1076,7 @@ void main() {
       );
     });
     await pumpApp(tester, savedGame: start);
-    await tapLabel(tester, 'Resume game');
+    await tester.pumpAndSettle();
     final cardsShown = find.byType(CardFace).evaluate().length;
 
     // Ann keeps holding with one finger and makes her move with another.
@@ -1142,7 +1126,7 @@ void main() {
       );
     });
     await pumpApp(tester, savedGame: start);
-    await tapLabel(tester, 'Resume game');
+    await tester.pumpAndSettle();
 
     // Staged, the card is shown: its buyer has to see what they are buying.
     await tapLabel(tester, 'Ann: reserved card 1, face down');
@@ -1175,7 +1159,7 @@ void main() {
           .withCurrentPlayer(state.currentPlayer.copyWith(reserved: [card.id]));
     });
     await pumpApp(tester, savedGame: start);
-    await tapLabel(tester, 'Resume game');
+    await tester.pumpAndSettle();
     final cardsShown = find.byType(CardFace).evaluate().length;
 
     await tapLabel(tester, 'Ann: reserved card 1, face down');
@@ -1204,7 +1188,7 @@ void main() {
       );
     });
     await pumpApp(tester, savedGame: start);
-    await tapLabel(tester, 'Resume game');
+    await tester.pumpAndSettle();
     expect(canTap(tester, 'Bob: reserved card 1, face down'), isFalse);
     await tapLabel(tester, 'Bob: reserved card 1, face down');
     expect(labelled(RegExp(r'^Staged: ')), findsNothing);
@@ -1221,7 +1205,7 @@ void main() {
       'Cat',
     ], (state) => withTokens(state, Tokens(Counts([2, 2, 2, 2, 1]))));
     await pumpApp(tester, savedGame: start);
-    await tapLabel(tester, 'Resume game');
+    await tester.pumpAndSettle();
 
     for (final name in ['red', 'orange', 'purple']) {
       await tapLabel(tester, RegExp('^Supply: \\d+ $name'));
@@ -1266,7 +1250,7 @@ void main() {
           .withCurrentPlayer(state.currentPlayer.copyWith(cards: cards));
     });
     await pumpApp(tester, savedGame: start);
-    await tapLabel(tester, 'Resume game');
+    await tester.pumpAndSettle();
 
     await tapLabel(tester, RegExp(r'^Supply: 4 red'));
     await tapLabel(tester, RegExp(r'^Supply: 4 orange'));
@@ -1303,7 +1287,7 @@ void main() {
       );
     });
     await pumpApp(tester, savedGame: start);
-    await tapLabel(tester, 'Resume game');
+    await tester.pumpAndSettle();
     expect(find.text('Ann has no possible move.'), findsOneWidget);
     await tapLabel(tester, 'Skip turn');
     expect(labelled(RegExp(r'^Bob, to play:')), findsOneWidget);
@@ -1331,7 +1315,7 @@ void main() {
       ),
     );
     final storage = await pumpApp(tester, savedGame: start);
-    await tapLabel(tester, 'Resume game');
+    await tester.pumpAndSettle();
     expect(labelled(RegExp(r'^Ann, to play: 15 points')), findsOneWidget);
 
     await tapLabel(tester, 'Market: ${describeCard(cheap)}');
@@ -1359,12 +1343,68 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('a finished game is not offered for resuming', (tester) async {
+  testWidgets('the page opens in the game that was left unfinished, which '
+      'can be abandoned from its menu', (tester) async {
+    final handle = tester.ensureSemantics();
+    final left = rules.apply(
+      game(['Ann', 'Bob']),
+      TakeTokens(Counts([1, 0, 1, 1, 0])),
+    );
+    final storage = await pumpApp(tester, savedGame: left);
+    await tester.pumpAndSettle();
+    // No set-up screen, and nothing to press first: the game is there as it
+    // was, with Bob to play.
+    expect(find.text('Start game'), findsNothing);
+    expect(labelled(RegExp(r'^Ann: 0 points, 3 tokens')), findsOneWidget);
+    expect(
+      labelled(RegExp(r'^Bob, to play: 0 points, 0 tokens')),
+      findsOneWidget,
+    );
+
+    await tapLabel(tester, 'Menu');
+    await tapLabel(tester, 'New game');
+    await tapLabel(tester, 'Abandon game');
+    expect(labelled('Start game'), findsOneWidget);
+    expect(storage.entries.containsKey('game'), isFalse);
+    handle.dispose();
+  });
+
+  testWidgets('on a phone the invitation comes first, and then the game '
+      'that was left', (tester) async {
+    final handle = tester.ensureSemantics();
+    final device = FakeHandheld();
+    await pumpApp(tester, immersive: device, savedGame: game(['Ann', 'Bob']));
+    expect(labelled('Play full screen'), findsOneWidget);
+    expect(labelled(RegExp(r', to play:')), findsNothing);
+
+    await tapLabel(tester, 'Play full screen');
+    expect(device.entered, 1);
+    expect(find.text('Start game'), findsNothing);
+    expect(labelled(RegExp(r'^Ann, to play:')), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('turning the invitation down leads to the game that was left '
+      'as well', (tester) async {
+    final handle = tester.ensureSemantics();
+    await pumpApp(
+      tester,
+      immersive: FakeHandheld(),
+      savedGame: game(['Ann', 'Bob']),
+    );
+    await tapLabel(tester, 'Continue');
+    expect(find.text('Start game'), findsNothing);
+    expect(labelled(RegExp(r'^Ann, to play:')), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('a finished game is not come back to', (tester) async {
     final handle = tester.ensureSemantics();
     final over = game(['Ann', 'Bob']).copyWith(phase: Phase.gameOver);
     await pumpApp(tester, savedGame: over);
-    expect(labelled('Resume game'), findsNothing);
+    await tester.pumpAndSettle();
     expect(labelled('Start game'), findsOneWidget);
+    expect(labelled(RegExp(r': 0 points')), findsNothing);
     handle.dispose();
   });
 
@@ -1373,7 +1413,7 @@ void main() {
   ) async {
     final handle = tester.ensureSemantics();
     await pumpApp(tester, savedGame: game(['Ann', 'Bob']));
-    await tapLabel(tester, 'Resume game');
+    await tester.pumpAndSettle();
     // Opening the menu puts back whatever was staged.
     await tapLabel(tester, RegExp(r'^Supply: 4 red'));
     // The button for it is a cog.
@@ -1400,7 +1440,7 @@ void main() {
       'next time', (tester) async {
     final handle = tester.ensureSemantics();
     final storage = await pumpApp(tester, savedGame: game(['Ann', 'Bob']));
-    await tapLabel(tester, 'Resume game');
+    await tester.pumpAndSettle();
     await tapLabel(tester, 'Menu');
     // Three ways are on offer, and the one in use is marked.
     expect(labelled(RegExp(r'^Staging: ')), findsNWidgets(3));
@@ -1441,7 +1481,7 @@ void main() {
     final start = game(['Ann', 'Bob']);
     final card = rules.data.card(start.market[2][0]!);
     await pumpApp(tester, savedGame: start, staging: StagingStyle.over);
-    await tapLabel(tester, 'Resume game');
+    await tester.pumpAndSettle();
     // With nothing staged, the table is all there is.
     expect(find.text('Tap tokens or a card'), findsNothing);
     final deck = tester.getRect(labelled(RegExp(r'^Tier 3 deck')));
@@ -1581,7 +1621,7 @@ void main() {
       const Tokens(Counts.zero, 1),
     );
     await pumpApp(tester, savedGame: start);
-    await tapLabel(tester, 'Resume game');
+    await tester.pumpAndSettle();
 
     Finder slot(int tier, int slot) => labelled(
       'Market: ${describeCard(rules.data.card(start.market[tier - 1][slot]!))}',
@@ -1702,7 +1742,7 @@ void main() {
           const Tokens(Counts.zero, 1),
         ),
       );
-      await tapLabel(tester, 'Resume game');
+      await tester.pumpAndSettle();
       final pile = tester.getRect(labelled('Supply: 4 red'));
       final before = tokensOnTable(tester);
       expect(before, hasLength(24));
@@ -1745,7 +1785,7 @@ void main() {
           const Tokens(Counts.zero, 1),
         ),
       );
-      await tapLabel(tester, 'Resume game');
+      await tester.pumpAndSettle();
       for (final name in ['red', 'green', 'blue']) {
         await tapLabel(tester, RegExp('^Supply: 4 $name'));
       }
@@ -1792,7 +1832,7 @@ void main() {
           const Tokens(Counts.zero, 1),
         ),
       );
-      await tapLabel(tester, 'Resume game');
+      await tester.pumpAndSettle();
       // Her name is on her panel and on the tray.
       expect(find.text('Ann'), findsNWidgets(2));
       expect(find.text('Bob'), findsOneWidget);
@@ -1825,7 +1865,7 @@ void main() {
         'Bob',
       ], (state) => withTokens(state, Tokens(Counts([2, 2, 2, 1, 1]))));
       await pumpApp(tester, savedGame: start);
-      await tapLabel(tester, 'Resume game');
+      await tester.pumpAndSettle();
       for (final name in ['red', 'orange', 'purple']) {
         await tapLabel(tester, RegExp('^Supply: \\d+ $name'));
       }
@@ -1851,7 +1891,7 @@ void main() {
       });
       final next = rules.data.card(start.decks[0].last);
       await pumpApp(tester, savedGame: start);
-      await tapLabel(tester, 'Resume game');
+      await tester.pumpAndSettle();
       await tapLabel(tester, 'Market: ${describeCard(card)}');
       // The price is still in her hand.
       final price = card.cost.total;
@@ -1931,8 +1971,7 @@ void main() {
       testWidgets('${size.width.round()}x${size.height.round()}, the set-up '
           'screen and the avatars', (tester) async {
         final handle = tester.ensureSemantics();
-        // A game to resume makes for the most buttons.
-        await pumpApp(tester, size: size, savedGame: busy(2));
+        await pumpApp(tester, size: size);
         expect(tester.takeException(), isNull);
         await tapLabel(tester, '4 players');
         await tapLabel(tester, 'Player 4 goes first');
@@ -1957,7 +1996,7 @@ void main() {
               savedGame: busy(players),
               staging: staging,
             );
-            await tapLabel(tester, 'Resume game');
+            await tester.pumpAndSettle();
             expect(tester.takeException(), isNull);
 
             // Everything the staging area can hold.

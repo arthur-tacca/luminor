@@ -315,7 +315,7 @@ async function main() {
   await tap(exactly(`Avatar for Player ${players}`));
   await shot('1-avatars');
   expect((await labels()).includes('Avatar for Zo') && (await labels()).includes('Avatar 1, taken by Player 1')
-      && (await labels()).includes(`Avatar ${players}, chosen`) && !(await labels()).some((label) => /^Start game$|^New game$/.test(label)),
+      && (await labels()).includes(`Avatar ${players}, chosen`) && !(await labels()).includes('Start game'),
     'tapping an avatar brings up a screen with all of them, the ones the others have marked as taken');
   await tap(exactly('Avatar 9'));
   await sleep(300);
@@ -323,7 +323,7 @@ async function main() {
     'picking one comes back to the names, with nothing else changed');
 
   // The market is dealt card by card.
-  const start = () => tap(/^Start game$|^New game$/);
+  const start = () => tap(/^Start game$/);
   if (shots) await film('2-dealing', start); else await start();
   await sleep(1500);
   expect((await labels()).filter((label) => /: 0 points, 0 tokens/.test(label)).length === players
@@ -406,11 +406,11 @@ async function main() {
   const before = await position();
   await page.reload();
   await open();
-  expect((await labels()).includes('Resume game'), 'after a reload the game is offered again');
-  await tap(/^Resume game$/);
   await sleep(300);
-  expect((await position()) === before, 'the resumed game is exactly as it was left');
-  await shot('9-resumed');
+  expect(!(await labels()).includes('Start game') && (await labels()).some((label) => /, to play:/.test(label)),
+    'after a reload the page opens in the game, with nothing to press first');
+  expect((await position()) === before, 'and the game is exactly as it was left');
+  await shot('9-after-reload');
 
   // ---- a whole game: buy whatever can be afforded, otherwise collect tokens
   if (wholeGame) {

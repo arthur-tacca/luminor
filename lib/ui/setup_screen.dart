@@ -39,9 +39,7 @@ class SetupScreen extends StatefulWidget {
     required this.names,
     required this.avatars,
     required this.buildStamp,
-    required this.canResume,
     required this.onStart,
-    required this.onResume,
   });
 
   /// The numbers of players a game can have, smallest first.
@@ -58,15 +56,11 @@ class SetupScreen extends StatefulWidget {
   /// Identifies the build, so that it is plain which version is running.
   final String buildStamp;
 
-  /// Whether an unfinished game is waiting to be picked up.
-  final bool canResume;
-
   /// Starts a game for [names], in turn order, each with the one of
   /// [avatars] at the same place. [first] is the place in that list of the
   /// player chosen to go first, or null where that is to be drawn at random.
   final void Function(List<String> names, int? first, List<int> avatars)
   onStart;
-  final VoidCallback onResume;
 
   @override
   State<SetupScreen> createState() => _SetupScreenState();
@@ -251,21 +245,11 @@ class _SetupScreenState extends State<SetupScreen> {
                 alignment: Alignment.centerLeft,
               ),
             ),
-            if (widget.canResume) ...[
-              SizedBox(width: gap * 0.6),
-              SizedBox(
-                width: press,
-                child: BoardButton(
-                  label: 'Resume game',
-                  onTap: widget.onResume,
-                ),
-              ),
-            ],
             SizedBox(width: gap * 0.6),
             SizedBox(
               width: press,
               child: BoardButton(
-                label: widget.canResume ? 'New game' : 'Start game',
+                label: 'Start game',
                 strong: true,
                 onTap: _start,
               ),

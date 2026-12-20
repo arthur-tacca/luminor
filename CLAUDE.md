@@ -69,8 +69,10 @@ These were decided together. Ask before changing any of them.
   player did on their last turn.
 - Paying for a card is automatic: coloured tokens first, wild tokens only for
   what is still missing.
-- The game in progress is saved after every move and offered again on the
-  set-up screen, so that a reload or a closed tab loses nothing.
+- The game in progress is saved after every move, so that a reload or a
+  closed tab loses nothing: the page opens in the game again, with nothing
+  to press first. On a phone the invitation to full screen still comes
+  before it. To start afresh, the game is abandoned from its menu.
 - Nothing has a name yet. The resources are red, orange, green, blue and
   purple, each shown by its initial, and the wild token is yellow. Code and
   data use the colour names until the game is given its theme. Everything
@@ -81,8 +83,7 @@ These were decided together. Ask before changing any of them.
   there too. Both screens can be passed with "Continue": the game then goes
   on in the browser window, or upright.
 - The set-up screen has the title at the top, with the button that starts a
-  game on the same line and, when there is a game to go back to, the button
-  for that beside it. Under them, in the middle of the width, is one table
+  game on the same line. Under them, in the middle of the width, is one table
   with a row for each player: their avatar, their name, and a button with
   their place in the turn order. The columns have no headings, and nothing
   is written there about how it works. While a name is typed with an

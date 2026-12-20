@@ -132,10 +132,7 @@ class _FlowState extends State<_Flow> {
   late StagingStyle _staging = widget.app.staging;
   GameController? _game;
 
-  late _Stage _stage =
-      _immersive.isHandheld && _immersive.isSupported && !_immersive.isActive
-      ? _Stage.invitation
-      : _Stage.setup;
+  late _Stage _stage;
 
   /// Whether the player has chosen to go on with the device held upright.
   bool _playingUpright = false;
@@ -145,9 +142,35 @@ class _FlowState extends State<_Flow> {
   Immersive get _immersive => widget.app.immersive;
 
   @override
+  void initState() {
+    super.initState();
+    // A phone or tablet is first invited to go full screen: a browser only
+    // allows that in answer to a tap.
+    if (_immersive.isHandheld &&
+        _immersive.isSupported &&
+        !_immersive.isActive) {
+      _stage = _Stage.invitation;
+    } else {
+      _open();
+    }
+  }
+
+  @override
   void dispose() {
     _game?.dispose();
     super.dispose();
+  }
+
+  /// Where the page goes once it is past the invitation, or without one:
+  /// back into the game that was left unfinished, if there is one, and
+  /// otherwise to setting one up.
+  void _open() {
+    final saved = _saved;
+    if (saved != null && !saved.isOver) {
+      _enter(saved);
+    } else {
+      _stage = _Stage.setup;
+    }
   }
 
   /// Deals a new game for [names]. The player at [first] in that list goes
@@ -163,17 +186,20 @@ class _FlowState extends State<_Flow> {
     _play(_rules.newGame(names: names, random: _random, firstPlayer: first));
   }
 
-  void _play(GameState state) {
-    // A resumed game brings its own players with it.
+  void _play(GameState state) => setState(() => _enter(state));
+
+  /// Puts [state] on the table as the game being played.
+  void _enter(GameState state) {
+    // A game that is come back to brings its own players with it.
     _names = [for (final player in state.players) player.name];
     _game?.dispose();
     _game = GameController(_rules, state, onMove: _save);
     _save(state);
-    setState(() => _stage = _Stage.game);
+    _stage = _Stage.game;
   }
 
   /// Keeps the game after every move, so that reloading the page or coming
-  /// back to a closed tab picks it up where it was.
+  /// back to a closed tab opens in it, where it was.
   void _save(GameState state) {
     _saved = state;
     _storage.write(_gameKey, saveGame(_rules, state));
@@ -192,24 +218,21 @@ class _FlowState extends State<_Flow> {
 
   @override
   Widget build(BuildContext context) {
-    final saved = _saved;
     final screen = switch (_stage) {
       _Stage.invitation => _Invitation(
         onAccept: () {
           // Full screen has to be asked for while handling the tap itself.
           _immersive.enter();
-          setState(() => _stage = _Stage.setup);
+          setState(_open);
         },
-        onDecline: () => setState(() => _stage = _Stage.setup),
+        onDecline: () => setState(_open),
       ),
       _Stage.setup => SetupScreen(
         playerCounts: _rules.data.playerCounts,
         names: _names,
         avatars: _avatars,
         buildStamp: buildStamp,
-        canResume: saved != null && !saved.isOver,
         onStart: _start,
-        onResume: () => _play(saved!),
       ),
       _Stage.game => GameScreen(
         // A new game gets a new screen, with nothing left on the table.
