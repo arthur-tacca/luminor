@@ -299,6 +299,18 @@ async function main() {
   await page.evaluate(() => window.showKeyboard(0));
   await sleep(600);
 
+  // ---- who goes first: left to the die, until a place in the turn order is tapped
+  const die = 'First player drawn at random';
+  const places = async () => (await labels()).filter((label) => /^Player \d+ goes first/.test(label));
+  expect((await labels()).includes(`${die}, chosen`)
+      && (await places()).length === players && (await places()).every((label) => /goes first$/.test(label)),
+    'who goes first is left to the die, and no place in the turn order is known');
+  await tap(exactly(`Player ${players} goes first`));
+  await shot('1-who-goes-first');
+  expect((await labels()).includes(die) && (await places()).includes(`Player ${players} goes first, chosen`)
+      && (await places()).includes('Player 1 goes first, now 2nd'),
+    'tapping a place makes that player the first, and the others follow round the list');
+
   // The market is dealt card by card.
   const start = () => tap(/^Start game$|^New game$/);
   if (shots) await film('2-dealing', start); else await start();
@@ -316,6 +328,7 @@ async function main() {
 
   // ---- a tour of the staging area and everything else on the board
   const first = (await toPlay()).split(',')[0];
+  expect(first === 'Zo', 'the player chosen to go first is the one to play');
   const three = (await pilesLeft()).slice(0, 3);
   for (const pile of three) await tap(exactly(pile));
   await shot('3-tokens-staged');

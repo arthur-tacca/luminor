@@ -149,6 +149,114 @@ void main() {
     handle.dispose();
   });
 
+  group('who goes first', () {
+    const die = 'First player drawn at random';
+    Finder place(int player) =>
+        labelled(RegExp('^Player $player goes first')).first;
+
+    testWidgets('each name is followed by its place in the turn order, with '
+        'a die over them', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpApp(tester, names: ['Ann', 'Bob', 'Cy']);
+
+      for (var i = 0; i < 3; i++) {
+        final box = tester.getRect(find.byType(TextField).at(i));
+        final at = tester.getRect(place(i + 1));
+        expect(at.left, greaterThan(box.right));
+        expect(at.top, box.top);
+        expect(at.bottom, box.bottom);
+      }
+      final over = tester.getRect(labelled(RegExp('^$die')).first);
+      final under = tester.getRect(place(1));
+      expect(over.bottom, lessThanOrEqualTo(under.top));
+      expect(over.left, closeTo(under.left, 0.01));
+      expect(over.right, closeTo(under.right, 0.01));
+
+      // Left alone, who goes first is drawn at random: the die is lit and
+      // no place is known.
+      expect(labelled('$die, chosen'), findsOneWidget);
+      expect(find.text('?'), findsNWidgets(3));
+      handle.dispose();
+    });
+
+    testWidgets('tapping a place makes that player the first, and the die '
+        'takes it back', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpApp(tester, names: ['Ann', 'Bob', 'Cy']);
+      double height(String text) => tester.getCenter(find.text(text)).dy;
+
+      // The others follow round the list, and the die goes out.
+      await tapLabel(tester, 'Player 2 goes first');
+      expect(labelled('Player 2 goes first, chosen'), findsOneWidget);
+      expect(labelled('Player 3 goes first, now 2nd'), findsOneWidget);
+      expect(labelled('Player 1 goes first, now 3rd'), findsOneWidget);
+      expect(labelled(die), findsOneWidget);
+      expect(find.text('?'), findsNothing);
+      expect(height('3rd'), lessThan(height('1st')));
+      expect(height('1st'), lessThan(height('2nd')));
+
+      // Another place takes it over.
+      await tapLabel(tester, 'Player 3 goes first, now 2nd');
+      expect(labelled('Player 3 goes first, chosen'), findsOneWidget);
+      expect(labelled('Player 1 goes first, now 2nd'), findsOneWidget);
+      expect(labelled('Player 2 goes first, now 3rd'), findsOneWidget);
+
+      await tapLabel(tester, die);
+      expect(labelled('$die, chosen'), findsOneWidget);
+      expect(find.text('?'), findsNWidgets(3));
+      handle.dispose();
+    });
+
+    testWidgets('a player who is no longer among those playing cannot go '
+        'first', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpApp(tester, names: ['Ann', 'Bob', 'Cy']);
+      await tapLabel(tester, 'Player 3 goes first');
+      await tapLabel(tester, '2 players');
+      expect(labelled('$die, chosen'), findsOneWidget);
+      expect(find.text('?'), findsNWidgets(2));
+
+      // One who still is keeps the place.
+      await tapLabel(tester, 'Player 2 goes first');
+      await tapLabel(tester, '4 players');
+      expect(labelled('Player 2 goes first, chosen'), findsOneWidget);
+      expect(labelled('Player 1 goes first, now 4th'), findsOneWidget);
+      handle.dispose();
+    });
+
+    const names = ['Ann', 'Bob', 'Cy'];
+    for (var first = 0; first < names.length; first++) {
+      testWidgets('the player chosen starts the game: ${names[first]}', (
+        tester,
+      ) async {
+        final handle = tester.ensureSemantics();
+        await pumpApp(tester, names: names);
+        await tapLabel(tester, 'Player ${first + 1} goes first');
+        await tapLabel(tester, 'Start game');
+        expect(
+          labelled(RegExp('^${names[first]}, to play: 0 points')),
+          findsOneWidget,
+        );
+        handle.dispose();
+      });
+    }
+
+    testWidgets('the choice is for one game: back at the set-up screen it is '
+        'left to the die again', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpApp(tester, names: names);
+      await tapLabel(tester, 'Player 3 goes first');
+      await tapLabel(tester, 'Start game');
+      expect(labelled(RegExp(r'^Cy, to play:')), findsOneWidget);
+
+      await tapLabel(tester, RegExp(r'^Menu'));
+      await tapLabel(tester, 'New game');
+      await tapLabel(tester, 'Abandon game');
+      expect(labelled('$die, chosen'), findsOneWidget);
+      handle.dispose();
+    });
+  });
+
   group('an on-screen keyboard over the set-up screen', () {
     /// Brings a keyboard this high up from the bottom of the screen. A
     /// height of nothing takes it away again.
@@ -1510,6 +1618,9 @@ void main() {
             expect(tester.takeException(), isNull);
             await tapLabel(tester, 'Abandon game');
             await tapLabel(tester, '4 players');
+            expect(tester.takeException(), isNull);
+            // And with every place in the turn order written out.
+            await tapLabel(tester, 'Player 4 goes first');
             expect(tester.takeException(), isNull);
             handle.dispose();
           });

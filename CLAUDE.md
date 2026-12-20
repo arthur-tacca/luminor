@@ -83,6 +83,12 @@ These were decided together. Ask before changing any of them.
 - The set-up screen lists the players' names one under another. While a name
   is typed with an on-screen keyboard up, the screen moves by itself to keep
   that name in view. The menu is behind a cog.
+- Who goes first is drawn at random unless the players say. After each name
+  on the set-up screen is a button with that player's place in the turn
+  order, and over those a die. With the die chosen, as it is at first, every
+  place says "?". Tapping a place makes that player the first, and the others
+  follow round the list: 1st, 2nd and so on. The choice is for one game:
+  playing again, or coming back to the set-up screen, leaves it to the die.
 
 ## The table
 

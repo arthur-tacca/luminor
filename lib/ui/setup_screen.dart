@@ -6,8 +6,13 @@ import 'pieces.dart';
 /// The longest name a player can enter.
 const int maxNameLength = 12;
 
-/// Where a game is set up: how many players, and their names, listed one
-/// under another in turn order.
+/// Where a game is set up: how many players, their names, listed one under
+/// another in turn order, and who goes first.
+///
+/// After each name is that player's place in the turn order, and over those
+/// a die. While the die is chosen the places are not known, and who goes
+/// first is drawn at random when the game starts. Tapping a place makes that
+/// player the first, and the others follow round the list.
 ///
 /// This is the one screen with anything to type, so the one an on-screen
 /// keyboard comes up over. On a phone on its side that leaves a strip not
@@ -37,7 +42,10 @@ class SetupScreen extends StatefulWidget {
   /// Whether an unfinished game is waiting to be picked up.
   final bool canResume;
 
-  final void Function(List<String> names) onStart;
+  /// Starts a game for [names], in turn order. [first] is the place in that
+  /// list of the player chosen to go first, or null where that is to be
+  /// drawn at random.
+  final void Function(List<String> names, int? first) onStart;
   final VoidCallback onResume;
 
   @override
@@ -65,6 +73,10 @@ class _SetupScreenState extends State<SetupScreen> {
   ];
 
   final ScrollController _scroll = ScrollController();
+
+  /// The place in the list of the player chosen to go first, or null while
+  /// that is left to the die.
+  int? _first;
 
   /// The height the screen was last laid out in. It changes when an
   /// on-screen keyboard comes or goes.
@@ -114,7 +126,16 @@ class _SetupScreenState extends State<SetupScreen> {
         _names[i].text.trim().isEmpty
             ? 'Player ${i + 1}'
             : _names[i].text.trim(),
-    ]);
+    ], _first);
+  }
+
+  /// Sets how many are to play. A player who is no longer among them cannot
+  /// go first, so that is left to the die again.
+  void _setCount(int count) {
+    setState(() {
+      _count = count;
+      if (_first != null && _first! >= count) _first = null;
+    });
   }
 
   @override
@@ -143,13 +164,32 @@ class _SetupScreenState extends State<SetupScreen> {
             final row = 46.0 * scale;
             final gap = 14.0 * scale;
 
-            final title = SizedBox(
+            final title = FitText(
+              'Luminor',
+              size: row * 0.7,
+              bold: true,
+              alignment: Alignment.centerLeft,
+            );
+            // The die heads the column of places in the turn order, with
+            // [beside] in the rest of its row.
+            Widget heading(Widget beside) => SizedBox(
               height: row,
-              child: FitText(
-                'Luminor',
-                size: row * 0.7,
-                bold: true,
-                alignment: Alignment.centerLeft,
+              child: Row(
+                children: [
+                  Expanded(child: beside),
+                  SizedBox(width: gap * 0.6),
+                  SizedBox(
+                    width: _placeWidth(row),
+                    child: BoardButton(
+                      label:
+                          'First player drawn at random'
+                          '${_first == null ? ', chosen' : ''}',
+                      icon: Icons.casino,
+                      strong: _first == null,
+                      onTap: () => setState(() => _first = null),
+                    ),
+                  ),
+                ],
               ),
             );
             final count = SizedBox(
@@ -173,7 +213,7 @@ class _SetupScreenState extends State<SetupScreen> {
                           label: '$count players',
                           text: '$count',
                           strong: count == _count,
-                          onTap: () => setState(() => _count = count),
+                          onTap: () => _setCount(count),
                         ),
                       ),
                     ),
@@ -186,8 +226,13 @@ class _SetupScreenState extends State<SetupScreen> {
               children: [
                 for (var i = 0; i < _count; i++) _nameBox(i, row, gap),
                 Text(
-                  'Turns are taken in this order. '
-                  'Who goes first is drawn at random.',
+                  // Short enough for one line on a phone on its side, where
+                  // four names leave room for no more.
+                  _first == null
+                      ? 'Turns go in this order. '
+                            'Who goes first is drawn at random.'
+                      : 'Turns go in this order, '
+                            'starting with the player marked 1st.',
                   style: TextStyle(fontSize: row * 0.3, color: dimTextColour),
                 ),
               ],
@@ -233,9 +278,18 @@ class _SetupScreenState extends State<SetupScreen> {
                   ? Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        title,
+                        SizedBox(height: row, child: title),
                         count,
                         SizedBox(height: gap),
+                        heading(
+                          FitText(
+                            'Turn order',
+                            size: row * 0.4,
+                            colour: dimTextColour,
+                            alignment: Alignment.centerRight,
+                          ),
+                        ),
+                        SizedBox(height: gap * 0.6),
                         names,
                         SizedBox(height: gap * 1.5),
                         buttons,
@@ -251,7 +305,7 @@ class _SetupScreenState extends State<SetupScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              title,
+                              heading(title),
                               SizedBox(height: gap * 0.6),
                               names,
                             ],
@@ -278,38 +332,86 @@ class _SetupScreenState extends State<SetupScreen> {
     );
   }
 
-  /// The box for one name, with the space under it. The space is part of
-  /// what is kept in view, so that the box does not sit right on the
-  /// keyboard.
+  /// How wide a place in the turn order is drawn: as wide as the buttons
+  /// for the number of players.
+  double _placeWidth(double row) => row * 1.3;
+
+  /// The box for one name and, after it, that player's place in the turn
+  /// order, with the space under them. The space is part of what is kept in
+  /// view, so that the box does not sit right on the keyboard.
   Widget _nameBox(int index, double row, double gap) {
     return Padding(
       key: _boxes[index],
       padding: EdgeInsets.only(bottom: gap * 0.5),
-      child: TextField(
-        controller: _names[index],
-        focusNode: _focus[index],
-        maxLength: maxNameLength,
-        textCapitalization: TextCapitalization.words,
-        textInputAction: index == _count - 1
-            ? TextInputAction.done
-            : TextInputAction.next,
-        style: TextStyle(fontSize: row * 0.42, color: textColour),
-        cursorColor: accentColour,
-        // The box being typed in is marked in white, like everything else
-        // that is marked: colour is kept for the resources.
-        decoration: InputDecoration(
-          labelText: 'Player ${index + 1}',
-          floatingLabelStyle: const TextStyle(color: textColour),
-          counterText: '',
-          isDense: true,
-          filled: true,
-          fillColor: panelColour,
-          border: const OutlineInputBorder(),
-          focusedBorder: const OutlineInputBorder(
-            borderSide: BorderSide(color: accentColour, width: 2),
+      // The place is as high as the box, however high that turns out: the
+      // box alone gives the row its height.
+      child: Stack(
+        children: [
+          Padding(
+            padding: EdgeInsets.only(right: _placeWidth(row) + gap * 0.6),
+            child: TextField(
+              controller: _names[index],
+              focusNode: _focus[index],
+              maxLength: maxNameLength,
+              textCapitalization: TextCapitalization.words,
+              textInputAction: index == _count - 1
+                  ? TextInputAction.done
+                  : TextInputAction.next,
+              style: TextStyle(fontSize: row * 0.42, color: textColour),
+              cursorColor: accentColour,
+              // The box being typed in is marked in white, like everything
+              // else that is marked: colour is kept for the resources.
+              decoration: InputDecoration(
+                labelText: 'Player ${index + 1}',
+                floatingLabelStyle: const TextStyle(color: textColour),
+                counterText: '',
+                isDense: true,
+                filled: true,
+                fillColor: panelColour,
+                border: const OutlineInputBorder(),
+                focusedBorder: const OutlineInputBorder(
+                  borderSide: BorderSide(color: accentColour, width: 2),
+                ),
+              ),
+            ),
           ),
-        ),
+          Positioned(
+            top: 0,
+            bottom: 0,
+            right: 0,
+            width: _placeWidth(row),
+            child: _place(index),
+          ),
+        ],
       ),
     );
   }
+
+  /// The place in the turn order of the player at [index] in the list:
+  /// "1st" for whoever was chosen to go first, and so on round the list. It
+  /// is "?" while who goes first is left to the die. Tapping it makes that
+  /// player the first.
+  Widget _place(int index) {
+    final first = _first;
+    final place = first == null ? null : (index - first + _count) % _count + 1;
+    final state = switch (place) {
+      null => '',
+      1 => ', chosen',
+      _ => ', now ${_ordinal(place)}',
+    };
+    return BoardButton(
+      label: 'Player ${index + 1} goes first$state',
+      text: place == null ? '?' : _ordinal(place),
+      strong: place == 1,
+      onTap: () => setState(() => _first = index),
+    );
+  }
 }
+
+/// A place in an order, as it is written: 1st, 2nd, 3rd, 4th.
+String _ordinal(int place) => switch (place) {
+  1 => '1st',
+  2 => '2nd',
+  3 => '3rd',
+  _ => '${place}th',
+};

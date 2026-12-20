@@ -136,10 +136,12 @@ class _FlowState extends State<_Flow> {
     super.dispose();
   }
 
-  void _start(List<String> names) {
+  /// Deals a new game for [names]. The player at [first] in that list goes
+  /// first; without one, who goes first is drawn at random.
+  void _start(List<String> names, [int? first]) {
     _names = names;
     _storage.write(_namesKey, jsonEncode(names));
-    _play(_rules.newGame(names: names, random: _random));
+    _play(_rules.newGame(names: names, random: _random, firstPlayer: first));
   }
 
   void _play(GameState state) {
