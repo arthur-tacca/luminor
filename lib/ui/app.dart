@@ -7,10 +7,10 @@ import '../platform/game_lock.dart';
 import '../platform/immersive.dart';
 import '../platform/storage.dart';
 import 'board_layout.dart';
-import 'controls.dart';
 import 'game_controller.dart';
 import 'game_screen.dart';
 import 'kept.dart';
+import 'notices.dart';
 import 'palette.dart';
 import 'setup_screen.dart';
 
@@ -76,7 +76,7 @@ class _OneTabState extends State<OneTab> {
 
   @override
   Widget build(BuildContext context) =>
-      _app ?? const _Shell(child: _Elsewhere());
+      _app ?? const _Shell(child: OpenElsewhere());
 }
 
 /// What every screen is drawn in.
@@ -97,50 +97,6 @@ class _Shell extends StatelessWidget {
         ),
       ),
       home: Scaffold(backgroundColor: backgroundColour, body: child),
-    );
-  }
-}
-
-/// All that a tab shows while the game is open in another. There is nothing
-/// to press: it carries on by itself when the other is closed.
-class _Elsewhere extends StatelessWidget {
-  const _Elsewhere();
-
-  @override
-  Widget build(BuildContext context) {
-    return const ColoredBox(
-      color: backgroundColour,
-      child: Center(
-        child: FractionallySizedBox(
-          widthFactor: 0.8,
-          heightFactor: 0.7,
-          child: FittedBox(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Luminor',
-                  style: TextStyle(
-                    fontSize: 56,
-                    fontWeight: FontWeight.w700,
-                    color: textColour,
-                  ),
-                ),
-                SizedBox(height: 12),
-                Text(
-                  'Game is open on another tab.',
-                  style: TextStyle(fontSize: 22, color: textColour),
-                ),
-                SizedBox(height: 6),
-                Text(
-                  'Close that tab to play here.',
-                  style: TextStyle(fontSize: 22, color: textColour),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -281,7 +237,7 @@ class _FlowState extends State<_Flow> {
   @override
   Widget build(BuildContext context) {
     final screen = switch (_stage) {
-      _Stage.invitation => _Invitation(
+      _Stage.invitation => FullScreenInvitation(
         onAccept: () {
           // Full screen has to be asked for while handling the tap itself.
           _immersive.enter();
@@ -328,7 +284,7 @@ class _FlowState extends State<_Flow> {
               // browser can do that, which answers the request by itself.
               ListenableBuilder(
                 listenable: _immersive,
-                builder: (context, _) => _TurnPrompt(
+                builder: (context, _) => TurnPrompt(
                   onFullScreen: _immersive.isSupported && !_immersive.isActive
                       ? _immersive.enter
                       : null,
@@ -338,164 +294,6 @@ class _FlowState extends State<_Flow> {
           ],
         );
       },
-    );
-  }
-}
-
-/// The first screen on a phone or tablet: an invitation to go full screen,
-/// which can be turned down.
-class _Invitation extends StatelessWidget {
-  const _Invitation({required this.onAccept, required this.onDecline});
-
-  final VoidCallback onAccept;
-  final VoidCallback onDecline;
-
-  @override
-  Widget build(BuildContext context) {
-    return ColoredBox(
-      color: backgroundColour,
-      child: Center(
-        child: FractionallySizedBox(
-          widthFactor: 0.8,
-          heightFactor: 0.7,
-          child: FittedBox(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  'Luminor',
-                  style: TextStyle(
-                    fontSize: 56,
-                    fontWeight: FontWeight.w700,
-                    color: textColour,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                _MainButton(label: 'Play full screen', onTap: onAccept),
-                const SizedBox(height: 6),
-                _TextButton(label: 'Continue', onTap: onDecline),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Covers the app while a phone or tablet is held upright. It asks for the
-/// device to be turned, offers full screen where that is to be had, and lets
-/// the player go on upright all the same.
-class _TurnPrompt extends StatelessWidget {
-  const _TurnPrompt({required this.onFullScreen, required this.onContinue});
-
-  /// Null when full screen is not on offer: it cannot be had here, or the
-  /// page is full screen already.
-  final VoidCallback? onFullScreen;
-  final VoidCallback onContinue;
-
-  @override
-  Widget build(BuildContext context) {
-    final onFullScreen = this.onFullScreen;
-    return BlockSemantics(
-      // Nothing underneath can be tapped while this is up.
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        excludeFromSemantics: true,
-        onTap: () {},
-        child: ColoredBox(
-          color: backgroundColour,
-          child: Center(
-            child: FractionallySizedBox(
-              widthFactor: 0.8,
-              heightFactor: 0.7,
-              child: FittedBox(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.screen_rotation,
-                      size: 64,
-                      color: accentColour,
-                    ),
-                    const SizedBox(height: 12),
-                    const Text(
-                      'Turn your device sideways to play',
-                      style: TextStyle(fontSize: 22, color: textColour),
-                    ),
-                    const SizedBox(height: 18),
-                    if (onFullScreen != null) ...[
-                      _MainButton(label: 'Full screen', onTap: onFullScreen),
-                      const SizedBox(height: 6),
-                    ],
-                    _TextButton(label: 'Continue', onTap: onContinue),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The button to press on a screen that asks something of the player.
-class _MainButton extends StatelessWidget {
-  const _MainButton({required this.label, required this.onTap});
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tappable(
-      label: label,
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 12),
-        decoration: BoxDecoration(
-          color: accentColour,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Text(
-          label,
-          style: const TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w700,
-            color: inkColour,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The way past such a screen without doing what it asks: plain text, with
-/// room around it to be hit.
-class _TextButton extends StatelessWidget {
-  const _TextButton({required this.label, required this.onTap});
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tappable(
-      label: label,
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 12),
-        child: Text(
-          label,
-          style: const TextStyle(
-            fontSize: 17,
-            color: textColour,
-            decoration: TextDecoration.underline,
-            decorationColor: dimTextColour,
-          ),
-        ),
-      ),
     );
   }
 }

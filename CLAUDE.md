@@ -175,6 +175,16 @@ None of this is settled the way the list above is.
   moves the buttons there would make (`takeMove`, `buyMove`, `reserveMove`,
   each null while the rules do not allow it), and clears all of it when a
   move is made.
+- `app.dart` says which screen is on show. There are no routes. `OneTab`
+  shows the app in the tab that has the game, and `_Flow` inside it moves
+  between the invitation to full screen, the set-up screen and the game, with
+  the request to turn the device over any of them. A screen is handed what to
+  call when it is done with (`onStart`, `onLeave`, `onPlayAgain`). Inside the
+  game, a sheet is on show because of how the game stands; inside the set-up
+  screen, the avatars are while one is being picked.
+- The screens with only a few words on them are in `notices.dart`, all in
+  the one frame: the invitation, the request to turn the device, and what a
+  second tab says.
 - The pieces on the table are drawn in three steps, each knowing nothing of
   the next. `Arrangement` says where every piece is, in terms of the game: in
   a pile, in a market slot, in a hand. `Motion` is shown each new arrangement
