@@ -2,8 +2,8 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'controls.dart';
 import 'palette.dart';
-import 'pieces.dart';
 
 /// The pictures a player can go by. These are stand-ins, kept without colour
 /// like everything that is not a resource, until the game is given its look.

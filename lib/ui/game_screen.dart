@@ -7,6 +7,7 @@ import '../game/game.dart';
 import '../platform/immersive.dart';
 import 'arrangement.dart';
 import 'board_layout.dart';
+import 'controls.dart';
 import 'game_controller.dart';
 import 'game_dialogs.dart';
 import 'motion.dart';

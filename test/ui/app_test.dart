@@ -11,6 +11,7 @@ import 'package:luminor/platform/storage.dart';
 import 'package:luminor/ui/app.dart';
 import 'package:luminor/ui/avatars.dart';
 import 'package:luminor/ui/board_layout.dart';
+import 'package:luminor/ui/controls.dart';
 import 'package:luminor/ui/motion.dart';
 import 'package:luminor/ui/pieces.dart';
 import 'package:luminor/ui/player_panel.dart';

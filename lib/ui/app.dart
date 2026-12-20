@@ -8,10 +8,10 @@ import '../platform/game_lock.dart';
 import '../platform/immersive.dart';
 import '../platform/storage.dart';
 import 'board_layout.dart';
+import 'controls.dart';
 import 'game_controller.dart';
 import 'game_screen.dart';
 import 'palette.dart';
-import 'pieces.dart';
 import 'setup_screen.dart';
 
 /// Short commit id baked in by the deploy workflow, so a glance at the screen

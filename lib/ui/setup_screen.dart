@@ -4,8 +4,8 @@ import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'avatars.dart';
+import 'controls.dart';
 import 'palette.dart';
-import 'pieces.dart';
 
 /// The longest name a player can enter.
 const int maxNameLength = 12;

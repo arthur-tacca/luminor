@@ -209,6 +209,10 @@ None of this is settled the way the list above is.
 - Everything that can be tapped is a `Tappable` with a spoken label. The widget
   tests and `tool/browser_check.js` find things by those labels, so keep them
   meaningful, and change the tests when a label changes.
+- What every screen uses is in `controls.dart`: `Tappable`, text that shrinks
+  to fit (`FitText`) and the button (`BoardButton`). `pieces.dart` has only
+  what belongs to the game: the faces of the cards, the tokens and the patron
+  tiles, and each of them put into words for a screen reader.
 - `lib/platform/` holds what depends on the browser or device: full screen,
   what is kept between visits, and the lock that keeps the game to one tab
   (`GameLock`). The browser gives that lock to one tab and hands it on when

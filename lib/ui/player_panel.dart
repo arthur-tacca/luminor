@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../game/game.dart';
 import 'arrangement.dart';
 import 'board_layout.dart';
+import 'controls.dart';
 import 'palette.dart';
 import 'pieces.dart';
 

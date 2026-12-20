@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../game/game.dart';
 import 'arrangement.dart';
+import 'controls.dart';
 import 'palette.dart';
 import 'pieces.dart';
 
