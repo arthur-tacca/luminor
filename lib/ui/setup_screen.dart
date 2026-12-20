@@ -333,37 +333,59 @@ class _SetupScreenState extends State<SetupScreen> {
   /// of what is kept in view, so that the box does not sit right on the
   /// keyboard.
   ///
-  /// The row of a player who is not playing has only the button, and is as
-  /// high as the others.
+  /// The row of a player who is not playing is there too, but drawn faintly:
+  /// nothing in it can be used, and nothing of it is read out. Only the
+  /// button beside it is as it always is.
   Widget _playerRow(int index, _Measures measures) {
     final playing = index < _count;
-    final name = _nameBox(index, measures.row, typed: playing);
+    // Everything is as high as the box for the name, however high that
+    // turns out: the box alone gives the row its height.
+    final Widget player = Stack(
+      children: [
+        Padding(
+          padding: EdgeInsets.only(
+            left: measures.avatar + measures.inner,
+            right: measures.place + measures.inner,
+          ),
+          child: _nameBox(index, measures.row, playing: playing),
+        ),
+        Positioned(
+          top: 0,
+          bottom: 0,
+          left: 0,
+          width: measures.avatar,
+          child: Tappable(
+            label: 'Avatar for Player ${index + 1}',
+            onTap: () => _pickFor(index),
+            child: AvatarDisc(avatar: _avatars[index]),
+          ),
+        ),
+        Positioned(
+          top: 0,
+          bottom: 0,
+          right: 0,
+          width: measures.place,
+          child: _place(index, playing: playing),
+        ),
+      ],
+    );
     return Padding(
       key: _boxes[index],
       padding: EdgeInsets.only(bottom: measures.gap * 0.5),
-      // Everything is as high as the box for the name, however high that
-      // turns out: the box alone gives the row its height.
       child: _inOrder(
         index,
         Stack(
           children: [
             Padding(
-              padding: EdgeInsets.only(
-                left:
-                    measures.count +
-                    measures.offset +
-                    measures.avatar +
-                    measures.inner,
-                right: measures.place + measures.inner,
-              ),
+              padding: EdgeInsets.only(left: measures.count + measures.offset),
               child: playing
-                  ? name
-                  : Visibility(
-                      visible: false,
-                      maintainSize: true,
-                      maintainAnimation: true,
-                      maintainState: true,
-                      child: ExcludeFocus(child: name),
+                  ? player
+                  : IgnorePointer(
+                      child: ExcludeFocus(
+                        child: ExcludeSemantics(
+                          child: Opacity(opacity: _faint, child: player),
+                        ),
+                      ),
                     ),
             ),
             if (widget.playerCounts.contains(index + 1))
@@ -374,31 +396,15 @@ class _SetupScreenState extends State<SetupScreen> {
                 width: measures.count,
                 child: _countButton(index + 1, measures),
               ),
-            if (playing) ...[
-              Positioned(
-                top: 0,
-                bottom: 0,
-                left: measures.count + measures.offset,
-                width: measures.avatar,
-                child: Tappable(
-                  label: 'Avatar for Player ${index + 1}',
-                  onTap: () => _pickFor(index),
-                  child: AvatarDisc(avatar: _avatars[index]),
-                ),
-              ),
-              Positioned(
-                top: 0,
-                bottom: 0,
-                right: 0,
-                width: measures.place,
-                child: _place(index),
-              ),
-            ],
           ],
         ),
       ),
     );
   }
+
+  /// How faintly the row of a player who is not playing is drawn: as a
+  /// button is that cannot be pressed.
+  static const double _faint = 0.4;
 
   /// Has [child] read out as one thing, in the place [order] gives it among
   /// what it is with, wherever it is on the screen.
@@ -414,12 +420,12 @@ class _SetupScreenState extends State<SetupScreen> {
     child: child,
   );
 
-  /// The box for the name of the player at [index]. One that is not [typed]
-  /// in only takes up the room of one.
-  Widget _nameBox(int index, double row, {required bool typed}) {
+  /// The box for the name of the player at [index]. For one who is not
+  /// [playing] it shows what it holds, and cannot be typed in.
+  Widget _nameBox(int index, double row, {required bool playing}) {
     return TextField(
-      controller: typed ? _names[index] : null,
-      focusNode: typed ? _focus[index] : null,
+      controller: _names[index],
+      focusNode: playing ? _focus[index] : null,
       maxLength: maxNameLength,
       textCapitalization: TextCapitalization.words,
       textInputAction: index == _count - 1
@@ -522,7 +528,12 @@ class _SetupScreenState extends State<SetupScreen> {
   /// "1st" for whoever was chosen to go first, and so on round the list. It
   /// is "?" while who goes first is left to chance. Tapping it makes that
   /// player the first, and tapping the first leaves it to chance again.
-  Widget _place(int index) {
+  ///
+  /// A player who is not [playing] has no place: theirs is empty.
+  Widget _place(int index, {required bool playing}) {
+    if (!playing) {
+      return BoardButton(label: 'No place', text: '', onTap: () {});
+    }
     final first = _first;
     final place = first == null ? null : (index - first + _count) % _count + 1;
     final state = switch (place) {

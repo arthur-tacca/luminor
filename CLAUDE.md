@@ -91,7 +91,9 @@ These were decided together. Ask before changing any of them.
 - How many play is chosen in the same table. The buttons for two, three and
   four players stand well to the left of it, each by the row of the last of
   that many, and stay where they are whatever the number is. Each shows that
-  many people, one behind another in a row.
+  many people, one behind another in a row. The table always has a row for
+  every player there can be: the rows of those who are not playing are drawn
+  faintly, and nothing in them can be used.
 - Each player has an avatar, to the left of their name. Tapping it brings up
   a screen of its own with all the avatars in a grid, where the ones the
   other players have cannot be picked. The avatars are stand-ins until the
@@ -269,10 +271,10 @@ None of this is settled the way the list above is.
   reader's tree switched on, so it shows this; a test in the keyboard group
   checks it too.
 - Every part of a row of the set-up screen is as high as the box for the
-  name, and how high that is depends on the device. So the row of a player
-  who is not playing has a name box too, one that is not shown and cannot be
-  typed in, to keep it as high as the others. A test that counts the boxes
-  has to ask for those that can be hit.
+  name, and how high that is depends on the device. The row of a player who
+  is not playing has a name box too, faint like the rest of that row, which
+  cannot be typed in and is not read out. A test that counts the boxes has
+  to ask for those that can be hit.
 - Never rely on text being narrow. Build rows from parts that shrink (`FitText`,
   `FittedBox`, `Expanded`). The widget tests use a font much wider than the real
   one and fail on any overflow, at every screen size and number of players.

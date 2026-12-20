@@ -291,6 +291,57 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('the row of a player who is not playing is there, drawn '
+        'faintly, and nothing in it can be used', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpApp(tester, names: ['Ann', 'Bob', 'Cy']);
+      Finder faint(int index) => find.ancestor(
+        of: box(index),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is Opacity && widget.opacity < 1,
+        ),
+      );
+      // Three are playing. The row of a fourth is in line with theirs.
+      expect(find.byType(TextField), findsNWidgets(4));
+      expect(faint(2), findsNothing);
+      expect(faint(3), findsOneWidget);
+      final third = tester.getRect(box(2));
+      final fourth = tester.getRect(box(3));
+      expect(fourth.left, closeTo(third.left, 0.01));
+      expect(fourth.width, closeTo(third.width, 0.01));
+      expect(fourth.height, closeTo(third.height, 0.01));
+      expect(
+        fourth.top - third.top,
+        closeTo(third.top - tester.getRect(box(1)).top, 0.01),
+      );
+
+      // Nothing of it is read out, and it takes neither a tap nor typing.
+      expect(labelled('Avatar for Player 4'), findsNothing);
+      expect(labelled(RegExp('^Player 4 goes first')), findsNothing);
+      expect(find.byType(TextField).hitTestable(), findsNWidgets(3));
+      await tester.tapAt(tester.getCenter(box(3)));
+      await tester.pumpAndSettle();
+      expect(tester.testTextInput.isVisible, isFalse);
+      expect(find.text('Avatar for Player 4'), findsNothing);
+      // The button beside it is as it always is.
+      expect(canTap(tester, '4 players'), isTrue);
+
+      // A name stays in the box of a player who stops playing, to be theirs
+      // again if they come back, but the game is not for them.
+      await tapLabel(tester, '2 players');
+      expect(find.text('Cy'), findsOneWidget);
+      expect(faint(2), findsOneWidget);
+      expect(find.byType(TextField).hitTestable(), findsNWidgets(2));
+      await tapLabel(tester, '3 players');
+      expect(faint(2), findsNothing);
+      expect(find.text('Cy'), findsOneWidget);
+      await tapLabel(tester, '2 players');
+      await tapLabel(tester, 'Start game');
+      expect(labelled(RegExp(r': 0 points, 0 tokens')), findsNWidgets(2));
+      expect(labelled(RegExp(r'^Cy')), findsNothing);
+      handle.dispose();
+    });
+
     testWidgets('each of those buttons shows that many people, one behind '
         'another', (tester) async {
       final handle = tester.ensureSemantics();
