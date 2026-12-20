@@ -2,6 +2,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
 
 import 'game/game.dart';
+import 'platform/game_lock.dart';
 import 'platform/immersive.dart';
 import 'platform/storage.dart';
 import 'ui/app.dart';
@@ -21,11 +22,19 @@ Future<void> main() async {
     runApp(_Broken('$problem'));
     return;
   }
+  // The game is open in one tab at a time. What is kept is only read once
+  // this tab is the one, since until then another may still be changing it.
+  final lock = GameLock();
+  Future<Widget> open() => openApp(
+    rules: Rules(data),
+    storage: DeviceStorage(),
+    immersive: Immersive(),
+  );
   runApp(
-    await openApp(
-      rules: Rules(data),
-      storage: DeviceStorage(),
-      immersive: Immersive(),
+    OneTab(
+      lock: lock,
+      open: open,
+      app: await lock.takeIfFree() ? await open() : null,
     ),
   );
 }

@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../game/game.dart';
+import '../platform/game_lock.dart';
 import '../platform/immersive.dart';
 import '../platform/storage.dart';
 import 'board_layout.dart';
@@ -59,6 +60,115 @@ Future<LuminorApp> openApp({
   );
 }
 
+/// The page. The game is open in one tab at a time, its set-up screen
+/// included: this is the app where this tab has the game, and until then
+/// only word that it is open in another.
+///
+/// A tab that is waiting carries on by itself when the other is closed. It
+/// reads what is kept then and not before, so that it has what the other
+/// left.
+class OneTab extends StatefulWidget {
+  const OneTab({super.key, required this.lock, required this.open, this.app});
+
+  /// What says which tab has the game.
+  final GameLock lock;
+
+  /// Reads what is kept and builds the app around it.
+  final Future<Widget> Function() open;
+
+  /// The app, where this tab had the game from the start.
+  final Widget? app;
+
+  @override
+  State<OneTab> createState() => _OneTabState();
+}
+
+class _OneTabState extends State<OneTab> {
+  late Widget? _app = widget.app;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_app == null) _wait();
+  }
+
+  Future<void> _wait() async {
+    await widget.lock.take();
+    final app = await widget.open();
+    if (mounted) setState(() => _app = app);
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      _app ?? const _Shell(child: _Elsewhere());
+}
+
+/// What every screen is drawn in.
+class _Shell extends StatelessWidget {
+  const _Shell({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Luminor',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: dimTextColour,
+          brightness: Brightness.dark,
+        ),
+      ),
+      home: Scaffold(backgroundColor: backgroundColour, body: child),
+    );
+  }
+}
+
+/// All that a tab shows while the game is open in another. There is nothing
+/// to press: it carries on by itself when the other is closed.
+class _Elsewhere extends StatelessWidget {
+  const _Elsewhere();
+
+  @override
+  Widget build(BuildContext context) {
+    return const ColoredBox(
+      color: backgroundColour,
+      child: Center(
+        child: FractionallySizedBox(
+          widthFactor: 0.8,
+          heightFactor: 0.7,
+          child: FittedBox(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Luminor',
+                  style: TextStyle(
+                    fontSize: 56,
+                    fontWeight: FontWeight.w700,
+                    color: textColour,
+                  ),
+                ),
+                SizedBox(height: 12),
+                Text(
+                  'Game is open on another tab.',
+                  style: TextStyle(fontSize: 22, color: textColour),
+                ),
+                SizedBox(height: 6),
+                Text(
+                  'Close that tab to play here.',
+                  style: TextStyle(fontSize: 22, color: textColour),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class LuminorApp extends StatelessWidget {
   const LuminorApp({
     super.key,
@@ -92,22 +202,7 @@ class LuminorApp extends StatelessWidget {
   final Random? random;
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Luminor',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: dimTextColour,
-          brightness: Brightness.dark,
-        ),
-      ),
-      home: Scaffold(
-        backgroundColor: backgroundColour,
-        body: _Flow(app: this),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => _Shell(child: _Flow(app: this));
 }
 
 enum _Stage { invitation, setup, game }

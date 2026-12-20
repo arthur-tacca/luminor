@@ -119,10 +119,10 @@ async function main() {
 
   // Flutter draws on a canvas. Its accessibility tree, which is what this
   // script reads and taps, only appears once its hidden switch is clicked.
-  const open = async () => {
-    await page.waitForFunction(() => window.firstFrame, null, { timeout: 60000 });
+  const open = async (tab = page) => {
+    await tab.waitForFunction(() => window.firstFrame, null, { timeout: 60000 });
     await sleep(500);
-    await page.evaluate(() => {
+    await tab.evaluate(() => {
       const button = document.querySelector('flt-semantics-placeholder');
       const box = button.getBoundingClientRect();
       button.dispatchEvent(new MouseEvent('click', {
@@ -139,7 +139,7 @@ async function main() {
     });
     await sleep(800);
   };
-  const labels = () => page.evaluate(
+  const labels = (tab = page) => tab.evaluate(
     () => [...document.querySelectorAll('flt-semantics')].map(window.labelOf).filter(Boolean));
   const find = (pattern) => page.evaluate((source) => {
     const wanted = new RegExp(source);
@@ -401,7 +401,7 @@ async function main() {
   await tap(/^Keep playing$/);
   await tap(/^Back to game$/);
 
-  const position = async () => (await labels()).filter(
+  const position = async (tab = page) => (await labels(tab)).filter(
     (label) => /: \d+ points|^Supply|^Market|deck,|reserved card/.test(label)).join('\n');
   const before = await position();
   await page.reload();
@@ -509,6 +509,23 @@ async function main() {
     expect((await labels()).filter((label) => /: 0 points, 0 tokens/.test(label)).length === players,
       'playing again deals a fresh game for the same players');
   }
+
+  // ---- one tab at a time: a second one waits, and carries on when the first is closed
+  for (let waited = 0; waited < 8000 && !(await toPlay()); waited += 200) await sleep(200);
+  const left = await position();
+  const other = await context.newPage();
+  await other.goto(url);
+  await open(other);
+  const waiting = await labels(other);
+  expect(waiting.includes('Game is open on another tab.')
+      && !waiting.some((label) => /, to play:|^Start game$|: \d+ points/.test(label)),
+    'a second tab says that the game is open in another, and shows none of it');
+  if (shots) await other.screenshot({ path: path.join(shots, `14-second-tab-${tag}.png`) });
+  await page.close();
+  for (let waited = 0; waited < 8000 && !(await labels(other)).some((label) => /, to play:/.test(label)); waited += 200) await sleep(200);
+  expect((await position(other)) === left,
+    'when the first tab is closed the second carries on by itself, with the game as it was left');
+  if (shots) await other.screenshot({ path: path.join(shots, `15-second-tab-carries-on-${tag}.png`) });
 
   expect(loaded.every((kind) => kind === (forceJs ? 'js' : 'wasm')) && loaded.length > 0,
     `the ${forceJs ? 'JavaScript' : 'WebAssembly'} build was the one loaded`);

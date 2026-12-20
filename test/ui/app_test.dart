@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:luminor/game/game.dart';
+import 'package:luminor/platform/game_lock.dart';
 import 'package:luminor/platform/immersive.dart';
 import 'package:luminor/platform/storage.dart';
 import 'package:luminor/ui/app.dart';
@@ -38,6 +40,46 @@ class FakeHandheld extends ChangeNotifier implements Immersive {
     isActive = true;
     notifyListeners();
   }
+}
+
+/// The lock while another tab has the game: this tab's turn comes when the
+/// other is closed, which [handOver] stands for.
+class HeldElsewhere implements GameLock {
+  final Completer<void> _turn = Completer<void>();
+
+  void handOver() => _turn.complete();
+
+  @override
+  Future<bool> takeIfFree() async => false;
+
+  @override
+  Future<void> take() => _turn.future;
+}
+
+/// Opens the page as a tab of a browser does: the app if this tab has the
+/// game, and what [storage] holds is only read once it has.
+Future<void> pumpTab(
+  WidgetTester tester, {
+  required GameLock lock,
+  required MemoryStorage storage,
+  Immersive? immersive,
+}) async {
+  tester.view.physicalSize = const Size(915, 412);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  Future<Widget> open() => openApp(
+    rules: rules,
+    storage: storage,
+    immersive: immersive ?? NoImmersive(),
+  );
+  await tester.pumpWidget(
+    OneTab(
+      lock: lock,
+      open: open,
+      app: await lock.takeIfFree() ? await open() : null,
+    ),
+  );
+  await tester.pumpAndSettle();
 }
 
 /// Shows the app on a screen of the given size.
@@ -154,6 +196,123 @@ void main() {
     expect(jsonDecode(storage.entries['avatars']!), [0, 1, 2]);
     expect(restoreGame(rules, storage.entries['game']), isNotNull);
     handle.dispose();
+  });
+
+  group('one tab at a time', () {
+    const elsewhere = 'Game is open on another tab.';
+    final left = rules.apply(
+      game(['Ann', 'Bob']),
+      TakeTokens(Counts([1, 0, 1, 1, 0])),
+    );
+
+    testWidgets('the tab that has the game opens as ever', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpTab(tester, lock: const NoGameLock(), storage: MemoryStorage());
+      expect(find.text(elsewhere), findsNothing);
+      expect(labelled('Start game'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('while the game is open in another tab, a second one says so '
+        'and offers nothing', (tester) async {
+      final handle = tester.ensureSemantics();
+      // There is a game kept, and names: none of it is shown.
+      final storage = MemoryStorage({
+        'names': jsonEncode(['Ann', 'Bob']),
+        'game': saveGame(rules, left),
+      });
+      await pumpTab(tester, lock: HeldElsewhere(), storage: storage);
+      expect(find.text(elsewhere), findsOneWidget);
+      // The name of the game is the large thing on the screen, and the two
+      // lines under it are the same size and colour as each other.
+      TextStyle style(String text) =>
+          tester.widget<Text>(find.text(text)).style!;
+      double size(String text) => style(text).fontSize!;
+      expect(size('Close that tab to play here.'), size(elsewhere));
+      expect(
+        style('Close that tab to play here.').color,
+        style(elsewhere).color,
+      );
+      expect(size('Luminor'), greaterThan(size(elsewhere) * 2));
+      expect(find.text('Start game'), findsNothing);
+      expect(find.byType(TextField), findsNothing);
+      expect(labelled(RegExp(r': \d+ points')), findsNothing);
+      expect(find.byType(Tappable), findsNothing);
+      expect(tester.takeException(), isNull);
+      handle.dispose();
+    });
+
+    testWidgets('it carries on by itself when the other is closed, in the '
+        'game as the other left it', (tester) async {
+      final handle = tester.ensureSemantics();
+      final storage = MemoryStorage();
+      final lock = HeldElsewhere();
+      await pumpTab(tester, lock: lock, storage: storage);
+      expect(find.text(elsewhere), findsOneWidget);
+
+      // The other tab plays on, and is then closed.
+      storage.entries['game'] = saveGame(rules, left);
+      lock.handOver();
+      await tester.pumpAndSettle();
+      expect(find.text(elsewhere), findsNothing);
+      expect(labelled(RegExp(r'^Ann: 0 points, 3 tokens')), findsOneWidget);
+      expect(labelled(RegExp(r'^Bob, to play:')), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('with no game left, it comes to the set-up screen as the '
+        'other left that', (tester) async {
+      final handle = tester.ensureSemantics();
+      final storage = MemoryStorage();
+      final lock = HeldElsewhere();
+      await pumpTab(tester, lock: lock, storage: storage);
+
+      storage.entries['names'] = jsonEncode(['Ann', 'Bob', 'Cy']);
+      lock.handOver();
+      await tester.pumpAndSettle();
+      expect(find.text(elsewhere), findsNothing);
+      expect(labelled('Start game'), findsOneWidget);
+      expect(find.byType(TextField).hitTestable(), findsNWidgets(3));
+      expect(find.text('Cy'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('on a phone the invitation to full screen comes after the '
+        'wait, not before', (tester) async {
+      final handle = tester.ensureSemantics();
+      final lock = HeldElsewhere();
+      await pumpTab(
+        tester,
+        lock: lock,
+        storage: MemoryStorage(),
+        immersive: FakeHandheld(),
+      );
+      expect(find.text(elsewhere), findsOneWidget);
+      expect(find.text('Play full screen'), findsNothing);
+
+      lock.handOver();
+      await tester.pumpAndSettle();
+      expect(find.text(elsewhere), findsNothing);
+      expect(labelled('Play full screen'), findsOneWidget);
+      handle.dispose();
+    });
+
+    for (final size in const [
+      Size(640, 360),
+      Size(412, 915),
+      Size(1920, 1080),
+    ]) {
+      testWidgets('what the waiting tab says fits the screen: '
+          '${size.width.round()}x${size.height.round()}', (tester) async {
+        await pumpTab(tester, lock: HeldElsewhere(), storage: MemoryStorage());
+        tester.view.physicalSize = size;
+        await tester.pumpAndSettle();
+        final said = tester.getRect(find.text(elsewhere));
+        expect(said.left, greaterThanOrEqualTo(0));
+        expect(said.right, lessThanOrEqualTo(size.width));
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 
   group('who goes first', () {

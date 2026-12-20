@@ -73,6 +73,11 @@ These were decided together. Ask before changing any of them.
   closed tab loses nothing: the page opens in the game again, with nothing
   to press first. On a phone the invitation to full screen still comes
   before it. To start afresh, the game is abandoned from its menu.
+- The game is open in one tab of a browser at a time, its set-up screen
+  included. A second tab shows only that the game is open in another, with
+  nothing to press. It carries on by itself when that one is closed: in the
+  game as it was left, or on the set-up screen. Nothing of the sort is done
+  where the game is not in a browser.
 - Nothing has a name yet. The resources are red, orange, green, blue and
   purple, each shown by its initial, and the wild token is yellow. Code and
   data use the colour names until the game is given its theme. Everything
@@ -204,8 +209,10 @@ None of this is settled the way the list above is.
 - Everything that can be tapped is a `Tappable` with a spoken label. The widget
   tests and `tool/browser_check.js` find things by those labels, so keep them
   meaningful, and change the tests when a label changes.
-- `lib/platform/` holds what depends on the browser or device: full screen, and
-  what is kept between visits.
+- `lib/platform/` holds what depends on the browser or device: full screen,
+  what is kept between visits, and the lock that keeps the game to one tab
+  (`GameLock`). The browser gives that lock to one tab and hands it on when
+  the tab is closed. `OneTab` shows the app in the tab that has it.
 - An expansion should change the state and the rules directly. Nothing is
   abstracted in advance for one.
 
@@ -260,6 +267,10 @@ None of this is settled the way the list above is.
   a phone, Flutter goes on drawing at the full height of the page whatever
   the browser does: it takes the keyboard for a part of the page that is
   covered, not for a shorter page.
+- What is kept between visits is read only once a tab has the lock, not
+  when the page loads: until then another tab may still be changing it.
+  Reloading the tab that has the game gives the lock up, so a tab that was
+  waiting gets the game and the reloaded one waits.
 - With a screen reader on, each thing that is spoken is an element of the
   page in the browser, and the box being typed in is one of them. If that
   element is moved among its neighbours, or put into another, the browser
