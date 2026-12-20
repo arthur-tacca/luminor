@@ -279,7 +279,11 @@ async function main() {
   const typing = () => page.evaluate(() => {
     const box = document.activeElement;
     if (!box || !/^(INPUT|TEXTAREA)$/.test(box.tagName)) return null;
-    const at = box.getBoundingClientRect();
+    // In the accessibility tree, which this script has switched on, the
+    // browser pads the input and draws a border of its own round it. The
+    // node it is in is the size of the name box, and that is what is asked
+    // about.
+    const at = (box.closest('flt-semantics') || box).getBoundingClientRect();
     return { top: at.top, bottom: at.bottom };
   });
   const strip = Math.round(height * 0.36);
