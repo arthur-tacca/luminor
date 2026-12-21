@@ -87,6 +87,8 @@ These were decided together. Ask before changing any of them.
   to landscape. Held upright, it asks to be turned, and offers full screen
   there too. Both screens can be passed with "Continue": the game then goes
   on in the browser window, or upright.
+- On both of those screens the button for full screen is the one filled in,
+  and "Continue" is a plain button of the same size under it.
 - The set-up screen has the title at the top, with the button that starts a
   game on the same line. Under them, in the middle of the width, is one table
   with a row for each player: their avatar, their name, and a button with

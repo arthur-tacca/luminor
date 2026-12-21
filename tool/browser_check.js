@@ -517,7 +517,7 @@ async function main() {
   await other.goto(url);
   await open(other);
   const waiting = await labels(other);
-  expect(waiting.includes('Game is open on another tab.')
+  expect(waiting.includes('Luminor is open on another tab')
       && !waiting.some((label) => /, to play:|^Start game$|: \d+ points/.test(label)),
     'a second tab says that the game is open in another, and shows none of it');
   if (shots) await other.screenshot({ path: path.join(shots, `14-second-tab-${tag}.png`) });

@@ -40,6 +40,33 @@ const Widget _title = Text(
 /// How a line of words is written on such a screen.
 const TextStyle _words = TextStyle(fontSize: 22, color: textColour);
 
+/// A button on such a screen. Every one is the same size, so that two stand
+/// squarely one under the other. What the screen asks for is [strong], and
+/// the way past it is not, so that the first is the one that stands out.
+class _Button extends StatelessWidget {
+  const _Button({
+    required this.label,
+    required this.onTap,
+    this.strong = false,
+  });
+
+  final String label;
+  final VoidCallback onTap;
+  final bool strong;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 190,
+      height: 50,
+      child: BoardButton(label: label, strong: strong, onTap: onTap),
+    );
+  }
+}
+
+/// How far apart two such buttons are.
+const Widget _between = SizedBox(height: 10);
+
 /// All that a tab shows while the game is open in another. There is nothing
 /// to press: it carries on by itself when the other is closed.
 class OpenElsewhere extends StatelessWidget {
@@ -51,9 +78,9 @@ class OpenElsewhere extends StatelessWidget {
       children: [
         _title,
         SizedBox(height: 12),
-        Text('Game is open on another tab.', style: _words),
+        Text('Luminor is open on another tab', style: _words),
         SizedBox(height: 6),
-        Text('Close that tab to play here.', style: _words),
+        Text('Close that tab to play here', style: _words),
       ],
     );
   }
@@ -77,9 +104,9 @@ class FullScreenInvitation extends StatelessWidget {
       children: [
         _title,
         const SizedBox(height: 12),
-        _MainButton(label: 'Play full screen', onTap: onAccept),
-        const SizedBox(height: 6),
-        _TextButton(label: 'Continue', onTap: onDecline),
+        _Button(label: 'Full screen', strong: true, onTap: onAccept),
+        _between,
+        _Button(label: 'Continue', onTap: onDecline),
       ],
     );
   }
@@ -116,71 +143,11 @@ class TurnPrompt extends StatelessWidget {
             const Text('Turn your device sideways to play', style: _words),
             const SizedBox(height: 18),
             if (onFullScreen != null) ...[
-              _MainButton(label: 'Full screen', onTap: onFullScreen),
-              const SizedBox(height: 6),
+              _Button(label: 'Full screen', strong: true, onTap: onFullScreen),
+              _between,
             ],
-            _TextButton(label: 'Continue', onTap: onContinue),
+            _Button(label: 'Continue', onTap: onContinue),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// The button to press on a screen that asks something of the player.
-class _MainButton extends StatelessWidget {
-  const _MainButton({required this.label, required this.onTap});
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tappable(
-      label: label,
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 12),
-        decoration: BoxDecoration(
-          color: accentColour,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Text(
-          label,
-          style: const TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w700,
-            color: inkColour,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The way past such a screen without doing what it asks: plain text, with
-/// room around it to be hit.
-class _TextButton extends StatelessWidget {
-  const _TextButton({required this.label, required this.onTap});
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tappable(
-      label: label,
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 12),
-        child: Text(
-          label,
-          style: const TextStyle(
-            fontSize: 17,
-            color: textColour,
-            decoration: TextDecoration.underline,
-            decorationColor: dimTextColour,
-          ),
         ),
       ),
     );

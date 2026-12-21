@@ -229,7 +229,7 @@ void main() {
   });
 
   group('one tab at a time', () {
-    const elsewhere = 'Game is open on another tab.';
+    const elsewhere = 'Luminor is open on another tab';
     final left = rules.apply(
       game(['Ann', 'Bob']),
       TakeTokens(Counts([1, 0, 1, 1, 0])),
@@ -258,9 +258,9 @@ void main() {
       TextStyle style(String text) =>
           tester.widget<Text>(find.text(text)).style!;
       double size(String text) => style(text).fontSize!;
-      expect(size('Close that tab to play here.'), size(elsewhere));
+      expect(size('Close that tab to play here'), size(elsewhere));
       expect(
-        style('Close that tab to play here.').color,
+        style('Close that tab to play here').color,
         style(elsewhere).color,
       );
       expect(size('Luminor'), greaterThan(size(elsewhere) * 2));
@@ -318,12 +318,12 @@ void main() {
         immersive: FakeHandheld(),
       );
       expect(find.text(elsewhere), findsOneWidget);
-      expect(find.text('Play full screen'), findsNothing);
+      expect(find.text('Full screen'), findsNothing);
 
       lock.handOver();
       await tester.pumpAndSettle();
       expect(find.text(elsewhere), findsNothing);
-      expect(labelled('Play full screen'), findsOneWidget);
+      expect(labelled('Full screen'), findsOneWidget);
       handle.dispose();
     });
 
@@ -1599,10 +1599,10 @@ void main() {
     final handle = tester.ensureSemantics();
     final device = FakeHandheld();
     await pumpApp(tester, immersive: device, savedGame: game(['Ann', 'Bob']));
-    expect(labelled('Play full screen'), findsOneWidget);
+    expect(labelled('Full screen'), findsOneWidget);
     expect(labelled(RegExp(r', to play:')), findsNothing);
 
-    await tapLabel(tester, 'Play full screen');
+    await tapLabel(tester, 'Full screen');
     expect(device.entered, 1);
     expect(find.text('Start game'), findsNothing);
     expect(labelled(RegExp(r'^Ann, to play:')), findsOneWidget);
@@ -1749,10 +1749,10 @@ void main() {
     final handle = tester.ensureSemantics();
     final device = FakeHandheld();
     await pumpApp(tester, immersive: device);
-    expect(find.text('Play full screen'), findsOneWidget);
+    expect(find.text('Full screen'), findsOneWidget);
     expect(labelled('Start game'), findsNothing);
 
-    await tapLabel(tester, 'Play full screen');
+    await tapLabel(tester, 'Full screen');
     expect(device.entered, 1);
     expect(labelled('Start game'), findsOneWidget);
 
@@ -1771,11 +1771,11 @@ void main() {
     final handle = tester.ensureSemantics();
     final device = FakeHandheld();
     await pumpApp(tester, immersive: device);
-    expect(labelled('Play full screen'), findsOneWidget);
+    expect(labelled('Full screen'), findsOneWidget);
 
     await tapLabel(tester, 'Continue');
     expect(device.entered, 0);
-    expect(find.text('Play full screen'), findsNothing);
+    expect(find.text('Full screen'), findsNothing);
     expect(labelled('Start game'), findsOneWidget);
     // Full screen is still to be had from the menu.
     await tapLabel(tester, 'Start game');
@@ -1784,11 +1784,77 @@ void main() {
     handle.dispose();
   });
 
+  group('the invitation to full screen', () {
+    testWidgets('the way past is a button like the one for full screen, but '
+        'not filled in', (tester) async {
+      final handle = tester.ensureSemantics();
+      BoardButton button(String label) => tester.widget<BoardButton>(
+        find.ancestor(of: find.text(label), matching: find.byType(BoardButton)),
+      );
+      void expectPair() {
+        final accept = tester.getRect(labelled('Full screen'));
+        final decline = tester.getRect(labelled('Continue'));
+        // The same size, one squarely under the other.
+        expect(decline.width, closeTo(accept.width, 0.01));
+        expect(decline.height, closeTo(accept.height, 0.01));
+        expect(decline.left, closeTo(accept.left, 0.01));
+        expect(decline.top, greaterThan(accept.bottom));
+        expect(button('Full screen').strong, isTrue);
+        expect(button('Continue').strong, isFalse);
+      }
+
+      // On the invitation.
+      await pumpApp(
+        tester,
+        size: const Size(412, 915),
+        immersive: FakeHandheld(),
+      );
+      expectPair();
+      // And on the request to turn the device, which comes after it.
+      await tapLabel(tester, 'Continue');
+      expect(find.text('Turn your device sideways to play'), findsOneWidget);
+      expectPair();
+      expect(tester.takeException(), isNull);
+      handle.dispose();
+    });
+
+    for (final size in const [
+      Size(640, 360),
+      Size(915, 412),
+      Size(412, 915),
+      Size(320, 568),
+      Size(1280, 800),
+    ]) {
+      testWidgets('fits the screen: '
+          '${size.width.round()}x${size.height.round()}', (tester) async {
+        final handle = tester.ensureSemantics();
+        await pumpApp(tester, size: size, immersive: FakeHandheld());
+        final screen = Offset.zero & size;
+        for (final label in ['Full screen', 'Continue']) {
+          final at = tester.getRect(labelled(label));
+          expect(screen.contains(at.topLeft), isTrue);
+          expect(screen.contains(at.bottomRight), isTrue);
+        }
+        // The same goes for the request to turn the device.
+        await tapLabel(tester, 'Continue');
+        if (size.height > size.width) {
+          for (final label in ['Full screen', 'Continue']) {
+            final at = tester.getRect(labelled(label));
+            expect(screen.contains(at.topLeft), isTrue);
+            expect(screen.contains(at.bottomRight), isTrue);
+          }
+        }
+        expect(tester.takeException(), isNull);
+        handle.dispose();
+      });
+    }
+  });
+
   testWidgets('a device that is already full screen skips the invitation', (
     tester,
   ) async {
     await pumpApp(tester, immersive: FakeHandheld()..isActive = true);
-    expect(find.text('Play full screen'), findsNothing);
+    expect(find.text('Full screen'), findsNothing);
     expect(find.text('Luminor'), findsOneWidget);
   });
 
