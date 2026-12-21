@@ -127,7 +127,11 @@ class BoardButton extends StatelessWidget {
               child: content != null
                   ? content!(ink, h)
                   : icon != null
-                  ? Icon(icon, size: h * 0.6, color: ink)
+                  // Shrunk to fit where the button is narrow, as text is.
+                  ? FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Icon(icon, size: h * 0.6, color: ink),
+                    )
                   : FitText(
                       text ?? label,
                       size: h * 0.42,

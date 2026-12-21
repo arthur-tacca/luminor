@@ -350,7 +350,7 @@ void main() {
         labelled(RegExp('^Player $player goes first')).first;
 
     testWidgets('each name is followed by its place in the turn order, and '
-        'left alone no place is known', (tester) async {
+        'left alone every place shows a die', (tester) async {
       final handle = tester.ensureSemantics();
       await pumpApp(tester, names: ['Ann', 'Bob', 'Cy']);
 
@@ -361,10 +361,17 @@ void main() {
         expect(at.top, box.top);
         expect(at.bottom, box.bottom);
       }
-      // Who goes first is drawn at random, and there is nothing else there
-      // to say so: no die, and no line of text.
-      expect(find.text('?'), findsNWidgets(3));
-      expect(find.byIcon(Icons.casino), findsNothing);
+      // Who goes first is drawn at random, and a die in each place says so.
+      // Nothing else there does: no die of its own, and no line of text.
+      final dice = find.byIcon(Icons.casino);
+      expect(dice, findsNWidgets(3));
+      for (var i = 0; i < 3; i++) {
+        final at = tester.getRect(place(i + 1));
+        final die = tester.getRect(dice.at(i));
+        expect(at.contains(die.topLeft), isTrue);
+        expect(at.contains(die.bottomRight), isTrue);
+      }
+      expect(find.text('?'), findsNothing);
       expect(find.textContaining('Turn'), findsNothing);
       handle.dispose();
     });
@@ -380,7 +387,7 @@ void main() {
       expect(labelled('Player 2 goes first, chosen'), findsOneWidget);
       expect(labelled('Player 3 goes first, now 2nd'), findsOneWidget);
       expect(labelled('Player 1 goes first, now 3rd'), findsOneWidget);
-      expect(find.text('?'), findsNothing);
+      expect(find.byIcon(Icons.casino), findsNothing);
       expect(height('3rd'), lessThan(height('1st')));
       expect(height('1st'), lessThan(height('2nd')));
 
@@ -391,7 +398,7 @@ void main() {
       expect(labelled('Player 2 goes first, now 3rd'), findsOneWidget);
 
       await tapLabel(tester, 'Player 3 goes first, chosen');
-      expect(find.text('?'), findsNWidgets(3));
+      expect(find.byIcon(Icons.casino), findsNWidgets(3));
       expect(labelled('Player 3 goes first'), findsOneWidget);
       handle.dispose();
     });
@@ -402,7 +409,7 @@ void main() {
       await pumpApp(tester, names: ['Ann', 'Bob', 'Cy']);
       await tapLabel(tester, 'Player 3 goes first');
       await tapLabel(tester, '2 players');
-      expect(find.text('?'), findsNWidgets(2));
+      expect(find.byIcon(Icons.casino), findsNWidgets(2));
 
       // One who still is keeps the place.
       await tapLabel(tester, 'Player 2 goes first');
@@ -440,9 +447,38 @@ void main() {
       await tapLabel(tester, RegExp(r'^Menu'));
       await tapLabel(tester, 'New game');
       await tapLabel(tester, 'Abandon game');
-      expect(find.text('?'), findsNWidgets(3));
+      expect(find.byIcon(Icons.casino), findsNWidgets(3));
       handle.dispose();
     });
+
+    for (final size in const [
+      Size(480, 320),
+      Size(320, 568),
+      Size(1920, 1080),
+    ]) {
+      testWidgets('the die is whole and in the middle of its place, however '
+          'narrow that is: ${size.width.round()}x${size.height.round()}', (
+        tester,
+      ) async {
+        final handle = tester.ensureSemantics();
+        await pumpApp(tester, size: size, names: ['Ann', 'Bob', 'Cy', 'Dee']);
+        await tester.pumpAndSettle();
+        final dice = find.byIcon(Icons.casino);
+        expect(dice, findsNWidgets(4));
+        for (var i = 0; i < 4; i++) {
+          final at = tester.getRect(place(i + 1));
+          final die = tester.getRect(dice.at(i));
+          // Shrunk to fit where it has to be, and never squeezed.
+          expect(die.width, closeTo(die.height, 0.01));
+          expect(die.width, lessThan(at.width));
+          expect(die.height, lessThan(at.height));
+          expect(die.center.dx, closeTo(at.center.dx, 0.01));
+          expect(die.center.dy, closeTo(at.center.dy, 0.01));
+        }
+        expect(tester.takeException(), isNull);
+        handle.dispose();
+      });
+    }
   });
 
   group('the table of players', () {

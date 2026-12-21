@@ -109,11 +109,11 @@ These were decided together. Ask before changing any of them.
   empty box again the next time. Nobody types that as a name, so a name like
   it is never taken for one that was typed.
 - Who goes first is drawn at random unless the players say. Left to chance,
-  as it is at first, every place in the turn order says "?". Tapping a place
-  makes that player the first, and the others follow round the list: 1st,
-  2nd and so on. Tapping the first again leaves it to chance: there is no
-  die. The choice is for one game: playing again, or coming back to the
-  set-up screen, leaves it to chance.
+  as it is at first, every place in the turn order shows a die. Tapping a
+  place makes that player the first, and the others follow round the list:
+  1st, 2nd and so on. Tapping the first again leaves it to chance: there is
+  no button of its own for that. The choice is for one game: playing again,
+  or coming back to the set-up screen, leaves it to chance.
 
 ## The table
 

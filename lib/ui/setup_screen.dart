@@ -23,7 +23,7 @@ final RegExp _noName = RegExp(r'^Player \d+$');
 /// the row of the last of that many players. Tapping an avatar brings up
 /// [AvatarPicker] in place of this screen.
 ///
-/// While who goes first is left to chance, the places say "?", and it is
+/// While who goes first is left to chance, each place shows a die, and it is
 /// drawn at random when the game starts. Tapping a place makes that player
 /// the first, and the others follow round the list. Tapping the first again
 /// leaves it to chance once more.
@@ -510,7 +510,7 @@ class _SetupScreenState extends State<SetupScreen> {
 
   /// The place in the turn order of the player at [index] in the list:
   /// "1st" for whoever was chosen to go first, and so on round the list. It
-  /// is "?" while who goes first is left to chance. Tapping it makes that
+  /// is a die while who goes first is left to chance. Tapping it makes that
   /// player the first, and tapping the first leaves it to chance again.
   ///
   /// A player who is not [playing] has no place: theirs is empty.
@@ -527,7 +527,8 @@ class _SetupScreenState extends State<SetupScreen> {
     };
     return BoardButton(
       label: 'Player ${index + 1} goes first$state',
-      text: place == null ? '?' : _ordinal(place),
+      icon: place == null ? Icons.casino : null,
+      text: place == null ? null : _ordinal(place),
       strong: place == 1,
       onTap: () => setState(() => _first = place == 1 ? null : index),
     );
