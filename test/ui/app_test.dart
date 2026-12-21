@@ -230,6 +230,14 @@ void main() {
     final handle = tester.ensureSemantics();
     final storage = await pumpApp(tester, names: ['Ann', 'Bob']);
 
+    // The button that starts a game says so in one word, and is read out
+    // in full.
+    expect(
+      find.descendant(of: labelled('Start game'), matching: find.text('Start')),
+      findsOneWidget,
+    );
+    expect(find.text('Start game'), findsNothing);
+
     // Last time's names are filled in.
     expect(find.text('Ann'), findsOneWidget);
     expect(find.text('Bob'), findsOneWidget);
@@ -324,7 +332,7 @@ void main() {
         style(elsewhere).color,
       );
       expect(size('Luminor'), greaterThan(size(elsewhere) * 2));
-      expect(find.text('Start game'), findsNothing);
+      expect(labelled('Start game'), findsNothing);
       expect(find.byType(TextField), findsNothing);
       expect(labelled(RegExp(r': \d+ points')), findsNothing);
       expect(find.byType(Tappable), findsNothing);
@@ -1639,7 +1647,7 @@ void main() {
     await tester.pumpAndSettle();
     // No set-up screen, and nothing to press first: the game is there as it
     // was, with Bob to play.
-    expect(find.text('Start game'), findsNothing);
+    expect(labelled('Start game'), findsNothing);
     expect(labelled(RegExp(r'^Ann: 0 points, 3 tokens')), findsOneWidget);
     expect(
       labelled(RegExp(r'^Bob, to play: 0 points, 0 tokens')),
@@ -1664,7 +1672,7 @@ void main() {
 
     await tapOver(tester, 'Full screen');
     expect(device.entered, 1);
-    expect(find.text('Start game'), findsNothing);
+    expect(labelled('Start game'), findsNothing);
     expect(labelled(RegExp(r'^Ann, to play:')), findsOneWidget);
     handle.dispose();
   });
@@ -1678,7 +1686,7 @@ void main() {
       savedGame: game(['Ann', 'Bob']),
     );
     await tapLabel(tester, 'Continue');
-    expect(find.text('Start game'), findsNothing);
+    expect(labelled('Start game'), findsNothing);
     expect(labelled(RegExp(r'^Ann, to play:')), findsOneWidget);
     handle.dispose();
   });

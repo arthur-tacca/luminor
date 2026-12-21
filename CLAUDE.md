@@ -105,7 +105,7 @@ These were decided together. Ask before changing any of them.
   offered where the invitation to it is made, and nowhere else. The menu of
   the game does not offer it: the button beside the cog is the way to it.
 - The set-up screen has the title at the top, with the button that starts a
-  game on the same line. Under them, in the middle of the width, is one table
+  game, "Start", on the same line. Under them, in the middle of the width, is one table
   with a row for each player: their avatar, their name, and a button with
   their place in the turn order. The columns have no headings, and nothing
   is written there about how it works. While a name is typed with an

@@ -258,7 +258,9 @@ class _SetupScreenState extends State<SetupScreen> {
             SizedBox(
               width: press,
               child: BoardButton(
+                // Read out in full, where there is nothing to see it by.
                 label: 'Start game',
+                text: 'Start',
                 strong: true,
                 onTap: _start,
               ),
