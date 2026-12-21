@@ -196,9 +196,13 @@ void main() {
     expect(labelled(RegExp(r'^Bob.*: 0 points')), findsOneWidget);
     expect(labelled(RegExp(r'^Player 3.*: 0 points')), findsOneWidget);
     expect(labelled(RegExp(r', to play:')), findsOneWidget);
-    expect(jsonDecode(storage.entries['names']!), ['Zed', 'Bob', 'Player 3']);
-    expect(jsonDecode(storage.entries['avatars']!), [0, 1, 2]);
-    expect(restoreGame(rules, storage.entries['game']), isNotNull);
+    expect(jsonDecode(storage.entries['luminor.names']!), [
+      'Zed',
+      'Bob',
+      'Player 3',
+    ]);
+    expect(jsonDecode(storage.entries['luminor.avatars']!), [0, 1, 2]);
+    expect(restoreGame(rules, storage.entries['luminor.game']), isNotNull);
     handle.dispose();
   });
 
@@ -208,7 +212,10 @@ void main() {
     await pumpTab(
       tester,
       lock: const NoGameLock(),
-      storage: MemoryStorage({'names': '[1, 2]', 'avatars': '[4, 0]'}),
+      storage: MemoryStorage({
+        'luminor.names': '[1, 2]',
+        'luminor.avatars': '[4, 0]',
+      }),
     );
     expect(tester.takeException(), isNull);
     // The set-up screen is as when nothing was kept: two to play, with
@@ -241,8 +248,8 @@ void main() {
       final handle = tester.ensureSemantics();
       // There is a game kept, and names: none of it is shown.
       final storage = MemoryStorage({
-        'names': jsonEncode(['Ann', 'Bob']),
-        'game': saveGame(rules, left),
+        'luminor.names': jsonEncode(['Ann', 'Bob']),
+        'luminor.game': saveGame(rules, left),
       });
       await pumpTab(tester, lock: HeldElsewhere(), storage: storage);
       expect(find.text(elsewhere), findsOneWidget);
@@ -274,7 +281,7 @@ void main() {
       expect(find.text(elsewhere), findsOneWidget);
 
       // The other tab plays on, and is then closed.
-      storage.entries['game'] = saveGame(rules, left);
+      storage.entries['luminor.game'] = saveGame(rules, left);
       lock.handOver();
       await tester.pumpAndSettle();
       expect(find.text(elsewhere), findsNothing);
@@ -290,7 +297,7 @@ void main() {
       final lock = HeldElsewhere();
       await pumpTab(tester, lock: lock, storage: storage);
 
-      storage.entries['names'] = jsonEncode(['Ann', 'Bob', 'Cy']);
+      storage.entries['luminor.names'] = jsonEncode(['Ann', 'Bob', 'Cy']);
       lock.handOver();
       await tester.pumpAndSettle();
       expect(find.text(elsewhere), findsNothing);
@@ -584,7 +591,7 @@ void main() {
       // The game still calls them that, and so does what is kept.
       await tapLabel(tester, 'Start game');
       expect(labelled(RegExp(r'^Player 2.*: 0 points')), findsOneWidget);
-      expect(jsonDecode(storage.entries['names']!), [
+      expect(jsonDecode(storage.entries['luminor.names']!), [
         'Ann',
         'Player 2',
         'Player 3',
@@ -655,7 +662,7 @@ void main() {
 
       // They are kept with the names.
       await tapLabel(tester, 'Start game');
-      expect(jsonDecode(storage.entries['avatars']!), [0, 6]);
+      expect(jsonDecode(storage.entries['luminor.avatars']!), [0, 6]);
       handle.dispose();
     });
 
@@ -983,7 +990,7 @@ void main() {
     expect(labelled('Supply: 2 orange'), findsOneWidget);
     expect(labelled(RegExp(r'^Staged: ')), findsNothing);
     // The move was saved.
-    final saved = restoreGame(rules, storage.entries['game'])!;
+    final saved = restoreGame(rules, storage.entries['luminor.game'])!;
     expect(saved.current, 1);
     expect(saved.players[0].tokens.colours[Resource.orange], 2);
     handle.dispose();
@@ -1521,7 +1528,7 @@ void main() {
     expect(find.text('Abandon this game?'), findsOneWidget);
     await tapLabel(tester, 'Abandon game');
     expect(labelled('Start game'), findsOneWidget);
-    expect(storage.entries.containsKey('game'), isFalse);
+    expect(storage.entries.containsKey('luminor.game'), isFalse);
     handle.dispose();
   });
 
@@ -1547,7 +1554,7 @@ void main() {
     await tapLabel(tester, 'New game');
     await tapLabel(tester, 'Abandon game');
     expect(labelled('Start game'), findsOneWidget);
-    expect(storage.entries.containsKey('game'), isFalse);
+    expect(storage.entries.containsKey('luminor.game'), isFalse);
     handle.dispose();
   });
 
@@ -1631,7 +1638,7 @@ void main() {
     await tapLabel(tester, 'Staging: Tray below');
     expect(labelled('Staging: Tray below, chosen'), findsOneWidget);
     expect(labelled('Staging: Beside the hand'), findsOneWidget);
-    expect(storage.entries['staging'], 'tray');
+    expect(storage.entries['luminor.staging'], 'tray');
     await tapLabel(tester, 'Back to game');
     // The game is as it was, staged the new way: a tray with her name.
     expect(labelled(RegExp(r'^Ann, to play:')), findsOneWidget);
@@ -1645,7 +1652,7 @@ void main() {
     );
     expect(again.last.staging, StagingStyle.tray);
     // Something else in its place is passed over.
-    storage.entries['staging'] = 'elsewhere';
+    storage.entries['luminor.staging'] = 'elsewhere';
     final afresh = await openApp(
       rules: rules,
       storage: storage,

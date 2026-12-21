@@ -41,7 +41,8 @@ void main() {
     expect(last.staging, StagingStyle.tray);
   });
 
-  test('each is kept under its own name, written as it always was', () async {
+  test('each is kept under a name of its own, which begins with the name of '
+      'the game', () async {
     // What players have on their devices is under these names and in these
     // forms. A change to either loses it for them.
     final storage = MemoryStorage();
@@ -51,10 +52,10 @@ void main() {
     await kept.keepGame(left());
     await kept.keepStaging(StagingStyle.over);
     expect(storage.entries, {
-      'names': '["Ann","Bob"]',
-      'avatars': '[4,0]',
-      'game': saveGame(rules, left()),
-      'staging': 'over',
+      'luminor.names': '["Ann","Bob"]',
+      'luminor.avatars': '[4,0]',
+      'luminor.game': saveGame(rules, left()),
+      'luminor.staging': 'over',
     });
   });
 
@@ -64,7 +65,7 @@ void main() {
     await kept.keepNames(['Ann', 'Bob']);
     await kept.keepGame(left());
     await kept.forgetGame();
-    expect(storage.entries.keys, ['names']);
+    expect(storage.entries.keys, ['luminor.names']);
 
     final last = await kept.read();
     expect(last.game, isNull);
@@ -73,10 +74,10 @@ void main() {
 
   test('what cannot be read is forgotten, and the rest is read', () async {
     final storage = MemoryStorage({
-      'names': '["Ann","Bob"]',
-      'avatars': 'not a list',
-      'game': 'not a game',
-      'staging': 'elsewhere',
+      'luminor.names': '["Ann","Bob"]',
+      'luminor.avatars': 'not a list',
+      'luminor.game': 'not a game',
+      'luminor.staging': 'elsewhere',
     });
     final last = await Kept(storage, rules).read();
     expect(last.names, ['Ann', 'Bob']);
@@ -84,13 +85,44 @@ void main() {
     expect(last.game, isNull);
     expect(last.staging, StagingStyle.beside);
 
-    storage.entries['names'] = '{"not": "a list"}';
+    storage.entries['luminor.names'] = '{"not": "a list"}';
     expect((await Kept(storage, rules).read()).names, isEmpty);
+  });
+
+  test('what lies under a name that does not begin with the name of the game '
+      'is not ours: it is not read, and it is left as it is', () async {
+    // Another page of the same site may keep things of its own. And what
+    // this game kept before its names began as they do is there too.
+    final theirs = {
+      'names': '["Ann","Bob"]',
+      'avatars': '[4,0]',
+      'game': saveGame(rules, left()),
+      'staging': 'tray',
+    };
+    final storage = MemoryStorage({...theirs});
+    final kept = Kept(storage, rules);
+    final last = await kept.read();
+    expect(last.names, isEmpty);
+    expect(last.avatars, isEmpty);
+    expect(last.game, isNull);
+    expect(last.staging, StagingStyle.beside);
+
+    await kept.keepNames(['Cy', 'Dee']);
+    await kept.keepAvatars([1, 2]);
+    await kept.keepGame(left());
+    await kept.keepStaging(StagingStyle.over);
+    await kept.forgetGame();
+    for (final MapEntry(:key, :value) in theirs.entries) {
+      expect(storage.entries[key], value);
+    }
   });
 
   test('names that are not words are forgotten, and the avatars are read '
       'all the same', () async {
-    final storage = MemoryStorage({'names': '[1, 2]', 'avatars': '[4, 0]'});
+    final storage = MemoryStorage({
+      'luminor.names': '[1, 2]',
+      'luminor.avatars': '[4, 0]',
+    });
     final last = await Kept(storage, rules).read();
     expect(last.names, isEmpty);
     expect(last.avatars, [4, 0]);
@@ -99,8 +131,8 @@ void main() {
   test('avatars that are not numbers are forgotten, and the names are read '
       'all the same', () async {
     final storage = MemoryStorage({
-      'names': '["Ann","Bob"]',
-      'avatars': '["a", "b"]',
+      'luminor.names': '["Ann","Bob"]',
+      'luminor.avatars': '["a", "b"]',
     });
     final last = await Kept(storage, rules).read();
     expect(last.names, ['Ann', 'Bob']);

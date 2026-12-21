@@ -41,10 +41,13 @@ class Kept {
   /// written for others is not read back.
   final Rules _rules;
 
-  static const String _namesKey = 'names';
-  static const String _avatarsKey = 'avatars';
-  static const String _gameKey = 'game';
-  static const String _stagingKey = 'staging';
+  /// Every name begins with the name of the game. A browser keeps these for
+  /// the whole site the page is on, and the other pages of that site may
+  /// keep things of their own there.
+  static const String _namesKey = 'luminor.names';
+  static const String _avatarsKey = 'luminor.avatars';
+  static const String _gameKey = 'luminor.game';
+  static const String _stagingKey = 'luminor.staging';
 
   /// Reads all of it. Each thing is read by itself: one that cannot be read
   /// is forgotten, and the others are read all the same.

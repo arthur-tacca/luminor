@@ -235,6 +235,10 @@ None of this is settled the way the list above is.
   avatars, the game, and the way of staging a move. Something new to keep is
   added there. Its tests spell the names and the forms out, because players
   already have things kept under them.
+- Every one of those names begins with `luminor.`. A browser keeps such
+  things for a whole site, not for one page of it, and every project on
+  `arthur-tacca.github.io` is the same site. What lies under any other name
+  is not the game's: it is not read, and it is left as it is.
 - An expansion should change the state and the rules directly. Nothing is
   abstracted in advance for one.
 
