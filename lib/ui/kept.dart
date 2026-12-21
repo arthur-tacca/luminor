@@ -46,23 +46,14 @@ class Kept {
   static const String _gameKey = 'game';
   static const String _stagingKey = 'staging';
 
-  /// Reads all of it.
+  /// Reads all of it. Each thing is read by itself: one that cannot be read
+  /// is forgotten, and the others are read all the same.
   Future<LastVisit> read() async {
-    var names = const <String>[];
-    var avatars = const <int>[];
-    try {
-      final stored = await _storage.read(_namesKey);
-      if (stored != null) names = (jsonDecode(stored) as List).cast<String>();
-      final pictures = await _storage.read(_avatarsKey);
-      if (pictures != null) {
-        avatars = [
-          for (final avatar in jsonDecode(pictures) as List)
-            (avatar as num).toInt(),
-        ];
-      }
-    } on Object {
-      // Unreadable names and avatars are simply forgotten.
-    }
+    final names = await _list(_namesKey, (name) => name as String);
+    final avatars = await _list(
+      _avatarsKey,
+      (avatar) => (avatar as num).toInt(),
+    );
     final staging = await _storage.read(_stagingKey);
     return LastVisit(
       names: names,
@@ -70,6 +61,19 @@ class Kept {
       game: restoreGame(_rules, await _storage.read(_gameKey)),
       staging: StagingStyle.values.asNameMap()[staging] ?? StagingStyle.beside,
     );
+  }
+
+  /// The list kept under [key], each thing in it as [read] makes of what was
+  /// written. If any of it cannot be read, there is no list.
+  Future<List<T>> _list<T>(String key, T Function(Object? written) read) async {
+    try {
+      final text = await _storage.read(key);
+      if (text == null) return [];
+      // Read here and now, so that what cannot be read is found out here.
+      return [for (final written in jsonDecode(text) as List) read(written)];
+    } on Object {
+      return [];
+    }
   }
 
   /// Keeps the names of those playing, in turn order.

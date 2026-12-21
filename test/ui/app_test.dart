@@ -202,6 +202,25 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('names kept in a form that cannot be read are forgotten, and '
+      'the page opens all the same', (tester) async {
+    final handle = tester.ensureSemantics();
+    await pumpTab(
+      tester,
+      lock: const NoGameLock(),
+      storage: MemoryStorage({'names': '[1, 2]', 'avatars': '[4, 0]'}),
+    );
+    expect(tester.takeException(), isNull);
+    // The set-up screen is as when nothing was kept: two to play, with
+    // nothing in their boxes.
+    expect(labelled('Start game'), findsOneWidget);
+    expect(find.byType(TextField).hitTestable(), findsNWidgets(2));
+    for (final box in tester.widgetList<TextField>(find.byType(TextField))) {
+      expect(box.controller!.text, isEmpty);
+    }
+    handle.dispose();
+  });
+
   group('one tab at a time', () {
     const elsewhere = 'Game is open on another tab.';
     final left = rules.apply(

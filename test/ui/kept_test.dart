@@ -87,4 +87,23 @@ void main() {
     storage.entries['names'] = '{"not": "a list"}';
     expect((await Kept(storage, rules).read()).names, isEmpty);
   });
+
+  test('names that are not words are forgotten, and the avatars are read '
+      'all the same', () async {
+    final storage = MemoryStorage({'names': '[1, 2]', 'avatars': '[4, 0]'});
+    final last = await Kept(storage, rules).read();
+    expect(last.names, isEmpty);
+    expect(last.avatars, [4, 0]);
+  });
+
+  test('avatars that are not numbers are forgotten, and the names are read '
+      'all the same', () async {
+    final storage = MemoryStorage({
+      'names': '["Ann","Bob"]',
+      'avatars': '["a", "b"]',
+    });
+    final last = await Kept(storage, rules).read();
+    expect(last.names, ['Ann', 'Bob']);
+    expect(last.avatars, isEmpty);
+  });
 }
