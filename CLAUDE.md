@@ -96,6 +96,14 @@ These were decided together. Ask before changing any of them.
   device to be turned and nothing says how the game is best played: held
   upright, it is laid out upright, and going full screen is what turns it on
   its side.
+- On a phone or tablet, every screen has a small button for full screen in
+  its top right corner, for as long as the page is not full screen. It is
+  beyond the button that starts a game on the set-up screen, beyond the one
+  that leaves the avatars, and beside the cog in the game, which gives up
+  half of its corner to it. The invitation to full screen has none, nor has
+  what a second tab shows. A computer has no such button: full screen is
+  offered where the invitation to it is made, and nowhere else. The menu of
+  the game offers full screen as well.
 - The set-up screen has the title at the top, with the button that starts a
   game on the same line. Under them, in the middle of the width, is one table
   with a row for each player: their avatar, their name, and a button with
@@ -194,6 +202,17 @@ None of this is settled the way the list above is.
   (`_Flow._invitation`). The screen stays as it is underneath, and nothing
   of it can be tapped or is read out meanwhile. The page listens for full
   screen coming and going, which the browser may do at any time.
+- Whether full screen is on offer is one rule, `Immersive.offersFullScreen`:
+  this is a phone or tablet, its browser can go full screen, and the page is
+  not full screen. The invitation and the button in the corner both go by
+  it.
+- The button for full screen in the corner is each screen's own. The set-up
+  screen and the avatars are handed what makes the page full screen
+  (`onFullScreen`), or nothing while that is not on offer, so that they know
+  nothing of the platform. The game has `Immersive` itself, and gives the
+  button half of the room the layout keeps for the menu (`_cornerButtons`).
+  In the final round the menu button says so in words, which are set one
+  over the other where it has only half the corner.
 - The screens with only a few words on them are in `notices.dart`, both in
   the one frame: the invitation, and what a second tab says. Their buttons
   are the `BoardButton` of every other screen.
@@ -273,7 +292,10 @@ None of this is settled the way the list above is.
   on a real phone from the cloud environment. Say so when they are touched,
   so that they get tried by hand. A keyboard can be imitated: in a widget
   test with `tester.view.viewInsets`, and in the browser check, which makes
-  the visible part of the page shorter the way a keyboard does.
+  the visible part of the page shorter the way a keyboard does. At its end
+  the browser check also opens the page as a phone would, for the invitation
+  to full screen and the button for it. That is a phone only in what the
+  page is told: no real one is tried.
 
 ## Build and deploy
 
@@ -363,6 +385,11 @@ None of this is settled the way the list above is.
   has since been covered by a notice laid over it. To check that something
   is no longer read out, go by `spoken`, which gives what a screen reader is
   given at that moment.
+- More than one thing can be labelled "Full screen" at once: the button in
+  the corner of a screen, and the one on the invitation or the menu laid
+  over that screen. Only the one on top is read out, but `labelled` can find
+  both. `over` finds the one on what is laid over the screen, and `tapOver`
+  taps it.
 - A widget test that taps and then pumps once sees the game changed but the
   pieces not yet moved. Use `pumpAndSettle` to see the table at rest. The
   browser check waits for a move to be carried out by watching for the mark of

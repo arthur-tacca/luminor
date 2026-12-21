@@ -21,7 +21,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
-const { chromium } = require('playwright');
+const { chromium, devices } = require('playwright');
 
 const args = process.argv.slice(2);
 const option = (name, fallback) => {
@@ -141,7 +141,7 @@ async function main() {
   };
   const labels = (tab = page) => tab.evaluate(
     () => [...document.querySelectorAll('flt-semantics')].map(window.labelOf).filter(Boolean));
-  const find = (pattern) => page.evaluate((source) => {
+  const find = (pattern, tab = page) => tab.evaluate((source) => {
     const wanted = new RegExp(source);
     for (const node of document.querySelectorAll('flt-semantics')) {
       const label = window.labelOf(node);
@@ -273,6 +273,10 @@ async function main() {
   await open();
   await shot('1-setup');
   console.log('Showing: ' + ((await labels()).find((label) => /^build /.test(label)) || 'no build id'));
+
+  // Full screen is offered to phones and tablets, which are looked at
+  // further down. A computer is offered none.
+  expect(!(await labels()).includes('Full screen'), 'on a computer the set-up screen has no button for full screen');
   await tap(exactly(`${players} players`));
 
   // ---- a keyboard over the names: the one being typed has to stay in view
@@ -395,6 +399,7 @@ async function main() {
   await tap(/^Cancel move$/);
   expect(!(await labels()).some((label) => /can afford/.test(label)), 'no card is marked as affordable');
 
+  expect(!(await labels()).includes('Full screen'), 'nor has the game, where the cog has the corner to itself');
   await tap(/^Menu/);
   await shot('8-menu');
   await tap(/^New game$/);
@@ -526,6 +531,57 @@ async function main() {
   expect((await position(other)) === left,
     'when the first tab is closed the second carries on by itself, with the game as it was left');
   if (shots) await other.screenshot({ path: path.join(shots, `15-second-tab-carries-on-${tag}.png`) });
+
+  // ---- on a phone: the invitation to full screen, and past it a small
+  // button for full screen in the top right corner of every screen
+  {
+    const phone = await browser.newContext({ ...devices['Pixel 7 landscape'] });
+    await phone.addInitScript(() => {
+      window.firstFrame = false;
+      window.addEventListener('flutter-first-frame', () => { window.firstFrame = true; });
+    });
+    const held = await phone.newPage();
+    held.on('pageerror', (error) => problems.push('page error on the phone: ' + error.message.slice(0, 300)));
+    await held.goto(url);
+    await open(held);
+    const size = held.viewportSize();
+    const touch = async (pattern) => {
+      const target = await find(pattern, held);
+      if (!target) throw new Error('nothing on the phone is labelled ' + pattern + '\n  On screen: ' + (await labels(held)).join(' | '));
+      // A little off its middle: Flutter takes a tap on the exact centre of
+      // the page for a screen reader switching on.
+      await held.touchscreen.tap(target.x + 3, target.y + 2);
+      await sleep(900);
+    };
+    const isFull = () => held.evaluate(() => document.fullscreenElement !== null);
+    const snap = async (name) => { if (shots) await held.screenshot({ path: path.join(shots, `${name}-${tag}.png`) }); };
+
+    const invited = (await labels(held)).join(' | ');
+    expect(invited === 'Luminor | Full screen | Continue',
+      `a phone is first invited to go full screen, and shown nothing else: ${invited}`);
+    await snap('16-phone-invitation');
+    await touch(/^Continue$/);
+    const corner = await find(/^Full screen$/, held);
+    expect(corner !== null && corner.x > size.width * 0.8 && corner.y < size.height * 0.3
+        && (await labels(held)).includes('Start game'),
+      'past the invitation, the set-up screen has a button for full screen in its top right corner');
+    await snap('17-phone-setup');
+    await touch(/^Full screen$/);
+    expect((await isFull()) && !(await labels(held)).includes('Full screen'),
+      'it makes the page full screen, and is gone for as long as the page is');
+    await held.evaluate(() => document.exitFullscreen());
+    await sleep(900);
+    expect(!(await isFull()) && (await labels(held)).includes('Full screen') && !(await labels(held)).includes('Continue'),
+      'when full screen is left the button is back, and the invitation, which was turned down, is not');
+    await touch(/^Start game$/);
+    for (let waited = 0; waited < 8000 && !(await labels(held)).some((label) => /, to play:/.test(label)); waited += 200) await sleep(200);
+    const cog = await find(/^Menu/, held);
+    const beside = await find(/^Full screen$/, held);
+    expect(cog !== null && beside !== null && beside.x > cog.x && Math.abs(beside.y - cog.y) < 2,
+      'in the game the button is in the corner too, beside the cog');
+    await snap('18-phone-game');
+    await phone.close();
+  }
 
   expect(loaded.every((kind) => kind === (forceJs ? 'js' : 'wasm')) && loaded.length > 0,
     `the ${forceJs ? 'JavaScript' : 'WebAssembly'} build was the one loaded`);

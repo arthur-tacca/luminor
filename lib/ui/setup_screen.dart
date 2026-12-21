@@ -40,6 +40,7 @@ class SetupScreen extends StatefulWidget {
     required this.avatars,
     required this.buildStamp,
     required this.onStart,
+    this.onFullScreen,
   });
 
   /// The numbers of players a game can have, smallest first.
@@ -61,6 +62,12 @@ class SetupScreen extends StatefulWidget {
   /// player chosen to go first, or null where that is to be drawn at random.
   final void Function(List<String> names, int? first, List<int> avatars)
   onStart;
+
+  /// Makes the page full screen. Null while that is not on offer: this is
+  /// not a phone or tablet, it cannot be had here, or the page is full
+  /// screen already. While it is on offer there is a small button for it in
+  /// the top right corner, here and where the avatars are picked.
+  final VoidCallback? onFullScreen;
 
   @override
   State<SetupScreen> createState() => _SetupScreenState();
@@ -202,6 +209,7 @@ class _SetupScreenState extends State<SetupScreen> {
                 },
                 onPick: (avatar) => _pick(picking, avatar),
                 onBack: () => setState(() => _picking = null),
+                onFullScreen: widget.onFullScreen,
               )
             : LayoutBuilder(builder: _screen),
       ),
@@ -229,7 +237,8 @@ class _SetupScreenState extends State<SetupScreen> {
     final gap = measures.gap;
     final across = constraints.maxWidth - gap * 2.4;
 
-    // The title, and on the same line what starts a game.
+    // The title, and on the same line what starts a game. In the corner
+    // beyond that is the button for full screen, while that is on offer.
     final press = min(row * 3.2, across * 0.3);
     final top = _inOrder(
       0,
@@ -254,6 +263,17 @@ class _SetupScreenState extends State<SetupScreen> {
                 onTap: _start,
               ),
             ),
+            if (widget.onFullScreen case final onFullScreen?) ...[
+              SizedBox(width: gap * 0.6),
+              SizedBox(
+                width: row,
+                child: BoardButton(
+                  label: 'Full screen',
+                  icon: Icons.fullscreen,
+                  onTap: onFullScreen,
+                ),
+              ),
+            ],
           ],
         ),
       ),

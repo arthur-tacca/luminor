@@ -236,12 +236,7 @@ class _FlowState extends State<_Flow> {
   /// then for good. Nothing else is asked: a device held upright has the
   /// game laid out upright, and a computer is not invited at all.
   Widget? _invitation() {
-    final toMake =
-        _immersive.isHandheld &&
-        _immersive.isSupported &&
-        !_immersive.isActive &&
-        !_playingInWindow;
-    if (!toMake) return null;
+    if (!_immersive.offersFullScreen || _playingInWindow) return null;
     return FullScreenInvitation(
       // A browser only goes full screen in answer to a tap, and has to be
       // asked while the tap is being handled.
@@ -250,33 +245,38 @@ class _FlowState extends State<_Flow> {
     );
   }
 
+  /// The screen that is on show. On a phone or tablet each has a small
+  /// button for full screen in its top right corner, for as long as the page
+  /// is not full screen.
+  Widget _screen() => switch (_stage) {
+    _Stage.setup => SetupScreen(
+      playerCounts: _rules.data.playerCounts,
+      names: _names,
+      avatars: _avatars,
+      buildStamp: buildStamp,
+      onStart: _start,
+      onFullScreen: _immersive.offersFullScreen ? _immersive.enter : null,
+    ),
+    _Stage.game => GameScreen(
+      // A new game gets a new screen, with nothing left on the table.
+      key: ObjectKey(_game),
+      controller: _game!,
+      immersive: _immersive,
+      onPlayAgain: () => _start(_names),
+      onLeave: _leave,
+      staging: _staging,
+      onStaging: _stageBy,
+    ),
+  };
+
   @override
   Widget build(BuildContext context) {
-    final screen = switch (_stage) {
-      _Stage.setup => SetupScreen(
-        playerCounts: _rules.data.playerCounts,
-        names: _names,
-        avatars: _avatars,
-        buildStamp: buildStamp,
-        onStart: _start,
-      ),
-      _Stage.game => GameScreen(
-        // A new game gets a new screen, with nothing left on the table.
-        key: ObjectKey(_game),
-        controller: _game!,
-        immersive: _immersive,
-        onPlayAgain: () => _start(_names),
-        onLeave: _leave,
-        staging: _staging,
-        onStaging: _stageBy,
-      ),
-    };
-    // Full screen comes and goes as the browser has it, at any time, and
-    // the invitation to it goes with that.
+    // Full screen comes and goes as the browser has it, at any time. The
+    // button for it and the invitation to it go with that.
     return ListenableBuilder(
       listenable: _immersive,
       builder: (context, _) =>
-          Stack(fit: StackFit.expand, children: [screen, ?_invitation()]),
+          Stack(fit: StackFit.expand, children: [_screen(), ?_invitation()]),
     );
   }
 }

@@ -14,8 +14,10 @@ import 'package:luminor/ui/board_layout.dart';
 import 'package:luminor/ui/controls.dart';
 import 'package:luminor/ui/kept.dart';
 import 'package:luminor/ui/motion.dart';
+import 'package:luminor/ui/notices.dart';
 import 'package:luminor/ui/pieces.dart';
 import 'package:luminor/ui/player_panel.dart';
+import 'package:luminor/ui/sheets.dart';
 import 'package:luminor/ui/solids.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -48,6 +50,12 @@ class FakeHandheld extends ChangeNotifier implements Immersive {
     isActive = false;
     notifyListeners();
   }
+}
+
+/// A computer whose browser can go full screen.
+class FakeComputer extends FakeHandheld {
+  @override
+  bool get isHandheld => false;
 }
 
 /// The lock while another tab has the game: this tab's turn comes when the
@@ -122,6 +130,19 @@ Future<MemoryStorage> pumpApp(
   return store;
 }
 
+/// Shows the app on a phone whose player has turned the invitation to full
+/// screen down, and so plays in the browser window.
+Future<FakeHandheld> pumpPhone(
+  WidgetTester tester, {
+  Size size = const Size(915, 412),
+  GameState? savedGame,
+}) async {
+  final device = FakeHandheld();
+  await pumpApp(tester, size: size, immersive: device, savedGame: savedGame);
+  await tapOver(tester, 'Continue');
+  return device;
+}
+
 Finder labelled(Pattern label) => find.bySemanticsLabel(label);
 
 /// Everything a screen reader is given at this moment, by its label and in
@@ -148,6 +169,22 @@ Rect panelOf(WidgetTester tester, int index) =>
 /// Taps what is labelled [label], and waits for the pieces to come to rest.
 Future<void> tapLabel(WidgetTester tester, Pattern label) async {
   await tester.tap(labelled(label).first);
+  await tester.pumpAndSettle();
+}
+
+/// What is labelled [label] on whatever is laid over the screen: a sheet
+/// over the game, or the invitation to full screen. The screen under it may
+/// have something of the same label, which [labelled] can find as well.
+Finder over(Pattern label) => find.descendant(
+  of: find.byWidgetPredicate(
+    (widget) => widget is Sheet || widget is FullScreenInvitation,
+  ),
+  matching: labelled(label),
+);
+
+/// Taps what is labelled [label] there.
+Future<void> tapOver(WidgetTester tester, Pattern label) async {
+  await tester.tap(over(label).first);
   await tester.pumpAndSettle();
 }
 
@@ -1625,7 +1662,7 @@ void main() {
     expect(labelled('Full screen'), findsOneWidget);
     expect(labelled(RegExp(r', to play:')), findsNothing);
 
-    await tapLabel(tester, 'Full screen');
+    await tapOver(tester, 'Full screen');
     expect(device.entered, 1);
     expect(find.text('Start game'), findsNothing);
     expect(labelled(RegExp(r'^Ann, to play:')), findsOneWidget);
@@ -1778,7 +1815,7 @@ void main() {
     // Nothing of the page behind it can be reached yet.
     expect(labelled('Start game'), findsNothing);
 
-    await tapLabel(tester, 'Full screen');
+    await tapOver(tester, 'Full screen');
     expect(device.entered, 1);
     expect(labelled('Full screen'), findsNothing);
     expect(labelled('Continue'), findsNothing);
@@ -1795,20 +1832,24 @@ void main() {
 
     await tapLabel(tester, 'Continue');
     expect(device.entered, 0);
-    expect(labelled('Full screen'), findsNothing);
+    expect(labelled('Continue'), findsNothing);
     expect(labelled('Start game'), findsOneWidget);
-    // Full screen is still to be had from the menu.
+    // Full screen is still to be had: from the corner of the screen, and in
+    // the game from its menu as well.
+    expect(spoken(tester), contains('Full screen'));
     await tapLabel(tester, 'Start game');
+    expect(spoken(tester), contains('Full screen'));
     await tapLabel(tester, 'Menu');
-    expect(labelled('Full screen'), findsOneWidget);
+    await tapOver(tester, 'Full screen');
+    expect(device.entered, 1);
     handle.dispose();
   });
 
   group('the invitation to full screen', () {
-    /// Whether the invitation is up, going by what can be reached.
+    /// Whether the invitation is up, going by the way past it: nothing else
+    /// has that.
     void expectInvitation(bool up) {
       expect(labelled('Continue'), up ? findsOneWidget : findsNothing);
-      expect(labelled('Full screen'), up ? findsOneWidget : findsNothing);
     }
 
     testWidgets('comes back when full screen is left, over the game as it '
@@ -1816,7 +1857,7 @@ void main() {
       final handle = tester.ensureSemantics();
       final device = FakeHandheld();
       await pumpApp(tester, immersive: device, savedGame: game(['Ann', 'Bob']));
-      await tapLabel(tester, 'Full screen');
+      await tapOver(tester, 'Full screen');
       expectInvitation(false);
       // Part of a move is put together.
       await tapLabel(tester, RegExp(r'^Supply: 4 red'));
@@ -1833,7 +1874,7 @@ void main() {
       await tester.pumpAndSettle();
       expectInvitation(true);
 
-      await tapLabel(tester, 'Full screen');
+      await tapOver(tester, 'Full screen');
       expect(device.entered, 2);
       expectInvitation(false);
       // The game is as it was, with what was staged and no more.
@@ -1854,7 +1895,7 @@ void main() {
       final handle = tester.ensureSemantics();
       final device = FakeHandheld();
       await pumpApp(tester, immersive: device, names: ['Ann', 'Bob']);
-      await tapLabel(tester, 'Full screen');
+      await tapOver(tester, 'Full screen');
       await tapLabel(tester, '3 players');
       await tapLabel(tester, 'Player 2 goes first');
 
@@ -1863,7 +1904,7 @@ void main() {
       expectInvitation(true);
       expect(spoken(tester), ['Luminor', 'Full screen', 'Continue']);
 
-      await tapLabel(tester, 'Full screen');
+      await tapOver(tester, 'Full screen');
       expectInvitation(false);
       expect(labelled('Player 2 goes first, chosen'), findsOneWidget);
       expect(find.byType(TextField).hitTestable(), findsNWidgets(3));
@@ -1876,7 +1917,7 @@ void main() {
       final device = FakeHandheld();
       await pumpApp(tester, immersive: device, savedGame: game(['Ann', 'Bob']));
       // Going full screen did not end it.
-      await tapLabel(tester, 'Full screen');
+      await tapOver(tester, 'Full screen');
       device.leave();
       await tester.pumpAndSettle();
       expectInvitation(true);
@@ -1887,12 +1928,19 @@ void main() {
 
       // Full screen from the menu, and out of it again.
       await tapLabel(tester, 'Menu');
-      await tapLabel(tester, 'Full screen');
+      await tapOver(tester, 'Full screen');
       expect(device.entered, 2);
       device.leave();
       await tester.pumpAndSettle();
       expectInvitation(false);
       expect(labelled(RegExp(r'^Ann, to play:')), findsOneWidget);
+
+      // And from the corner of the screen, and out of that.
+      await tapLabel(tester, 'Full screen');
+      expect(device.entered, 3);
+      device.leave();
+      await tester.pumpAndSettle();
+      expectInvitation(false);
 
       // Nor when another game is set up and started.
       await tapLabel(tester, 'Menu');
@@ -1952,8 +2000,8 @@ void main() {
         find.ancestor(of: find.text(label), matching: find.byType(BoardButton)),
       );
       await pumpApp(tester, immersive: FakeHandheld());
-      final accept = tester.getRect(labelled('Full screen'));
-      final decline = tester.getRect(labelled('Continue'));
+      final accept = tester.getRect(over('Full screen'));
+      final decline = tester.getRect(over('Continue'));
       // The same size, one squarely under the other.
       expect(decline.width, closeTo(accept.width, 0.01));
       expect(decline.height, closeTo(accept.height, 0.01));
@@ -2023,7 +2071,7 @@ void main() {
     final handle = tester.ensureSemantics();
     final device = FakeHandheld();
     await pumpApp(tester, size: const Size(412, 915), immersive: device);
-    await tapLabel(tester, 'Full screen');
+    await tapOver(tester, 'Full screen');
     expect(device.entered, 1);
     // Where the browser can, full screen locks the screen on its side. Here
     // the window stays upright, and the page is laid out for that.
@@ -2362,6 +2410,211 @@ void main() {
     });
   });
 
+  group('the button for full screen in the top right corner', () {
+    /// Where the button with [icon] on it is drawn in the corner of the game.
+    Rect drawn(WidgetTester tester, IconData icon) => tester.getRect(
+      find.ancestor(of: find.byIcon(icon), matching: find.byType(Container)),
+    );
+
+    testWidgets('is on the set-up screen of a phone, beyond the button that '
+        'starts a game, for as long as the page is not full screen', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final device = await pumpPhone(tester);
+      final button = tester.getRect(labelled('Full screen'));
+      final start = tester.getRect(labelled('Start game'));
+      // On the line of the title, to the right of everything, and small.
+      expect(button.left, greaterThan(start.right));
+      expect(button.top, start.top);
+      expect(button.bottom, start.bottom);
+      expect(button.width, lessThan(start.width / 2));
+      expect(915 - button.right, lessThan(button.width));
+      expect(
+        find.descendant(
+          of: labelled('Full screen'),
+          matching: find.byIcon(Icons.fullscreen),
+        ),
+        findsOneWidget,
+      );
+
+      await tapLabel(tester, 'Full screen');
+      expect(device.entered, 1);
+      // Full screen, the button is gone, and the one that starts a game is
+      // where it was.
+      expect(find.byIcon(Icons.fullscreen), findsNothing);
+      expect(spoken(tester), isNot(contains('Full screen')));
+      expect(
+        tester.getRect(labelled('Start game')).right,
+        closeTo(button.right, 0.01),
+      );
+
+      // It is there again when full screen is left, and the invitation,
+      // which was turned down, is not.
+      device.leave();
+      await tester.pumpAndSettle();
+      expect(labelled('Continue'), findsNothing);
+      expect(tester.getRect(labelled('Full screen')), button);
+      expect(tester.getRect(labelled('Start game')), start);
+      expect(tester.takeException(), isNull);
+      handle.dispose();
+    });
+
+    testWidgets('is on the screen of avatars, beyond the button that leaves '
+        'it', (tester) async {
+      final handle = tester.ensureSemantics();
+      final device = await pumpPhone(tester);
+      await tapLabel(tester, 'Avatar for Player 1');
+      final button = tester.getRect(labelled('Full screen'));
+      final back = tester.getRect(labelled('Back to the names'));
+      expect(button.left, greaterThan(back.right));
+      expect(button.top, back.top);
+      expect(button.bottom, back.bottom);
+      expect(915 - button.right, lessThan(button.width));
+
+      await tapLabel(tester, 'Full screen');
+      expect(device.entered, 1);
+      expect(find.byIcon(Icons.fullscreen), findsNothing);
+      // The avatars are still there to pick from, and the way back is in
+      // the corner.
+      expect(labelled('Avatar 5'), findsOneWidget);
+      expect(
+        tester.getRect(labelled('Back to the names')).right,
+        closeTo(button.right, 0.01),
+      );
+      expect(tester.takeException(), isNull);
+      handle.dispose();
+    });
+
+    testWidgets('is in the game beside the cog, which makes room for it', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final device = await pumpPhone(tester, savedGame: game(['Ann', 'Bob']));
+      final cog = drawn(tester, Icons.settings);
+      final button = drawn(tester, Icons.fullscreen);
+      // Side by side, each as large as the other, the cog to the left.
+      expect(button.left, greaterThan(cog.right));
+      expect(button.top, cog.top);
+      expect(button.bottom, cog.bottom);
+      expect(button.width, closeTo(cog.width, 0.01));
+      expect(spoken(tester), containsAll(['Menu', 'Full screen']));
+
+      // Each is hit from where it is drawn out to the edge of the screen:
+      // the very corner of the screen is full screen's.
+      await tester.tapAt(const Offset(914, 1));
+      await tester.pumpAndSettle();
+      expect(device.entered, 1);
+      expect(labelled('Back to game'), findsNothing);
+
+      // Full screen, the cog has all of the corner to itself again.
+      expect(find.byIcon(Icons.fullscreen), findsNothing);
+      final alone = drawn(tester, Icons.settings);
+      expect(alone.left, cog.left);
+      expect(alone.top, cog.top);
+      expect(alone.right, closeTo(button.right, 0.01));
+      expect(
+        tester.getSize(find.byIcon(Icons.settings)).width,
+        greaterThanOrEqualTo(cog.width * 0.5),
+      );
+      await tester.tapAt(const Offset(914, 1));
+      await tester.pumpAndSettle();
+      expect(labelled('Back to game'), findsOneWidget);
+      // And the menu has no need to offer it.
+      expect(over('Full screen'), findsNothing);
+      expect(tester.takeException(), isNull);
+      handle.dispose();
+    });
+
+    testWidgets('leaves the final round readable on the button beside it', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpPhone(
+        tester,
+        savedGame: game(['Ann', 'Bob']).copyWith(finalRound: true),
+      );
+      expect(spoken(tester), containsAll(['Menu. Final round', 'Full screen']));
+      // The two words are one over the other where there is only half the
+      // corner for them.
+      final words = tester.getRect(find.text('Final\nround'));
+      final button = tester.getRect(
+        find.ancestor(
+          of: find.text('Final\nround'),
+          matching: find.byType(Container),
+        ),
+      );
+      expect(button.contains(words.topLeft), isTrue);
+      expect(button.contains(words.bottomRight), isTrue);
+
+      // With the corner to itself the button says it on one line, as ever.
+      await tapLabel(tester, 'Full screen');
+      expect(find.text('Final round'), findsOneWidget);
+      expect(find.text('Final\nround'), findsNothing);
+      expect(tester.takeException(), isNull);
+      handle.dispose();
+    });
+
+    /// Looks for the button on every screen, and finds it on none.
+    Future<void> expectNowhere(WidgetTester tester) async {
+      expect(find.byIcon(Icons.fullscreen), findsNothing);
+      expect(spoken(tester), isNot(contains('Full screen')));
+      await tapLabel(tester, 'Avatar for Player 1');
+      expect(find.byIcon(Icons.fullscreen), findsNothing);
+      expect(spoken(tester), isNot(contains('Full screen')));
+      await tapLabel(tester, 'Back to the names');
+      await tapLabel(tester, 'Start game');
+      expect(find.byIcon(Icons.fullscreen), findsNothing);
+      expect(spoken(tester), isNot(contains('Full screen')));
+      // The cog has the corner to itself.
+      expect(spoken(tester), contains('Menu'));
+    }
+
+    testWidgets('is nowhere on a computer, even one whose browser can go '
+        'full screen', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpApp(tester, immersive: FakeComputer());
+      await expectNowhere(tester);
+      handle.dispose();
+    });
+
+    testWidgets('is nowhere on a phone that cannot go full screen', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpApp(tester, immersive: NoImmersive(isHandheld: true));
+      await expectNowhere(tester);
+      handle.dispose();
+    });
+
+    testWidgets('is not on what a second tab shows, and under the '
+        'invitation it cannot be reached', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpTab(
+        tester,
+        lock: HeldElsewhere(),
+        storage: MemoryStorage(),
+        immersive: FakeHandheld(),
+      );
+      expect(find.byIcon(Icons.fullscreen), findsNothing);
+
+      // On a phone the invitation lies over the screen and its corner.
+      final device = FakeHandheld();
+      await tester.pumpWidget(const SizedBox());
+      await pumpApp(tester, immersive: device);
+      expect(spoken(tester), ['Luminor', 'Full screen', 'Continue']);
+      await tester.tapAt(const Offset(880, 30));
+      await tester.pumpAndSettle();
+      expect(device.entered, 0);
+      // Past the invitation it is there, and works.
+      await tapOver(tester, 'Continue');
+      await tester.tapAt(tester.getCenter(labelled('Full screen')));
+      await tester.pumpAndSettle();
+      expect(device.entered, 1);
+      handle.dispose();
+    });
+  });
+
   group('nothing overflows', () {
     const sizes = [
       Size(640, 360),
@@ -2423,6 +2676,72 @@ void main() {
         expect(tester.takeException(), isNull);
         handle.dispose();
       });
+    }
+
+    for (final size in sizes) {
+      testWidgets('${size.width.round()}x${size.height.round()}, the set-up '
+          'screen and the avatars with the button for full screen', (
+        tester,
+      ) async {
+        final handle = tester.ensureSemantics();
+        await pumpPhone(tester, size: size);
+        final screen = Offset.zero & size;
+        void expectButton() {
+          final button = tester.getRect(labelled('Full screen'));
+          expect(screen.contains(button.topLeft), isTrue);
+          expect(screen.contains(button.bottomRight), isTrue);
+          final icon = tester.getRect(find.byIcon(Icons.fullscreen));
+          expect(icon.width, closeTo(icon.height, 0.01));
+          expect(tester.takeException(), isNull);
+        }
+
+        expectButton();
+        await tapLabel(tester, '4 players');
+        await tapLabel(tester, 'Player 4 goes first');
+        expectButton();
+        await tapLabel(tester, 'Avatar for Player 4');
+        expectButton();
+        handle.dispose();
+      });
+
+      for (final players in [2, 4]) {
+        for (final finalRound in [false, true]) {
+          testWidgets('${size.width.round()}x${size.height.round()}, '
+              '$players players with the button for full screen'
+              '${finalRound ? ', in the final round' : ''}', (tester) async {
+            final handle = tester.ensureSemantics();
+            await pumpPhone(
+              tester,
+              size: size,
+              savedGame: busy(players).copyWith(finalRound: finalRound),
+            );
+            expect(tester.takeException(), isNull);
+            // Both buttons are on the screen, side by side, and neither is
+            // over the other.
+            final screen = Offset.zero & size;
+            final menu = tester.getRect(labelled(RegExp(r'^Menu')));
+            final full = tester.getRect(labelled('Full screen'));
+            for (final button in [menu, full]) {
+              expect(screen.contains(button.topLeft), isTrue);
+              expect(button.right, lessThanOrEqualTo(size.width));
+              expect(button.bottom, lessThanOrEqualTo(size.height));
+            }
+            expect(full.left, greaterThanOrEqualTo(menu.right));
+            expect(full.width, greaterThan(16));
+            expect(menu.width, greaterThan(16));
+            // The menu still opens, and the page can still be made full
+            // screen from the corner.
+            await tapLabel(tester, RegExp(r'^Menu'));
+            expect(labelled('Back to game'), findsOneWidget);
+            expect(tester.takeException(), isNull);
+            await tapOver(tester, 'Back to game');
+            await tapLabel(tester, 'Full screen');
+            expect(spoken(tester), isNot(contains('Full screen')));
+            expect(tester.takeException(), isNull);
+            handle.dispose();
+          });
+        }
+      }
     }
 
     for (final staging in StagingStyle.values) {

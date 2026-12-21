@@ -101,6 +101,7 @@ class AvatarPicker extends StatelessWidget {
     required this.taken,
     required this.onPick,
     required this.onBack,
+    this.onFullScreen,
   });
 
   /// Whose avatar it is, by name.
@@ -117,6 +118,10 @@ class AvatarPicker extends StatelessWidget {
 
   /// Leaves the avatar as it was.
   final VoidCallback onBack;
+
+  /// Makes the page full screen. Null while that is not on offer; while it
+  /// is, there is a small button for it in the top right corner.
+  final VoidCallback? onFullScreen;
 
   @override
   Widget build(BuildContext context) {
@@ -156,6 +161,17 @@ class AvatarPicker extends StatelessWidget {
                         onTap: onBack,
                       ),
                     ),
+                    if (onFullScreen case final onFullScreen?) ...[
+                      SizedBox(width: gap * 0.6),
+                      SizedBox(
+                        width: row,
+                        child: BoardButton(
+                          label: 'Full screen',
+                          icon: Icons.fullscreen,
+                          onTap: onFullScreen,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

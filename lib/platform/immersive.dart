@@ -27,6 +27,15 @@ abstract class Immersive implements Listenable {
   Future<void> enter();
 }
 
+/// What follows from those, the same for every kind of [Immersive].
+extension FullScreenOffer on Immersive {
+  /// Whether full screen is on offer here and now: this is a phone or
+  /// tablet, full screen can be asked for, and the page is not full screen
+  /// already. The invitation to full screen goes by this, and so does the
+  /// button for it in the corner of a screen.
+  bool get offersFullScreen => isHandheld && isSupported && !isActive;
+}
+
 /// For platforms with nothing to do, and for tests.
 class NoImmersive extends ChangeNotifier implements Immersive {
   NoImmersive({this.isHandheld = false});

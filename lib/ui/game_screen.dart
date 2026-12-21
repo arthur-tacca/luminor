@@ -173,7 +173,7 @@ class _GameScreenState extends State<GameScreen>
                     ),
                   ),
                   ..._hands(state, layout, arrangement),
-                  _menuButton(state, layout, constraints.biggest),
+                  ..._cornerButtons(state, layout, constraints.biggest),
                   Positioned.fill(child: _decks(layout, arrangement)),
                   Positioned.fill(child: pieces(PieceGroup.onTable)),
                   ..._counts(layout),
@@ -284,22 +284,84 @@ class _GameScreenState extends State<GameScreen>
     ];
   }
 
-  /// The menu button, in the far right corner of the view. It can be hit
-  /// anywhere from there out to the corner of the screen.
-  Widget _menuButton(GameState state, BoardLayout layout, Size screen) {
-    final menu = layout.menu;
-    return Positioned.fromRect(
-      rect: Rect.fromLTRB(menu.left, 0, screen.width, menu.bottom),
-      child: Tappable(
+  /// The buttons in the far right corner of the view: the menu, and to the
+  /// right of it the one for full screen, for as long as that is on offer.
+  /// Without that one the menu has the corner to itself; with it, each has
+  /// half.
+  ///
+  /// Each can be hit anywhere from where it is drawn out to the edge of the
+  /// screen.
+  List<Widget> _cornerButtons(
+    GameState state,
+    BoardLayout layout,
+    Size screen,
+  ) {
+    final corner = layout.menu;
+    final shared = widget.immersive.offersFullScreen;
+    final half = max(0.0, (corner.width - layout.gap) / 2);
+    final menu = shared
+        ? Rect.fromLTWH(corner.left, corner.top, half, corner.height)
+        : corner;
+    final fullScreen = Rect.fromLTWH(
+      corner.right - half,
+      corner.top,
+      half,
+      corner.height,
+    );
+    // Where the one stops being hit and the other starts.
+    final between = corner.center.dx;
+    return [
+      _cornerButton(
         label: state.finalRound ? 'Menu. Final round' : 'Menu',
+        drawn: menu,
+        hit: Rect.fromLTRB(
+          menu.left,
+          0,
+          shared ? between : screen.width,
+          menu.bottom,
+        ),
+        line: state.finalRound ? accentColour : cardLineColour,
         onTap: () => setState(() {
           _menuOpen = true;
           _game.clearStage();
         }),
+        child: state.finalRound
+            ? _finalRound(stacked: shared)
+            : _cornerIcon(Icons.settings),
+      ),
+      if (shared)
+        _cornerButton(
+          label: 'Full screen',
+          drawn: fullScreen,
+          hit: Rect.fromLTRB(between, 0, screen.width, fullScreen.bottom),
+          line: cardLineColour,
+          onTap: widget.immersive.enter,
+          child: _cornerIcon(Icons.fullscreen),
+        ),
+    ];
+  }
+
+  /// One of those buttons: [drawn] in one place, and [hit] anywhere in a
+  /// larger one around it.
+  Widget _cornerButton({
+    required String label,
+    required Rect drawn,
+    required Rect hit,
+    required Color line,
+    required VoidCallback onTap,
+    required Widget child,
+  }) {
+    return Positioned.fromRect(
+      rect: hit,
+      child: Tappable(
+        label: label,
+        onTap: onTap,
         child: Padding(
-          padding: EdgeInsets.only(
-            top: menu.top,
-            right: max(0, screen.width - menu.right),
+          padding: EdgeInsets.fromLTRB(
+            max(0, drawn.left - hit.left),
+            max(0, drawn.top - hit.top),
+            max(0, hit.right - drawn.right),
+            0,
           ),
           child: Container(
             alignment: Alignment.center,
@@ -307,32 +369,47 @@ class _GameScreenState extends State<GameScreen>
             decoration: BoxDecoration(
               color: tableShadeColour,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                color: state.finalRound ? accentColour : cardLineColour,
-                width: 1.5,
-              ),
+              border: Border.all(color: line, width: 1.5),
             ),
-            child: state.finalRound
-                ? const FitText(
-                    'Final round',
-                    size: 13,
-                    colour: accentColour,
-                    bold: true,
-                  )
-                : LayoutBuilder(
-                    builder: (context, constraints) => Icon(
-                      Icons.settings,
-                      size:
-                          min(constraints.maxHeight, constraints.maxWidth) *
-                          0.72,
-                      color: dimTextColour,
-                    ),
-                  ),
+            child: child,
           ),
         ),
       ),
     );
   }
+
+  /// The symbol on such a button, as large as the button has room for.
+  Widget _cornerIcon(IconData icon) => LayoutBuilder(
+    builder: (context, constraints) => Icon(
+      icon,
+      size: min(constraints.maxHeight * 0.72, constraints.maxWidth * 0.9),
+      color: dimTextColour,
+    ),
+  );
+
+  /// What the menu button says in the final round, in place of its cog. With
+  /// the button for full screen beside it there is only room for the two
+  /// words [stacked], one over the other.
+  Widget _finalRound({required bool stacked}) => stacked
+      ? const FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            'Final\nround',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 13,
+              height: 1.1,
+              color: accentColour,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        )
+      : const FitText(
+          'Final round',
+          size: 13,
+          colour: accentColour,
+          bold: true,
+        );
 
   List<Widget> _hands(
     GameState state,
