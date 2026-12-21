@@ -83,10 +83,16 @@ These were decided together. Ask before changing any of them.
   data use the colour names until the game is given its theme. Everything
   that is not a resource is drawn without colour, so that white is what marks
   the player to move and the button to press.
-- On a phone or tablet the page first invites a tap to go full screen and lock
-  to landscape. Held upright, it asks to be turned, and offers full screen
-  there too. Both screens can be passed with "Continue": the game then goes
-  on in the browser window, or upright.
+- A phone or tablet that is not full screen is invited to tap to go full
+  screen and lock to landscape: when the page opens, and again whenever full
+  screen is left, over whatever is on show then. Going full screen does not
+  end that. Only "Continue" does: after it the invitation is not made again
+  for as long as the page is open, whether or not full screen is entered and
+  left afterwards. That is not kept between visits, so a page opened again
+  asks again.
+- Held upright, a phone or tablet is asked to be turned, and offered full
+  screen there too. "Continue" lets the game go on upright, and the request
+  is then not made again either.
 - On both of those screens the button for full screen is the one filled in,
   and "Continue" is a plain button of the same size under it.
 - The set-up screen has the title at the top, with the button that starts a
@@ -179,14 +185,19 @@ None of this is settled the way the list above is.
   move is made.
 - `app.dart` says which screen is on show. There are no routes. `OneTab`
   shows the app in the tab that has the game, and `_Flow` inside it moves
-  between the invitation to full screen, the set-up screen and the game, with
-  the request to turn the device over any of them. A screen is handed what to
-  call when it is done with (`onStart`, `onLeave`, `onPlayAgain`). Inside the
+  between the set-up screen and the game. A screen is handed what to call
+  when it is done with (`onStart`, `onLeave`, `onPlayAgain`). Inside the
   game, a sheet is on show because of how the game stands; inside the set-up
   screen, the avatars are while one is being picked.
+- What a phone or tablet is asked first is laid over whichever screen is on
+  show (`_Flow._prompt`): the invitation to full screen, or failing that the
+  request to turn the device. The screen stays as it is underneath, and
+  nothing of it can be tapped or is read out meanwhile. The page listens for
+  full screen coming and going, which the browser may do at any time.
 - The screens with only a few words on them are in `notices.dart`, all in
   the one frame: the invitation, the request to turn the device, and what a
-  second tab says.
+  second tab says. Their buttons are the `BoardButton` of every other
+  screen.
 - The pieces on the table are drawn in three steps, each knowing nothing of
   the next. `Arrangement` says where every piece is, in terms of the game: in
   a pile, in a market slot, in a hand. `Motion` is shown each new arrangement
@@ -349,6 +360,10 @@ None of this is settled the way the list above is.
 - On a phone on its side, height is what there is least of. Whatever is put
   above or below the table makes every card smaller; with two or three
   players there is usually width to spare instead.
+- In a widget test, `labelled` goes on finding what was read out before and
+  has since been covered by a notice laid over it. To check that something
+  is no longer read out, go by `spoken`, which gives what a screen reader is
+  given at that moment.
 - A widget test that taps and then pumps once sees the game changed but the
   pieces not yet moved. Use `pumpAndSettle` to see the table at rest. The
   browser check waits for a move to be carried out by watching for the mark of

@@ -128,11 +128,11 @@ class LuminorApp extends StatelessWidget {
   Widget build(BuildContext context) => _Shell(child: _Flow(app: this));
 }
 
-enum _Stage { invitation, setup, game }
+enum _Stage { setup, game }
 
-/// Moves between the three screens: the full-screen invitation (phones and
-/// tablets only), setting up a game, and the game itself. Over any of them,
-/// a phone or tablet held upright is asked to turn.
+/// Moves between the two screens: setting up a game, and the game itself.
+/// Over either, a phone or tablet may first be asked something: to go full
+/// screen, or to be turned on its side.
 class _Flow extends StatefulWidget {
   const _Flow({required this.app});
 
@@ -152,6 +152,12 @@ class _FlowState extends State<_Flow> {
 
   late _Stage _stage;
 
+  /// Whether the player has chosen to go on in the browser window, by
+  /// turning the invitation to full screen down. It is then not made again,
+  /// whatever becomes of full screen afterwards. This holds for as long as
+  /// the page is open, and is not kept between visits.
+  bool _playingInWindow = false;
+
   /// Whether the player has chosen to go on with the device held upright.
   bool _playingUpright = false;
 
@@ -162,15 +168,7 @@ class _FlowState extends State<_Flow> {
   @override
   void initState() {
     super.initState();
-    // A phone or tablet is first invited to go full screen: a browser only
-    // allows that in answer to a tap.
-    if (_immersive.isHandheld &&
-        _immersive.isSupported &&
-        !_immersive.isActive) {
-      _stage = _Stage.invitation;
-    } else {
-      _open();
-    }
+    _open();
   }
 
   @override
@@ -179,9 +177,8 @@ class _FlowState extends State<_Flow> {
     super.dispose();
   }
 
-  /// Where the page goes once it is past the invitation, or without one:
-  /// back into the game that was left unfinished, if there is one, and
-  /// otherwise to setting one up.
+  /// Where the page opens: back in the game that was left unfinished, if
+  /// there is one, and otherwise at setting one up.
   void _open() {
     final saved = _saved;
     if (saved != null && !saved.isOver) {
@@ -234,17 +231,41 @@ class _FlowState extends State<_Flow> {
     setState(() => _staging = style);
   }
 
+  /// What the player is asked before going on, if anything. It is laid over
+  /// the screen that is on show.
+  ///
+  /// A phone or tablet that is not full screen is invited to be made so:
+  /// when the page opens, and again whenever full screen is left. Going full
+  /// screen does not end that. Only turning the invitation down does, and
+  /// then for good. Where there is no invitation to make, a device held
+  /// [upright] is asked to be turned, until its player says to go on as it
+  /// is. A narrow window on a computer is asked nothing, and just gets a
+  /// small board.
+  Widget? _prompt({required bool upright}) {
+    if (!_immersive.isHandheld) return null;
+    final canGoFullScreen = _immersive.isSupported && !_immersive.isActive;
+    if (canGoFullScreen && !_playingInWindow) {
+      return FullScreenInvitation(
+        // A browser only goes full screen in answer to a tap, and has to be
+        // asked while the tap is being handled.
+        onAccept: _immersive.enter,
+        onDecline: () => setState(() => _playingInWindow = true),
+      );
+    }
+    if (upright && !_playingUpright) {
+      return TurnPrompt(
+        // Going full screen locks the screen on its side where the browser
+        // can do that, which answers the request by itself.
+        onFullScreen: canGoFullScreen ? _immersive.enter : null,
+        onContinue: () => setState(() => _playingUpright = true),
+      );
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final screen = switch (_stage) {
-      _Stage.invitation => FullScreenInvitation(
-        onAccept: () {
-          // Full screen has to be asked for while handling the tap itself.
-          _immersive.enter();
-          setState(_open);
-        },
-        onDecline: () => setState(_open),
-      ),
       _Stage.setup => SetupScreen(
         playerCounts: _rules.data.playerCounts,
         names: _names,
@@ -263,37 +284,23 @@ class _FlowState extends State<_Flow> {
         onStaging: _stageBy,
       ),
     };
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        // The game is laid out for a screen on its side. A phone or tablet
-        // held upright is asked to turn, unless its player has said to go
-        // on as it is; a narrow window on a computer just gets a small
-        // board.
-        final upright = constraints.maxHeight > constraints.maxWidth;
-        final askToTurn =
-            upright &&
-            _immersive.isHandheld &&
-            _stage != _Stage.invitation &&
-            !_playingUpright;
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            screen,
-            if (askToTurn)
-              // Going full screen locks the screen on its side where the
-              // browser can do that, which answers the request by itself.
-              ListenableBuilder(
-                listenable: _immersive,
-                builder: (context, _) => TurnPrompt(
-                  onFullScreen: _immersive.isSupported && !_immersive.isActive
-                      ? _immersive.enter
-                      : null,
-                  onContinue: () => setState(() => _playingUpright = true),
-                ),
-              ),
-          ],
-        );
-      },
+    // Full screen comes and goes as the browser has it, at any time, and
+    // what is asked of the player goes with it.
+    return ListenableBuilder(
+      listenable: _immersive,
+      builder: (context, _) => LayoutBuilder(
+        builder: (context, constraints) {
+          // The game is laid out for a screen on its side.
+          final upright = constraints.maxHeight > constraints.maxWidth;
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              screen,
+              ?_prompt(upright: upright),
+            ],
+          );
+        },
+      ),
     );
   }
 }

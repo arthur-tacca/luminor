@@ -42,6 +42,12 @@ class FakeHandheld extends ChangeNotifier implements Immersive {
     isActive = true;
     notifyListeners();
   }
+
+  /// Full screen is left, as its player can have the browser do at any time.
+  void leave() {
+    isActive = false;
+    notifyListeners();
+  }
 }
 
 /// The lock while another tab has the game: this tab's turn comes when the
@@ -117,6 +123,23 @@ Future<MemoryStorage> pumpApp(
 }
 
 Finder labelled(Pattern label) => find.bySemanticsLabel(label);
+
+/// Everything a screen reader is given at this moment, by its label and in
+/// order. Unlike [labelled], it leaves out what was read out before and has
+/// since been covered by something laid over it.
+List<String> spoken(WidgetTester tester) {
+  final labels = <String>[];
+  void visit(SemanticsNode node) {
+    if (node.label.isNotEmpty) labels.add(node.label);
+    node.visitChildren((child) {
+      visit(child);
+      return true;
+    });
+  }
+
+  visit(tester.binding.renderViews.first.debugSemantics!);
+  return labels;
+}
 
 /// Where the panel of the hand of player number [index] is on the screen.
 Rect panelOf(WidgetTester tester, int index) =>
@@ -1749,20 +1772,17 @@ void main() {
     final handle = tester.ensureSemantics();
     final device = FakeHandheld();
     await pumpApp(tester, immersive: device);
-    expect(find.text('Full screen'), findsOneWidget);
+    expect(find.text('Luminor'), findsWidgets);
+    expect(labelled('Full screen'), findsOneWidget);
+    expect(labelled('Continue'), findsOneWidget);
+    // Nothing of the page behind it can be reached yet.
     expect(labelled('Start game'), findsNothing);
 
     await tapLabel(tester, 'Full screen');
     expect(device.entered, 1);
+    expect(labelled('Full screen'), findsNothing);
+    expect(labelled('Continue'), findsNothing);
     expect(labelled('Start game'), findsOneWidget);
-
-    // Full screen can be left during a game; the menu offers it again.
-    await tapLabel(tester, 'Start game');
-    device.isActive = false;
-    await tapLabel(tester, 'Menu');
-    await tapLabel(tester, 'Full screen');
-    expect(device.entered, 2);
-    expect(labelled('Back to game'), findsNothing);
     handle.dispose();
   });
 
@@ -1775,7 +1795,7 @@ void main() {
 
     await tapLabel(tester, 'Continue');
     expect(device.entered, 0);
-    expect(find.text('Full screen'), findsNothing);
+    expect(labelled('Full screen'), findsNothing);
     expect(labelled('Start game'), findsOneWidget);
     // Full screen is still to be had from the menu.
     await tapLabel(tester, 'Start game');
@@ -1785,6 +1805,146 @@ void main() {
   });
 
   group('the invitation to full screen', () {
+    /// Whether the invitation is up, going by what can be reached.
+    void expectInvitation(bool up) {
+      expect(labelled('Continue'), up ? findsOneWidget : findsNothing);
+      expect(labelled('Full screen'), up ? findsOneWidget : findsNothing);
+    }
+
+    testWidgets('comes back when full screen is left, over the game as it '
+        'is, and goes when full screen is entered again', (tester) async {
+      final handle = tester.ensureSemantics();
+      final device = FakeHandheld();
+      await pumpApp(tester, immersive: device, savedGame: game(['Ann', 'Bob']));
+      await tapLabel(tester, 'Full screen');
+      expectInvitation(false);
+      // Part of a move is put together.
+      await tapLabel(tester, RegExp(r'^Supply: 4 red'));
+      expect(labelled('Staged: red token'), findsOneWidget);
+      final pile = tester.getCenter(labelled(RegExp(r'^Supply: 4 green')));
+
+      device.leave();
+      await tester.pumpAndSettle();
+      expectInvitation(true);
+      // The game is under it, and none of it can be reached: not by a
+      // screen reader, and not by a tap where a pile of the supply is.
+      expect(spoken(tester), ['Luminor', 'Full screen', 'Continue']);
+      await tester.tapAt(pile);
+      await tester.pumpAndSettle();
+      expectInvitation(true);
+
+      await tapLabel(tester, 'Full screen');
+      expect(device.entered, 2);
+      expectInvitation(false);
+      // The game is as it was, with what was staged and no more.
+      expect(labelled(RegExp(r'^Ann, to play:')), findsOneWidget);
+      expect(labelled(RegExp(r'^Staged: ')), findsOneWidget);
+      expect(labelled('Staged: red token'), findsOneWidget);
+
+      // And so every time, for as long as it has not been turned down.
+      device.leave();
+      await tester.pumpAndSettle();
+      expectInvitation(true);
+      expect(tester.takeException(), isNull);
+      handle.dispose();
+    });
+
+    testWidgets('comes back over the set-up screen too, which keeps what '
+        'was being set up', (tester) async {
+      final handle = tester.ensureSemantics();
+      final device = FakeHandheld();
+      await pumpApp(tester, immersive: device, names: ['Ann', 'Bob']);
+      await tapLabel(tester, 'Full screen');
+      await tapLabel(tester, '3 players');
+      await tapLabel(tester, 'Player 2 goes first');
+
+      device.leave();
+      await tester.pumpAndSettle();
+      expectInvitation(true);
+      expect(spoken(tester), ['Luminor', 'Full screen', 'Continue']);
+
+      await tapLabel(tester, 'Full screen');
+      expectInvitation(false);
+      expect(labelled('Player 2 goes first, chosen'), findsOneWidget);
+      expect(find.byType(TextField).hitTestable(), findsNWidgets(3));
+      handle.dispose();
+    });
+
+    testWidgets('is ended only by turning it down: after that, full screen '
+        'can be entered and left and it does not come back', (tester) async {
+      final handle = tester.ensureSemantics();
+      final device = FakeHandheld();
+      await pumpApp(tester, immersive: device, savedGame: game(['Ann', 'Bob']));
+      // Going full screen did not end it.
+      await tapLabel(tester, 'Full screen');
+      device.leave();
+      await tester.pumpAndSettle();
+      expectInvitation(true);
+
+      await tapLabel(tester, 'Continue');
+      expectInvitation(false);
+      expect(labelled(RegExp(r'^Ann, to play:')), findsOneWidget);
+
+      // Full screen from the menu, and out of it again.
+      await tapLabel(tester, 'Menu');
+      await tapLabel(tester, 'Full screen');
+      expect(device.entered, 2);
+      device.leave();
+      await tester.pumpAndSettle();
+      expectInvitation(false);
+      expect(labelled(RegExp(r'^Ann, to play:')), findsOneWidget);
+
+      // Nor when another game is set up and started.
+      await tapLabel(tester, 'Menu');
+      await tapLabel(tester, 'New game');
+      await tapLabel(tester, 'Abandon game');
+      expectInvitation(false);
+      await tapLabel(tester, 'Start game');
+      expectInvitation(false);
+      expect(labelled(RegExp(r', to play:')), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('being turned down is for the page as long as it is open, '
+        'and is not kept: opened again, it asks again', (tester) async {
+      final handle = tester.ensureSemantics();
+      final storage = await pumpApp(
+        tester,
+        immersive: FakeHandheld(),
+        savedGame: game(['Ann', 'Bob']),
+      );
+      await tapLabel(tester, 'Continue');
+      expectInvitation(false);
+      await tapLabel(tester, RegExp(r'^Supply: 4 red'));
+      await tapLabel(tester, RegExp(r'^Supply: 4 green'));
+      await tapLabel(tester, RegExp(r'^Supply: 4 blue'));
+      await tapLabel(tester, 'Take');
+      // Nothing is kept but the game.
+      expect(storage.entries.keys, ['luminor.game']);
+
+      // The page is closed and opened again.
+      await tester.pumpWidget(const SizedBox());
+      await pumpTab(
+        tester,
+        lock: const NoGameLock(),
+        storage: storage,
+        immersive: FakeHandheld(),
+      );
+      expectInvitation(true);
+      await tapLabel(tester, 'Continue');
+      expect(labelled(RegExp(r'^Bob, to play:')), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('is not made to a computer, whatever becomes of full '
+        'screen there', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpApp(tester);
+      expectInvitation(false);
+      expect(labelled('Start game'), findsOneWidget);
+      handle.dispose();
+    });
+
     testWidgets('the way past is a button like the one for full screen, but '
         'not filled in', (tester) async {
       final handle = tester.ensureSemantics();
@@ -1855,6 +2015,7 @@ void main() {
   ) async {
     await pumpApp(tester, immersive: FakeHandheld()..isActive = true);
     expect(find.text('Full screen'), findsNothing);
+    expect(find.text('Continue'), findsNothing);
     expect(find.text('Luminor'), findsOneWidget);
   });
 
