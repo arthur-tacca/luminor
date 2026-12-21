@@ -597,12 +597,6 @@ class _GameScreenState extends State<GameScreen>
     return MenuSheet(
       staging: widget.staging,
       onStaging: widget.onStaging,
-      canGoFullScreen:
-          widget.immersive.isSupported && !widget.immersive.isActive,
-      onFullScreen: () {
-        widget.immersive.enter();
-        close();
-      },
       onLeave: widget.onLeave,
       onClose: close,
     );

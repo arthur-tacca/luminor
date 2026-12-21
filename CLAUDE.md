@@ -103,7 +103,7 @@ These were decided together. Ask before changing any of them.
   half of its corner to it. The invitation to full screen has none, nor has
   what a second tab shows. A computer has no such button: full screen is
   offered where the invitation to it is made, and nowhere else. The menu of
-  the game offers full screen as well.
+  the game does not offer it: the button beside the cog is the way to it.
 - The set-up screen has the title at the top, with the button that starts a
   game on the same line. Under them, in the middle of the width, is one table
   with a row for each player: their avatar, their name, and a button with

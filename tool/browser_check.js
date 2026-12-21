@@ -402,6 +402,8 @@ async function main() {
   expect(!(await labels()).includes('Full screen'), 'nor has the game, where the cog has the corner to itself');
   await tap(/^Menu/);
   await shot('8-menu');
+  expect((await labels()).includes('Back to game') && !(await labels()).includes('Full screen'),
+    'and the menu does not offer it either');
   await tap(/^New game$/);
   await tap(/^Keep playing$/);
   await tap(/^Back to game$/);
@@ -580,6 +582,10 @@ async function main() {
     expect(cog !== null && beside !== null && beside.x > cog.x && Math.abs(beside.y - cog.y) < 2,
       'in the game the button is in the corner too, beside the cog');
     await snap('18-phone-game');
+    await touch(/^Menu/);
+    expect((await labels(held)).includes('Back to game') && !(await labels(held)).includes('Full screen'),
+      'the menu of the game does not offer full screen: the button beside the cog is the way to it');
+    await snap('19-phone-menu');
     await phone.close();
   }
 

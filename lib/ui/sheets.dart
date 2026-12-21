@@ -429,15 +429,13 @@ class GameOverSheet extends StatelessWidget {
   }
 }
 
-/// The menu: full screen, leaving the game, and for now the choice between
-/// the ways of staging a move that are being tried out.
+/// The menu: leaving the game, and for now the choice between the ways of
+/// staging a move that are being tried out.
 class MenuSheet extends StatefulWidget {
   const MenuSheet({
     super.key,
     required this.staging,
     required this.onStaging,
-    required this.canGoFullScreen,
-    required this.onFullScreen,
     required this.onLeave,
     required this.onClose,
   });
@@ -446,8 +444,6 @@ class MenuSheet extends StatefulWidget {
   /// Without the second there is no choice to offer.
   final StagingStyle staging;
   final void Function(StagingStyle style)? onStaging;
-  final bool canGoFullScreen;
-  final VoidCallback onFullScreen;
   final VoidCallback onLeave;
   final VoidCallback onClose;
 
@@ -506,13 +502,6 @@ class _MenuSheetState extends State<MenuSheet> {
                       onTap: widget.onClose,
                     ),
                   ),
-                  if (widget.canGoFullScreen)
-                    button(
-                      BoardButton(
-                        label: 'Full screen',
-                        onTap: widget.onFullScreen,
-                      ),
-                    ),
                   button(
                     BoardButton(
                       label: 'New game',

@@ -1710,7 +1710,8 @@ void main() {
       findsOneWidget,
     );
     await tapLabel(tester, 'Menu');
-    // No full screen on offer where it is not possible.
+    // Full screen is not offered there: on a phone there is a button for
+    // it beside the cog.
     expect(labelled('Full screen'), findsNothing);
     await tapLabel(tester, 'New game');
     await tapLabel(tester, 'Keep playing');
@@ -1834,13 +1835,10 @@ void main() {
     expect(device.entered, 0);
     expect(labelled('Continue'), findsNothing);
     expect(labelled('Start game'), findsOneWidget);
-    // Full screen is still to be had: from the corner of the screen, and in
-    // the game from its menu as well.
+    // Full screen is still to be had, from the corner of each screen.
     expect(spoken(tester), contains('Full screen'));
     await tapLabel(tester, 'Start game');
-    expect(spoken(tester), contains('Full screen'));
-    await tapLabel(tester, 'Menu');
-    await tapOver(tester, 'Full screen');
+    await tapLabel(tester, 'Full screen');
     expect(device.entered, 1);
     handle.dispose();
   });
@@ -1926,21 +1924,13 @@ void main() {
       expectInvitation(false);
       expect(labelled(RegExp(r'^Ann, to play:')), findsOneWidget);
 
-      // Full screen from the menu, and out of it again.
-      await tapLabel(tester, 'Menu');
-      await tapOver(tester, 'Full screen');
+      // Full screen from the corner of the screen, and out of it again.
+      await tapLabel(tester, 'Full screen');
       expect(device.entered, 2);
       device.leave();
       await tester.pumpAndSettle();
       expectInvitation(false);
       expect(labelled(RegExp(r'^Ann, to play:')), findsOneWidget);
-
-      // And from the corner of the screen, and out of that.
-      await tapLabel(tester, 'Full screen');
-      expect(device.entered, 3);
-      device.leave();
-      await tester.pumpAndSettle();
-      expectInvitation(false);
 
       // Nor when another game is set up and started.
       await tapLabel(tester, 'Menu');
@@ -2523,6 +2513,25 @@ void main() {
       // And the menu has no need to offer it.
       expect(over('Full screen'), findsNothing);
       expect(tester.takeException(), isNull);
+      handle.dispose();
+    });
+
+    testWidgets('is the way to full screen in the game: the menu does not '
+        'offer it', (tester) async {
+      final handle = tester.ensureSemantics();
+      final device = await pumpPhone(tester, savedGame: game(['Ann', 'Bob']));
+      await tapLabel(tester, 'Menu');
+      expect(over('Back to game'), findsOneWidget);
+      expect(over('New game'), findsOneWidget);
+      expect(over('Full screen'), findsNothing);
+      expect(spoken(tester), isNot(contains('Full screen')));
+
+      await tapOver(tester, 'Back to game');
+      await tapLabel(tester, 'Full screen');
+      expect(device.entered, 1);
+      // Nor does it once the page is full screen.
+      await tapLabel(tester, 'Menu');
+      expect(over('Full screen'), findsNothing);
       handle.dispose();
     });
 
