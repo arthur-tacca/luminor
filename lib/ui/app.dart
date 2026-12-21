@@ -131,8 +131,7 @@ class LuminorApp extends StatelessWidget {
 enum _Stage { setup, game }
 
 /// Moves between the two screens: setting up a game, and the game itself.
-/// Over either, a phone or tablet may first be asked something: to go full
-/// screen, or to be turned on its side.
+/// Over either, a phone or tablet may first be invited to go full screen.
 class _Flow extends StatefulWidget {
   const _Flow({required this.app});
 
@@ -157,9 +156,6 @@ class _FlowState extends State<_Flow> {
   /// whatever becomes of full screen afterwards. This holds for as long as
   /// the page is open, and is not kept between visits.
   bool _playingInWindow = false;
-
-  /// Whether the player has chosen to go on with the device held upright.
-  bool _playingUpright = false;
 
   Rules get _rules => widget.app.rules;
   Kept get _kept => widget.app.kept;
@@ -231,36 +227,27 @@ class _FlowState extends State<_Flow> {
     setState(() => _staging = style);
   }
 
-  /// What the player is asked before going on, if anything. It is laid over
-  /// the screen that is on show.
+  /// The invitation to full screen, when there is one to make. It is laid
+  /// over the screen that is on show.
   ///
   /// A phone or tablet that is not full screen is invited to be made so:
   /// when the page opens, and again whenever full screen is left. Going full
   /// screen does not end that. Only turning the invitation down does, and
-  /// then for good. Where there is no invitation to make, a device held
-  /// [upright] is asked to be turned, until its player says to go on as it
-  /// is. A narrow window on a computer is asked nothing, and just gets a
-  /// small board.
-  Widget? _prompt({required bool upright}) {
-    if (!_immersive.isHandheld) return null;
-    final canGoFullScreen = _immersive.isSupported && !_immersive.isActive;
-    if (canGoFullScreen && !_playingInWindow) {
-      return FullScreenInvitation(
-        // A browser only goes full screen in answer to a tap, and has to be
-        // asked while the tap is being handled.
-        onAccept: _immersive.enter,
-        onDecline: () => setState(() => _playingInWindow = true),
-      );
-    }
-    if (upright && !_playingUpright) {
-      return TurnPrompt(
-        // Going full screen locks the screen on its side where the browser
-        // can do that, which answers the request by itself.
-        onFullScreen: canGoFullScreen ? _immersive.enter : null,
-        onContinue: () => setState(() => _playingUpright = true),
-      );
-    }
-    return null;
+  /// then for good. Nothing else is asked: a device held upright has the
+  /// game laid out upright, and a computer is not invited at all.
+  Widget? _invitation() {
+    final toMake =
+        _immersive.isHandheld &&
+        _immersive.isSupported &&
+        !_immersive.isActive &&
+        !_playingInWindow;
+    if (!toMake) return null;
+    return FullScreenInvitation(
+      // A browser only goes full screen in answer to a tap, and has to be
+      // asked while the tap is being handled.
+      onAccept: _immersive.enter,
+      onDecline: () => setState(() => _playingInWindow = true),
+    );
   }
 
   @override
@@ -285,22 +272,11 @@ class _FlowState extends State<_Flow> {
       ),
     };
     // Full screen comes and goes as the browser has it, at any time, and
-    // what is asked of the player goes with it.
+    // the invitation to it goes with that.
     return ListenableBuilder(
       listenable: _immersive,
-      builder: (context, _) => LayoutBuilder(
-        builder: (context, constraints) {
-          // The game is laid out for a screen on its side.
-          final upright = constraints.maxHeight > constraints.maxWidth;
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              screen,
-              ?_prompt(upright: upright),
-            ],
-          );
-        },
-      ),
+      builder: (context, _) =>
+          Stack(fit: StackFit.expand, children: [screen, ?_invitation()]),
     );
   }
 }

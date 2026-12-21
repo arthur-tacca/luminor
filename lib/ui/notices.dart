@@ -27,26 +27,6 @@ class _Notice extends StatelessWidget {
   }
 }
 
-/// Lays such a screen over the one that is on show. That one stays as it is
-/// underneath, and nothing of it can be tapped or is read out meanwhile.
-class _Over extends StatelessWidget {
-  const _Over({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return BlockSemantics(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        excludeFromSemantics: true,
-        onTap: () {},
-        child: child,
-      ),
-    );
-  }
-}
-
 /// The name of the game, at the head of such a screen.
 const Widget _title = Text(
   'Luminor',
@@ -60,7 +40,7 @@ const Widget _title = Text(
 /// How a line of words is written on such a screen.
 const TextStyle _words = TextStyle(fontSize: 22, color: textColour);
 
-/// A button on such a screen. Every one is the same size, so that two stand
+/// A button on such a screen. Each is the same size, so that two stand
 /// squarely one under the other. What the screen asks for is [strong], and
 /// the way past it is not, so that the first is the one that stands out.
 class _Button extends StatelessWidget {
@@ -84,9 +64,6 @@ class _Button extends StatelessWidget {
   }
 }
 
-/// How far apart two such buttons are.
-const Widget _between = SizedBox(height: 10);
-
 /// All that a tab shows while the game is open in another. There is nothing
 /// to press: it carries on by itself when the other is closed.
 class OpenElsewhere extends StatelessWidget {
@@ -108,7 +85,9 @@ class OpenElsewhere extends StatelessWidget {
 
 /// Invites a phone or tablet that is not full screen to be made so. It is
 /// laid over whatever is on show: the page as it opens, and later the
-/// set-up screen or the game, if full screen is left. It can be turned down.
+/// set-up screen or the game, if full screen is left. That stays as it is
+/// underneath, and nothing of it can be tapped or is read out meanwhile.
+/// The invitation can be turned down.
 class FullScreenInvitation extends StatelessWidget {
   const FullScreenInvitation({
     super.key,
@@ -121,51 +100,20 @@ class FullScreenInvitation extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _Over(
-      child: _Notice(
-        children: [
-          _title,
-          const SizedBox(height: 12),
-          _Button(label: 'Full screen', strong: true, onTap: onAccept),
-          _between,
-          _Button(label: 'Continue', onTap: onDecline),
-        ],
-      ),
-    );
-  }
-}
-
-/// Covers the app while a phone or tablet is held upright. It asks for the
-/// device to be turned, offers full screen where that is to be had, and lets
-/// the player go on upright all the same.
-class TurnPrompt extends StatelessWidget {
-  const TurnPrompt({
-    super.key,
-    required this.onFullScreen,
-    required this.onContinue,
-  });
-
-  /// Null when full screen is not on offer: it cannot be had here, or the
-  /// page is full screen already.
-  final VoidCallback? onFullScreen;
-  final VoidCallback onContinue;
-
-  @override
-  Widget build(BuildContext context) {
-    final onFullScreen = this.onFullScreen;
-    return _Over(
-      child: _Notice(
-        children: [
-          const Icon(Icons.screen_rotation, size: 64, color: accentColour),
-          const SizedBox(height: 12),
-          const Text('Turn your device sideways to play', style: _words),
-          const SizedBox(height: 18),
-          if (onFullScreen != null) ...[
-            _Button(label: 'Full screen', strong: true, onTap: onFullScreen),
-            _between,
+    return BlockSemantics(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTap: () {},
+        child: _Notice(
+          children: [
+            _title,
+            const SizedBox(height: 12),
+            _Button(label: 'Full screen', strong: true, onTap: onAccept),
+            const SizedBox(height: 10),
+            _Button(label: 'Continue', onTap: onDecline),
           ],
-          _Button(label: 'Continue', onTap: onContinue),
-        ],
+        ),
       ),
     );
   }

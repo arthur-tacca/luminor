@@ -90,11 +90,12 @@ These were decided together. Ask before changing any of them.
   for as long as the page is open, whether or not full screen is entered and
   left afterwards. That is not kept between visits, so a page opened again
   asks again.
-- Held upright, a phone or tablet is asked to be turned, and offered full
-  screen there too. "Continue" lets the game go on upright, and the request
-  is then not made again either.
-- On both of those screens the button for full screen is the one filled in,
-  and "Continue" is a plain button of the same size under it.
+- That invitation is all a phone or tablet is ever asked. It has the name of
+  the game, the button for full screen, which is the one filled in, and
+  "Continue", a plain button of the same size under it. Nothing asks for the
+  device to be turned and nothing says how the game is best played: held
+  upright, it is laid out upright, and going full screen is what turns it on
+  its side.
 - The set-up screen has the title at the top, with the button that starts a
   game on the same line. Under them, in the middle of the width, is one table
   with a row for each player: their avatar, their name, and a button with
@@ -189,15 +190,13 @@ None of this is settled the way the list above is.
   when it is done with (`onStart`, `onLeave`, `onPlayAgain`). Inside the
   game, a sheet is on show because of how the game stands; inside the set-up
   screen, the avatars are while one is being picked.
-- What a phone or tablet is asked first is laid over whichever screen is on
-  show (`_Flow._prompt`): the invitation to full screen, or failing that the
-  request to turn the device. The screen stays as it is underneath, and
-  nothing of it can be tapped or is read out meanwhile. The page listens for
-  full screen coming and going, which the browser may do at any time.
-- The screens with only a few words on them are in `notices.dart`, all in
-  the one frame: the invitation, the request to turn the device, and what a
-  second tab says. Their buttons are the `BoardButton` of every other
-  screen.
+- The invitation to full screen is laid over whichever screen is on show
+  (`_Flow._invitation`). The screen stays as it is underneath, and nothing
+  of it can be tapped or is read out meanwhile. The page listens for full
+  screen coming and going, which the browser may do at any time.
+- The screens with only a few words on them are in `notices.dart`, both in
+  the one frame: the invitation, and what a second tab says. Their buttons
+  are the `BoardButton` of every other screen.
 - The pieces on the table are drawn in three steps, each knowing nothing of
   the next. `Arrangement` says where every piece is, in terms of the game: in
   a pile, in a market slot, in a hand. `Motion` is shown each new arrangement

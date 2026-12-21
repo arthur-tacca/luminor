@@ -1951,29 +1951,16 @@ void main() {
       BoardButton button(String label) => tester.widget<BoardButton>(
         find.ancestor(of: find.text(label), matching: find.byType(BoardButton)),
       );
-      void expectPair() {
-        final accept = tester.getRect(labelled('Full screen'));
-        final decline = tester.getRect(labelled('Continue'));
-        // The same size, one squarely under the other.
-        expect(decline.width, closeTo(accept.width, 0.01));
-        expect(decline.height, closeTo(accept.height, 0.01));
-        expect(decline.left, closeTo(accept.left, 0.01));
-        expect(decline.top, greaterThan(accept.bottom));
-        expect(button('Full screen').strong, isTrue);
-        expect(button('Continue').strong, isFalse);
-      }
-
-      // On the invitation.
-      await pumpApp(
-        tester,
-        size: const Size(412, 915),
-        immersive: FakeHandheld(),
-      );
-      expectPair();
-      // And on the request to turn the device, which comes after it.
-      await tapLabel(tester, 'Continue');
-      expect(find.text('Turn your device sideways to play'), findsOneWidget);
-      expectPair();
+      await pumpApp(tester, immersive: FakeHandheld());
+      final accept = tester.getRect(labelled('Full screen'));
+      final decline = tester.getRect(labelled('Continue'));
+      // The same size, one squarely under the other.
+      expect(decline.width, closeTo(accept.width, 0.01));
+      expect(decline.height, closeTo(accept.height, 0.01));
+      expect(decline.left, closeTo(accept.left, 0.01));
+      expect(decline.top, greaterThan(accept.bottom));
+      expect(button('Full screen').strong, isTrue);
+      expect(button('Continue').strong, isFalse);
       expect(tester.takeException(), isNull);
       handle.dispose();
     });
@@ -1995,15 +1982,6 @@ void main() {
           expect(screen.contains(at.topLeft), isTrue);
           expect(screen.contains(at.bottomRight), isTrue);
         }
-        // The same goes for the request to turn the device.
-        await tapLabel(tester, 'Continue');
-        if (size.height > size.width) {
-          for (final label in ['Full screen', 'Continue']) {
-            final at = tester.getRect(labelled(label));
-            expect(screen.contains(at.topLeft), isTrue);
-            expect(screen.contains(at.bottomRight), isTrue);
-          }
-        }
         expect(tester.takeException(), isNull);
         handle.dispose();
       });
@@ -2019,47 +1997,58 @@ void main() {
     expect(find.text('Luminor'), findsOneWidget);
   });
 
-  testWidgets('a phone held upright is asked to turn; a computer is not', (
-    tester,
-  ) async {
-    await pumpApp(
-      tester,
-      size: const Size(412, 915),
-      immersive: FakeHandheld()..isActive = true,
-    );
-    expect(find.text('Turn your device sideways to play'), findsOneWidget);
-
-    await pumpApp(tester, size: const Size(412, 915));
-    await tester.pump();
-    expect(find.text('Turn your device sideways to play'), findsNothing);
-  });
-
-  testWidgets('a phone held upright can go full screen from there, or go on '
-      'upright all the same', (tester) async {
+  testWidgets('a phone held upright is not asked to turn it: past the '
+      'invitation the game is laid out upright', (tester) async {
     final handle = tester.ensureSemantics();
     final device = FakeHandheld();
     await pumpApp(tester, size: const Size(412, 915), immersive: device);
 
-    // The invitation comes first, and is turned down.
+    // The invitation is the same as on its side, with nothing about turning.
+    expect(spoken(tester), ['Luminor', 'Full screen', 'Continue']);
     await tapLabel(tester, 'Continue');
-    expect(find.text('Turn your device sideways to play'), findsOneWidget);
-    // Nothing behind the request can be reached.
-    expect(labelled('Start game'), findsNothing);
+    // One tap, and nothing more is asked.
+    expect(labelled('Continue'), findsNothing);
+    expect(find.textContaining('Turn'), findsNothing);
+    expect(labelled('Start game'), findsOneWidget);
 
-    // Full screen is on offer here too. Where the browser can, that locks
-    // the screen on its side; here the window stays as it is.
+    await tapLabel(tester, 'Start game');
+    expect(labelled('Continue'), findsNothing);
+    expect(labelled(RegExp(r', to play:')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    handle.dispose();
+  });
+
+  testWidgets('nor is it asked to turn once it is full screen, however it '
+      'is held', (tester) async {
+    final handle = tester.ensureSemantics();
+    final device = FakeHandheld();
+    await pumpApp(tester, size: const Size(412, 915), immersive: device);
     await tapLabel(tester, 'Full screen');
     expect(device.entered, 1);
-    expect(find.text('Turn your device sideways to play'), findsOneWidget);
-    // Once the page is full screen there is nothing more to offer.
-    expect(labelled('Full screen'), findsNothing);
+    // Where the browser can, full screen locks the screen on its side. Here
+    // the window stays upright, and the page is laid out for that.
+    expect(labelled('Continue'), findsNothing);
+    expect(find.textContaining('Turn'), findsNothing);
+    expect(labelled('Start game'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    handle.dispose();
+  });
 
-    // Going on upright: the request goes away, and stays away.
-    await tapLabel(tester, 'Continue');
-    expect(find.text('Turn your device sideways to play'), findsNothing);
-    await tapLabel(tester, 'Start game');
-    expect(find.text('Turn your device sideways to play'), findsNothing);
-    expect(labelled(RegExp(r', to play:')), findsOneWidget);
+  testWidgets('a phone that cannot go full screen is asked nothing at all, '
+      'upright or on its side', (tester) async {
+    final handle = tester.ensureSemantics();
+    for (final size in const [Size(412, 915), Size(915, 412)]) {
+      await tester.pumpWidget(const SizedBox());
+      await pumpApp(
+        tester,
+        size: size,
+        immersive: NoImmersive(isHandheld: true),
+      );
+      await tester.pumpAndSettle();
+      expect(labelled('Continue'), findsNothing);
+      expect(find.textContaining('Turn'), findsNothing);
+      expect(labelled('Start game'), findsOneWidget);
+    }
     expect(tester.takeException(), isNull);
     handle.dispose();
   });
