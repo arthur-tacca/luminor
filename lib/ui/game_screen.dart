@@ -597,6 +597,13 @@ class _GameScreenState extends State<GameScreen>
     return MenuSheet(
       staging: widget.staging,
       onStaging: widget.onStaging,
+      // The menu goes, so that the pieces can be seen going back.
+      onUndo: _game.canUndo
+          ? () {
+              close();
+              _game.undo();
+            }
+          : null,
       onLeave: widget.onLeave,
       onClose: close,
     );

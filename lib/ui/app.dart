@@ -145,7 +145,6 @@ class _FlowState extends State<_Flow> {
   late final Random _random = widget.app.random ?? Random();
   late List<String> _names = widget.app.last.names;
   late List<int> _avatars = widget.app.last.avatars;
-  late GameState? _saved = widget.app.last.game;
   late StagingStyle _staging = widget.app.last.staging;
   GameController? _game;
 
@@ -176,9 +175,9 @@ class _FlowState extends State<_Flow> {
   /// Where the page opens: back in the game that was left unfinished, if
   /// there is one, and otherwise at setting one up.
   void _open() {
-    final saved = _saved;
-    if (saved != null && !saved.isOver) {
-      _enter(saved);
+    final saved = widget.app.last.game;
+    if (saved != null && !saved.state.isOver) {
+      _enter(saved.state, before: saved.before);
     } else {
       _stage = _Stage.setup;
     }
@@ -199,25 +198,25 @@ class _FlowState extends State<_Flow> {
 
   void _play(GameState state) => setState(() => _enter(state));
 
-  /// Puts [state] on the table as the game being played.
-  void _enter(GameState state) {
+  /// Puts [state] on the table as the game being played. A game that is
+  /// come back to may have a turn that can be taken back: it is how the
+  /// game stood [before] that turn.
+  void _enter(GameState state, {GameState? before}) {
     // A game that is come back to brings its own players with it.
     _names = [for (final player in state.players) player.name];
     _game?.dispose();
-    _game = GameController(_rules, state, onMove: _save);
-    _save(state);
+    _game = GameController(_rules, state, before: before, onChange: _save);
+    _save(state, before);
     _stage = _Stage.game;
   }
 
-  /// Keeps the game after every move, so that reloading the page or coming
-  /// back to a closed tab opens in it, where it was.
-  void _save(GameState state) {
-    _saved = state;
-    _kept.keepGame(state);
-  }
+  /// Keeps the game after every move, and after a turn is taken back, so
+  /// that reloading the page or coming back to a closed tab opens in it,
+  /// where it was, with the same turn to take back.
+  void _save(GameState state, GameState? before) =>
+      _kept.keepGame(state, before: before);
 
   void _leave() {
-    _saved = null;
     _kept.forgetGame();
     setState(() => _stage = _Stage.setup);
   }

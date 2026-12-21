@@ -268,6 +268,32 @@ async function main() {
     await confirm(/^Take$/);
   };
   const staged = async () => (await labels()).filter((label) => /^Staged: /.test(label));
+  // Everything about the game that is on screen, apart from whose move it is.
+  const position = async (tab = page) => (await labels(tab)).filter(
+    (label) => /: \d+ points|^Supply|^Market|deck,|reserved card/.test(label)).join('\n');
+  // Opens the menu, and says whether it offers to take the last move back.
+  const undoOffered = async () => {
+    await tap(/^Menu/);
+    const button = await find(/^Undo last move$/);
+    await tap(/^Back to game$/);
+    return Boolean(button && button.tappable);
+  };
+  // Takes the last move back from the menu, and waits until the pieces are
+  // back: the mark of the player to move goes back to whoever made it.
+  // With [filmed], that is filmed under that name.
+  const undo = async (filmed) => {
+    const mover = whoseMove(await labels());
+    await tap(/^Menu/);
+    const button = await find(/^Undo last move$/);
+    if (!button || !button.tappable) throw new Error('the menu does not offer to take the last move back');
+    const press = () => page.mouse.click(button.x, button.y);
+    if (filmed && shots) await film(filmed, press); else await press();
+    for (let waited = 0; waited < 5000; waited += 50) {
+      await sleep(50);
+      const now = whoseMove(await labels());
+      if (now && now !== mover) break;
+    }
+  };
 
   await page.goto(url);
   await open();
@@ -375,12 +401,24 @@ async function main() {
     'a reserved card lies face down, even one taken from the market');
 
   const fourth = (await toPlay()).split(',')[0];
+  const unreserved = await position();
   await tap(/^Tier 1 deck/);
   await shot('5-deck-staged');
   expect((await staged()).join() === 'Staged: unseen tier 1 card', 'the top of a deck is staged unseen');
   await confirm(/^Reserve$/);
   expect((await labels()).includes(`${fourth}: reserved card 1, face down`),
     'reserving from a deck puts the card face down with its holder');
+
+  // ---- the last move can be taken back from the menu, and only the last
+  await undo('5-undoing');
+  await shot('5-undone');
+  expect((await toPlay()).startsWith(fourth + ',') && (await position()) === unreserved,
+    'taking the last move back leaves the game as it was before it, with the same player to move');
+  expect(!(await undoOffered()), 'and then nothing more can be taken back until another move is made');
+  await tap(/^Tier 1 deck/);
+  await confirm(/^Reserve$/);
+  expect((await labels()).includes(`${fourth}: reserved card 1, face down`) && (await undoOffered()),
+    'made again, the move can be taken back again');
 
   for (let turn = 0; turn < 12 && !(await toPlay()).startsWith(third + ','); turn++) await takeTokens();
   await hold(new RegExp('^' + escape(third) + ', to play:'), async () => {
@@ -404,12 +442,11 @@ async function main() {
   await shot('8-menu');
   expect((await labels()).includes('Back to game') && !(await labels()).includes('Full screen'),
     'and the menu does not offer it either');
+  expect((await find(/^Undo last move$/)).tappable, 'the menu offers to take the last move back');
   await tap(/^New game$/);
   await tap(/^Keep playing$/);
   await tap(/^Back to game$/);
 
-  const position = async (tab = page) => (await labels(tab)).filter(
-    (label) => /: \d+ points|^Supply|^Market|deck,|reserved card/.test(label)).join('\n');
   const before = await position();
   await page.reload();
   await open();
@@ -418,6 +455,12 @@ async function main() {
     'after a reload the page opens in the game, with nothing to press first');
   expect((await position()) === before, 'and the game is exactly as it was left');
   await shot('9-after-reload');
+  expect(await undoOffered(), 'and its last move can still be taken back');
+  await undo();
+  await page.reload();
+  await open();
+  await sleep(300);
+  expect(!(await undoOffered()), 'once taken back, there is nothing more to take back after a reload either');
 
   // ---- a whole game: buy whatever can be afforded, otherwise collect tokens
   if (wholeGame) {
@@ -470,6 +513,7 @@ async function main() {
       const mine = all.filter((label) => new RegExp('^' + escape(name) + ': reserved card \\d, face down$').test(label));
       const piles = all.filter((label) => /^Supply: [1-9]\d* (red|orange|green|blue|purple)$/.test(label));
       if (inMarket) {
+        const unbought = await position();
         await tap(exactly(inMarket));
         const reserve = await find(/^Reserve$/);
         if (seen.buys === 0) {
@@ -485,6 +529,15 @@ async function main() {
           continue;
         }
         await confirm(/^Buy$/, seen.buys === 0 ? '12-buying' : null);
+        const sheet = (await labels()).some((label) => /^(Give back|Take patron|Skip turn|Play again)$/.test(label));
+        if (seen.buys === 0 && !sheet) {
+          // The first card bought is taken back, and bought again.
+          await undo('12-undoing-the-buy');
+          expect(whoseMove(await labels()) === name && (await position()) === unbought,
+            'taking a purchase back puts the card back in the market, and everything else back as it was');
+          await tap(exactly(inMarket));
+          await confirm(/^Buy$/);
+        }
         seen.buys++;
         continue;
       }

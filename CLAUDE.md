@@ -59,7 +59,7 @@ These were decided together. Ask before changing any of them.
   little room, and to show a staged card at about the size it has on the
   table. Tapping tokens in the supply, a card in the market, a deck or one of
   the player's own reserved cards moves it there. There are no popups for
-  making a move, and there is no undo once it is made.
+  making a move. Once made, it can only be taken back from the menu.
 - The staging area shows only what is being acquired: never what is paid for
   it, nor the wild token that comes with reserving.
 - Buying and reserving are separate buttons. Each can be pressed when the
@@ -69,6 +69,14 @@ These were decided together. Ask before changing any of them.
   player did on their last turn.
 - Paying for a card is automatic: coloured tokens first, wild tokens only for
   what is still missing.
+- The menu has "Undo last move". It takes the last turn back, whoever's
+  it was, and only that one: the game is then as it was when that turn
+  began, with the same player to move, and the pieces go back where they
+  came from. A turn is the player's action together with the tokens they
+  hand back and the patron they choose because of it. Once a turn has been
+  taken back, nothing more can be until a move is made again: the button is
+  still there, and cannot be pressed. What it takes back to is saved with
+  the game, so a reload changes nothing about it.
 - The game in progress is saved after every move, so that a reload or a
   closed tab loses nothing: the page opens in the game again, with nothing
   to press first. On a phone the invitation to full screen still comes
@@ -191,7 +199,8 @@ None of this is settled the way the list above is.
   the player is holding their reserved cards face up. It works out which
   moves the buttons there would make (`takeMove`, `buyMove`, `reserveMove`,
   each null while the rules do not allow it), and clears all of it when a
-  move is made.
+  move is made. It also holds how the game stood when the last turn began,
+  for as long as that turn can be taken back (`undo`).
 - `app.dart` says which screen is on show. There are no routes. `OneTab`
   shows the app in the tab that has the game, and `_Flow` inside it moves
   between the set-up screen and the game. A screen is handed what to call
@@ -223,7 +232,10 @@ None of this is settled the way the list above is.
   one place to another. `BoardLayout` says where a place is, from the screen
   size alone (`PanelLayout` does the inside of a hand), and `PieceLayer` draws
   the sprites there. So a new kind of move needs no animation of its own, and
-  a new screen shape needs no change to the motion.
+  a new screen shape needs no change to the motion. A turn taken back is
+  one more arrangement, and its pieces travel back the same way. Only it
+  moves a card from a hand onto a deck, or a patron from a hand into the
+  line, and `Motion` has a few lines for each.
 - `BoardLayout` lays the table out flat, as on a plan, in the table's own
   measure. `Camera` is what puts the table on the screen: a matrix that takes
   a point of the table, and its height above it, to where it is seen. Things
@@ -266,6 +278,12 @@ None of this is settled the way the list above is.
   avatars, the game, and the way of staging a move. Something new to keep is
   added there. Its tests spell the names and the forms out, because players
   already have things kept under them.
+- The game is kept with how it stood when its last turn began
+  (`SavedGame`, in `lib/game/save.dart`), the two under the one name, so
+  that neither is ever kept without the other. That part may be missing,
+  and a game saved before there was undo is read as one with no turn to
+  take back. Should it not fit the game, it is dropped and the game is read
+  all the same.
 - Every one of those names begins with `luminor.`. A browser keeps such
   things for a whole site, not for one page of it, and every project on
   `arthur-tacca.github.io` is the same site. What lies under any other name

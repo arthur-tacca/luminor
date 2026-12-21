@@ -63,7 +63,7 @@ void main() {
           final restored = restoreGame(rules, saveGame(rules, next));
           expect(restored, isNotNull, reason: reason);
           expect(
-            jsonEncode(restored!.toJson()),
+            jsonEncode(restored!.state.toJson()),
             jsonEncode(next.toJson()),
             reason: reason,
           );

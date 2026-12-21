@@ -463,7 +463,7 @@ void main() {
   });
 
   test('a patron goes to the player who won it, after the card that won '
-      'it', () {
+      'it, and back if that turn is taken back', () {
     // Ann is one green card short of a patron that wants 4 red and 3 green.
     final patron = rules.data.patrons.firstWhere(
       (p) =>
@@ -536,11 +536,88 @@ void main() {
     expect(motion.turn, 0);
     table.settle();
     table.expectAtRest();
+
+    // Taking the turn back sends the patron back from the hand to its
+    // place in the line.
+    table.game.undo();
+    final back = motion.sprites.singleWhere(
+      (s) => s.type == PieceType.patron && s.id == patron.id,
+    );
+    expect(back.from, const HeldPatrons(0));
+    expect(back.to, InLine(table.arrangement.patronLine.indexOf(patron.id)));
+    expect(back.isTravelling(motion.now), isTrue);
+    table.settle();
+    table.expectAtRest();
+  });
+
+  test('a turn taken back sends every piece back where it was: the card '
+      'bought to the market, the one dealt in its place onto its deck, and '
+      'what it cost to the hand', () {
+    late GameCard card;
+    final start = () {
+      final dealt = newGame(2);
+      card = rules.data.card(dealt.market[0][0]!);
+      return withTokens(dealt, Tokens(card.cost));
+    }();
+    final table = Table(start);
+    final motion = table.motion;
+    table.game.stage(const StagedFromMarket(1, 0));
+    table.settle();
+    table.buy();
+    table.settle();
+    final dealt = table.game.state.market[0][0]!;
+    expect(motion.turn, 1);
+
+    table.game.undo();
+    expect(table.card(card.id).from, HeldCards(0, card.bonus));
+    expect(table.card(card.id).to, const InMarket(1, 0));
+    expect(table.card(dealt).to, OnDeck(1, start.decks[0].length));
+    expect(table.card(dealt).leaving, isTrue);
+    expect(motion.returningToDeck(1), 1);
+    for (final r in card.cost.present) {
+      expect(motion.arriving(HeldTokens(0, r.index)), card.cost[r]);
+    }
+    // The mark goes back to the player once their pieces are back.
+    expect(motion.turn, 1);
+    table.settle();
+    expect(motion.turn, 0);
+    table.expectAtRest();
+  });
+
+  test('a card reserved unseen goes back from the hand onto its deck when '
+      'the turn is taken back, and the wild token back to the supply', () {
+    final start = newGame(2);
+    final top = start.decks[1].last;
+    final table = Table(start);
+    final motion = table.motion;
+    table.game.stage(const StagedFromDeck(2));
+    table.settle();
+    table.reserve();
+    table.settle();
+    expect(table.game.state.players[0].reserved, [top]);
+
+    table.game.undo();
+    final card = table.card(top);
+    expect(card.from, const HeldReserved(0, 0));
+    expect(card.to, OnDeck(2, start.decks[1].length));
+    expect(card.leaving, isTrue);
+    expect(motion.returningToDeck(2), 1);
+    final wild = table.tokens(wildKind).singleWhere((s) => s.from != s.to);
+    expect(wild.from, const HeldTokens(0, wildKind));
+    expect(wild.to, const InPile(wildKind, 4));
+    table.settle();
+    table.expectAtRest();
+    expect(motion.returningToDeck(2), 0);
+    expect(
+      motion.sprites.where((s) => s.type == PieceType.card && s.id == top),
+      isEmpty,
+    );
   });
 
   for (var players = 2; players <= 4; players++) {
-    test('through a whole game of $players players, played hastily, the '
-        'sprites end every turn where the pieces are', () {
+    test('through a whole game of $players players, played hastily and '
+        'with turns taken back, the sprites end every turn where the pieces '
+        'are', () {
       final random = Random(40 + players);
       final table = Table(newGame(players, 3 + players));
       final game = table.game;
@@ -604,6 +681,12 @@ void main() {
           game.play(move);
         }
         dawdle();
+        // Now and then the turn is taken back, perhaps before it is over.
+        if (game.canUndo && random.nextInt(8) == 0) {
+          game.clearStage();
+          game.undo();
+          dawdle();
+        }
         if (random.nextInt(3) == 0) {
           table.settle();
           table.expectAtRest();

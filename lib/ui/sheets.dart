@@ -429,16 +429,20 @@ class GameOverSheet extends StatelessWidget {
   }
 }
 
-/// The menu: leaving the game, and for now the choice between the ways of
-/// staging a move that are being tried out.
+/// The menu: taking the last move back, leaving the game, and for now the
+/// choice between the ways of staging a move that are being tried out.
 class MenuSheet extends StatefulWidget {
   const MenuSheet({
     super.key,
     required this.staging,
     required this.onStaging,
+    required this.onUndo,
     required this.onLeave,
     required this.onClose,
   });
+
+  /// Takes the last move back, or null while there is none to take back.
+  final VoidCallback? onUndo;
 
   /// Where a move is put together now, and what to call to change that.
   /// Without the second there is no choice to offer.
@@ -501,6 +505,9 @@ class _MenuSheetState extends State<MenuSheet> {
                       strong: true,
                       onTap: widget.onClose,
                     ),
+                  ),
+                  button(
+                    BoardButton(label: 'Undo last move', onTap: widget.onUndo),
                   ),
                   button(
                     BoardButton(

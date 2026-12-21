@@ -176,7 +176,7 @@ class Motion extends ChangeNotifier {
         sent = _moveTokens(kind, last, next, moved, sent);
       }
       _moveCards(last, next, moved);
-      _movePatrons(next, moved);
+      _movePatrons(last, next, moved);
       if (!isResolving) _turn = next.state.current;
     }
     notifyListeners();
@@ -402,6 +402,21 @@ class Motion extends ChangeNotifier {
       _leaving.add(card);
     }
 
+    // A card goes from a hand back onto its deck when the turn that
+    // reserved it unseen is taken back.
+    for (var player = 0; player < last.state.players.length; player++) {
+      for (final id in last.state.players[player].reserved) {
+        final to = next.placeOf(id);
+        if (to is! OnDeck) continue;
+        final card =
+            _recall(PieceType.card, id) ??
+            _sprite(PieceType.card, id, last.placeOf(id) ?? to);
+        _send(card, to, flight: cardFlight, resolving: moved);
+        card.leaving = true;
+        _leaving.add(card);
+      }
+    }
+
     var dealt = 0;
     loose.forEach((id, place) {
       var card = _cards[id];
@@ -428,7 +443,7 @@ class Motion extends ChangeNotifier {
     });
   }
 
-  void _movePatrons(Arrangement next, bool moved) {
+  void _movePatrons(Arrangement last, Arrangement next, bool moved) {
     final line = next.patronLine;
     for (final id in _patrons.keys.toList()) {
       if (next.state.patrons.contains(id)) continue;
@@ -445,8 +460,18 @@ class Motion extends ChangeNotifier {
       patron.leaving = true;
       _leaving.add(patron);
     }
+    // A patron goes back from a hand into the line when the turn that won
+    // it is taken back.
     for (final id in next.state.patrons) {
-      _patrons[id] ??= _sprite(PieceType.patron, id, InLine(line.indexOf(id)));
+      if (_patrons.containsKey(id)) continue;
+      final place = InLine(line.indexOf(id));
+      final patron =
+          _recall(PieceType.patron, id) ??
+          _sprite(PieceType.patron, id, last.patronPlace(id) ?? place);
+      _patrons[id] = patron;
+      if (patron.to != place) {
+        _send(patron, place, flight: patronFlight, resolving: moved);
+      }
     }
   }
 

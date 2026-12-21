@@ -18,8 +18,9 @@ class LastVisit {
   final List<String> names;
   final List<int> avatars;
 
-  /// The game as it was left, if there was one: unfinished, or over.
-  final GameState? game;
+  /// The game as it was left, if there was one: unfinished, or over. With
+  /// it is how it stood before its last turn, if that can be taken back.
+  final SavedGame? game;
 
   /// Where a move is put together: the way chosen last time, of those being
   /// tried out.
@@ -87,9 +88,12 @@ class Kept {
   Future<void> keepAvatars(List<int> avatars) =>
       _storage.write(_avatarsKey, jsonEncode(avatars));
 
-  /// Keeps the game as it now is, in place of how it was.
-  Future<void> keepGame(GameState state) =>
-      _storage.write(_gameKey, saveGame(_rules, state));
+  /// Keeps the game as it now is, in place of how it was, and with it how
+  /// it stood [before] the last turn, while that can be taken back. Both
+  /// are kept under the one name, so that neither is ever kept without the
+  /// other.
+  Future<void> keepGame(GameState state, {GameState? before}) =>
+      _storage.write(_gameKey, saveGame(_rules, state, before: before));
 
   /// Keeps no game any more.
   Future<void> forgetGame() => _storage.write(_gameKey, null);

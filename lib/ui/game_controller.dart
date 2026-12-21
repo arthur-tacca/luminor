@@ -39,15 +39,27 @@ class StagedFromReserve extends StagedCard {
 ///
 /// Whether the player is holding their reserved cards face up is kept here
 /// too, because it has to end with the move, like everything else here.
+///
+/// The last turn can be taken back, and only the last: the game is then as
+/// it was when that turn began, and nothing more can be taken back until a
+/// move has been made again. A turn is the player's action, together with
+/// the tokens they hand back and the patron they choose because of it.
 class GameController extends ChangeNotifier {
-  GameController(this.rules, GameState state, {this.onMove}) : _state = state;
+  GameController(this.rules, GameState state, {this._before, this.onChange})
+    : _state = state;
 
   final Rules rules;
 
-  /// Called with the new state after every move, so that it can be saved.
-  final void Function(GameState state)? onMove;
+  /// Called after every move, and after a turn is taken back, with the game
+  /// as it now stands and how it stood before the last turn, if that can be
+  /// taken back: so that both can be kept.
+  final void Function(GameState state, GameState? before)? onChange;
 
   GameState _state;
+
+  /// How the game stood when the last turn began, while that turn can be
+  /// taken back.
+  GameState? _before;
   Counts _picked = Counts.zero;
   StagedCard? _card;
   bool _revealing = false;
@@ -174,13 +186,35 @@ class GameController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Whether there is a turn to take back.
+  bool get canUndo => _before != null;
+
   /// Makes a move. The move must be legal.
   void play(Move move) {
+    // An action begins a turn. What the rules then ask for, tokens handed
+    // back or a patron chosen, is part of the same turn.
+    if (_state.phase == Phase.action) _before = _state;
     _state = rules.apply(_state, move);
+    _changed();
+  }
+
+  /// Takes the last turn back. The game is as it was when that turn began,
+  /// and the same player is to move.
+  void undo() {
+    final before = _before;
+    if (before == null) return;
+    _state = before;
+    _before = null;
+    _changed();
+  }
+
+  /// Clears away what the player was doing, which a move or a turn taken
+  /// back puts an end to, and tells whoever keeps the game.
+  void _changed() {
     _picked = Counts.zero;
     _card = null;
     _revealing = false;
-    onMove?.call(_state);
+    onChange?.call(_state, _before);
     notifyListeners();
   }
 }

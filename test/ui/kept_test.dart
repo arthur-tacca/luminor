@@ -37,7 +37,7 @@ void main() {
     final last = await Kept(storage, rules).read();
     expect(last.names, ['Ann', 'Bob']);
     expect(last.avatars, [4, 0]);
-    expect(jsonEncode(last.game!.toJson()), jsonEncode(left().toJson()));
+    expect(jsonEncode(last.game!.state.toJson()), jsonEncode(left().toJson()));
     expect(last.staging, StagingStyle.tray);
   });
 
@@ -57,6 +57,27 @@ void main() {
       'luminor.game': saveGame(rules, left()),
       'luminor.staging': 'over',
     });
+  });
+
+  test('the game is kept with how it stood before its last turn, under the '
+      'same name', () async {
+    final storage = MemoryStorage();
+    final kept = Kept(storage, rules);
+    final before = rules.newGame(
+      names: ['Ann', 'Bob'],
+      random: Random(3),
+      firstPlayer: 0,
+    );
+    await kept.keepGame(left(), before: before);
+    expect(storage.entries, {
+      'luminor.game': saveGame(rules, left(), before: before),
+    });
+    final game = (await kept.read()).game!;
+    expect(jsonEncode(game.state.toJson()), jsonEncode(left().toJson()));
+    expect(jsonEncode(game.before!.toJson()), jsonEncode(before.toJson()));
+
+    await kept.keepGame(before);
+    expect((await kept.read()).game!.before, isNull);
   });
 
   test('a game that is forgotten is no longer kept', () async {

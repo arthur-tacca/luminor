@@ -104,6 +104,7 @@ Future<MemoryStorage> pumpApp(
   Size size = const Size(915, 412),
   Immersive? immersive,
   GameState? savedGame,
+  GameState? before,
   List<String> names = const [],
   List<int> avatars = const [],
   MemoryStorage? storage,
@@ -121,7 +122,7 @@ Future<MemoryStorage> pumpApp(
       last: LastVisit(
         names: names,
         avatars: avatars,
-        game: savedGame,
+        game: savedGame == null ? null : SavedGame(savedGame, before: before),
         staging: staging,
       ),
       random: Random(4),
@@ -1094,7 +1095,7 @@ void main() {
     expect(labelled('Supply: 2 orange'), findsOneWidget);
     expect(labelled(RegExp(r'^Staged: ')), findsNothing);
     // The move was saved.
-    final saved = restoreGame(rules, storage.entries['luminor.game'])!;
+    final saved = restoreGame(rules, storage.entries['luminor.game'])!.state;
     expect(saved.current, 1);
     expect(saved.players[0].tokens.colours[Resource.orange], 2);
     handle.dispose();
@@ -1728,6 +1729,94 @@ void main() {
     expect(labelled(RegExp(r'^Ann, to play:')), findsOneWidget);
     expect(labelled(RegExp(r'^Staged: ')), findsNothing);
     handle.dispose();
+  });
+
+  group('taking the last move back', () {
+    /// Ann takes a red, a green and a blue token, and the turn passes.
+    Future<void> annTakes(WidgetTester tester) async {
+      for (final name in ['red', 'green', 'blue']) {
+        await tapLabel(tester, RegExp('^Supply: \\d+ $name'));
+      }
+      await tapLabel(tester, 'Take');
+      expect(labelled(RegExp(r'^Bob, to play:')), findsOneWidget);
+    }
+
+    testWidgets('the menu offers it once a move has been made, and then '
+        'not again until another move is made', (tester) async {
+      final handle = tester.ensureSemantics();
+      final start = game(['Ann', 'Bob']);
+      await pumpApp(tester, savedGame: start);
+      await tester.pumpAndSettle();
+      await tapLabel(tester, 'Menu');
+      expect(labelled('Undo last move'), findsOneWidget);
+      expect(canTap(tester, 'Undo last move'), isFalse);
+      await tapLabel(tester, 'Back to game');
+
+      await annTakes(tester);
+      await tapLabel(tester, 'Menu');
+      expect(canTap(tester, 'Undo last move'), isTrue);
+      await tapLabel(tester, 'Undo last move');
+      // The menu goes, and the game is as it was, with Ann to move again.
+      expect(labelled('Back to game'), findsNothing);
+      expect(labelled(RegExp(r'^Ann, to play: 0 points, 0 tokens')), findsOne);
+      expect(labelled(RegExp(r'^Bob: 0 points, 0 tokens')), findsOne);
+      for (final pile in ['red', 'green', 'blue']) {
+        expect(labelled('Supply: 4 $pile'), findsOneWidget);
+      }
+
+      await tapLabel(tester, 'Menu');
+      expect(canTap(tester, 'Undo last move'), isFalse);
+      await tapLabel(tester, 'Back to game');
+      await annTakes(tester);
+      await tapLabel(tester, 'Menu');
+      expect(canTap(tester, 'Undo last move'), isTrue);
+      expect(tester.takeException(), isNull);
+      handle.dispose();
+    });
+
+    testWidgets('what it takes back to is kept with the game, and comes back '
+        'with it', (tester) async {
+      final handle = tester.ensureSemantics();
+      final start = game(['Ann', 'Bob']);
+      final storage = await pumpApp(tester, savedGame: start);
+      await tester.pumpAndSettle();
+      expect(restoreGame(rules, storage.entries['luminor.game'])!.before, null);
+
+      await annTakes(tester);
+      final kept = restoreGame(rules, storage.entries['luminor.game'])!;
+      expect(kept.state.current, 1);
+      expect(jsonEncode(kept.before!.toJson()), jsonEncode(start.toJson()));
+      final again = await openApp(
+        rules: rules,
+        storage: storage,
+        immersive: NoImmersive(),
+      );
+      expect(again.last.game!.before, isNotNull);
+
+      // Once taken back, there is nothing more to take back, after a
+      // reload as before it.
+      await tapLabel(tester, 'Menu');
+      await tapLabel(tester, 'Undo last move');
+      final after = restoreGame(rules, storage.entries['luminor.game'])!;
+      expect(jsonEncode(after.state.toJson()), jsonEncode(start.toJson()));
+      expect(after.before, isNull);
+      handle.dispose();
+    });
+
+    testWidgets('a game come back to can have its last move taken back', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final start = game(['Ann', 'Bob']);
+      final left = rules.apply(start, TakeTokens(Counts([1, 0, 1, 1, 0])));
+      await pumpApp(tester, savedGame: left, before: start);
+      await tester.pumpAndSettle();
+      expect(labelled(RegExp(r'^Bob, to play:')), findsOneWidget);
+      await tapLabel(tester, 'Menu');
+      await tapLabel(tester, 'Undo last move');
+      expect(labelled(RegExp(r'^Ann, to play: 0 points, 0 tokens')), findsOne);
+      handle.dispose();
+    });
   });
 
   testWidgets('the way a move is staged is chosen in the menu, and kept for '

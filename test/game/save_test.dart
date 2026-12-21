@@ -26,7 +26,85 @@ void main() {
       final state = midGame(seed);
       final restored = restoreGame(rules, saveGame(rules, state));
       expect(restored, isNotNull);
-      expect(jsonEncode(restored!.toJson()), jsonEncode(state.toJson()));
+      expect(jsonEncode(restored!.state.toJson()), jsonEncode(state.toJson()));
+      expect(restored.before, isNull);
+    }
+  });
+
+  /// A game a few turns in, and how it stood when its last turn began.
+  ({GameState state, GameState before}) turnTaken(int seed) {
+    final random = Random(seed);
+    var before = midGame(seed);
+    while (before.phase != Phase.action) {
+      final moves = rules.legalMoves(before);
+      before = rules.apply(before, moves[random.nextInt(moves.length)]);
+    }
+    var state = before;
+    do {
+      final moves = rules.legalMoves(state);
+      state = rules.apply(state, moves[random.nextInt(moves.length)]);
+    } while (state.phase != Phase.action && !state.isOver);
+    return (state: state, before: before);
+  }
+
+  test('how the game stood before its last turn comes back with it', () {
+    for (var seed = 0; seed < 20; seed++) {
+      final (:state, :before) = turnTaken(seed);
+      final restored = restoreGame(
+        rules,
+        saveGame(rules, state, before: before),
+      )!;
+      expect(jsonEncode(restored.state.toJson()), jsonEncode(state.toJson()));
+      expect(
+        jsonEncode(restored.before!.toJson()),
+        jsonEncode(before.toJson()),
+      );
+    }
+  });
+
+  test('a save from before there was a turn to take back is read as one '
+      'with none', () {
+    // What a save looked like then, as players may still have one.
+    final state = midGame(4);
+    final text = jsonEncode({
+      'version': 2,
+      'data': rules.data.fingerprint,
+      'state': state.toJson(),
+    });
+    final restored = restoreGame(rules, text)!;
+    expect(jsonEncode(restored.state.toJson()), jsonEncode(state.toJson()));
+    expect(restored.before, isNull);
+    expect(saveGame(rules, state), text);
+  });
+
+  test('a turn to take back that cannot be used is dropped, and the game is '
+      'kept', () {
+    final (:state, :before) = turnTaken(5);
+    final save = jsonDecode(
+      saveGame(rules, state, before: before),
+    ) as Map<String, dynamic>;
+    Map<String, dynamic> changed(void Function(Map<String, dynamic>) change) {
+      final copy = jsonDecode(jsonEncode(save)) as Map<String, dynamic>;
+      change(copy['before'] as Map<String, dynamic>);
+      return copy;
+    }
+
+    final unusable = [
+      {...save, 'before': 'not a game'},
+      // It does not hold together.
+      changed((s) => (s['supply'] as Map)['wild'] = 9),
+      // It is another game: the players are not the same.
+      changed((s) => ((s['players'] as List)[0] as Map)['name'] = 'Zed'),
+      changed((s) => (s['players'] as List).removeLast()),
+      changed((s) => s['firstPlayer'] = (state.firstPlayer + 1) % 3),
+      // It is not the start of a turn.
+      changed((s) => s['phase'] = 'returnTokens'),
+    ];
+    for (final save in unusable) {
+      final restored = restoreGame(rules, jsonEncode(save));
+      expect(restored, isNotNull);
+      expect(jsonEncode(restored!.state.toJson()), jsonEncode(state.toJson()));
+      expect(restored.before, isNull);
     }
   });
 
