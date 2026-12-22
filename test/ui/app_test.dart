@@ -167,6 +167,13 @@ List<String> spoken(WidgetTester tester) {
 Rect panelOf(WidgetTester tester, int index) =>
     tester.getRect(find.byType(PlayerPanel).at(index));
 
+/// How many tokens a player's panel shows, of all kinds together.
+int tokensIn(WidgetTester tester, int index) => tester
+    .widget<PlayerPanel>(find.byType(PlayerPanel).at(index))
+    .view
+    .tokens
+    .total;
+
 /// Taps what is labelled [label], and waits for the pieces to come to rest.
 Future<void> tapLabel(WidgetTester tester, Pattern label) async {
   await tester.tap(labelled(label).first);
@@ -1259,6 +1266,7 @@ void main() {
       labelled(RegExp('^Ann, to play: 0 points, $held tokens')),
       findsOneWidget,
     );
+    // Nor is it taken off the number of tokens she has.
     expect(find.text('$held/10'), findsOneWidget);
     // It can be bought, or be reserved instead.
     expect(canTap(tester, 'Buy'), isTrue);
@@ -1287,6 +1295,66 @@ void main() {
       findsOneWidget,
     );
     expect(labelled(RegExp(r'^Staged: ')), findsNothing);
+    handle.dispose();
+  });
+
+  testWidgets('how many tokens there are is told of the player to move, and '
+      'counts what is staged', (tester) async {
+    final handle = tester.ensureSemantics();
+    final start = game(['Ann', 'Bob'], (state) {
+      final anns = Tokens(Counts([2, 2, 2, 1, 0]), 1);
+      final bobs = Tokens(Counts([1, 1, 0, 0, 0]));
+      return state.copyWith(
+        supply: state.supply - anns - bobs,
+        players: [
+          state.players[0].copyWith(tokens: anns),
+          state.players[1].copyWith(tokens: bobs),
+        ],
+      );
+    });
+    await pumpApp(tester, savedGame: start);
+    await tester.pumpAndSettle();
+    final any = find.textContaining(RegExp(r'^\d+/10$'));
+    void expectCount(int count, String reason, {bool staged = false}) {
+      expect(any, findsOneWidget, reason: reason);
+      expect(find.text('$count/10'), findsOneWidget, reason: reason);
+      expect(spoken(tester).where((label) => label.startsWith('Tokens: ')), [
+        'Tokens: $count of 10${staged ? ', with what is staged' : ''}',
+      ], reason: reason);
+    }
+
+    expectCount(8, 'at the beginning of her turn');
+    // It is outside the hands, and stays where it is.
+    final at = tester.getRect(any);
+    expect(at.left, greaterThan(panelOf(tester, 0).right));
+    await tapLabel(tester, RegExp(r'^Supply: \d+ red$'));
+    expectCount(9, 'with one picked', staged: true);
+    expect(tester.getRect(any).left, closeTo(at.left, 0.001));
+    await tapLabel(tester, RegExp(r'^Supply: \d+ blue$'));
+    await tapLabel(tester, RegExp(r'^Supply: \d+ purple$'));
+    expectCount(11, 'with three', staged: true);
+    await tapLabel(tester, 'Staged: purple token');
+    expectCount(10, 'with one of them put back', staged: true);
+    await tapLabel(tester, 'Cancel move');
+    expectCount(8, 'with all of them put back');
+
+    // A card that is to be reserved brings a wild token with it.
+    await tapLabel(tester, 'Tier 3 deck, ${start.decks[2].length} cards left');
+    expectCount(9, 'with a card to be reserved', staged: true);
+    await tapLabel(tester, 'Cancel move');
+
+    // When the turn passes on it is the next player's.
+    await tapLabel(tester, RegExp(r'^Supply: \d+ purple'));
+    await tapLabel(tester, RegExp(r'^Supply: \d+ purple'));
+    expectCount(10, 'with two of a kind', staged: true);
+    await tester.tap(labelled('Take'));
+    await tester.pump();
+    // It stays hers until they have all landed in her hand.
+    expect(labelled(RegExp(r'^Ann, to play')), findsOneWidget);
+    expectCount(10, 'while they are on their way');
+    await tester.pumpAndSettle();
+    expect(labelled(RegExp(r'^Bob, to play')), findsOneWidget);
+    expectCount(2, "at the beginning of Bob's turn");
     handle.dispose();
   });
 
@@ -1787,7 +1855,6 @@ void main() {
         'the avatar': hand.avatar.topCenter + const Offset(0, 4),
         'the name': hand.name.center,
         'the points': hand.points.center,
-        'the number of tokens': hand.count.center,
         'a bonus': hand.bonuses[2].center,
         'a token': hand.tokens[3].center,
         'the wild tokens': hand.tokens[wildKind].center,
@@ -2393,6 +2460,7 @@ void main() {
         find.byWidgetPredicate((w) => w is AvatarDisc && w.marked),
         findsNothing,
       );
+      expect(find.textContaining('/10'), findsNothing);
 
       // Nothing on the table does anything.
       final kept = storage.entries['luminor.game'];
@@ -3704,7 +3772,7 @@ void main() {
       for (final name in ['red', 'green', 'blue']) {
         await tapLabel(tester, RegExp('^Supply: 4 $name'));
       }
-      expect(find.text('1/10'), findsOneWidget);
+      expect(tokensIn(tester, 0), 1);
 
       await tapOnly(tester, 'Take');
       // The game has moved on, but on the table the tokens have not left
@@ -3715,16 +3783,16 @@ void main() {
         findsOneWidget,
       );
       expect(labelled(RegExp(r'^Bob, to play')), findsNothing);
-      expect(find.text('1/10'), findsOneWidget);
+      expect(tokensIn(tester, 0), 1);
 
       // The first has landed, the last has not.
       await tester.pump(Motion.tokenFlight + const Duration(milliseconds: 10));
       await tester.pump();
-      expect(find.text('2/10'), findsOneWidget);
+      expect(tokensIn(tester, 0), 2);
       expect(labelled(RegExp(r'^Ann, to play')), findsOneWidget);
 
       await tester.pumpAndSettle();
-      expect(find.text('4/10'), findsOneWidget);
+      expect(tokensIn(tester, 0), 4);
       expect(labelled(RegExp(r'^Bob, to play')), findsOneWidget);
       // What is staged now lies beside the next player's hand.
       await tapLabel(tester, RegExp('^Supply: 4 orange'));
@@ -3782,12 +3850,12 @@ void main() {
       }
       await tapOnly(tester, 'Take');
       expect(find.textContaining('tap 1 to give back'), findsOneWidget);
-      expect(find.text('8/10'), findsOneWidget);
+      expect(tokensIn(tester, 0), 8);
       await tapLabel(tester, 'Keeping: 3 orange');
       await tapOnly(tester, 'Give back');
-      expect(find.text('8/10'), findsOneWidget);
+      expect(tokensIn(tester, 0), 8);
       await tester.pumpAndSettle();
-      expect(find.text('10/10'), findsOneWidget);
+      expect(tokensIn(tester, 0), 10);
       handle.dispose();
     });
 
@@ -3805,7 +3873,7 @@ void main() {
       await tapLabel(tester, 'Market: ${describeCard(card)}');
       // The price is still in her hand.
       final price = card.cost.total;
-      expect(find.text('$price/10'), findsOneWidget);
+      expect(tokensIn(tester, 0), price);
       expect(find.byType(TokenPiece), findsNWidgets(25 - price));
       expect(find.byType(CardFace), findsNWidgets(12));
 
@@ -3813,7 +3881,7 @@ void main() {
       expect(labelled('Market: ${describeCard(next)}'), findsOneWidget);
       // It leaves her hand for the supply a token at a time, and her panel
       // counts each one until it sets off.
-      expect(find.text('${price - 1}/10'), findsOneWidget);
+      expect(tokensIn(tester, 0), price - 1);
       // The new card lies face down on its deck until its turn comes.
       expect(find.byType(CardFace), findsNWidgets(12));
       await tester.pump(Motion.cardFlight + const Duration(milliseconds: 10));
@@ -3825,7 +3893,7 @@ void main() {
       expect(find.byType(CardFace), findsNWidgets(12));
       expect(labelled(RegExp(r'^Bob, to play')), findsOneWidget);
       // Everything she paid lies in the supply again.
-      expect(find.text('0/10'), findsNWidgets(2));
+      expect(tokensIn(tester, 0), 0);
       expect(find.byType(TokenPiece), findsNWidgets(25));
       handle.dispose();
     });

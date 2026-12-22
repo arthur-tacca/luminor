@@ -57,6 +57,41 @@ class TokenDot extends StatelessWidget {
   }
 }
 
+/// A few tokens one over another, of no colour. Stands for tokens of any
+/// kind.
+class TokenPile extends StatelessWidget {
+  const TokenPile({super.key, required this.size, required this.behind});
+
+  /// How high it is.
+  final double size;
+
+  /// The colour of what is behind it, which shows between the tokens.
+  final Color behind;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: size * 1.7,
+    height: size,
+    child: Stack(
+      children: [
+        for (var i = 0; i < 3; i++)
+          Positioned(
+            left: size * 0.35 * i,
+            width: size,
+            height: size,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: dimTextColour,
+                shape: BoxShape.circle,
+                border: Border.all(color: behind, width: size * 0.09),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
 /// A small card-shaped chip of one colour with a number on it. Stands for
 /// cards owned: a player's bonuses, or what a patron requires.
 class BonusChip extends StatelessWidget {

@@ -185,6 +185,7 @@ class _GameScreenState extends State<GameScreen>
                       game: _game,
                       layout: layout,
                       atRest: !_motion.isResolving,
+                      mover: _mover(state),
                     ),
                   ),
                   Positioned.fill(child: pieces(PieceGroup.staged)),

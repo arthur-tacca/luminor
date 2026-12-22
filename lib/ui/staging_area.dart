@@ -1,9 +1,12 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../game/game.dart';
 import 'board_layout.dart';
 import 'controls.dart';
 import 'game_controller.dart';
+import 'palette.dart';
 import 'pieces.dart';
 
 /// The staging area: where a move is put together before it is made.
@@ -22,6 +25,10 @@ import 'pieces.dart';
 /// end puts everything back. A player who can do nothing at all has a button
 /// to skip the turn.
 ///
+/// At the left end of the row is how many tokens the player to move has, of
+/// the ten they may, counting any that are staged: what they would have once
+/// the move is made. Nobody else needs to know it of them.
+///
 /// This draws the buttons, and the places to tap on what is staged. The
 /// pieces themselves are drawn with all the other loose pieces. It fills the
 /// whole screen and puts its parts where the layout says they go.
@@ -31,6 +38,7 @@ class StagingArea extends StatelessWidget {
     required this.game,
     required this.layout,
     required this.atRest,
+    required this.mover,
   });
 
   final GameController game;
@@ -40,12 +48,20 @@ class StagingArea extends StatelessWidget {
   /// nobody is offered to skip their turn.
   final bool atRest;
 
+  /// The player marked as the one to move, or null when the game is over.
+  final int? mover;
+
   @override
   Widget build(BuildContext context) {
     final buttons = layout.buttons;
+    final count = [
+      if (mover case final mover?)
+        Positioned.fromRect(rect: buttons.count, child: _count(mover)),
+    ];
     if (game.isStageEmpty) {
       return Stack(
         children: [
+          ...count,
           if (atRest && game.mustPass)
             Positioned.fromRect(
               rect: buttons.first,
@@ -59,6 +75,7 @@ class StagingArea extends StatelessWidget {
     final reserving = game.reserving;
     return Stack(
       children: [
+        ...count,
         ..._staged(),
         Positioned.fromRect(
           rect: buttons.first,
@@ -90,6 +107,48 @@ class StagingArea extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+
+  /// How many tokens player [mover] has. What a card costs is not taken off
+  /// while it is staged, as nothing shows it then. Between two turns the mark
+  /// is still on the player before, who has nothing staged.
+  Widget _count(int mover) {
+    final held = game.state.players[mover].tokens.total;
+    final staged = mover == game.state.current
+        ? game.picked.total + (game.stagesWild ? 1 : 0)
+        : 0;
+    final total = held + staged;
+    final size = min(layout.buttons.count.height * 0.5, 30.0);
+    return Semantics(
+      label:
+          'Tokens: $total of $tokenLimit'
+          '${staged > 0 ? ', with what is staged' : ''}',
+      excludeSemantics: true,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TokenPile(size: size * 0.85, behind: tableShadeColour),
+            SizedBox(width: size * 0.25),
+            Text(
+              '$total/$tokenLimit',
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: size,
+                height: 1.1,
+                color: staged > 0 ? textColour : dimTextColour,
+                // More than they may keep: some will have to go back.
+                fontWeight: total > tokenLimit
+                    ? FontWeight.w800
+                    : FontWeight.w400,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

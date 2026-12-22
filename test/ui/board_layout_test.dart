@@ -298,7 +298,6 @@ void main() {
           'avatar': hand.avatar,
           'name': hand.name,
           'points': hand.points,
-          'count': hand.count,
           for (var i = 0; i < hand.bonuses.length; i++)
             'bonus $i': hand.bonuses[i],
           for (var i = 0; i < hand.tokens.length; i++)
@@ -333,12 +332,7 @@ void main() {
               greaterThan(hand.avatar.center.dy),
               reason: '$reason hides the face',
             );
-            for (final part in [
-              ...hand.bonuses,
-              ...hand.tokens,
-              hand.points,
-              hand.count,
-            ]) {
+            for (final part in [...hand.bonuses, ...hand.tokens, hand.points]) {
               final overlap = part.intersect(around);
               expect(
                 overlap.width <= 0.5 || overlap.height <= 0.5,
@@ -403,6 +397,7 @@ void main() {
             for (final other in [
               ...layout.panels,
               if (layout.handsBelow) layout.view,
+              layout.buttons.count,
               layout.buttons.first,
               layout.buttons.second,
               layout.buttons.cancel,
@@ -522,6 +517,13 @@ void main() {
             expect(button.overlaps(panel), isFalse);
           }
         }
+        // The number of tokens is at the left end of the same row.
+        final count = buttons.count;
+        expect(count.left, greaterThanOrEqualTo(layout.view.left));
+        expect(count.right, lessThan(buttons.first.left));
+        expect(count.top, buttons.first.top);
+        expect(count.height, buttons.first.height);
+        expect(count.width, greaterThanOrEqualTo(50));
         // The two that make a move are alike.
         expect(buttons.first.width, buttons.second.width);
         expect(buttons.first.width, greaterThan(buttons.cancel.width));
@@ -736,10 +738,10 @@ void main() {
         expect(hand.points.right, greaterThan(hand.size.width * 0.93));
         expect(hand.points.bottom, lessThan(hand.bonuses[4].top));
         if (hand.shape == HandShape.tall) {
-          expect(hand.count.top, greaterThan(hand.points.bottom));
+          expect(hand.tokens[wildKind].top, greaterThan(hand.points.bottom));
           expect(hand.bonuses[0].top, greaterThan(hand.avatar.bottom));
         } else {
-          expect(hand.count.right, lessThan(hand.points.left));
+          expect(hand.tokens[wildKind].right, lessThan(hand.points.left));
           expect(hand.bonuses[0].left, greaterThan(hand.avatar.right));
         }
       }

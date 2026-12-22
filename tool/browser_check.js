@@ -387,6 +387,8 @@ async function main() {
   // ---- a tour of the staging area and everything else on the board
   const first = (await toPlay()).split(',')[0];
   expect(first === 'Zo', 'the player chosen to go first is the one to play');
+  const counted = async () => (await labels()).filter((label) => /^Tokens: /.test(label)).join();
+  const none = await counted();
   const three = (await pilesLeft()).slice(0, 3);
   for (const pile of three) await tap(exactly(pile));
   await shot('3-tokens-staged');
@@ -395,9 +397,12 @@ async function main() {
     'three tapped tokens wait in the staging area, ready to take');
   expect((await labels()).some((label) => label.startsWith(`${first}, to play: 0 points, 0 tokens`)),
     'nothing is taken before the move is confirmed');
+  expect(none === 'Tokens: 0 of 10' && (await counted()) === 'Tokens: 3 of 10, with what is staged',
+    'how many tokens the player to move would have is told beside the button');
   await confirm(/^Take$/, '3-taking');
   expect((await labels()).some((label) => label.startsWith(`${first}: 0 points, 3 tokens`)) && (await staged()).length === 0,
     'confirming gives the tokens to the player and passes the turn');
+  expect((await counted()) === 'Tokens: 0 of 10', 'the number of tokens is then that of the next player');
 
   const second = (await toPlay()).split(',')[0];
   // Two of one resource may only be taken from a pile of four or more.

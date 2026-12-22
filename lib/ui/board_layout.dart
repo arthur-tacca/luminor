@@ -132,13 +132,18 @@ class StageSpots {
 }
 
 /// Where the buttons for a move are: in a row under the table. Each has one
-/// place, whoever is to move and whatever they have staged.
+/// place, whoever is to move and whatever they have staged. At the left end of
+/// the row is the number of tokens that player has.
 class MoveButtons {
   const MoveButtons({
+    required this.count,
     required this.first,
     required this.second,
     required this.cancel,
   });
+
+  /// How many tokens the player to move has, of the ten they may.
+  final Rect count;
 
   /// The thing to do with what is staged, and to the right of it what can be
   /// done instead.
@@ -815,19 +820,21 @@ class BoardLayout {
         .dx;
   }
 
-  /// The buttons, in the [bar] under the table. The first is under the
-  /// middle of it where there is room for the others to the right of that,
-  /// and further to the left where there is not.
+  /// The buttons, in the [bar] under the table, and the number of tokens at
+  /// the left end of it. The first button is under the middle of the table
+  /// where there is room for the others to the right of that, and further to
+  /// the left where there is not.
   MoveButtons _layButtons(Rect bar) {
     final apart = 2 * gap;
     final stop = min(bar.height * 1.3, bar.width * 0.15).floorToDouble();
+    final number = min(bar.height * 2.4, bar.width * 0.2).floorToDouble();
     final act = min(
       bar.height * 3.2,
-      (bar.width - stop - 3 * apart) / 2,
+      (bar.width - number - stop - 4 * apart) / 2,
     ).floorToDouble();
     final others = 2 * apart + act + stop + gap;
     final left = max(
-      bar.left,
+      bar.left + number + apart,
       min(bar.center.dx - act / 2, bar.right - others - act),
     ).floorToDouble();
     Rect button(double from, double width) =>
@@ -835,6 +842,7 @@ class BoardLayout {
     final first = button(left, act);
     final second = button(first.right + apart, act);
     return MoveButtons(
+      count: button(bar.left, number),
       first: first,
       second: second,
       cancel: button(second.right + apart + gap, stop),
@@ -1324,10 +1332,10 @@ enum HandShape {
 /// A hand has the avatar of the player, large, with their name over it and
 /// their reserved cards held in front of it, and their points on a tile in
 /// the top right corner. Then there is a column for each resource, with the
-/// cards owned above and the tokens held below. The wild tokens, and how many
-/// tokens there are in all, are near the points. Everything is a multiple of
-/// one unit, the width of a column. The columns stand close together, so that
-/// the panel is no wider than its symbols need.
+/// cards owned above and the tokens held below. The wild tokens are near the
+/// points. Everything is a multiple of one unit, the width of a column. The
+/// columns stand close together, so that the panel is no wider than its
+/// symbols need.
 class PanelLayout {
   PanelLayout._(this.size, this.unit, this.shape) {
     final w = size.width;
@@ -1363,19 +1371,11 @@ class PanelLayout {
           .floorToDouble();
       chipTop = from + line + apart + u * _underLine;
       points = Rect.fromLTRB(right - u * _tile, from, right, from + line);
-      final middle = points.center.dy;
-      final wild = Rect.fromCenter(
-        center: Offset(columns + u / 2, middle),
-        width: u * _wild,
-        height: u * _wild,
+      tokens = _tokens(
+        columns,
+        chipTop,
+        wild: Offset(columns + u / 2, points.center.dy),
       );
-      count = Rect.fromLTRB(
-        wild.right + u * 0.1,
-        middle - u * _count / 2,
-        points.left - u * 0.12,
-        middle + u * _count / 2,
-      );
-      tokens = _tokens(columns, chipTop, wild);
     } else {
       // The avatar is as large as the height and the tile beside it let it
       // be. What height is still left goes above and under the columns.
@@ -1400,20 +1400,10 @@ class PanelLayout {
         right,
         top + u * (0.06 + _broadLine),
       );
-      count = Rect.fromLTRB(
-        side,
-        avatar.bottom - u * _count,
-        right,
-        avatar.bottom,
-      );
       tokens = _tokens(
         columns,
         chipTop,
-        Rect.fromCenter(
-          center: Offset(points.center.dx, (points.bottom + count.top) / 2),
-          width: u * _wild,
-          height: u * _wild,
-        ),
+        wild: Offset(points.center.dx, (points.bottom + avatar.bottom) / 2),
       );
     }
     bonuses = [
@@ -1441,7 +1431,12 @@ class PanelLayout {
     first = Rect.fromLTWH(avatar.left, avatar.top, u * 0.92, u * 0.56);
   }
 
-  List<Rect> _tokens(double columns, double chipTop, Rect wild) => [
+  /// The tokens in the columns, and those that are [wild] about that point.
+  List<Rect> _tokens(
+    double columns,
+    double chipTop, {
+    required Offset wild,
+  }) => [
     for (var i = 0; i < Resource.values.length; i++)
       Rect.fromLTWH(
         columns + unit * (i + (1 - _dot) / 2),
@@ -1449,7 +1444,7 @@ class PanelLayout {
         unit * _dot,
         unit * _dot,
       ),
-    wild,
+    Rect.fromCenter(center: wild, width: unit * _wild, height: unit * _wild),
   ];
 
   /// The panels there could be of this [height], each as wide as what is in
@@ -1546,9 +1541,8 @@ class PanelLayout {
   static const double _leastLine = 1.3;
   static const double _underLine = 0.12;
 
-  /// How large the wild tokens are, and how high the number of all tokens.
+  /// The wild tokens are a little larger than the others.
   static const double _wild = 1;
-  static const double _count = 0.62;
 
   /// The most that is left free between the parts of a panel where there is
   /// height to spare.
@@ -1613,9 +1607,6 @@ class PanelLayout {
 
   /// The tile with the points, in the top right corner.
   late final Rect points;
-
-  /// How many tokens the player holds in all, near the wild ones.
-  late final Rect count;
 
   /// The cards owned that give each resource.
   late final List<Rect> bonuses;

@@ -153,16 +153,6 @@ class PlayerPanel extends StatelessWidget {
               rect: layout.points,
               child: ExcludeSemantics(child: _points()),
             ),
-            Positioned.fromRect(
-              rect: layout.count,
-              child: ExcludeSemantics(
-                child: FitText(
-                  '${view.tokens.total}/$tokenLimit',
-                  size: layout.unit * 0.56,
-                  colour: dimTextColour,
-                ),
-              ),
-            ),
             // A column per resource: cards owned above, tokens held below.
             for (final r in Resource.values) ...[
               Positioned.fromRect(

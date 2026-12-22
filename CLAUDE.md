@@ -53,9 +53,15 @@ These were decided together. Ask before changing any of them.
   them changes.
 - The points are the largest number in a hand, on a dark tile in its top
   right corner, inside the panel, with no word beside them. The tile is dark
-  for the player to move as well. How many tokens a player holds, of the ten
-  they may, is written small near it. The patrons a player has won are not
-  shown in their hand, except in the points: they are seen among the scores.
+  for the player to move as well. The patrons a player has won are not shown in
+  their hand, except in the points: they are seen among the scores.
+- How many tokens a player has, of the ten they may, is not in their hand: it
+  matters only to that player, on their turn. It is at the left end of the row
+  of buttons under the table, beside a small pile of tokens without colour, in
+  the same place whoever is to move. It counts what is staged: the tokens, and
+  the wild token that comes with a card about to be reserved. What a card
+  costs is not taken off, as that is never shown. With something staged it is
+  brighter, and over ten it is bold. Once the game is over it is not there.
 - The hands are kept small, so that the table has the room.
 - Reserved cards are the one secret. All of them are face down, whether they
   came from the market or unseen from a deck. They are small, and held in
@@ -226,8 +232,8 @@ None of this is settled the way the list above is.
   (`PanelLayout.choices`).
 - A hand is put together in one of two ways, by how high its panel is
   (`HandShape`). With four players on a phone, and with three on a small one,
-  the avatar is beside the columns, and the wild tokens, the number of tokens
-  and the points are in a line over those. Where a panel can be higher, with
+  the avatar is beside the columns, and the wild tokens and the points are in
+  a line over those. Where a panel can be higher, with
   two players or on a large screen, the columns are under the avatar and the
   rest is to the right of it, which makes a narrower panel. No panel is chosen
   that has an avatar too small for its face to be seen over the reserved cards
@@ -365,7 +371,8 @@ None of this is settled the way the list above is.
   wild token next to it) and `AmongStaged` (one of the three tokens) name the
   player. The spots are fixed: a card by itself, or three tokens together,
   has its middle by the middle of the hand. The buttons are the same for
-  everyone (`BoardLayout.buttons`).
+  everyone (`BoardLayout.buttons`), and so is the place of the number of
+  tokens beside them, which `StagingArea` draws as well.
 - `OverTable` is what the player to move has in front of them over the
   table: their reserved cards, or the choice of tokens to give back
   (`HandBack`). It lies over the table and the staging area and under the
@@ -383,8 +390,9 @@ None of this is settled the way the list above is.
 - What can be tapped, and what is spoken, follows the game at once and does
   not wait for the pieces. The places to tap are see-through and lie under the
   pieces, which let taps through. The exceptions are the things that wait
-  for a move to be carried out: the mark of the player to move, the button
-  to skip a turn, what is said of the final round, and sheets.
+  for a move to be carried out: the mark of the player to move, whose tokens
+  are counted under the table, the button to skip a turn, what is said of the
+  final round, and sheets.
 - The sheets that come up over the game are in `sheets.dart`: the choice of a
   patron, the end of the game, and the menu. Each is laid out in the one
   `Sheet`, which fills its share of the screen or keeps a shape of its own.
