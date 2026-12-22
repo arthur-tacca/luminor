@@ -19,6 +19,7 @@ class HandView {
   const HandView({
     required this.marked,
     required this.finished,
+    this.place,
     required this.tokens,
     required this.bonuses,
     required this.points,
@@ -32,6 +33,9 @@ class HandView {
   /// Whether this player has had their last turn. Like the mark, it waits
   /// until that turn has been carried out on the table.
   final bool finished;
+
+  /// Which place they are in once the game is over, and null until then.
+  final int? place;
   final Tokens tokens;
   final Counts bonuses;
   final int points;
@@ -47,7 +51,8 @@ class HandView {
 ///
 /// Every player's panel is always shown. The panel of the player to move
 /// stands out, and their avatar with it; none of them ever moves. In the
-/// final round the avatar of a player who has had their last turn says so.
+/// final round the avatar of a player who has had their last turn says so,
+/// and when the game is over each has the place that player is in.
 ///
 /// Reserved cards lie face down. The player whose turn it is taps theirs to
 /// get them out and look at them. Those of them they can afford are drawn a
@@ -127,10 +132,15 @@ class PlayerPanel extends StatelessWidget {
                 ),
               ),
             ),
-            if (view.finished)
+            if (view.place case final place?)
+              Positioned.fromRect(
+                rect: layout.place,
+                child: ExcludeSemantics(child: _Sign(ordinal(place))),
+              )
+            else if (view.finished)
               Positioned.fromRect(
                 rect: layout.finished,
-                child: const ExcludeSemantics(child: _FinishedSign()),
+                child: const ExcludeSemantics(child: _Sign('Finished')),
               ),
             Positioned.fromRect(rect: layout.header, child: _header(player)),
             // A column per resource: cards owned above, tokens held below.
@@ -229,7 +239,9 @@ class PlayerPanel extends StatelessWidget {
           color: textColour,
         ),
       ),
-      if (index == state.firstPlayer)
+      // Who went first. When the game is over that could be taken for the
+      // place they are in.
+      if (index == state.firstPlayer && view.place == null)
         Text(
           ' 1st',
           style: TextStyle(fontSize: fontSize * 0.7, color: dimTextColour),
@@ -254,6 +266,8 @@ class PlayerPanel extends StatelessWidget {
           '${player.name}'
           '${view.marked
               ? ', to play'
+              : view.place != null
+              ? ', ${ordinal(view.place!)}'
               : view.finished
               ? ', finished'
               : ''}: '
@@ -358,9 +372,12 @@ class _EmptyPlace extends StatelessWidget {
   }
 }
 
-/// Says over the foot of an avatar that the player has had their last turn.
-class _FinishedSign extends StatelessWidget {
-  const _FinishedSign();
+/// Says something over the foot of an avatar: that the player has had their
+/// last turn, or which place they are in.
+class _Sign extends StatelessWidget {
+  const _Sign(this.words);
+
+  final String words;
 
   @override
   Widget build(BuildContext context) {
@@ -375,7 +392,7 @@ class _FinishedSign extends StatelessWidget {
           ),
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: height * 0.2),
-            child: FitText('Finished', size: height * 0.76, bold: true),
+            child: FitText(words, size: height * 0.76, bold: true),
           ),
         );
       },

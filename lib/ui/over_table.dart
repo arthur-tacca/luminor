@@ -1,15 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../game/game.dart';
+import 'arrangement.dart';
 import 'board_layout.dart';
 import 'controls.dart';
 import 'game_controller.dart';
 import 'palette.dart';
 import 'pieces.dart';
 
-/// What the player to move has in front of them over the middle of the
-/// table, if anything: their reserved cards, to look at, or the choice of
-/// the tokens to hand back.
+/// What there is to look at over the table, if anything: what everyone's
+/// points are made of, or what the player to move has in front of them. That
+/// is their reserved cards, or the choice of the tokens to hand back.
 ///
 /// The table is dimmed for that, with everything on it and what is staged,
 /// and none of it is read out or can be tapped. The hands lie on top of this
@@ -23,7 +24,7 @@ class OverTable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final handingBack = game.handingBack;
-    final showing = game.showingReserved;
+    final showing = game.showingReserved || game.showingScores;
     return BlockSemantics(
       blocking: showing || handingBack != null,
       child: Stack(
@@ -50,7 +51,9 @@ class OverTable extends StatelessWidget {
               onTap: () {},
             ),
             _handBack(handingBack),
-          ] else if (showing)
+          ] else if (game.showingScores)
+            ..._scores()
+          else if (showing)
             ..._reserved(),
         ],
       ),
@@ -81,6 +84,66 @@ class OverTable extends StatelessWidget {
             child: const SizedBox.expand(),
           ),
         ),
+    ];
+  }
+
+  /// What everyone has that scores, each next to their own hand. There is
+  /// only one thing to do here: a tap anywhere puts it all away. Its pieces
+  /// are drawn with all the other loose ones, on top of this.
+  List<Widget> _scores() {
+    final arrangement = Arrangement.of(game);
+    final data = game.rules.data;
+    final players = game.state.players;
+    Iterable<Widget> places(
+      Map<int, Place> pieces,
+      String Function(int id) describe,
+    ) sync* {
+      for (final MapEntry(key: id, value: place) in pieces.entries) {
+        if (place is! OnScores) continue;
+        yield Positioned.fromRect(
+          rect: layout.scored(place).spot,
+          child: IgnorePointer(
+            child: Semantics(
+              container: true,
+              label: '${players[place.player].name} scores: ${describe(id)}',
+              child: const SizedBox.expand(),
+            ),
+          ),
+        );
+      }
+    }
+
+    return [
+      Tappable(
+        label: 'Put the scores away',
+        onTap: () => game.showScores(false),
+        child: const SizedBox.expand(),
+      ),
+      for (var i = 0; i < players.length; i++)
+        if (arrangement.scoring[i].every((group) => group.isEmpty))
+          Positioned.fromRect(
+            rect: layout.noScore(i),
+            child: IgnorePointer(
+              child: Semantics(
+                container: true,
+                label: '${players[i].name} has no points',
+                excludeSemantics: true,
+                child: FitText(
+                  'No points',
+                  size: layout.hand.unit * 0.8,
+                  colour: dimTextColour,
+                  alignment: layout.handsBelow
+                      ? Alignment.bottomCenter
+                      : Alignment.centerLeft,
+                ),
+              ),
+            ),
+          ),
+      ...places(arrangement.looseCards, (id) => describeCard(data.card(id))),
+      ...places(
+        arrangement.loosePatrons,
+        (id) => 'patron, ${describePatron(data.patron(id))}',
+      ),
     ];
   }
 

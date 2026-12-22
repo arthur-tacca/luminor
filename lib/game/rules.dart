@@ -171,21 +171,27 @@ class Rules {
   int excessTokens(GameState state) =>
       max(0, state.currentPlayer.tokens.total - tokenLimit);
 
-  /// The indexes of the winning players: the most points, then the fewest
-  /// cards bought. Players still level after that share the win.
-  List<int> winners(GameState state) {
-    final best = [for (final p in state.players) points(p)].reduce(max);
-    final leaders = [
-      for (var i = 0; i < state.players.length; i++)
-        if (points(state.players[i]) == best) i,
-    ];
-    final fewest = [for (final i in leaders) state.players[i].cards.length]
-        .reduce(min);
+  /// The place each player is in, in the order of the players: 1 for the
+  /// first. The most points come first, then the fewest cards bought. Players
+  /// still level after that share a place, and the next one is left out.
+  List<int> places(GameState state) {
+    bool isAhead(PlayerState a, PlayerState b) {
+      final lead = points(a) - points(b);
+      return lead > 0 || lead == 0 && a.cards.length < b.cards.length;
+    }
+
     return [
-      for (final i in leaders)
-        if (state.players[i].cards.length == fewest) i,
+      for (final player in state.players)
+        1 + state.players.where((other) => isAhead(other, player)).length,
     ];
   }
+
+  /// The indexes of the winning players: more than one if they share the
+  /// first place.
+  List<int> winners(GameState state) => [
+    for (final (index, place) in places(state).indexed)
+      if (place == 1) index,
+  ];
 
   /// Why [move] is not allowed in [state], or null if it is allowed.
   String? whyNot(GameState state, Move move) {

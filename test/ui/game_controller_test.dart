@@ -206,6 +206,56 @@ void main() {
     expect(game.showingReserved, isFalse);
   });
 
+  test('the scores can be shown at any time, when the game is over too, but '
+      'not while there is something to choose', () {
+    final game = GameController(rules, newGame());
+    game.pick(Resource.red);
+    game.showScores(true);
+    expect(game.showingScores, isTrue);
+    // What is staged stays as it is meanwhile, and nothing is kept of it.
+    expect(game.picked.total, 1);
+    expect(game.canUndo, isFalse);
+    game.showScores(false);
+    expect(game.showingScores, isFalse);
+    expect(game.picked.total, 1);
+
+    // They go away by themselves with a move, and when something is staged.
+    game.showScores(true);
+    game.stage(const StagedFromDeck(1));
+    expect(game.showingScores, isFalse);
+    game.showScores(true);
+    game.play(const ReserveFromDeck(1));
+    expect(game.showingScores, isFalse);
+
+    // They and the reserved cards are never out together.
+    game.play(const ReserveFromDeck(1));
+    game.play(const ReserveFromDeck(1));
+    game.showReserved(true);
+    game.showScores(true);
+    expect((game.showingReserved, game.showingScores), (false, true));
+    game.showReserved(true);
+    expect((game.showingReserved, game.showingScores), (true, false));
+
+    final over = GameController(
+      rules,
+      newGame().copyWith(phase: Phase.gameOver),
+    );
+    over.showScores(true);
+    expect(over.showingScores, isTrue);
+    // Nothing else can be done with a game that is over.
+    over.pick(Resource.red);
+    over.stage(const StagedFromDeck(1));
+    over.showReserved(true);
+    expect(over.isStageEmpty, isTrue);
+    expect((over.showingReserved, over.showingScores), (false, true));
+
+    for (final phase in [Phase.choosePatron, Phase.returnTokens]) {
+      final asking = GameController(rules, newGame().copyWith(phase: phase));
+      asking.showScores(true);
+      expect(asking.showingScores, isFalse, reason: '$phase');
+    }
+  });
+
   test('a move that means handing tokens back is not made until they are '
       'chosen, and can be given up until then', () {
     final told = <GameState>[];

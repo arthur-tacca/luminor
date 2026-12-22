@@ -103,6 +103,23 @@ These were decided together. Ask before changing any of them.
   had their last turn says "Finished", over the foot of their avatar. The
   menu keeps its cog. When the last player in the turn order reaches the
   target the game ends at once, and none of this is seen.
+- A button beside the cog, with a cup on it, shows who has points for what.
+  The table is dimmed, and the cards that score come out of every hand and
+  lie next to it, slightly fanned out: one fan for each tier, and the
+  patrons beyond them. Cards without points are not shown, and "No points"
+  stands by the hand of a player with nothing that scores. A tap anywhere
+  puts them all back. It is there at any time, whoever is to move, and
+  changes nothing about the turn: what is staged stays staged.
+- When the game ends, a notice over it says "Game over" and who won, and has
+  two buttons: "Exit", which leads to the set-up screen, and "Back to game".
+  Back in the game no move can be made, but everything can be looked at, the
+  scores too, and each hand says "1st", "2nd" and so on over the foot of the
+  avatar, where "Finished" was. Players who are level in both points and
+  cards share a place, and the next place is left out. From there "Exit" is
+  in the menu, in the place of "New game".
+- A game that is over is kept until "Exit" is pressed. After a reload the
+  notice is there again. Its last move can still be taken back from the
+  menu, and it then goes on.
 - Paying for a card is automatic: coloured tokens first, wild tokens only for
   what is still missing.
 - The menu has "Undo last move". It takes the last turn back, whoever's
@@ -143,11 +160,12 @@ These were decided together. Ask before changing any of them.
 - On a phone or tablet, every screen has a small button for full screen in
   its top right corner, for as long as the page is not full screen. It is
   beyond the button that starts a game on the set-up screen, beyond the one
-  that leaves the avatars, and beside the cog in the game, which gives up
-  half of its corner to it. The invitation to full screen has none, nor has
-  what a second tab shows. A computer has no such button: full screen is
-  offered where the invitation to it is made, and nowhere else. The menu of
-  the game does not offer it: the button beside the cog is the way to it.
+  that leaves the avatars, and beside the cog in the game, in a corner that
+  the scores have a button in as well. The invitation to full screen has
+  none, nor has what a second tab shows. A computer has no such button: full
+  screen is offered where the invitation to it is made, and nowhere else. The
+  menu of the game does not offer it: the button beside the cog is the way to
+  it.
 - The set-up screen has the title at the top, with the button that starts a
   game, "Start", on the same line. Under them, in the middle of the width, is one table
   with a row for each player: their avatar, their name, and a button with
@@ -175,8 +193,8 @@ These were decided together. Ask before changing any of them.
   as it is at first, every place in the turn order shows a die. Tapping a
   place makes that player the first, and the others follow round the list:
   1st, 2nd and so on. Tapping the first again leaves it to chance: there is
-  no button of its own for that. The choice is for one game: playing again,
-  or coming back to the set-up screen, leaves it to chance.
+  no button of its own for that. The choice is for one game: coming
+  back to the set-up screen leaves it to chance.
 
 ## The table
 
@@ -188,9 +206,9 @@ None of this is settled the way the list above is.
   draw together into the distance, and whatever stands up from the table
   leans outward from the middle of the view. How far the eye is tilted and
   how much smaller the far edge is are two numbers in `camera.dart`.
-- The hands, the staging area, the menu button and the sheets are not on the
-  table. They are flat on the screen. A piece that leaves the table is turned
-  up to face the viewer on its way.
+- The hands, the staging area, the buttons in the corner and the sheets are
+  not on the table. They are flat on the screen. A piece that leaves the
+  table is turned up to face the viewer on its way.
 - The hands leave as much room to the table as they can. The columns of a
   hand stand close together, and of all the panels that are large enough to
   read the layout takes the one that is the best balance between its own size
@@ -232,6 +250,12 @@ None of this is settled the way the list above is.
   not so far, so that none has to pass through another in the air.
 - How long everything takes is at the top of `Motion`. It was twice as fast
   at first, which was too fast to follow.
+- The cards that score lie in line across the players: a tier begins at the
+  same distance from the hands for all of them. In a fan each card leaves the
+  points of the one under it to be seen, and those with the most points come
+  first. On an upright screen, where the hands are side by side, a tier goes
+  on in a second fan behind the first rather than become too narrow to read.
+  They are as large as the most that any player has allows.
 - Tokens that are given back out of those just taken go from the staging area
   back to the supply, and never reach the hand.
 - What a card costs goes straight from the hand to the supply when it is
@@ -266,7 +290,7 @@ None of this is settled the way the list above is.
 - `app.dart` says which screen is on show. There are no routes. `OneTab`
   shows the app in the tab that has the game, and `_Flow` inside it moves
   between the set-up screen and the game. A screen is handed what to call
-  when it is done with (`onStart`, `onLeave`, `onPlayAgain`). Inside the
+  when it is done with (`onStart`, `onLeave`). Inside the
   game, a sheet is on show because of how the game stands; inside the set-up
   screen, the avatars are while one is being picked.
 - The invitation to full screen is laid over whichever screen is on show
@@ -280,12 +304,18 @@ None of this is settled the way the list above is.
 - The button for full screen in the corner is each screen's own. The set-up
   screen and the avatars are handed what makes the page full screen
   (`onFullScreen`), or nothing while that is not on offer, so that they know
-  nothing of the platform. The game has `Immersive` itself, and gives the
-  button half of the room the layout keeps for the menu (`_cornerButtons`).
+  nothing of the platform. The game has `Immersive` itself. It tells the
+  layout how many buttons there are in its corner (`cornerCount`), and gets a
+  place for each (`BoardLayout.corner`), the last one furthest right. The
+  patrons make way for them where they would lie under one.
 - `FinalRoundNotice` announces the final round. It goes by the game changing
   while it is on show, so a game that is come back to does not announce it
   again, though the hands still say who has finished. That is a rule
   (`GameState.hasFinished`), and needs nothing kept.
+- Which place each player is in is a rule as well (`Rules.places`), and
+  `Rules.winners` goes by it. Whether the notice of the end has been put
+  aside is only the screen's business (`_lookingBack` in `game_screen.dart`)
+  and is not kept.
 - The screens with only a few words on them are in `notices.dart`, both in
   the one frame: the invitation, and what a second tab says. Their buttons
   are the `BoardButton` of every other screen.
@@ -325,14 +355,23 @@ None of this is settled the way the list above is.
   (`HandBack`). It lies over the table and the staging area and under the
   hands, which is why the hands are not dimmed. The reserved cards that are
   out are pieces like all others, in the places `OnShow`; `OverTable` has
-  only the dimness and the places to tap.
+  only the dimness and the places to tap. It does the same for the scores
+  (`GameController.showingScores`), which are not only the player's to move.
+- The cards and patrons that score are pieces too while they are out, in the
+  places `OnScores`: which player's, which group (the tiers and then the
+  patrons), and which one of it. Each also carries how many there are in
+  every group of every player (`ScoreSpread`), which is all that
+  `BoardLayout.scored` goes by to lay them out. They come out of the symbols
+  in the hands, which go on counting them, and are marked for it on their way
+  back (`Sprite.counted`), so that no number changes.
 - What can be tapped, and what is spoken, follows the game at once and does
   not wait for the pieces. The places to tap are see-through and lie under the
   pieces, which let taps through. The exceptions are the things that wait
   for a move to be carried out: the mark of the player to move, the button
   to skip a turn, what is said of the final round, and sheets.
 - The sheets that come up over the game are in `sheets.dart`: the choice of a
-  patron, the result, and the menu. Each is laid out in the one `Sheet`.
+  patron, the end of the game, and the menu. Each is laid out in the one
+  `Sheet`, which fills its share of the screen or keeps a shape of its own.
 - Everything that can be tapped is a `Tappable` with a spoken label. The widget
   tests and `tool/browser_check.js` find things by those labels, so keep them
   meaningful, and change the tests when a label changes.

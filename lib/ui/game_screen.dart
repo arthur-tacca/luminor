@@ -44,7 +44,6 @@ class GameScreen extends StatefulWidget {
     required this.controller,
     required this.avatars,
     required this.immersive,
-    required this.onPlayAgain,
     required this.onLeave,
   });
 
@@ -56,10 +55,7 @@ class GameScreen extends StatefulWidget {
   final List<int> avatars;
   final Immersive immersive;
 
-  /// Starts another game with the same players.
-  final VoidCallback onPlayAgain;
-
-  /// Goes back to the set-up screen, abandoning the game.
+  /// Goes back to the set-up screen, leaving the game for good.
   final VoidCallback onLeave;
 
   @override
@@ -70,6 +66,11 @@ class _GameScreenState extends State<GameScreen>
     with SingleTickerProviderStateMixin {
   bool _menuOpen = false;
 
+  /// Whether the players have come back to the table after they were told
+  /// that the game is over. If it is gone on with, by taking the last move
+  /// back, they are told again when it ends.
+  bool _lookingBack = false;
+
   final Motion _motion = Motion();
   late final Ticker _ticker;
 
@@ -78,7 +79,7 @@ class _GameScreenState extends State<GameScreen>
   Duration _clock = Duration.zero;
 
   BoardLayout? _layout;
-  Size? _laidOutFor;
+  (Size, int)? _laidOutFor;
 
   GameController get _game => widget.controller;
   Rules get _rules => _game.rules;
@@ -103,6 +104,7 @@ class _GameScreenState extends State<GameScreen>
   /// Sends the pieces to their new places, and keeps the clock running for
   /// as long as any of them is on its way.
   void _arrange() {
+    if (!_game.state.isOver) _lookingBack = false;
     _motion.show(Arrangement.of(_game));
     if (_motion.isMoving && !_ticker.isActive) _ticker.start();
   }
@@ -116,13 +118,16 @@ class _GameScreenState extends State<GameScreen>
   }
 
   BoardLayout _layoutFor(Size size, GameState state) {
+    // Besides the scores and the menu there may be one for full screen.
+    final cornerCount = widget.immersive.offersFullScreen ? 3 : 2;
     final layout = _layout;
-    if (layout != null && _laidOutFor == size) return layout;
-    _laidOutFor = size;
+    if (layout != null && _laidOutFor == (size, cornerCount)) return layout;
+    _laidOutFor = (size, cornerCount);
     return _layout = BoardLayout(
       size,
       playerCount: state.players.length,
       patronCount: _rules.data.setupFor(state.players.length).patrons,
+      cornerCount: cornerCount,
     );
   }
 
@@ -147,12 +152,12 @@ class _GameScreenState extends State<GameScreen>
               // From the table upwards: the cloth, the places on it that
               // can be tapped, and the pieces that lie still there; then
               // the staging area with what lies in it, and for a moment the
-              // news that the final round has begun. All of that is
-              // dimmed while the player to move has something in front of
-              // them over the table, which comes next, but the hands are
-              // not. Then the pieces on their way, and over everything a
-              // sheet if there is one. The hands and the buttons are flat
-              // on the screen, beside the table.
+              // news that the final round has begun. All of that is dimmed
+              // while there is something to look at over the table, which
+              // comes next, but the hands are not. Then the pieces on
+              // their way, and over everything a sheet if there is one. The
+              // hands and the buttons are flat on the screen, beside the
+              // table.
               return Stack(
                 children: [
                   Positioned.fill(child: TableSurface(layout: layout)),
@@ -297,51 +302,49 @@ class _GameScreenState extends State<GameScreen>
     ];
   }
 
-  /// The buttons in the far right corner of the view: the menu, and to the
-  /// right of it the one for full screen, for as long as that is on offer.
-  /// Without that one the menu has the corner to itself; with it, each has
-  /// half.
+  /// The buttons in the far right corner of the view: the scores, the menu,
+  /// and to the right of them the one for full screen, for as long as that is
+  /// on offer.
   ///
   /// Each can be hit anywhere from where it is drawn out to the edge of the
-  /// screen.
+  /// screen, and as far as half way to the next.
   List<Widget> _cornerButtons(BoardLayout layout, Size screen) {
-    final corner = layout.menu;
-    final shared = widget.immersive.offersFullScreen;
-    final half = max(0.0, (corner.width - layout.gap) / 2);
-    final menu = shared
-        ? Rect.fromLTWH(corner.left, corner.top, half, corner.height)
-        : corner;
-    final fullScreen = Rect.fromLTWH(
-      corner.right - half,
-      corner.top,
-      half,
-      corner.height,
-    );
-    // Where the one stops being hit and the other starts.
-    final between = corner.center.dx;
-    return [
-      _cornerButton(
+    final buttons = [
+      (
+        label: 'Scores',
+        icon: Icons.emoji_events,
+        onTap: () => _game.showScores(true),
+      ),
+      (
         label: 'Menu',
-        drawn: menu,
-        hit: Rect.fromLTRB(
-          menu.left,
-          0,
-          shared ? between : screen.width,
-          menu.bottom,
-        ),
+        icon: Icons.settings,
         onTap: () => setState(() {
           _menuOpen = true;
           _game.clearStage();
         }),
-        child: _cornerIcon(Icons.settings),
       ),
-      if (shared)
-        _cornerButton(
+      if (widget.immersive.offersFullScreen)
+        (
           label: 'Full screen',
-          drawn: fullScreen,
-          hit: Rect.fromLTRB(between, 0, screen.width, fullScreen.bottom),
+          icon: Icons.fullscreen,
           onTap: widget.immersive.enter,
-          child: _cornerIcon(Icons.fullscreen),
+        ),
+    ];
+    final corner = layout.corner;
+    double between(int i) => (corner[i].right + corner[i + 1].left) / 2;
+    return [
+      for (final (i, button) in buttons.indexed)
+        _cornerButton(
+          label: button.label,
+          drawn: corner[i],
+          hit: Rect.fromLTRB(
+            i == 0 ? corner[i].left : between(i - 1),
+            0,
+            i == buttons.length - 1 ? screen.width : between(i),
+            corner[i].bottom,
+          ),
+          onTap: button.onTap,
+          child: _cornerIcon(button.icon),
         ),
     ];
   }
@@ -397,6 +400,14 @@ class _GameScreenState extends State<GameScreen>
     Arrangement arrangement,
   ) {
     final staged = _game.stagedCard;
+    // Whatever is out is put back by a tap on any hand, so that a second tap
+    // where the first one was is sure to do it.
+    final putBack = _game.showingReserved
+        ? () => _game.showReserved(false)
+        : _game.showingScores
+        ? () => _game.showScores(false)
+        : null;
+    final getOut = _game.canStage ? () => _game.showReserved(true) : null;
     return [
       for (var i = 0; i < state.players.length; i++)
         Positioned.fromRect(
@@ -412,14 +423,8 @@ class _GameScreenState extends State<GameScreen>
                 ? staged.index
                 : null,
             showing: i == state.current && _game.showingReserved,
-            onReservedTap: _game.canStage
-                ? () => _game.showReserved(!_game.showingReserved)
-                : null,
-            // The cards that are out are put back by a tap on any hand, so
-            // that a second tap where the first one was is sure to do it.
-            onTap: _game.showingReserved
-                ? () => _game.showReserved(false)
-                : null,
+            onReservedTap: putBack ?? getOut,
+            onTap: putBack,
           ),
         ),
     ];
@@ -455,6 +460,9 @@ class _GameScreenState extends State<GameScreen>
     return HandView(
       marked: player == _mover(state),
       finished: player != _mover(state) && state.hasFinished(player),
+      place: state.isOver && !_motion.isResolving
+          ? _rules.places(state)[player]
+          : null,
       tokens: Tokens(
         Counts([for (final r in Resource.values) tokens(r.index)]),
         tokens(wildKind),
@@ -545,11 +553,13 @@ class _GameScreenState extends State<GameScreen>
     if (!_motion.isResolving) {
       switch (state.phase) {
         case Phase.gameOver:
+          if (_lookingBack) break;
           return GameOverSheet(
-            rules: _rules,
-            state: state,
-            onPlayAgain: widget.onPlayAgain,
-            onLeave: widget.onLeave,
+            winners: [
+              for (final i in _rules.winners(state)) state.players[i].name,
+            ],
+            onExit: widget.onLeave,
+            onBack: () => setState(() => _lookingBack = true),
           );
         case Phase.choosePatron:
           return ChoosePatronSheet(
@@ -567,6 +577,7 @@ class _GameScreenState extends State<GameScreen>
     if (!_menuOpen) return null;
     void close() => setState(() => _menuOpen = false);
     return MenuSheet(
+      over: state.isOver,
       // The menu goes, so that the pieces can be seen going back.
       onUndo: _game.canUndo
           ? () {

@@ -170,11 +170,12 @@ class _FlowState extends State<_Flow> {
     super.dispose();
   }
 
-  /// Where the page opens: back in the game that was left unfinished, if
-  /// there is one, and otherwise at setting one up.
+  /// Where the page opens: back in the game that nobody has left yet, if
+  /// there is one, and otherwise at setting one up. A game that is over is
+  /// there to be looked at until it is left, like any other.
   void _open() {
     final saved = widget.app.last.game;
-    if (saved != null && !saved.state.isOver) {
+    if (saved != null) {
       _enter(saved.state, before: saved.before);
     } else {
       _stage = _Stage.setup;
@@ -258,7 +259,6 @@ class _FlowState extends State<_Flow> {
       controller: _game!,
       avatars: _avatars,
       immersive: _immersive,
-      onPlayAgain: () => _start(_names),
       onLeave: _leave,
     ),
   };

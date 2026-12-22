@@ -776,6 +776,20 @@ void main() {
       );
       expect(rules.winners(state), [0, 1]);
     });
+
+    test('everyone has a place, by the same rule, and players who share one '
+        'leave out the next', () {
+      final state = table(
+        players: [
+          player('Ann', cards: [36]),
+          player('Bob', cards: [31, 32, 35, 2]), // 15 with four cards
+          player('Cat', cards: [36, 31, 21]), // 15 with three cards
+          player('Dan', cards: [35, 32, 31, 2]), // the same as Bob
+        ],
+      );
+      expect(rules.places(state), [4, 2, 1, 2]);
+      expect(rules.winners(state), [2]);
+    });
   });
 
   group('having no legal action', () {

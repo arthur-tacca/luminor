@@ -82,14 +82,10 @@ class Table {
       for (final sprite in motion.sprites)
         if (sprite.type == PieceType.card) sprite.id: sprite.to,
     }, now.looseCards);
-    final line = now.patronLine;
-    expect(
-      {
-        for (final sprite in motion.sprites)
-          if (sprite.type == PieceType.patron) sprite.id: sprite.to,
-      },
-      {for (final id in game.state.patrons) id: InLine(line.indexOf(id))},
-    );
+    expect({
+      for (final sprite in motion.sprites)
+        if (sprite.type == PieceType.patron) sprite.id: sprite.to,
+    }, now.loosePatrons);
     for (var player = 0; player < game.state.players.length; player++) {
       expect(motion.arrivingFor(player), isEmpty);
     }
@@ -742,6 +738,132 @@ void main() {
     expect(back.from, const HeldPatrons(0));
     expect(back.to, InLine(table.arrangement.patronLine.indexOf(patron.id)));
     expect(back.isTravelling(motion.now), isTrue);
+    table.settle();
+    table.expectAtRest();
+  });
+
+  test('what scores comes out of every hand and goes back, sorted by tier, '
+      'and the hands count it all the while', () {
+    final start = newGame(3);
+    final data = rules.data;
+    List<int> some(int tier, int count, {required bool scoring}) => data.cards
+        .where((card) => card.tier == tier && (card.points > 0) == scoring)
+        .map((card) => card.id)
+        .where((id) => start.decks[tier - 1].contains(id))
+        .take(count)
+        .toList();
+    final annes = [
+      ...some(3, 1, scoring: true),
+      ...some(1, 2, scoring: false),
+      ...some(2, 3, scoring: true),
+      ...some(1, 1, scoring: true),
+    ];
+    final table = Table(
+      start.copyWith(
+        patrons: start.patrons.skip(1).toList(),
+        decks: [
+          for (final deck in start.decks)
+            [
+              for (final id in deck)
+                if (!annes.contains(id)) id,
+            ],
+        ],
+        players: [
+          start.players[0].copyWith(
+            cards: annes,
+            patrons: start.patrons.take(1).toList(),
+          ),
+          ...start.players.skip(1),
+        ],
+      ),
+    );
+    final game = table.game;
+    final motion = table.motion;
+    table.expectAtRest();
+    final still = motion.sprites.length;
+
+    void expectAllCounted() {
+      expect(motion.arrivingFor(0), isEmpty);
+      for (final resource in Resource.values) {
+        expect(motion.arriving(HeldCards(0, resource)), 0);
+      }
+      expect(motion.arriving(const HeldPatrons(0)), 0);
+      // It is not a move, and nobody has to wait for it.
+      expect(motion.isResolving, isFalse);
+    }
+
+    game.showScores(true);
+    table.wait(ms(300));
+    expect(motion.isMoving, isTrue);
+    expectAllCounted();
+    table.settle();
+    table.expectAtRest();
+    // The five cards with points and the patron, and nothing without any.
+    expect(motion.sprites.length, still + 6);
+    final out = {
+      for (final sprite in motion.sprites)
+        if (sprite.to case OnScores(:final player, :final group))
+          sprite.id: (player, group, sprite.type),
+    };
+    for (final id in annes) {
+      final card = data.card(id);
+      expect(
+        out[id],
+        card.points > 0 ? (0, card.tier - 1, PieceType.card) : null,
+      );
+    }
+    expect(
+      motion.sprites.where(
+        (sprite) =>
+            sprite.type == PieceType.patron &&
+            sprite.to is OnScores &&
+            sprite.id == start.patrons.first,
+      ),
+      hasLength(1),
+    );
+    // Those with the most points come first in their group.
+    final second = table.arrangement.scoring[0][1];
+    final points = [for (final id in second) data.card(id).points];
+    expect(points, [...points]..sort((a, b) => b.compareTo(a)));
+
+    game.showScores(false);
+    table.wait(ms(300));
+    expect(motion.isMoving, isTrue);
+    expectAllCounted();
+    // Asked for again on their way back, they turn round where they are.
+    game.showScores(true);
+    expect(motion.sprites.length, still + 6);
+    expectAllCounted();
+    table.settle();
+    table.expectAtRest();
+    game.showScores(false);
+    table.settle();
+    table.expectAtRest();
+    expect(motion.sprites.length, still);
+  });
+
+  test('a card just bought is shown among the scores although it has not '
+      'landed yet', () {
+    final start = newGame(4);
+    // One with points, that the tokens there are can pay for.
+    final card = rules.data.cards.firstWhere(
+      (card) =>
+          card.points > 0 &&
+          start.market[card.tier - 1].contains(card.id) &&
+          Resource.values.every((r) => card.cost[r] <= start.supply.colours[r]),
+    );
+    final slot = start.market[card.tier - 1].indexOf(card.id);
+    final table = Table(withTokens(start, Tokens(card.cost)));
+    table.game.stage(StagedFromMarket(card.tier, slot));
+    table.settle();
+    table.buy();
+    table.wait(ms(200));
+    expect(table.motion.arriving(HeldCards(0, card.bonus)), 1);
+    table.game.showScores(true);
+    expect(table.motion.arriving(HeldCards(0, card.bonus)), 0);
+    table.settle();
+    expect(table.card(card.id).to, isA<OnScores>());
+    table.game.showScores(false);
     table.settle();
     table.expectAtRest();
   });

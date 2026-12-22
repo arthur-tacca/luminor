@@ -33,6 +33,10 @@ class Sprite {
   /// True for a piece moved by a move of the game, rather than by staging.
   bool resolving = false;
 
+  /// True for a piece on its way back into a hand that has counted it all
+  /// along: it was only out for everyone to see what it scores.
+  bool counted = false;
+
   /// Whether it has yet to set off.
   bool isWaiting(Duration now) => now < begin;
 
@@ -131,14 +135,15 @@ class Motion extends ChangeNotifier {
   /// last move has been carried out.
   int get turn => _turn;
 
-  /// How many pieces are on their way into [hand].
+  /// How many pieces are on their way into [hand] that it is yet to count.
   int arriving(InHand hand) =>
-      _leaving.where((sprite) => sprite.to == hand).length;
+      _leaving.where((sprite) => sprite.to == hand && !sprite.counted).length;
 
-  /// The pieces on their way into the hand of [player].
+  /// The pieces on their way into the hand of [player] that it is yet to
+  /// count.
   Iterable<Sprite> arrivingFor(int player) => _leaving.where((sprite) {
     final to = sprite.to;
-    return to is InHand && to.player == player;
+    return to is InHand && to.player == player && !sprite.counted;
   });
 
   /// How many pieces have left [hand] for somewhere else, but have not set
@@ -225,10 +230,9 @@ class Motion extends ChangeNotifier {
     next.looseCards.forEach((id, place) {
       _cards[id] = _sprite(PieceType.card, id, place);
     });
-    final line = next.patronLine;
-    for (final id in next.state.patrons) {
-      _patrons[id] = _sprite(PieceType.patron, id, InLine(line.indexOf(id)));
-    }
+    next.loosePatrons.forEach((id, place) {
+      _patrons[id] = _sprite(PieceType.patron, id, place);
+    });
     _turn = next.state.current;
   }
 
@@ -416,6 +420,8 @@ class Motion extends ChangeNotifier {
       if (to == null) continue;
       _send(card, to, flight: cardFlight, resolving: moved);
       card.leaving = true;
+      card.counted =
+          to is HeldCards && last.state.players[to.player].cards.contains(id);
       _leaving.add(card);
     }
 
@@ -461,35 +467,36 @@ class Motion extends ChangeNotifier {
   }
 
   void _movePatrons(Arrangement last, Arrangement next, bool moved) {
-    final line = next.patronLine;
+    final loose = next.loosePatrons;
+    // One that is only out to be looked at goes with the cards that are.
+    final flight = moved ? patronFlight : cardFlight;
     for (final id in _patrons.keys.toList()) {
-      if (next.state.patrons.contains(id)) continue;
+      if (loose.containsKey(id)) continue;
       final patron = _patrons.remove(id)!;
       final to = next.patronPlace(id);
       if (to == null) continue;
+      final counted = !last.state.patrons.contains(id);
       _send(
         patron,
         to,
-        delay: patronDelay,
-        flight: patronFlight,
+        delay: counted ? Duration.zero : patronDelay,
+        flight: flight,
         resolving: moved,
       );
       patron.leaving = true;
+      patron.counted = counted;
       _leaving.add(patron);
     }
-    // A patron goes back from a hand into the line when the turn that won
-    // it is taken back.
-    for (final id in next.state.patrons) {
-      if (_patrons.containsKey(id)) continue;
-      final place = InLine(line.indexOf(id));
-      final patron =
+    // A patron comes out of a hand to be looked at, or goes back into the
+    // line when the turn that won it is taken back.
+    loose.forEach((id, place) {
+      final patron = _patrons[id] ??=
           _recall(PieceType.patron, id) ??
           _sprite(PieceType.patron, id, last.patronPlace(id) ?? place);
-      _patrons[id] = patron;
       if (patron.to != place) {
-        _send(patron, place, flight: patronFlight, resolving: moved);
+        _send(patron, place, flight: flight, resolving: moved);
       }
-    }
+    });
   }
 
   /// Takes back a sprite that was on its way out, if there is one.
@@ -498,6 +505,7 @@ class Motion extends ChangeNotifier {
       if (sprite.type == type && sprite.id == id) {
         _leaving.remove(sprite);
         sprite.leaving = false;
+        sprite.counted = false;
         return sprite;
       }
     }

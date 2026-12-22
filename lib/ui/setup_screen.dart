@@ -545,12 +545,12 @@ class _SetupScreenState extends State<SetupScreen> {
     final state = switch (place) {
       null => '',
       1 => ', chosen',
-      _ => ', now ${_ordinal(place)}',
+      _ => ', now ${ordinal(place)}',
     };
     return BoardButton(
       label: 'Player ${index + 1} goes first$state',
       icon: place == null ? Icons.casino : null,
-      text: place == null ? null : _ordinal(place),
+      text: place == null ? null : ordinal(place),
       strong: place == 1,
       onTap: () => setState(() => _first = place == 1 ? null : index),
     );
@@ -584,11 +584,3 @@ class _Measures {
   /// The whole table, where there is room for all of it.
   double get widest => count + offset + avatar + inner + name + inner + place;
 }
-
-/// A place in an order, as it is written: 1st, 2nd, 3rd, 4th.
-String _ordinal(int place) => switch (place) {
-  1 => '1st',
-  2 => '2nd',
-  3 => '3rd',
-  _ => '${place}th',
-};

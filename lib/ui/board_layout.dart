@@ -170,7 +170,12 @@ typedef _Laid = ({Rect view, Rect lane, Rect bar, _Fit fit});
 /// behind another beside the market, whichever leaves the cards larger.
 /// Nothing ever scrolls: the cards are made as large as the view allows.
 class BoardLayout {
-  BoardLayout(Size size, {required int playerCount, required int patronCount}) {
+  BoardLayout(
+    Size size, {
+    required int playerCount,
+    required int patronCount,
+    this.cornerCount = 2,
+  }) {
     final w = size.width;
     final h = size.height;
     final pad = max(4.0, (h * 0.015).roundToDouble());
@@ -182,8 +187,9 @@ class BoardLayout {
     final inner = Rect.fromLTRB(pad, pad, w - pad, h - pad);
     final between = (playerCount - 1) * gap;
 
-    // The menu button has room kept for it on the table, at the far end of
-    // the supply. However small the tokens, it is deep enough to be hit.
+    // The buttons in the corner have room kept for them on the table, at the
+    // far end of the supply. However small the tokens, it is deep enough for
+    // them to be hit.
     final menuRoom = (min(w, h) * 0.105).roundToDouble();
     final patronRow = (h * 0.1).clamp(30.0, 84.0).roundToDouble();
     _Fit fitIn(Rect view, {double widest = double.infinity}) =>
@@ -310,7 +316,11 @@ class BoardLayout {
     ];
     final laid = handsBelow ? bottom : side.laid;
     view = laid.view;
-    _layTable(laid.fit, patronCount);
+    _layTable(
+      laid.fit,
+      patronCount,
+      leastButton: (min(w, h) * 0.09).clamp(28.0, 44.0).roundToDouble(),
+    );
     _layStage(laid.lane);
     buttons = _layButtons(laid.bar);
 
@@ -381,9 +391,12 @@ class BoardLayout {
   /// How the table is seen in it.
   late final Camera camera;
 
-  /// The menu button: in the far right corner of the view, where the table
-  /// leaves room for it.
-  late final Rect menu;
+  /// How many buttons there are in the corner.
+  final int cornerCount;
+
+  /// Those buttons, side by side: in the far right corner of the view, where
+  /// the table leaves room for them. The last is the furthest to the right.
+  late final List<Rect> corner;
 
   /// Where each player's move in the making lies: beside their own hand,
   /// level with the middle of it.
@@ -440,7 +453,7 @@ class BoardLayout {
   double deckThickness(int cards) =>
       cards <= 0 ? 0 : cardThickness + (cards - 1) * card.height * _ply;
 
-  void _layTable(_Fit fit, int patronCount) {
+  void _layTable(_Fit fit, int patronCount, {required double leastButton}) {
     final room = fit.room;
     final cardW = fit.cardWidth;
     final cardH = (cardW / cardShape).floorToDouble();
@@ -464,7 +477,7 @@ class BoardLayout {
     final gridH = 3 * cardH + 2 * rowGap;
     final blockH = rowDepth + gridH;
 
-    // The right edge: room for the menu button, then the piles of tokens,
+    // The right edge: room for the corner buttons, then the piles of tokens,
     // one behind another or two abreast, with a little space before the
     // first for a full pile to rise into.
     final cell = fit.cell;
@@ -543,12 +556,30 @@ class BoardLayout {
         ],
     ];
 
+    // The eye is placed to see all of this, and the buttons go in the far
+    // right corner of the view.
+    camera = Camera.over(table, view);
+    corner = _layCorner(
+      Offset(supplyX, columnTop),
+      Offset(supplyX, columnTop + menuH),
+      leastButton,
+    );
+    final clear = corner.first.bottomLeft + Offset(-gap, gap);
+
     if (inRow) {
       // The patrons: low, wide tiles in a row beyond the market, in the
-      // middle of its width.
+      // middle of its width, or of what the buttons leave of it.
       final patronH = fit.patronHeight;
       patronThickness = max(2.0, patronH * 0.1);
-      final across = cards[0].last.right - left;
+      final near = camera.project(Offset(0, blockTop + patronH)).dy;
+      final under = camera.project(Offset(0, blockTop)).dy >= clear.dy;
+      final end = under
+          ? cards[0].last.right
+          : min(
+              cards[0].last.right,
+              camera.unproject(Offset(clear.dx, near)).dx.floorToDouble(),
+            );
+      final across = end - left;
       final patronW = max(
         8.0,
         min(
@@ -569,12 +600,20 @@ class BoardLayout {
       ];
     } else {
       // The patrons: tiles nearly square, one behind another beside the
-      // market, in the middle of its depth.
+      // market, in the middle of its depth, or of what is left of it where
+      // the buttons reach out over it.
+      final columnX = left + 5 * (cardW + colGap);
+      final reached =
+          camera.project(Offset(columnX + besideW, gridTop)).dx > clear.dx;
+      final from = reached
+          ? max(gridTop, camera.unproject(clear).dy.ceilToDouble())
+          : gridTop;
+      final deep = gridTop + gridH - from;
       final patronH = max(
         6.0,
         min(
           besideW * _tileShape,
-          (gridH - (patronCount - 1) * gap) / patronCount,
+          (deep - (patronCount - 1) * gap) / patronCount,
         ).floorToDouble(),
       );
       patronThickness = max(2.0, patronH * 0.07);
@@ -583,41 +622,52 @@ class BoardLayout {
           : max(
               0.0,
               min(
-                (gridH - patronCount * patronH) / (patronCount - 1),
+                (deep - patronCount * patronH) / (patronCount - 1),
                 max(gap, patronH * 0.22),
               ).floorToDouble(),
             );
       final lineH = patronCount * patronH + (patronCount - 1) * apart;
-      final firstPatron = gridTop + ((gridH - lineH) / 2).floorToDouble();
+      final firstPatron = max(
+        from,
+        gridTop + ((gridH - lineH) / 2).floorToDouble(),
+      );
       patrons = [
         for (var i = 0; i < patronCount; i++)
           Rect.fromLTWH(
-            left + 5 * (cardW + colGap),
+            columnX,
             firstPatron + i * (patronH + apart),
             besideW,
             patronH,
           ),
       ];
     }
+  }
 
-    // The eye is placed to see all of this. The menu button goes in the far
-    // right corner of the view, over the room kept for it on the table: no
-    // further down than that room is seen, and no higher than a button
-    // needs to be, however much of the view is to spare.
-    camera = Camera.over(table, view);
-    final corner = camera.project(Offset(supplyX, columnTop + menuH));
-    final seen = corner.dy - camera.project(Offset(supplyX, columnTop)).dy;
-    final across = max(8.0, view.right - corner.dx);
+  /// The buttons in the far right corner of the view, over the room kept for
+  /// them on the table, of which the left edge runs from [far] to [near]:
+  /// no further down than that room is seen, and no higher than a button
+  /// needs to be, however much of the view is to spare. Where that room is
+  /// too narrow for all of them, each as wide as the [least] that can be hit,
+  /// they reach out beyond it.
+  List<Rect> _layCorner(Offset far, Offset near, double least) {
+    final end = camera.project(near);
+    final seen = end.dy - camera.project(far).dy;
+    final apart = gap * (cornerCount - 1);
+    final room = max(least, (view.right - end.dx - apart) / cornerCount);
     final high = max(
       8.0,
-      [corner.dy - view.top, seen * 1.4, across * 0.75].reduce(min),
+      [end.dy - view.top, seen * 1.4, room * 1.1].reduce(min),
     );
-    menu = Rect.fromLTRB(
-      view.right - min(across, max(64, high * 2.4)),
-      view.top,
-      view.right,
-      view.top + high,
-    );
+    final wide = min(room, max(least, high * 1.25));
+    return [
+      for (var i = cornerCount - 1; i >= 0; i--)
+        Rect.fromLTWH(
+          view.right - (i + 1) * wide - i * gap,
+          view.top,
+          wide,
+          high,
+        ),
+    ];
   }
 
   /// Lays out what each player stages, along the [lane] between the hands
@@ -703,6 +753,61 @@ class BoardLayout {
     );
   }
 
+  /// Where a card or patron that scores is held up while everyone looks at
+  /// the scores, and how far it is turned.
+  ///
+  /// What a player has lies next to their hand: along it to the right, or
+  /// upwards where the hands are along the bottom. Nearest to the hand are
+  /// the cards of the first tier, then those of the next, and the patrons
+  /// are furthest out. The groups of all the players are in line, and one
+  /// that nobody has anything in takes no room. The cards of a group are
+  /// fanned out a little, each over the one before it but for its left edge,
+  /// where its points are.
+  ({Rect spot, double tilt}) scored(OnScores place) {
+    var laid = _scores;
+    if (laid == null || laid.spread != place.spread) {
+      laid = _scores = _ScoreLayout(this, place.spread);
+    }
+    return laid.of(place);
+  }
+
+  /// How things were laid out for that the last time.
+  _ScoreLayout? _scores;
+
+  /// Next to the hand of [player], where it says that nothing of theirs
+  /// scores.
+  Rect noScore(int player) {
+    final strip = scoreStrip(player);
+    final size = Size(min(strip.width, card.width * 2), card.height * 0.4);
+    return handsBelow
+        ? Rect.fromLTWH(
+            strip.center.dx - size.width / 2,
+            strip.bottom - size.height,
+            size.width,
+            size.height,
+          )
+        : Rect.fromLTWH(
+            strip.left,
+            strip.center.dy - size.height / 2,
+            size.width,
+            size.height,
+          );
+  }
+
+  /// The part of the screen for what [player] has that scores.
+  Rect scoreStrip(int player) {
+    final panel = panels[player];
+    final apart = 3 * gap;
+    return handsBelow
+        ? Rect.fromLTRB(panel.left, view.top, panel.right, panel.top - apart)
+        : Rect.fromLTRB(
+            panel.right + apart,
+            panel.top,
+            view.right,
+            panel.bottom,
+          );
+  }
+
   /// How far to the left the cloth is seen to reach at a height on the
   /// screen: less the higher up, since its edges draw together into the
   /// distance.
@@ -753,14 +858,16 @@ class BoardLayout {
   /// Where a place is, for a piece of the given type.
   Pose poseOf(Place place, PieceType type) {
     // What is off the table is on the screen: a symbol in a hand, a spot in
-    // the staging area, or a card held up over the table. A piece there is held up to face the viewer, at
-    // the point of the table that is seen behind the spot and at the size
-    // of the spot. [clear] is how far it is from what its shadow falls on.
+    // the staging area, or a card held up over the table. A piece there is
+    // held up to face the viewer, at the point of the table that is seen
+    // behind the spot and at the size of the spot. [clear] is how far it is
+    // from what its shadow falls on.
     Pose held(
       Rect spot,
       double width, {
       double turned = 0,
       double clear = 0,
+      double tilt = 0,
       double opacity = 1,
     }) {
       final centre = camera.unproject(spot.center);
@@ -768,6 +875,7 @@ class BoardLayout {
         centre,
         scale: spot.width / (width * camera.scaleAt(centre)),
         turned: turned,
+        tilt: tilt,
         ground: -clear,
         facing: 1,
         opacity: opacity,
@@ -812,6 +920,14 @@ class BoardLayout {
           shown(index, count),
           card.width,
           clear: card.height * _showClear,
+        );
+      case OnScores():
+        final (:spot, :tilt) = scored(place);
+        return held(
+          spot,
+          type == PieceType.patron ? patronSize.width : card.width,
+          clear: card.height * _stageClear,
+          tilt: tilt,
         );
       case InLine(:final index):
         return Pose(
@@ -872,11 +988,218 @@ class BoardLayout {
     AmongStaged(:final index) => 310 + index,
     WithStaged() => 320,
     OnShow(:final index) => 400 + index,
+    OnScores(:final index) => 400 + index,
     _ => 500,
   };
 
   /// Nothing put down by hand lies quite straight.
   static double _tilt(int seed) => ((seed * 37) % 7 - 3) * 0.004;
+}
+
+/// Where everything lies that is out of the hands to show what everyone's
+/// points are made of, on a screen laid out in a given way.
+///
+/// The groups follow one another away from the hands, and all the cards of a
+/// group lie in one fan. Upright, where there is little room across and much
+/// along, a group can be several fans one above another instead.
+class _ScoreLayout {
+  _ScoreLayout(this.board, this.spread) {
+    final below = board.handsBelow;
+    final strip = board.scoreStrip(0);
+    final along = below ? strip.height : strip.width;
+    final across = (below ? strip.width : strip.height) - board.gap;
+    final most = [
+      for (var tier = 0; tier < tierCount; tier++) spread.most(tier),
+    ];
+    final present = most.where((count) => count > 0).length;
+    final tiles = spread.most(ScoreSpread.patrons);
+    final pairs = (tiles / 2).ceil();
+    final apart = _apart * max(0, present - (tiles > 0 ? 0 : 1));
+
+    /// Whether everything fits with cards [w] wide and at the most [fan] of
+    /// them in a fan. If so, that is how it is laid out, with the cards
+    /// spread as far as shows enough of each, or as far as there is room.
+    bool fits(double w, int fan) {
+      final high = w / cardShape * _fanned;
+      final tile = _patronFor(w, across);
+      final patrons = tiles == 0
+          ? 0.0
+          : pairs * (below ? tile.height : tile.width) +
+                (pairs - 1) * board.gap;
+      final free = along - patrons - w * apart;
+      final double spare;
+      final int hidden;
+      if (below) {
+        final fans = most.fold(0, (all, count) => all + (count / fan).ceil());
+        if (fans * high > free) return false;
+        spare = across - w;
+        hidden = min(fan, most.reduce(max)) - 1;
+      } else {
+        if (high > across) return false;
+        spare = free - present * w;
+        hidden = most.fold(0, (all, count) => all + max(0, count - 1));
+      }
+      if (spare < hidden * w * _closest) return false;
+      card = Size(w, w / cardShape);
+      patron = tile;
+      largestFan = fan;
+      step = hidden == 0 ? 0 : min(_widest, spare / (hidden * w));
+      return true;
+    }
+
+    // The cards are as large as they can be, and in as few fans. Upright,
+    // they still leave room for a few of them side by side.
+    final whole = max(1, most.reduce(max));
+    var w =
+        (below
+                ? min(board.card.width * _largestUpright, across * _fanRoom)
+                : board.card.width * _largest)
+            .floorToDouble();
+    bool laid() {
+      if (!below) return fits(w, whole);
+      for (var fan = whole; fan > 0; fan--) {
+        if (fits(w, fan)) return true;
+      }
+      return false;
+    }
+
+    while (!laid() && w > 4) {
+      w--;
+    }
+
+    var at = 0.0;
+    for (var tier = 0; tier < tierCount; tier++) {
+      starts.add(at);
+      if (most[tier] == 0) continue;
+      at +=
+          w * _apart +
+          (below
+              ? (most[tier] / largestFan).ceil() * card.height * _fanned
+              : w * (1 + step * (most[tier] - 1)));
+    }
+    starts.add(at);
+  }
+
+  final BoardLayout board;
+  final ScoreSpread spread;
+
+  /// The size of the cards and of the patrons.
+  Size card = Size.zero;
+  Size patron = Size.zero;
+
+  /// How many cards there are in a fan at the most, and how far each is
+  /// beyond the one before it, as a share of its width.
+  int largestFan = 1;
+  double step = 0;
+
+  /// How far from the hand each group begins.
+  final List<double> starts = [];
+
+  /// The space between two groups, as a share of the width of a card.
+  static const double _apart = 0.3;
+
+  /// How much higher a fan is than a card, for those at its ends are turned
+  /// a little.
+  static const double _fanned = 1.1;
+
+  /// The largest a card is, next to those on the table. On an upright screen
+  /// those are small, and there is more room here than there.
+  static const double _largest = 1.15;
+  static const double _largestUpright = 1.4;
+
+  /// The widest a card is on an upright screen, as a share of the room
+  /// across: with three in a fan, that shows enough of each.
+  static const double _fanRoom = 0.58;
+
+  /// The most and the least of a card that is left to be seen under the
+  /// next, as a share of its width: at the least, its points.
+  static const double _widest = 0.42;
+  static const double _closest = 0.27;
+
+  /// How much further each card of a fan is turned than the one before it,
+  /// in radians, and how far they are turned from first to last at the most.
+  static const double _turn = 0.05;
+  static const double _mostTurned = 0.2;
+
+  /// The size of a patron next to cards [w] wide. Two of them lie side by
+  /// side [across] the strip, together no larger than a card is high or, on
+  /// an upright screen, than the strip is wide.
+  Size _patronFor(double w, double across) {
+    final shape = board.patronSize.aspectRatio;
+    final wide = board.handsBelow
+        ? min((across - board.gap) / 2, w * (shape < 1 ? 0.8 : 1.2))
+        : min((w / cardShape - board.gap) / 2 * shape, w * 1.3);
+    return Size(wide, wide / shape);
+  }
+
+  ({Rect spot, double tilt}) of(OnScores place) {
+    final count = spread.counts[place.player][place.group];
+    final from = starts[place.group];
+    return place.group == ScoreSpread.patrons
+        ? _patron(place, count, from)
+        : _card(place, count, from);
+  }
+
+  /// The patrons lie two by two, and the last by itself in the middle if it
+  /// is alone.
+  ({Rect spot, double tilt}) _patron(OnScores place, int count, double from) {
+    final strip = board.scoreStrip(place.player);
+    final index = place.index;
+    final alone = index.isEven && index == count - 1;
+    final side = alone ? 0.0 : (index.isEven ? -0.5 : 0.5);
+    final pair = index ~/ 2 + 0.5;
+    final gap = board.gap;
+    final centre = board.handsBelow
+        ? Offset(
+            strip.center.dx + side * (patron.width + gap),
+            strip.bottom - from - pair * (patron.height + gap) + gap / 2,
+          )
+        : Offset(
+            strip.left + from + pair * (patron.width + gap) - gap / 2,
+            strip.center.dy + side * (patron.height + gap),
+          );
+    return (
+      spot: Rect.fromCenter(
+        center: centre,
+        width: patron.width,
+        height: patron.height,
+      ),
+      tilt: 0,
+    );
+  }
+
+  /// The cards of a fan are turned about one point, well below them. Where a
+  /// group is in several fans, the first is on top, and all are about as
+  /// large.
+  ({Rect spot, double tilt}) _card(OnScores place, int count, double from) {
+    final strip = board.scoreStrip(place.player);
+    final fans = (count / largestFan).ceil();
+    final each = (count / fans).ceil();
+    final fan = place.index ~/ each;
+    final index = place.index % each;
+    final inFan = min(each, count - fan * each);
+
+    final turn = inFan < 2 ? 0.0 : min(_turn, _mostTurned / (inFan - 1));
+    final tilt = (index - (inFan - 1) / 2) * turn;
+    final apart = step * card.width;
+    final drop = turn == 0 ? 0.0 : apart / turn * (1 - cos(tilt));
+    final wide = card.width + (inFan - 1) * apart;
+    final high = card.height * _fanned;
+    final (left, middle) = board.handsBelow
+        ? (
+            strip.center.dx - wide / 2,
+            strip.bottom - from - (fans - fan - 0.5) * high,
+          )
+        : (strip.left + from, strip.center.dy);
+    return (
+      spot: Rect.fromCenter(
+        center: Offset(left + index * apart + card.width / 2, middle + drop),
+        width: card.width,
+        height: card.height,
+      ),
+      tilt: tilt,
+    );
+  }
 }
 
 /// How large the cards and the tokens can be on a table of a given size,
@@ -904,7 +1227,7 @@ class _Fit {
   /// The stretch of table there is room for.
   final Size room;
 
-  /// The least depth of table to keep for the menu button.
+  /// The least depth of table to keep for the buttons in the corner.
   final double leastMenu;
 
   /// How deep a patron tile is where the patrons lie in a row.
@@ -921,7 +1244,7 @@ class _Fit {
   late final double cell;
   late final double cardWidth;
 
-  /// The depth of table kept for the menu button, beyond the first pile.
+  /// The depth of table kept for those buttons, beyond the first pile.
   double get menuRoom => max(leastMenu, (cell * _menuShare).floorToDouble());
 
   /// The space between that and the first pile, for a full pile to rise
@@ -1076,6 +1399,12 @@ class PanelLayout {
       avatar.right,
       avatar.bottom,
     );
+    place = Rect.fromLTRB(
+      avatar.left + disc * 0.12,
+      avatar.bottom - disc * _placeShare,
+      avatar.right - disc * 0.12,
+      avatar.bottom,
+    );
     Rect inColumn(int column, double top, double width, double height) =>
         Rect.fromLTWH(
           columns + column * u + u * (1 - width) / 2,
@@ -1222,8 +1551,10 @@ class PanelLayout {
   static const double _broadAvatar = 2.7;
   static const double _afterAvatar = 0.2;
 
-  /// How much of the height of the avatar the sign over its foot takes up.
+  /// How much of the height of the avatar the sign over its foot takes up:
+  /// that the player has finished, or the place they are in.
   static const double _signShare = 0.28;
+  static const double _placeShare = 0.34;
 
   /// How much of its room a reserved card takes up as a rule, and how many
   /// times larger it is when it is one to be noticed: a little more than its
@@ -1276,6 +1607,10 @@ class PanelLayout {
   /// Over the foot of the avatar, and as wide: where it says that the player
   /// has had their last turn.
   late final Rect finished;
+
+  /// There too, and larger, for it has less to say: which place the player is
+  /// in when the game is over.
+  late final Rect place;
 
   /// Beside it: their name, how much they hold and their points. These are
   /// in one line over the columns, or in two where the avatar is over the

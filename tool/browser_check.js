@@ -157,7 +157,7 @@ async function main() {
   // tell whose turn it is and what the game is waiting for.
   const lost = async (pattern) => new Error(
     'nothing on screen is labelled ' + pattern + '\n  On screen: ' + (await labels()).filter((label) =>
-      /, to play:|^Staged: |^(Take|Buy|Reserve.*|Give back|Take patron|Skip turn|Play again)$|^Keeping|^Choose patron/
+      /, to play:|^Staged: |^(Take|Buy|Reserve.*|Give back|Take patron|Skip turn|Exit)$|^Keeping|^Choose patron/
         .test(label)).join(' | '));
   const tap = async (pattern) => {
     const target = await find(pattern);
@@ -239,7 +239,7 @@ async function main() {
     for (let waited = 0; waited < 5000; waited += 50) {
       await sleep(50);
       const all = await labels();
-      if (all.includes('Play again')) break;
+      if (all.includes('Game over')) break;
       const now = whoseMove(all);
       if (now && now !== mover) break;
       if (closing && all.includes(target.label)) continue;
@@ -248,6 +248,41 @@ async function main() {
     }
     await sleep(150);
     return target.label;
+  };
+  // The scores: what each player has points for, going by the labels of the
+  // cards and patrons that are out, and what their hand says they have.
+  const scored = async () => {
+    const found = {};
+    for (const label of await labels()) {
+      const total = label.match(/^(.*?)(?:, to play|, finished|, \d(?:st|nd|rd|th))?: (\d+) points/);
+      if (total) (found[total[1]] ||= { pieces: 0, sum: 0, none: false }).total = Number(total[2]);
+      const piece = label.match(/^(.*) scores: .*?(\d+) points?/);
+      if (piece) {
+        const player = (found[piece[1]] ||= { pieces: 0, sum: 0, none: false });
+        player.pieces++;
+        player.sum += Number(piece[2]);
+      }
+      const none = label.match(/^(.*) has no points$/);
+      if (none) (found[none[1]] ||= { pieces: 0, sum: 0 }).none = true;
+    }
+    return Object.values(found);
+  };
+  // Gets the scores out, checks that they add up to what the hands say, and
+  // puts them away again. With [filmed], they are filmed coming out.
+  const checkScores = async (when, name, filmed) => {
+    const before = await position();
+    const button = await find(/^Scores$/);
+    const press = () => page.mouse.click(button.x, button.y);
+    if (filmed && shots) await film(filmed, press); else await press();
+    await shot(name);
+    const all = await scored();
+    expect(all.length === players && all.every((player) => player.sum === player.total && player.none === (player.total === 0)),
+      `${when}, what each player has points for adds up to their points: ${all.map((player) => `${player.pieces} for ${player.sum}`).join(', ')}`);
+    expect(!(await labels()).some((label) => /^Market: |^Menu/.test(label)), 'and the table is covered meanwhile');
+    await press();
+    await sleep(900);
+    expect((await position()) === before && !(await labels()).some((label) => / scores: | has no points$/.test(label)),
+      'a second tap in the same place puts them away, with nothing changed');
   };
   const pilesLeft = async () => (await labels()).filter(
     (label) => /^Supply: [1-9]\d* (red|orange|green|blue|purple)$/.test(label));
@@ -457,7 +492,8 @@ async function main() {
   await sleep(300);
   expect(await onTheirBacks(), 'the cross puts it back, face down');
 
-  expect(!(await labels()).includes('Full screen'), 'nor has the game, where the cog has the corner to itself');
+  expect(!(await labels()).includes('Full screen'), 'nor has the game, with the scores and the menu in its corner');
+  await checkScores('early in a game', '7-scores');
   await tap(/^Menu/);
   await shot('8-menu');
   expect((await labels()).includes('Back to game') && !(await labels()).includes('Full screen'),
@@ -506,7 +542,7 @@ async function main() {
     };
     let turns = 0;
     let finished = null;
-    const seen = { buys: 0, buysFromReserve: 0, reserves: 0, reservedThoughAffordable: 0, handBacks: 0, patronChoices: 0, skips: 0, finalRound: false };
+    const seen = { buys: 0, buysFromReserve: 0, reserves: 0, reservedThoughAffordable: 0, handBacks: 0, patronChoices: 0, skips: 0, finalRound: false, scores: false };
     for (let step = 0; step < 2500 && !finished; step++) {
       const all = await labels();
       finished = all.find((label) => /( wins| share the win)$/.test(label)) || null;
@@ -521,6 +557,10 @@ async function main() {
         }
         expect(said, 'when the final round begins, it is announced over the table');
         await shot('12-final-round');
+      }
+      if (!seen.scores && all.filter((label) => /: ([4-9]|1\d) points/.test(label)).length === players) {
+        seen.scores = true;
+        await checkScores('well into a game', '12-scores', '12-scores-coming-out');
       }
       if (all.includes('Skip turn')) { await confirm(/^Skip turn$/); seen.skips++; continue; }
       if (all.some((label) => /^Keeping: /.test(label))) {
@@ -585,7 +625,7 @@ async function main() {
           continue;
         }
         await confirm(/^Buy$/, seen.buys === 0 ? '12-buying' : null);
-        const sheet = (await labels()).some((label) => /^(Give back|Take patron|Play again)$/.test(label));
+        const sheet = (await labels()).some((label) => /^(Give back|Take patron|Exit)$/.test(label));
         if (seen.buys === 0 && !sheet) {
           // The first card bought is taken back, and bought again.
           await undo('12-undoing-the-buy');
@@ -625,10 +665,34 @@ async function main() {
     }
     await shot('13-game-over');
     expect(finished !== null, `a whole game finishes (${turns} turns: ${JSON.stringify(seen)}): ${finished}`);
-    await tap(/^Play again$/);
+    // The game can be looked back at, but not gone on with.
+    const kept = () => page.evaluate(() => localStorage.getItem('luminor.game'));
+    const ended = await kept();
+    await tap(/^Back to game$/);
+    await shot('13-back-to-the-game');
+    const placed = (await labels()).map((label) => label.match(/^(.*), (\d)(?:st|nd|rd|th): (\d+) points/)).filter(Boolean)
+      .map(([, name, place, points]) => ({ name, place: Number(place), points: Number(points) }));
+    const winners = placed.filter((player) => player.place === 1);
+    expect(placed.length === players && winners.length > 0 && winners.every((player) => finished.includes(player.name))
+        && placed.every((one) => placed.every((other) => one.points <= other.points || one.place <= other.place)),
+      `back in the game, each player has their place: ${placed.map((player) => `${player.name} ${player.place} with ${player.points}`).join(', ')}`);
+    await checkScores('when the game is over', '13-final-scores');
+    for (const pattern of [/^Supply: [1-9]/, /^Market: /, /^Tier 1 deck/]) {
+      const target = await find(pattern);
+      if (target) { await page.mouse.click(target.x, target.y); await sleep(200); }
+    }
+    expect((await staged()).length === 0 && (await kept()) === ended, 'and nothing on the table can be tapped any more');
+    await page.reload();
+    await open();
+    expect((await labels()).includes(finished) && (await kept()) === ended, 'after a reload the end of the game is there again');
+    await tap(/^Exit$/);
     await sleep(300);
-    expect((await labels()).filter((label) => /: 0 points, 0 tokens/.test(label)).length === players,
-      'playing again deals a fresh game for the same players');
+    expect((await labels()).includes('Start game') && (await kept()) === null, 'leaving it goes to the set-up screen, and the game is forgotten');
+    await tap(/^Start game$/);
+    for (let waited = 0; waited < 8000 && !(await toPlay()); waited += 200) await sleep(200);
+    expect((await labels()).filter((label) => /: 0 points, 0 tokens/.test(label)).length === players
+        && (await labels()).some((label) => /^Zo(,| 1st|:)/.test(label)),
+      'where another game can be started, with the names still there');
   }
 
   // ---- one tab at a time: a second one waits, and carries on when the first is closed
@@ -693,8 +757,13 @@ async function main() {
     for (let waited = 0; waited < 8000 && !(await labels(held)).some((label) => /, to play:/.test(label)); waited += 200) await sleep(200);
     const cog = await find(/^Menu/, held);
     const beside = await find(/^Full screen$/, held);
+    const scores = await find(/^Scores$/, held);
     expect(cog !== null && beside !== null && beside.x > cog.x && Math.abs(beside.y - cog.y) < 2,
       'in the game the button is in the corner too, beside the cog');
+    expect(scores !== null && scores.x < cog.x && Math.abs(scores.y - cog.y) < 2, 'with the scores on the other side of the cog');
+    await touch(/^Scores$/);
+    expect((await labels(held)).filter((label) => / has no points$/.test(label)).length >= 2, 'which come out at a touch');
+    await touch(/^Put the scores away$/);
     await snap('18-phone-game');
     await touch(/^Menu/);
     expect((await labels(held)).includes('Back to game') && !(await labels(held)).includes('Full screen'),

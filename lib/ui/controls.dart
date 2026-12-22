@@ -145,3 +145,11 @@ class BoardButton extends StatelessWidget {
     );
   }
 }
+
+/// A place in an order, as it is written: 1st, 2nd, 3rd, 4th.
+String ordinal(int place) => switch (place) {
+  1 => '1st',
+  2 => '2nd',
+  3 => '3rd',
+  _ => '${place}th',
+};

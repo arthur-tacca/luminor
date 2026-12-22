@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import '../game/game.dart';
 import 'game_controller.dart';
 
@@ -81,6 +83,56 @@ class OnShow extends Place {
 
   @override
   List<Object?> get parts => [index, count];
+}
+
+/// Held up over the table next to the hand of [player], for everyone to see
+/// what their points are made of: number [index] of what they have in one
+/// [group]. Each tier is a group, of the cards of it that score, and the
+/// patrons are the last.
+class OnScores extends Place {
+  const OnScores(this.player, this.group, this.index, this.spread);
+
+  final int player;
+  final int group;
+  final int index;
+
+  /// All that is out together with it.
+  final ScoreSpread spread;
+
+  @override
+  List<Object?> get parts => [player, group, index, spread];
+}
+
+/// How much every player has that scores, in each group: how many cards of
+/// each tier, and how many patrons. Where one of these pieces is depends on
+/// all the others, because the groups of all the players are in line.
+class ScoreSpread {
+  const ScoreSpread(this.counts);
+
+  /// The group the patrons are in, after those of the tiers.
+  static const int patrons = tierCount;
+  static const int groups = tierCount + 1;
+
+  /// For each player, how many there are in each group.
+  final List<List<int>> counts;
+
+  /// The most that any player has in [group].
+  int most(int group) =>
+      [for (final player in counts) player[group]].reduce(max);
+
+  @override
+  bool operator ==(Object other) =>
+      other is ScoreSpread &&
+      other.counts.length == counts.length &&
+      _all.join(' ') == other._all.join(' ');
+
+  @override
+  int get hashCode => Object.hashAll(_all);
+
+  Iterable<int> get _all => counts.expand((player) => player);
+
+  @override
+  String toString() => counts.join();
 }
 
 /// A patron tile on the table, in the line of patrons.
@@ -197,7 +249,9 @@ class Midway extends Place {
 /// that is about to be reserved lies the wild token that comes with it, if
 /// any is left. What a card costs stays in the hand until it is bought.
 ///
-/// The player to move may also have their reserved cards out, to look at.
+/// The player to move may also have their reserved cards out, to look at. And
+/// everything that scores can be out of all the hands, to see who has how many
+/// points for what.
 class Arrangement {
   Arrangement({
     required this.data,
@@ -207,6 +261,7 @@ class Arrangement {
     this.stagedTokens = const [],
     this.stagesWild = false,
     this.shown = const [],
+    this.scores = false,
   });
 
   factory Arrangement.of(GameController game) {
@@ -221,6 +276,7 @@ class Arrangement {
       shown: [
         for (final index in game.shownReserved) game.player.reserved[index],
       ],
+      scores: game.showingScores,
     );
   }
 
@@ -238,6 +294,9 @@ class Arrangement {
 
   /// The reserved cards that the player to move is looking at.
   final List<int> shown;
+
+  /// Whether what scores is out of the hands.
+  final bool scores;
 
   /// All the tokens in the staging area. They have left the supply for it.
   Tokens get staged => Tokens(
@@ -271,6 +330,50 @@ class Arrangement {
     return deck.length - (topIsStaged ? 1 : 0);
   }
 
+  /// What each player has that scores, in groups: the cards of each tier,
+  /// tier 1 first, and then the patrons, all by their ids. In a group the
+  /// ones with the most points come first.
+  late final List<List<List<int>>> scoring = [
+    for (final player in state.players)
+      [
+        for (var tier = 1; tier <= tierCount; tier++)
+          _best([
+            for (final id in player.cards)
+              if (data.card(id).tier == tier) id,
+          ], (id) => data.card(id).points),
+        _best(player.patrons, (id) => data.patron(id).points),
+      ],
+  ];
+
+  /// Those of [ids] that are worth any points, the most first.
+  static List<int> _best(List<int> ids, int Function(int id) points) =>
+      ids.where((id) => points(id) > 0).toList()..sort((a, b) {
+        final order = points(b).compareTo(points(a));
+        return order != 0 ? order : a.compareTo(b);
+      });
+
+  /// Where everything in some of those groups is while it is out.
+  Map<int, Place> _outOf(Iterable<int> groups) {
+    if (!scores) return const {};
+    final spread = ScoreSpread([
+      for (final player in scoring) [for (final group in player) group.length],
+    ]);
+    return {
+      for (var player = 0; player < scoring.length; player++)
+        for (final group in groups)
+          for (final (index, id) in scoring[player][group].indexed)
+            id: OnScores(player, group, index, spread),
+    };
+  }
+
+  /// The cards that are out because they score, and where.
+  late final Map<int, Place> _scoringCards = _outOf(
+    Iterable.generate(tierCount),
+  );
+  late final Map<int, Place> _scoringPatrons = _outOf(const [
+    ScoreSpread.patrons,
+  ]);
+
   /// The cards that are loose, and where: in the market, in the staging area
   /// or out of a hand to be looked at.
   Map<int, Place> get looseCards {
@@ -287,7 +390,7 @@ class Arrangement {
     for (var index = 0; index < shown.length; index++) {
       cards[shown[index]] = OnShow(index, shown.length);
     }
-    return cards;
+    return cards..addAll(_scoringCards);
   }
 
   /// Where a card is. A card inside a deck counts as on top of it.
@@ -296,6 +399,7 @@ class Arrangement {
     if (shown.contains(card)) {
       return OnShow(shown.indexOf(card), shown.length);
     }
+    if (_scoringCards[card] case final out?) return out;
     for (var tier = 1; tier <= state.market.length; tier++) {
       final slot = state.market[tier - 1].indexOf(card);
       if (slot >= 0) return InMarket(tier, slot);
@@ -322,8 +426,19 @@ class Arrangement {
       [...state.patrons, for (final player in state.players) ...player.patrons]
         ..sort();
 
+  /// The patrons that are loose, and where: on the table, or out of a hand
+  /// to be looked at.
+  Map<int, Place> get loosePatrons {
+    final line = patronLine;
+    return {
+      for (final id in state.patrons) id: InLine(line.indexOf(id)),
+      ..._scoringPatrons,
+    };
+  }
+
   /// Where a patron is.
   Place? patronPlace(int patron) {
+    if (_scoringPatrons[patron] case final out?) return out;
     if (state.patrons.contains(patron)) {
       return InLine(patronLine.indexOf(patron));
     }

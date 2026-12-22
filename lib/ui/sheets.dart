@@ -17,14 +17,19 @@ class Sheet extends StatelessWidget {
     this.onDismiss,
     this.width = 0.76,
     this.height = 0.88,
+    this.shape,
   });
 
   /// Builds the contents. [unit] is one hundredth of the sheet's height, for
   /// sizing text and buttons.
   final Widget Function(BuildContext context, double unit) builder;
   final VoidCallback? onDismiss;
+
+  /// The room it is given, as a share of the screen. It takes up all of that
+  /// unless it has a [shape], its width over its height, to keep.
   final double width;
   final double height;
+  final double? shape;
 
   @override
   Widget build(BuildContext context) {
@@ -42,23 +47,25 @@ class Sheet extends StatelessWidget {
               widthFactor: width,
               heightFactor: height,
               // Taps inside the panel must not fall through and dismiss it.
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                excludeFromSemantics: true,
-                onTap: () {},
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final unit = constraints.maxHeight / 100;
-                    return Container(
-                      padding: EdgeInsets.all(unit * 5),
-                      decoration: BoxDecoration(
-                        color: panelColour,
-                        borderRadius: BorderRadius.circular(unit * 4),
-                        border: Border.all(color: cardLineColour, width: 1.5),
-                      ),
-                      child: builder(context, unit),
-                    );
-                  },
+              child: _shaped(
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  excludeFromSemantics: true,
+                  onTap: () {},
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final unit = constraints.maxHeight / 100;
+                      return Container(
+                        padding: EdgeInsets.all(unit * 5),
+                        decoration: BoxDecoration(
+                          color: panelColour,
+                          borderRadius: BorderRadius.circular(unit * 4),
+                          border: Border.all(color: cardLineColour, width: 1.5),
+                        ),
+                        child: builder(context, unit),
+                      );
+                    },
+                  ),
                 ),
               ),
             ),
@@ -67,19 +74,28 @@ class Sheet extends StatelessWidget {
       ),
     );
   }
+
+  Widget _shaped(Widget panel) => shape == null
+      ? panel
+      : Center(
+          child: AspectRatio(aspectRatio: shape!, child: panel),
+        );
 }
 
 /// A line of buttons of equal width along the bottom of a sheet.
 class _Buttons extends StatelessWidget {
-  const _Buttons(this.unit, this.buttons);
+  const _Buttons(this.unit, this.buttons, {this.height = 16});
 
   final double unit;
+
+  /// How high they are, in units.
+  final double height;
   final List<Widget> buttons;
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: unit * 16,
+      height: unit * height,
       child: Row(
         children: [
           for (var i = 0; i < buttons.length; i++) ...[
@@ -161,133 +177,68 @@ class _ChoosePatronSheetState extends State<ChoosePatronSheet> {
   }
 }
 
-/// The final standings.
+/// Says that the game is over and who won. From here the players can leave,
+/// or go back to the table to look at how it ended.
 class GameOverSheet extends StatelessWidget {
   const GameOverSheet({
     super.key,
-    required this.rules,
-    required this.state,
-    required this.onPlayAgain,
-    required this.onLeave,
+    required this.winners,
+    required this.onExit,
+    required this.onBack,
   });
 
-  final Rules rules;
-  final GameState state;
-  final VoidCallback onPlayAgain;
-  final VoidCallback onLeave;
+  /// The names of those who won: more than one if they share it.
+  final List<String> winners;
+  final VoidCallback onExit;
+  final VoidCallback onBack;
 
   @override
   Widget build(BuildContext context) {
-    final winners = rules.winners(state);
-    final order = [for (var i = 0; i < state.players.length; i++) i]
-      ..sort((a, b) {
-        final byPoints = rules
-            .points(state.players[b])
-            .compareTo(rules.points(state.players[a]));
-        return byPoints != 0
-            ? byPoints
-            : state.players[a].cards.length.compareTo(
-                state.players[b].cards.length,
-              );
-      });
-    final names = [for (final i in winners) state.players[i].name];
-    final headline = names.length == 1
-        ? '${names.single} wins'
-        : '${names.sublist(0, names.length - 1).join(', ')} and '
-              '${names.last} share the win';
-
+    final news = winners.length == 1
+        ? '${winners.single} wins'
+        : '${winners.sublist(0, winners.length - 1).join(', ')} and '
+              '${winners.last} share the win';
     return Sheet(
-      builder: (context, unit) {
-        Widget cell(
-          String text, {
-          int flex = 2,
-          bool bold = false,
-          bool dim = false,
-        }) => Expanded(
-          flex: flex,
-          child: FitText(
-            text,
-            size: unit * 6,
-            bold: bold,
-            colour: dim ? dimTextColour : textColour,
-            alignment: flex > 2 ? Alignment.centerLeft : Alignment.center,
+      width: 0.9,
+      height: 0.54,
+      shape: 2,
+      builder: (context, unit) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            flex: 2,
+            child: FitText(
+              'Game over',
+              size: unit * 11,
+              colour: dimTextColour,
+              bold: true,
+            ),
           ),
-        );
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(
-              height: unit * 12,
-              child: FitText(
-                headline,
-                size: unit * 9,
-                bold: true,
-                colour: accentColour,
-              ),
-            ),
-            SizedBox(height: unit * 2),
-            SizedBox(
-              height: unit * 7,
-              child: Row(
-                children: [
-                  cell('', flex: 5),
-                  cell('points', dim: true),
-                  cell('cards', dim: true),
-                  cell('patrons', dim: true),
-                ],
-              ),
-            ),
-            for (final i in order)
-              Expanded(
-                child: Semantics(
-                  container: true,
-                  label:
-                      '${state.players[i].name}: '
-                      '${rules.points(state.players[i])} points, '
-                      '${state.players[i].cards.length} cards'
-                      '${winners.contains(i) ? ', winner' : ''}',
-                  excludeSemantics: true,
-                  child: Row(
-                    children: [
-                      cell(
-                        state.players[i].name,
-                        flex: 5,
-                        bold: winners.contains(i),
-                      ),
-                      cell(
-                        '${rules.points(state.players[i])}',
-                        bold: winners.contains(i),
-                      ),
-                      cell('${state.players[i].cards.length}'),
-                      cell('${state.players[i].patrons.length}'),
-                    ],
-                  ),
-                ),
-              ),
-            SizedBox(height: unit * 3),
-            _Buttons(unit, [
-              BoardButton(
-                label: 'Play again',
-                strong: true,
-                onTap: onPlayAgain,
-              ),
-              BoardButton(label: 'Change players', onTap: onLeave),
-            ]),
-          ],
-        );
-      },
+          Expanded(flex: 3, child: FitText(news, size: unit * 20, bold: true)),
+          SizedBox(height: unit * 4),
+          _Buttons(unit, height: 24, [
+            BoardButton(label: 'Exit', onTap: onExit),
+            BoardButton(label: 'Back to game', strong: true, onTap: onBack),
+          ]),
+        ],
+      ),
     );
   }
 }
 
-/// The menu: taking the last move back, and leaving the game.
+/// The menu: taking the last move back, and leaving the game. A game that is
+/// over is left without being asked whether it is to be abandoned.
 class MenuSheet extends StatefulWidget {
   const MenuSheet({
     super.key,
+    required this.over,
     required this.onUndo,
     required this.onLeave,
     required this.onClose,
   });
+
+  /// Whether the game is over.
+  final bool over;
 
   /// Takes the last move back, or null while there is none to take back.
   final VoidCallback? onUndo;
@@ -352,10 +303,12 @@ class _MenuSheetState extends State<MenuSheet> {
                     BoardButton(label: 'Undo last move', onTap: widget.onUndo),
                   ),
                   button(
-                    BoardButton(
-                      label: 'New game',
-                      onTap: () => setState(() => _leaving = true),
-                    ),
+                    widget.over
+                        ? BoardButton(label: 'Exit', onTap: widget.onLeave)
+                        : BoardButton(
+                            label: 'New game',
+                            onTap: () => setState(() => _leaving = true),
+                          ),
                   ),
                 ],
         );

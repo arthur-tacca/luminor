@@ -39,7 +39,9 @@ class StagedFromReserve extends StagedCard {
 /// be before making the move.
 ///
 /// Whether the player is looking at their reserved cards is kept here too,
-/// because it has to end with the move, like everything else here.
+/// because it has to end with the move, like everything else here. So is
+/// whether what everyone's points are made of is on show, which it can be
+/// when the game is over as well.
 ///
 /// A move that would leave the player with too many tokens is not made until
 /// they have said which to hand back. Until then it can be given up: the game
@@ -73,6 +75,7 @@ class GameController extends ChangeNotifier {
   StagedCard? _card;
   bool _wouldReserve = false;
   bool _showingReserved = false;
+  bool _showingScores = false;
 
   static final List<Resource?> _noTokens = List.unmodifiable(
     List<Resource?>.filled(takeLimit, null),
@@ -98,6 +101,10 @@ class GameController extends ChangeNotifier {
 
   /// Whether the current player has their reserved cards out to look at.
   bool get showingReserved => _showingReserved;
+
+  /// Whether the cards and patrons that score are out of all the hands, to
+  /// see what everyone has their points from.
+  bool get showingScores => _showingScores;
 
   /// Which of the current player's reserved cards are out, by position: all
   /// of them but one that is staged.
@@ -243,6 +250,19 @@ class GameController extends ChangeNotifier {
     if (_showingReserved == show) return;
     if (show && (!canStage || _unstagedReserved.isEmpty)) return;
     _showingReserved = show;
+    _showingScores = false;
+    notifyListeners();
+  }
+
+  /// Gets what scores out of all the hands to be looked at, or puts it away
+  /// again. Nothing of the game changes with that, nor what is staged. It can
+  /// be done at any time but in the middle of a turn, while the player has
+  /// something to choose.
+  void showScores(bool show) {
+    if (_showingScores == show) return;
+    if (show && !canStage && !_state.isOver) return;
+    _showingScores = show;
+    _showingReserved = false;
     notifyListeners();
   }
 
@@ -258,6 +278,7 @@ class GameController extends ChangeNotifier {
     _card = null;
     _wouldReserve = false;
     _showingReserved = false;
+    _showingScores = false;
   }
 
   /// Whether there is a turn to take back.

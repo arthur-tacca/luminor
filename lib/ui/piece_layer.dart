@@ -168,7 +168,8 @@ enum PieceGroup {
   /// Those lying still off it, in the staging area.
   staged,
 
-  /// The reserved cards their holder is looking at, held up over the table.
+  /// The reserved cards their holder is looking at, or whatever scores,
+  /// held up over the table.
   onShow,
 
   /// Those on their way.
@@ -219,7 +220,7 @@ class PieceLayer extends StatelessWidget {
     return group ==
         switch (sprite.to) {
           OnStage() || AmongStaged() || WithStaged() => PieceGroup.staged,
-          OnShow() => PieceGroup.onShow,
+          OnShow() || OnScores() => PieceGroup.onShow,
           _ => PieceGroup.onTable,
         };
   }

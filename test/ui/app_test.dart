@@ -2162,55 +2162,423 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('the end of the game: standings, play again, change players', (
-    tester,
-  ) async {
-    final handle = tester.ensureSemantics();
-    // Bob went first, so the game ends when Ann reaches the target.
-    final tierThree = [
-      for (final card in rules.data.cards)
-        if (card.tier == 3 && card.points == 5) card.id,
-    ];
-    final almost = rules
-        .newGame(names: ['Ann', 'Bob'], random: Random(2), firstPlayer: 1)
-        .copyWith(current: 0);
-    final cheap = rules.data.card(almost.market[0][0]!);
-    final start = withTokens(almost, Tokens(cheap.cost)).withCurrentPlayer(
-      almost.currentPlayer.copyWith(
-        tokens: Tokens(cheap.cost),
-        cards: tierThree.take(3).toList(),
-      ),
-    );
-    final storage = await pumpApp(tester, savedGame: start);
-    await tester.pumpAndSettle();
-    expect(labelled(RegExp(r'^Ann, to play: 15 points')), findsOneWidget);
+  group('the end of the game', () {
+    /// A game that Bob began and Ann is about to end: she can buy the first
+    /// tier 1 card, and has 15 points.
+    (GameState, GameCard) ending() {
+      final almost = rules
+          .newGame(names: ['Ann', 'Bob'], random: Random(2), firstPlayer: 1)
+          .copyWith(current: 0);
+      final cheap = rules.data.card(almost.market[0][0]!);
+      final start = withTokens(almost, Tokens(cheap.cost));
+      final held = [
+        for (final card in rules.data.cards)
+          if (card.tier == 3 && card.points == 5) card.id,
+      ].take(3).toList();
+      return (
+        start.copyWith(
+          decks: [
+            for (final deck in start.decks)
+              [
+                for (final id in deck)
+                  if (!held.contains(id)) id,
+              ],
+          ],
+          players: [
+            start.players[0].copyWith(cards: held),
+            start.players[1],
+          ],
+        ),
+        cheap,
+      );
+    }
 
-    await tapLabel(tester, 'Market: ${describeCard(cheap)}');
-    await tapLabel(tester, 'Buy');
-    expect(find.text('Ann wins'), findsOneWidget);
-    expect(
-      labelled(RegExp(r'^Ann: \d+ points, 4 cards, winner')),
-      findsOneWidget,
-    );
-    expect(labelled(RegExp(r'^Bob: 0 points, 0 cards$')), findsOneWidget);
-    // Nobody is marked as the player to move any more.
-    expect(
-      find.byWidgetPredicate((w) => w is AvatarDisc && w.marked),
-      findsNothing,
-    );
+    Future<MemoryStorage> annEndsIt(WidgetTester tester) async {
+      final (start, cheap) = ending();
+      final storage = await pumpApp(tester, savedGame: start);
+      await tester.pumpAndSettle();
+      expect(labelled(RegExp(r'^Ann, to play: 15 points')), findsOneWidget);
+      await tapLabel(tester, 'Market: ${describeCard(cheap)}');
+      await tapLabel(tester, 'Buy');
+      return storage;
+    }
 
-    await tapLabel(tester, 'Play again');
-    expect(find.text('Ann wins'), findsNothing);
-    expect(labelled(RegExp(r'^Ann.*: 0 points, 0 tokens')), findsOneWidget);
-    expect(labelled(RegExp(r'^Bob.*: 0 points, 0 tokens')), findsOneWidget);
+    /// What it says over the avatar of player number [index].
+    String signOf(WidgetTester tester, int index) => tester
+        .widgetList<Text>(
+          find.descendant(
+            of: find.byType(PlayerPanel).at(index),
+            matching: find.byType(Text),
+          ),
+        )
+        .map((text) => text.data!)
+        .where((text) => RegExp(r'^(\d(st|nd|rd|th)|Finished)$').hasMatch(text))
+        .join(' ');
 
-    await tapLabel(tester, 'Menu');
-    await tapLabel(tester, 'New game');
-    expect(find.text('Abandon this game?'), findsOneWidget);
-    await tapLabel(tester, 'Abandon game');
-    expect(labelled('Start game'), findsOneWidget);
-    expect(storage.entries.containsKey('luminor.game'), isFalse);
-    handle.dispose();
+    testWidgets('says that it is over and who won, and the way out leads to '
+        'the names', (tester) async {
+      final handle = tester.ensureSemantics();
+      final storage = await annEndsIt(tester);
+      expect(find.text('Game over'), findsOneWidget);
+      expect(find.text('Ann wins'), findsOneWidget);
+      // There is nothing to do but choose between the two buttons.
+      expect(
+        spoken(tester).where((label) => label != 'Dimmed board'),
+        unorderedEquals(['Game over', 'Ann wins', 'Exit', 'Back to game']),
+      );
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+      expect(find.text('Game over'), findsOneWidget);
+
+      await tapLabel(tester, 'Exit');
+      expect(labelled('Start game'), findsOneWidget);
+      expect(storage.entries.containsKey('luminor.game'), isFalse);
+      // The names are still there for another game.
+      expect(find.text('Ann'), findsOneWidget);
+      expect(find.text('Bob'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      handle.dispose();
+    });
+
+    testWidgets('leaves the table to look at, with the place of each player '
+        'and no move to make', (tester) async {
+      final handle = tester.ensureSemantics();
+      final storage = await annEndsIt(tester);
+      await tapLabel(tester, 'Back to game');
+      expect(find.text('Game over'), findsNothing);
+      // Bob went first, which is no longer said: he came second.
+      expect(find.text(' 1st'), findsNothing);
+      expect(signOf(tester, 0), '1st');
+      expect(signOf(tester, 1), '2nd');
+      expect(labelled(RegExp(r'^Ann, 1st: 1\d points')), findsOneWidget);
+      expect(labelled(RegExp(r'^Bob, 2nd: 0 points')), findsOneWidget);
+      for (var i = 0; i < 2; i++) {
+        final avatar = tester.getRect(find.byType(AvatarDisc).at(i));
+        final sign = tester.getRect(find.text(i == 0 ? '1st' : '2nd'));
+        expect(avatar.contains(sign.topLeft), isTrue);
+        expect(avatar.contains(sign.bottomRight), isTrue);
+      }
+      // Nobody is marked as the player to move any more.
+      expect(
+        find.byWidgetPredicate((w) => w is AvatarDisc && w.marked),
+        findsNothing,
+      );
+
+      // Nothing on the table does anything.
+      final kept = storage.entries['luminor.game'];
+      for (final label in [
+        RegExp(r'^Supply: \d+ red'),
+        RegExp(r'^Market: tier 2 '),
+        RegExp(r'^Tier 1 deck'),
+        RegExp(r'^Ann: empty reserved slot'),
+      ]) {
+        expect(canTap(tester, label), isFalse, reason: '$label');
+        await tester.tapAt(tester.getCenter(labelled(label).first));
+        await tester.pumpAndSettle();
+      }
+      expect(labelled(RegExp(r'^Staged: ')), findsNothing);
+      expect(labelled(RegExp(r'^(Take|Buy|Reserve|Skip turn)')), findsNothing);
+      expect(storage.entries['luminor.game'], kept);
+
+      // The scores can be looked at, as during the game.
+      await tapLabel(tester, 'Scores');
+      expect(labelled(RegExp(r'^Ann scores: tier 3 ')), findsNWidgets(3));
+      expect(labelled('Bob has no points'), findsOneWidget);
+      await tapLabel(tester, 'Put the scores away');
+
+      // The way out is in the menu, and does not ask whether to abandon it.
+      await tapLabel(tester, 'Menu');
+      expect(labelled('New game'), findsNothing);
+      await tapLabel(tester, 'Back to game');
+      expect(find.text('Game over'), findsNothing);
+      await tapLabel(tester, 'Menu');
+      await tapLabel(tester, 'Exit');
+      expect(labelled('Start game'), findsOneWidget);
+      expect(storage.entries.containsKey('luminor.game'), isFalse);
+      expect(tester.takeException(), isNull);
+      handle.dispose();
+    });
+
+    testWidgets('the last move can still be taken back, and the end is told '
+        'again when it comes again', (tester) async {
+      final handle = tester.ensureSemantics();
+      await annEndsIt(tester);
+      await tapLabel(tester, 'Back to game');
+      await tapLabel(tester, 'Menu');
+      await tapLabel(tester, 'Undo last move');
+      expect(labelled(RegExp(r'^Ann, to play: 15 points')), findsOneWidget);
+      expect([signOf(tester, 0), signOf(tester, 1)], ['', '']);
+      expect(find.text(' 1st'), findsOneWidget, reason: 'Bob went first');
+
+      final (_, cheap) = ending();
+      await tapLabel(tester, 'Market: ${describeCard(cheap)}');
+      await tapLabel(tester, 'Buy');
+      expect(find.text('Game over'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('a finished game is there again after a reload, until it is '
+        'left', (tester) async {
+      final handle = tester.ensureSemantics();
+      final storage = await annEndsIt(tester);
+      await tapLabel(tester, 'Back to game');
+      Future<void> reload() async {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(
+          await openApp(
+            rules: rules,
+            storage: storage,
+            immersive: NoImmersive(),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await reload();
+      expect(find.text('Ann wins'), findsOneWidget);
+      await tapLabel(tester, 'Back to game');
+      expect(signOf(tester, 0), '1st');
+      await tapLabel(tester, 'Menu');
+      await tapLabel(tester, 'Exit');
+      await reload();
+      expect(labelled('Start game'), findsOneWidget);
+      expect(find.byType(PlayerPanel), findsNothing);
+      handle.dispose();
+    });
+
+    testWidgets('players who share the win are both first, and the next is '
+        'third', (tester) async {
+      final handle = tester.ensureSemantics();
+      final start = game(['Ann', 'Bob', 'Cat']);
+      // As many points as each other, on as many cards.
+      final alike = start.decks[2]
+          .where((id) => rules.data.card(id).points == 4)
+          .take(4)
+          .toList();
+      final three = start.copyWith(
+        phase: Phase.gameOver,
+        finalRound: true,
+        players: [
+          start.players[0].copyWith(cards: alike.take(2).toList()),
+          start.players[1].copyWith(cards: alike.skip(2).toList()),
+          start.players[2],
+        ],
+        decks: [
+          start.decks[0],
+          start.decks[1],
+          [
+            for (final id in start.decks[2])
+              if (!alike.contains(id)) id,
+          ],
+        ],
+      );
+      await pumpApp(tester, savedGame: three);
+      await tester.pumpAndSettle();
+      expect(find.text('Ann and Bob share the win'), findsOneWidget);
+      await tapLabel(tester, 'Back to game');
+      expect(
+        [for (var i = 0; i < 3; i++) signOf(tester, i)],
+        ['1st', '1st', '3rd'],
+      );
+      handle.dispose();
+    });
+  });
+
+  group('the scores', () {
+    /// A game under way: Ann has cards of every tier, with points and
+    /// without, and a patron; Bob has a card with points, and Cat has only
+    /// cards without.
+    GameState underWay() {
+      final start = game(['Ann', 'Bob', 'Cat']);
+      final given = <int>{};
+      List<int> some(int tier, int count, {bool scoring = true}) {
+        final ids = start.decks[tier - 1]
+            .where(
+              (id) =>
+                  !given.contains(id) &&
+                  (rules.data.card(id).points > 0) == scoring,
+            )
+            .take(count)
+            .toList();
+        given.addAll(ids);
+        return ids;
+      }
+
+      final players = [
+        start.players[0].copyWith(
+          cards: [
+            ...some(2, 3),
+            ...some(1, 2, scoring: false),
+            ...some(3, 1),
+            ...some(1, 1),
+          ],
+          patrons: [start.patrons.first],
+          reserved: some(3, 1),
+        ),
+        start.players[1].copyWith(cards: some(2, 1)),
+        start.players[2].copyWith(cards: some(1, 2, scoring: false)),
+      ];
+      return start.copyWith(
+        players: players,
+        patrons: start.patrons.skip(1).toList(),
+        decks: [
+          for (final deck in start.decks)
+            [
+              for (final id in deck)
+                if (!given.contains(id)) id,
+            ],
+        ],
+      );
+    }
+
+    Finder out() => labelled(RegExp(r'^\w+ scores: '));
+
+    for (final size in const [
+      Size(780, 360),
+      Size(1280, 800),
+      Size(412, 915),
+    ]) {
+      testWidgets('are out of the hands at a tap on the button beside the cog, '
+          'each player\'s next to their hand and sorted by tier: '
+          '${size.width.round()}x${size.height.round()}', (tester) async {
+        final handle = tester.ensureSemantics();
+        final state = underWay();
+        await pumpApp(tester, size: size, savedGame: state);
+        await tester.pumpAndSettle();
+        final button = tester.getRect(find.byIcon(Icons.emoji_events));
+        final cog = tester.getRect(find.byIcon(Icons.settings));
+        expect(button.right, lessThan(cog.left));
+        expect(button.center.dy, closeTo(cog.center.dy, 0.5));
+
+        await tapLabel(tester, 'Scores');
+        // Everything that scores, and nothing else.
+        final scoring = {
+          for (final (i, player) in state.players.indexed)
+            for (final id in player.cards)
+              if (rules.data.card(id).points > 0)
+                '${player.name} scores: ${describeCard(rules.data.card(id))}': (
+                  i,
+                  rules.data.card(id).tier,
+                ),
+        };
+        expect(out(), findsNWidgets(scoring.length + 1));
+        expect(
+          labelled(
+            'Ann scores: patron, '
+            '${describePatron(rules.data.patron(state.players[0].patrons[0]))}',
+          ),
+          findsOneWidget,
+        );
+        expect(labelled('Cat has no points'), findsOneWidget);
+        expect(labelled('Ann has no points'), findsNothing);
+
+        // Away from the hand it goes by tier, and the patrons are the last.
+        final upright = size.height > size.width;
+        double along(Rect rect) => upright ? -rect.center.dy : rect.center.dx;
+        final spots = <(int, int), List<Rect>>{};
+        scoring.forEach((label, who) {
+          (spots[who] ??= []).add(tester.getRect(labelled(label)));
+        });
+        for (final MapEntry(key: (player, _), value: rects) in spots.entries) {
+          final panel = panelOf(tester, player);
+          for (final rect in rects) {
+            expect(rect.overlaps(panel), isFalse);
+            if (upright) {
+              expect(rect.center.dx, closeTo(panel.center.dx, panel.width / 2));
+            } else {
+              expect(rect.center.dy, closeTo(panel.center.dy, 6));
+            }
+          }
+        }
+        final [first] = spots[(0, 1)]!;
+        final second = spots[(0, 2)]!..sort((a, b) => a.left.compareTo(b.left));
+        final [third] = spots[(0, 3)]!;
+        final patron = tester.getRect(
+          labelled(RegExp(r'^Ann scores: patron, ')),
+        );
+        for (final rect in second) {
+          expect(along(rect), greaterThan(along(first)));
+          expect(along(rect), lessThan(along(third)));
+        }
+        expect(along(patron), greaterThan(along(third)));
+        // Fanned out: each covers part of the one before it.
+        expect(second, hasLength(3));
+        for (var i = 1; i < 3; i++) {
+          expect(second[i].left, greaterThan(second[i - 1].left));
+          expect(second[i].left, lessThan(second[i - 1].right));
+        }
+        // The table is covered, and the hands are not.
+        final read = spoken(tester);
+        expect(read.where((label) => label.startsWith('Market')), isEmpty);
+        expect(read.where((label) => label.startsWith('Menu')), isEmpty);
+        expect(read.where((label) => label.startsWith('Ann, to play')), [
+          anything,
+        ]);
+        expect(tester.takeException(), isNull);
+        handle.dispose();
+      });
+    }
+
+    testWidgets('are put away by a tap anywhere, and nothing else comes of '
+        'it', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpApp(tester, savedGame: underWay());
+      await tester.pumpAndSettle();
+      await tapLabel(tester, RegExp(r'^Supply: \d red'));
+      final button = tester.getCenter(labelled('Scores'));
+      final places = {
+        'where the button is': button,
+        'the menu': tester.getCenter(labelled('Menu')),
+        'the market': tester.getCenter(
+          labelled(RegExp(r'^Market: tier 1 ')).last,
+        ),
+        'the staged token': tester.getCenter(labelled('Staged: red token')),
+        'her reserved card': tester.getCenter(
+          labelled('Ann: reserved card 1, face down'),
+        ),
+        'her name': tester.getCenter(labelled(RegExp(r'^Ann, to play:'))),
+        'the hand of another': panelOf(tester, 1).center,
+      };
+      for (final MapEntry(key: name, value: place) in places.entries) {
+        await tester.tapAt(button);
+        await tester.pumpAndSettle();
+        expect(out(), findsWidgets, reason: name);
+        await tester.tapAt(place);
+        await tester.pumpAndSettle();
+        expect(out(), findsNothing, reason: name);
+        expect(labelled('Staged: red token'), findsOneWidget, reason: name);
+        expect(labelled(RegExp(r'^Reserved: ')), findsNothing, reason: name);
+        expect(labelled('Back to game'), findsNothing, reason: name);
+      }
+      expect(tester.takeException(), isNull);
+      handle.dispose();
+    });
+
+    testWidgets('change no number in the hands while they come and go', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpApp(tester, savedGame: underWay());
+      await tester.pumpAndSettle();
+      List<String> written() => [
+        for (final text in tester.widgetList<Text>(
+          find.descendant(
+            of: find.byType(PlayerPanel),
+            matching: find.byType(Text),
+          ),
+        ))
+          text.data!,
+      ];
+      final before = written();
+      for (final place in ['Scores', 'Put the scores away']) {
+        await tester.tap(labelled(place));
+        for (var i = 0; i < 25; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+          expect(written(), before);
+        }
+      }
+      handle.dispose();
+    });
   });
 
   testWidgets('the page opens in the game that was left unfinished, which '
@@ -2265,16 +2633,6 @@ void main() {
     await tapLabel(tester, 'Continue');
     expect(labelled('Start game'), findsNothing);
     expect(labelled(RegExp(r'^Ann, to play:')), findsOneWidget);
-    handle.dispose();
-  });
-
-  testWidgets('a finished game is not come back to', (tester) async {
-    final handle = tester.ensureSemantics();
-    final over = game(['Ann', 'Bob']).copyWith(phase: Phase.gameOver);
-    await pumpApp(tester, savedGame: over);
-    await tester.pumpAndSettle();
-    expect(labelled('Start game'), findsOneWidget);
-    expect(labelled(RegExp(r': 0 points')), findsNothing);
     handle.dispose();
   });
 
@@ -3316,7 +3674,7 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('is in the game beside the cog, which makes room for it', (
+    testWidgets('is in the game beside the cog, which makes way for it', (
       tester,
     ) async {
       final handle = tester.ensureSemantics();
@@ -3328,7 +3686,10 @@ void main() {
       expect(button.top, cog.top);
       expect(button.bottom, cog.bottom);
       expect(button.width, closeTo(cog.width, 0.01));
-      expect(spoken(tester), containsAll(['Menu', 'Full screen']));
+      expect(spoken(tester), containsAll(['Scores', 'Menu', 'Full screen']));
+      final scores = drawn(tester, Icons.emoji_events);
+      expect(scores.right, lessThan(cog.left));
+      expect(scores.width, closeTo(cog.width, 0.01));
 
       // Each is hit from where it is drawn out to the edge of the screen:
       // the very corner of the screen is full screen's.
@@ -3337,16 +3698,12 @@ void main() {
       expect(device.entered, 1);
       expect(labelled('Back to game'), findsNothing);
 
-      // Full screen, the cog has all of the corner to itself again.
+      // Full screen, the cog is in the very corner again.
       expect(find.byIcon(Icons.fullscreen), findsNothing);
       final alone = drawn(tester, Icons.settings);
-      expect(alone.left, cog.left);
+      expect(alone.width, greaterThanOrEqualTo(cog.width));
       expect(alone.top, cog.top);
       expect(alone.right, closeTo(button.right, 0.01));
-      expect(
-        tester.getSize(find.byIcon(Icons.settings)).width,
-        greaterThanOrEqualTo(cog.width * 0.5),
-      );
       await tester.tapAt(const Offset(914, 1));
       await tester.pumpAndSettle();
       expect(labelled('Back to game'), findsOneWidget);
@@ -3549,14 +3906,18 @@ void main() {
             final screen = Offset.zero & size;
             final menu = tester.getRect(labelled(RegExp(r'^Menu')));
             final full = tester.getRect(labelled('Full screen'));
-            for (final button in [menu, full]) {
+            final scores = tester.getRect(labelled('Scores'));
+            for (final button in [scores, menu, full]) {
               expect(screen.contains(button.topLeft), isTrue);
               expect(button.right, lessThanOrEqualTo(size.width));
               expect(button.bottom, lessThanOrEqualTo(size.height));
             }
             expect(full.left, greaterThanOrEqualTo(menu.right));
-            expect(full.width, greaterThan(16));
-            expect(menu.width, greaterThan(16));
+            expect(menu.left, greaterThanOrEqualTo(scores.right));
+            for (final button in [scores, menu, full]) {
+              expect(button.width, greaterThan(28));
+              expect(button.height, greaterThan(28));
+            }
             // The menu still opens, and the page can still be made full
             // screen from the corner.
             await tapLabel(tester, RegExp(r'^Menu'));
@@ -3606,6 +3967,12 @@ void main() {
             await tapLabel(tester, 'Cancel move');
           }
 
+          // What scores, out of every hand.
+          await tapLabel(tester, 'Scores');
+          expect(labelled(RegExp(r' scores: ')), findsWidgets);
+          expect(tester.takeException(), isNull);
+          await tapLabel(tester, 'Put the scores away');
+
           // The menu and the set-up screen, with every name box showing.
           await tapLabel(tester, RegExp(r'^Menu'));
           expect(tester.takeException(), isNull);
@@ -3617,6 +3984,42 @@ void main() {
           // And with every place in the turn order written out.
           await tapLabel(tester, 'Player 4 goes first');
           expect(tester.takeException(), isNull);
+          handle.dispose();
+        });
+
+        testWidgets('${size.width.round()}x${size.height.round()}, '
+            '$players players, when the game is over', (tester) async {
+          final handle = tester.ensureSemantics();
+          await pumpApp(
+            tester,
+            size: size,
+            savedGame: busy(players)
+                .copyWith(finalRound: true, phase: Phase.gameOver),
+          );
+          await tester.pumpAndSettle();
+          // The notice is in the middle of the screen, with buttons that can
+          // be hit.
+          expect(find.text('Game over'), findsOneWidget);
+          final exit = tester.getRect(labelled('Exit'));
+          final back = tester.getRect(labelled('Back to game'));
+          expect(back.size.width, closeTo(exit.size.width, 0.01));
+          expect(back.height, greaterThan(32));
+          expect(back.width, greaterThan(back.height * 2));
+          expect((exit.left + back.right) / 2, closeTo(size.width / 2, 1));
+          expect(tester.takeException(), isNull);
+          await tapLabel(tester, 'Back to game');
+          expect(
+            labelled(RegExp(r'^\w+, \d(st|nd|rd|th): ')),
+            findsNWidgets(players),
+          );
+          expect(tester.takeException(), isNull);
+          await tapLabel(tester, 'Scores');
+          expect(tester.takeException(), isNull);
+          await tapLabel(tester, 'Put the scores away');
+          await tapLabel(tester, 'Menu');
+          expect(tester.takeException(), isNull);
+          await tapLabel(tester, 'Exit');
+          expect(labelled('Start game'), findsOneWidget);
           handle.dispose();
         });
       }
