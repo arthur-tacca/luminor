@@ -108,8 +108,8 @@ GameState withTokens(GameState state, Tokens tokens) => state
     .withCurrentPlayer(state.currentPlayer.copyWith(tokens: tokens));
 
 void main() {
-  test('a game that is only just set up has its market dealt, the top row '
-      'first', () {
+  test('a game that is only just set up has its market dealt from the tops of '
+      'the decks, the top row first and each from its far end', () {
     final start = newGame(4);
     final table = Table(start, dealt: false);
     final motion = table.motion;
@@ -124,9 +124,10 @@ void main() {
     for (var i = 0; i < cards.length; i++) {
       final to = cards[i].to as InMarket;
       expect(to.tier, 3 - i ~/ 4);
-      expect(to.slot, i % 4);
-      expect(cards[i].from, isA<OnDeck>());
-      expect((cards[i].from as OnDeck).tier, to.tier);
+      expect(to.slot, 3 - i % 4);
+      // The four of a row lie on the deck they leave, the next to go on top.
+      final left = start.decks[to.tier - 1].length;
+      expect(cards[i].from, OnDeck(to.tier, left + 4 - i % 4));
       expect(cards[i].isWaiting(motion.now), isTrue);
       if (i > 0) expect(cards[i].begin, greaterThan(cards[i - 1].begin));
     }

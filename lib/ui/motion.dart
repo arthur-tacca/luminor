@@ -70,18 +70,18 @@ class Sprite {
 /// lands, not when it sets off. [arriving] and [settingOff] say how many
 /// pieces are still to come or still to go.
 class Motion extends ChangeNotifier {
-  static const Duration tokenFlight = Duration(milliseconds: 340);
-  static const Duration tokenStagger = Duration(milliseconds: 50);
-  static const Duration cardFlight = Duration(milliseconds: 380);
+  static const Duration tokenFlight = Duration(milliseconds: 680);
+  static const Duration tokenStagger = Duration(milliseconds: 100);
+  static const Duration cardFlight = Duration(milliseconds: 760);
 
   /// A new card is dealt once the card it replaces is on its way.
-  static const Duration dealDelay = Duration(milliseconds: 280);
-  static const Duration dealStagger = Duration(milliseconds: 80);
-  static const Duration dealFlight = Duration(milliseconds: 440);
+  static const Duration dealDelay = Duration(milliseconds: 560);
+  static const Duration dealStagger = Duration(milliseconds: 160);
+  static const Duration dealFlight = Duration(milliseconds: 880);
 
   /// A patron leaves once the card that won it has landed.
-  static const Duration patronDelay = Duration(milliseconds: 420);
-  static const Duration patronFlight = Duration(milliseconds: 520);
+  static const Duration patronDelay = Duration(milliseconds: 840);
+  static const Duration patronFlight = Duration(milliseconds: 1040);
 
   /// Holders of tokens other than the players, who are numbered from 0.
   static const int _supply = -1;
@@ -243,8 +243,11 @@ class Motion extends ChangeNotifier {
             player.patrons.isEmpty,
       );
 
-  /// Deals the market: its cards come off their decks one after another,
-  /// the top row first.
+  /// Deals the market: its cards come off the tops of their decks one after
+  /// another, the top row first.
+  ///
+  /// The first card of a row goes to the far end, and each after it not
+  /// quite so far. So none has to pass another in the air.
   void _deal(Arrangement next) {
     final cards = _cards.values.where((card) => card.to is InMarket).toList()
       ..sort((a, b) {
@@ -252,12 +255,21 @@ class Motion extends ChangeNotifier {
         final second = b.to as InMarket;
         return first.tier != second.tier
             ? second.tier.compareTo(first.tier)
-            : first.slot.compareTo(second.slot);
+            : second.slot.compareTo(first.slot);
       });
+    // Until they are dealt they lie on their decks, the first to go on top.
+    final tops = {
+      for (var tier = 1; tier <= next.state.decks.length; tier++)
+        tier: next.deckHeight(tier),
+    };
+    for (final card in cards.reversed) {
+      final tier = (card.to as InMarket).tier;
+      final top = tops[tier]! + 1;
+      card.from = OnDeck(tier, top);
+      tops[tier] = top;
+    }
     for (var i = 0; i < cards.length; i++) {
       final card = cards[i];
-      final tier = (card.to as InMarket).tier;
-      card.from = OnDeck(tier, next.deckHeight(tier) + 1);
       card.begin = _now + dealDelay + dealStagger * i;
       card.end = card.begin + dealFlight;
     }

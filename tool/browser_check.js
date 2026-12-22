@@ -171,7 +171,7 @@ async function main() {
   // and saves eight of the frames side by side, each with its time. This is
   // how to see pieces on their way: a screenshot is too slow to catch them.
   const debugging = await context.newCDPSession(page);
-  const film = async (name, action) => {
+  const film = async (name, action, lasting = 2400) => {
     const frames = [];
     const keep = (event) => {
       frames.push({ at: event.metadata.timestamp, data: event.data });
@@ -182,7 +182,7 @@ async function main() {
     await sleep(120);
     const from = Date.now() / 1000 - 0.02;
     const result = await action();
-    await sleep(1500);
+    await sleep(lasting);
     await debugging.send('Page.stopScreencast');
     debugging.off('Page.screencastFrame', keep);
     const during = frames.filter((frame) => frame.at >= from);
@@ -204,7 +204,7 @@ async function main() {
   // A screenshot of the table at rest: pieces sent to the staging area take
   // a moment to get there.
   const shot = async (name) => {
-    await sleep(600);
+    await sleep(1000);
     if (shots) await picture(name);
   };
   const expect = (condition, what) => {
@@ -340,10 +340,10 @@ async function main() {
   expect((await labels()).includes(`Avatar for Player ${players}`) && (await places()).length === players,
     'picking one comes back to the names, with nothing else changed');
 
-  // The market is dealt card by card.
+  // The market is dealt card by card, which takes a little over three seconds.
   const start = () => tap(/^Start game$/);
-  if (shots) await film('2-dealing', start); else await start();
-  await sleep(1500);
+  if (shots) await film('2-dealing', start, 3400); else await start();
+  await sleep(shots ? 500 : 3600);
   expect((await labels()).filter((label) => /: 0 points, 0 tokens/.test(label)).length === players
       && (await labels()).some((label) => /^Zo(,| 1st|:)/.test(label)),
     `a game for ${players} players starts, the last of them with the name that was typed`);

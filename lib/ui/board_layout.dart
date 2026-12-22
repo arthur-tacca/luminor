@@ -23,6 +23,7 @@ class Pose {
     this.centre, {
     this.scale = 1,
     this.turned = 0,
+    this.over = const Offset(1, 0),
     this.tilt = 0,
     this.lift = 0,
     this.ground = 0,
@@ -39,6 +40,11 @@ class Pose {
   /// For a card: 0 is face up, 1 is face down, and in between it is turning
   /// over.
   final double turned;
+
+  /// Which way it goes over in turning from face up to face down: one step to
+  /// the right, to the left, towards the viewer or away. The edge on the other
+  /// side comes up first. Turning face up again, it goes back the same way.
+  final Offset over;
 
   /// How far it is turned on the table, in radians.
   final double tilt;
@@ -75,6 +81,7 @@ class Pose {
         b.turned,
         _ease(((progress - 0.15) / 0.7).clamp(0.0, 1.0)),
       )!,
+      over: _over(a, b),
       tilt: lerpDouble(a.tilt, b.tilt, eased)!,
       lift:
           lerpDouble(a.lift, b.lift, progress)! +
@@ -83,6 +90,18 @@ class Pose {
       facing: lerpDouble(a.facing, b.facing, eased)!,
       opacity: lerpDouble(a.opacity, b.opacity, fade)!,
     );
+  }
+
+  /// A card turns over the way it is going, as a wheel rolls: the edge that
+  /// is furthest from where it is going comes up first. One that is turning
+  /// over already when it is sent somewhere else goes on as it was.
+  static Offset _over(Pose a, Pose b) {
+    if (a.turned > 0 && a.turned < 1) return a.over;
+    final Offset(:dx, :dy) = b.centre - a.centre;
+    final going = dx.abs() >= dy.abs()
+        ? Offset(dx < 0 ? -1 : 1, 0)
+        : Offset(0, dy < 0 ? -1 : 1);
+    return b.turned < a.turned ? -going : going;
   }
 
   /// Slow away, quick across, slow to land.

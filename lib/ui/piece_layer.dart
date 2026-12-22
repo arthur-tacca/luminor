@@ -19,7 +19,8 @@ import 'solids.dart';
 ///
 /// A thing that has left the table is held up to face the viewer, and is
 /// seen straight on, with no side showing. On its way there it is seen part
-/// one way and part the other.
+/// one way and part the other. One that turns over while it is held up is
+/// seen from close by, so that the edge coming up is plainly the nearer.
 List<Widget> standing({
   required Object key,
   required Camera camera,
@@ -36,6 +37,9 @@ List<Widget> standing({
   // Turning over: edge-on at the halfway point, where the other side takes
   // over.
   final turn = turning ? pi * (faceUp ? pose.turned : pose.turned - 1) : 0.0;
+  void turnOver(Matrix4 matrix) => matrix
+    ..rotateY(turn * pose.over.dx)
+    ..rotateX(-turn * pose.over.dy);
   final toMiddle = Matrix4.translationValues(
     -size.width / 2,
     -size.height / 2,
@@ -43,7 +47,11 @@ List<Widget> standing({
   );
   final above = max(0.0, pose.lift - pose.ground);
   final reach = above + thickness * scale;
+  // Its shadow is narrower meanwhile.
   final narrowed = turning ? max(0.05, cos(pi * pose.turned).abs()) : 1.0;
+  final sideways = pose.over.dy == 0;
+  final shadeWidth = sideways ? narrowed : 1.0;
+  final shadeHeight = sideways ? 1.0 : narrowed;
 
   // Lying on the table, the thing is drawn by its top, which is its
   // thickness above its underside.
@@ -52,7 +60,7 @@ List<Widget> standing({
     pose.centre.dy,
     pose.lift + thickness * scale,
   )..rotateZ(pose.tilt);
-  if (turning) top.rotateY(turn);
+  if (turning) turnOver(top);
   top
     ..multiply(Matrix4.diagonal3Values(scale, scale, scale))
     ..multiply(toMiddle);
@@ -63,7 +71,9 @@ List<Widget> standing({
           pose.ground,
         )
         ..rotateZ(pose.tilt)
-        ..multiply(Matrix4.diagonal3Values(scale * narrowed, scale, 1))
+        ..multiply(
+          Matrix4.diagonal3Values(scale * shadeWidth, scale * shadeHeight, 1),
+        )
         ..multiply(toMiddle);
   var seenTop = camera.matrix.multiplied(top);
   var seenShade = camera.matrix.multiplied(shade);
@@ -73,9 +83,13 @@ List<Widget> standing({
     // where it is, with its shadow just behind it.
     final at = camera.project(pose.centre, pose.lift);
     final across = scale * camera.scaleAt(pose.centre, pose.lift);
-    final heldTop = Matrix4.translationValues(at.dx, at.dy, 0)
-      ..rotateZ(pose.tilt);
-    if (turning) heldTop.rotateY(turn);
+    final heldTop = Matrix4.translationValues(at.dx, at.dy, 0);
+    if (turning) {
+      final away = _eyeAway * size.longestSide * across;
+      heldTop.multiply(Matrix4.identity()..setEntry(3, 2, -1 / away));
+    }
+    heldTop.rotateZ(pose.tilt);
+    if (turning) turnOver(heldTop);
     heldTop
       ..multiply(Matrix4.diagonal3Values(across, across, across))
       ..multiply(toMiddle);
@@ -83,7 +97,13 @@ List<Widget> standing({
     final heldShade =
         Matrix4.translationValues(at.dx + behind.dx, at.dy + behind.dy, 0)
           ..rotateZ(pose.tilt)
-          ..multiply(Matrix4.diagonal3Values(across * narrowed, across, 1))
+          ..multiply(
+            Matrix4.diagonal3Values(
+              across * shadeWidth,
+              across * shadeHeight,
+              1,
+            ),
+          )
           ..multiply(toMiddle);
     seenTop = _between(seenTop, heldTop, pose.facing, size);
     seenShade = _between(seenShade, heldShade, pose.facing, size);
@@ -117,6 +137,10 @@ List<Widget> standing({
     ),
   ];
 }
+
+/// How far the eye is from a thing that turns over while it is held up, as
+/// a multiple of the longer side of the thing.
+const double _eyeAway = 2.5;
 
 /// How a thing [size] across is drawn when it is [facing] of the way from
 /// lying on the table, drawn by [lying], to held up, drawn by [held].
@@ -206,10 +230,13 @@ class PieceLayer extends StatelessWidget {
       for (final sprite in motion.sprites)
         if (_draws(sprite, now)) sprite,
     ];
+    final poses = {for (final sprite in sprites) sprite: _poseOf(sprite, now)};
     if (_moving) {
-      // Whatever set off later passes over what set off before.
+      // Whatever is higher passes over what is lower. The cards still on
+      // their deck are among these too, waiting for their turn to be dealt.
       sprites.sort((a, b) {
-        final order = a.begin.compareTo(b.begin);
+        var order = poses[a]!.lift.compareTo(poses[b]!.lift);
+        if (order == 0) order = a.begin.compareTo(b.begin);
         return order != 0 ? order : a.serial.compareTo(b.serial);
       });
     } else {
@@ -220,23 +247,26 @@ class PieceLayer extends StatelessWidget {
     }
     return Stack(
       clipBehavior: Clip.none,
-      children: [for (final sprite in sprites) ..._piece(sprite, now)],
+      children: [
+        for (final sprite in sprites) ..._piece(sprite, poses[sprite]!),
+      ],
     );
   }
 
-  List<Widget> _piece(Sprite sprite, Duration now) {
+  Pose _poseOf(Sprite sprite, Duration now) {
     final type = sprite.type;
     final to = layout.poseOf(sprite.to, type);
-    final pose = _moving
-        ? Pose.between(
-            layout.poseOf(sprite.from, type),
-            to,
-            sprite.progress(now),
-            hop: layout.hopOf(type),
-          )
-        : to;
+    if (!_moving) return to;
+    return Pose.between(
+      layout.poseOf(sprite.from, type),
+      to,
+      sprite.progress(now),
+      hop: layout.hopOf(type),
+    );
+  }
 
-    switch (type) {
+  List<Widget> _piece(Sprite sprite, Pose pose) {
+    switch (sprite.type) {
       case PieceType.card:
         final card = data.card(sprite.id);
         return standing(

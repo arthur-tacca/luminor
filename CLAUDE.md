@@ -218,7 +218,20 @@ None of this is settled the way the list above is.
   tokens is a stack of chips with a small label saying how many.
 - Pieces travel when they change place, and turn over in the air when they
   have to. A piece that goes into a hand shrinks into the symbol it joins,
-  and the number there changes when it lands. A new game has its market dealt.
+  and the number there changes when it lands.
+- A card turns over the way it is going, as a wheel rolls: the edge furthest
+  from where it is going comes up first (`Pose.over`). Dealt to the right off
+  its deck, that is the left edge; going down into a hand on an upright
+  screen, the top one. What is held up off the table is seen straight on, but
+  a card that turns over there is given a perspective of its own: without it
+  nothing shows which edge is the nearer, and it looks as if it turned the
+  wrong way.
+- Of two pieces in the air, the higher is drawn over the other.
+- A new game has its market dealt, the top row first. The cards come off the
+  tops of their decks, the first of a row to its far end and each after it
+  not so far, so that none has to pass through another in the air.
+- How long everything takes is at the top of `Motion`. It was twice as fast
+  at first, which was too fast to follow.
 - Tokens that are given back out of those just taken go from the staging area
   back to the supply, and never reach the hand.
 - What a card costs goes straight from the hand to the supply when it is
