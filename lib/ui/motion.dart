@@ -83,6 +83,10 @@ class Motion extends ChangeNotifier {
   static const Duration dealStagger = Duration(milliseconds: 160);
   static const Duration dealFlight = Duration(milliseconds: 880);
 
+  /// Cards that were looked at go back on their deck one after another, but
+  /// however many there are the last sets off after this.
+  static const Duration deckSpread = Duration(milliseconds: 640);
+
   /// A patron leaves once the card that won it has landed.
   static const Duration patronDelay = Duration(milliseconds: 840);
   static const Duration patronFlight = Duration(milliseconds: 1040);
@@ -93,9 +97,10 @@ class Motion extends ChangeNotifier {
 
   final _Ticks _ticks = _Ticks();
 
-  /// Tells its listeners every time the clock moves on, so that pieces on
-  /// their way can be redrawn. The motion itself only tells its own listeners
-  /// when something sets off, arrives or is sent somewhere.
+  /// Tells its listeners every time the clock moves on, or cards are moved
+  /// along by a finger, so that those pieces can be redrawn. The motion itself
+  /// only tells its own listeners when something sets off, arrives or is sent
+  /// somewhere.
   Listenable get ticks => _ticks;
 
   Arrangement? _shown;
@@ -182,6 +187,30 @@ class Motion extends ChangeNotifier {
       if (!isResolving) _turn = next.state.current;
     }
     notifyListeners();
+  }
+
+  /// Takes in an arrangement in which only more or fewer cards have come off
+  /// the deck that is being looked through. They are where it says at once,
+  /// to stay under the finger that moves them, and any that are still on
+  /// their way from before go to where they are now expected.
+  void slide(Arrangement next) {
+    _shown = next;
+    final loose = next.looseCards;
+    final before = _cards.length;
+    _cards.removeWhere((id, card) => card.to is OffDeck && loose[id] == null);
+    var changed = _cards.length != before;
+    loose.forEach((id, place) {
+      if (place is! OffDeck) return;
+      final card = _cards[id] ??= () {
+        changed = true;
+        return _recall(PieceType.card, id) ??
+            _sprite(PieceType.card, id, place);
+      }();
+      if (!card.isTravelling(_now)) card.from = place;
+      card.to = place;
+    });
+    _ticks.tick();
+    if (changed) notifyListeners();
   }
 
   /// Moves the clock on.
@@ -418,7 +447,13 @@ class Motion extends ChangeNotifier {
       final card = _cards.remove(id)!;
       final to = next.placeOf(id);
       if (to == null) continue;
-      _send(card, to, flight: cardFlight, resolving: moved);
+      // Of the cards that were off a deck, the last to come goes back first.
+      final delay = switch (card.placeAt(_now)) {
+        OffDeck(:final order, :final passed) =>
+          _apart(order + passed.ceil()) * (passed.ceil() - 1),
+        _ => Duration.zero,
+      };
+      _send(card, to, delay: delay, flight: cardFlight, resolving: moved);
       card.leaving = true;
       card.counted =
           to is HeldCards && last.state.players[to.player].cards.contains(id);
@@ -452,7 +487,8 @@ class Motion extends ChangeNotifier {
         _cards[id] = card;
       }
       if (card.to == place) return;
-      if (card.placeAt(_now) is OnDeck && place is InMarket) {
+      final onDeck = card.placeAt(_now) is OnDeck;
+      if (onDeck && place is InMarket) {
         _send(
           card,
           place,
@@ -460,10 +496,20 @@ class Motion extends ChangeNotifier {
           flight: dealFlight,
           resolving: moved,
         );
-      } else {
-        _send(card, place, flight: cardFlight, resolving: moved);
+        return;
       }
+      final delay = onDeck && place is OffDeck
+          ? dealStagger * place.order
+          : Duration.zero;
+      _send(card, place, delay: delay, flight: cardFlight, resolving: moved);
     });
+  }
+
+  /// How long after one another [count] cards set off when they go back on
+  /// their deck.
+  static Duration _apart(int count) {
+    final apart = deckSpread ~/ count;
+    return apart < dealStagger ? apart : dealStagger;
   }
 
   void _movePatrons(Arrangement last, Arrangement next, bool moved) {

@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 
 import '../game/game.dart';
@@ -40,8 +42,9 @@ class StagedFromReserve extends StagedCard {
 ///
 /// Whether the player is looking at their reserved cards is kept here too,
 /// because it has to end with the move, like everything else here. So is
-/// whether what everyone's points are made of is on show, which it can be
-/// when the game is over as well.
+/// whether what everyone's points are made of is on show. That can be looked
+/// at when the game is over as well, and then there are no secrets left: so
+/// can anyone's reserved cards, and what is still in the decks.
 ///
 /// A move that would leave the player with too many tokens is not made until
 /// they have said which to hand back. Until then it can be given up: the game
@@ -74,7 +77,12 @@ class GameController extends ChangeNotifier {
   List<Resource?> _tokens = _noTokens;
   StagedCard? _card;
   bool _wouldReserve = false;
-  bool _showingReserved = false;
+
+  // What is out to be looked at, of which there is one thing at the most:
+  // the reserved cards of a player, by their number, the deck of a tier, or
+  // the scores.
+  int? _reservedOf;
+  int? _deck;
   bool _showingScores = false;
 
   static final List<Resource?> _noTokens = List.unmodifiable(
@@ -96,31 +104,54 @@ class GameController extends ChangeNotifier {
   /// Whether that move can still be given up.
   bool get canCancelHandBack => _halfway != null;
 
-  /// Whether anything can be staged now, or the reserved cards be got out.
+  /// Whether anything can be staged now, or the player to move get their
+  /// reserved cards out.
   bool get canStage => _state.phase == Phase.action && _halfway == null;
 
-  /// Whether the current player has their reserved cards out to look at.
-  bool get showingReserved => _showingReserved;
+  /// Whose reserved cards are out to be looked at, if anyone's: those of the
+  /// player to move, or of any player once the game is over.
+  int? get reservedOf => _reservedOf;
+  bool get showingReserved => _reservedOf != null;
+
+  /// The tier of the deck that is being looked through, if one is.
+  int? get showingDeck => _deck;
+
+  /// How many cards have come off that deck: not a whole number while a
+  /// finger holds one on its way. It changes with every movement of the
+  /// finger, and has listeners of its own for that: nothing else changes with
+  /// it.
+  final ValueNotifier<double> offDeck = ValueNotifier(0);
 
   /// Whether the cards and patrons that score are out of all the hands, to
   /// see what everyone has their points from.
   bool get showingScores => _showingScores;
 
-  /// Which of the current player's reserved cards are out, by position: all
-  /// of them but one that is staged.
-  List<int> get shownReserved {
-    if (!_showingReserved) return const [];
-    return _unstagedReserved;
-  }
+  /// Whether anything at all is out to be looked at.
+  bool get isLooking => showingReserved || _deck != null || _showingScores;
 
-  List<int> get _unstagedReserved {
+  /// Which of that player's reserved cards are out, by position: all of them
+  /// but one that is staged.
+  List<int> get shownReserved => switch (_reservedOf) {
+    null => const [],
+    final player => _unstagedReserved(player),
+  };
+
+  List<int> _unstagedReserved(int player) {
     final card = _card;
-    final staged = card is StagedFromReserve ? card.index : null;
+    final staged = player == _state.current && card is StagedFromReserve
+        ? card.index
+        : null;
     return [
-      for (var index = 0; index < player.reserved.length; index++)
-        if (index != staged) index,
+      for (var i = 0; i < _state.players[player].reserved.length; i++)
+        if (i != staged) i,
     ];
   }
+
+  /// The same cards by their ids.
+  List<int> get shownCards => [
+    if (_reservedOf case final player?)
+      for (final i in shownReserved) _state.players[player].reserved[i],
+  ];
 
   /// The coloured tokens staged from the supply, each in the place where it
   /// was put, and null where there is none. A token keeps its place for as
@@ -243,26 +274,49 @@ class GameController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Gets the current player's reserved cards out for them to look at, or
-  /// puts them away again. What is staged stays there meanwhile. They go
-  /// away by themselves when one of them is staged.
-  void showReserved(bool show) {
-    if (_showingReserved == show) return;
-    if (show && (!canStage || _unstagedReserved.isEmpty)) return;
-    _showingReserved = show;
-    _showingScores = false;
-    notifyListeners();
+  /// Whether that player has reserved cards that can be got out now. Only the
+  /// player to move can look at theirs, until the game is over.
+  bool canShowReserved(int player) =>
+      (_state.isOver || (canStage && player == _state.current)) &&
+      _unstagedReserved(player).isNotEmpty;
+
+  /// Gets the reserved cards of a player out to be looked at. What is staged
+  /// stays there meanwhile. They go away by themselves when one of them is
+  /// staged.
+  void showReserved(int player) {
+    if (canShowReserved(player)) _look(reservedOf: player);
   }
 
-  /// Gets what scores out of all the hands to be looked at, or puts it away
-  /// again. Nothing of the game changes with that, nor what is staged. It can
-  /// be done at any time but in the middle of a turn, while the player has
-  /// something to choose.
-  void showScores(bool show) {
-    if (_showingScores == show) return;
-    if (show && !canStage && !_state.isOver) return;
-    _showingScores = show;
-    _showingReserved = false;
+  /// Whether the cards still in the deck of [tier] can be looked at: once the
+  /// game is over, if there are any.
+  bool canShowDeck(int tier) =>
+      _state.isOver && _state.decks[tier - 1].isNotEmpty;
+
+  /// Begins to look through that deck, with that many of its cards off it, or
+  /// all of them if there are no more.
+  void showDeck(int tier, {required int cards}) {
+    if (!canShowDeck(tier)) return;
+    offDeck.value = min(cards, _state.decks[tier - 1].length).toDouble();
+    _look(deck: tier);
+  }
+
+  /// Gets what scores out of all the hands to be looked at. It can be done at
+  /// any time but in the middle of a turn, while the player has something to
+  /// choose.
+  void showScores() {
+    if (canStage || _state.isOver) _look(scores: true);
+  }
+
+  /// Puts whatever is out to be looked at back where it came from. Nothing of
+  /// the game has changed with that, nor what is staged.
+  void putAway() {
+    if (isLooking) _look();
+  }
+
+  void _look({int? reservedOf, int? deck, bool scores = false}) {
+    _reservedOf = reservedOf;
+    _deck = deck;
+    _showingScores = scores;
     notifyListeners();
   }
 
@@ -277,7 +331,8 @@ class GameController extends ChangeNotifier {
     _tokens = _noTokens;
     _card = null;
     _wouldReserve = false;
-    _showingReserved = false;
+    _reservedOf = null;
+    _deck = null;
     _showingScores = false;
   }
 
@@ -322,6 +377,12 @@ class GameController extends ChangeNotifier {
     _state = before;
     _before = null;
     _changed();
+  }
+
+  @override
+  void dispose() {
+    offDeck.dispose();
+    super.dispose();
   }
 
   /// Clears away what the player was doing, which a move or a turn taken

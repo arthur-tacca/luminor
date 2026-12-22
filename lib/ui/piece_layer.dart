@@ -168,8 +168,8 @@ enum PieceGroup {
   /// Those lying still off it, in the staging area.
   staged,
 
-  /// The reserved cards their holder is looking at, or whatever scores,
-  /// held up over the table.
+  /// The cards that are being looked at, or whatever scores, over the dimmed
+  /// table.
   onShow,
 
   /// Those on their way.
@@ -180,9 +180,10 @@ enum PieceGroup {
 ///
 /// They are separate layers because they are redrawn at different times and
 /// lie at different heights. The pieces lying still change only when one
-/// sets off or arrives. The cards on show lie over the table once it has
-/// been dimmed. Those on their way are redrawn at every tick of the clock,
-/// and always on top: whatever is in the air passes over what lies still.
+/// sets off or arrives. Those on show lie over the table once it has been
+/// dimmed, and cards off a deck can be moved by a finger there. Those on
+/// their way are redrawn at every tick of the clock, and always on top:
+/// whatever is in the air passes over what lies still.
 class PieceLayer extends StatelessWidget {
   const PieceLayer({
     super.key,
@@ -204,7 +205,7 @@ class PieceLayer extends StatelessWidget {
     return IgnorePointer(
       child: ExcludeSemantics(
         child: RepaintBoundary(
-          child: _moving
+          child: _moving || group == PieceGroup.onShow
               ? ListenableBuilder(
                   listenable: motion.ticks,
                   builder: (context, _) => _pieces(),
@@ -220,7 +221,7 @@ class PieceLayer extends StatelessWidget {
     return group ==
         switch (sprite.to) {
           OnStage() || AmongStaged() || WithStaged() => PieceGroup.staged,
-          OnShow() || OnScores() => PieceGroup.onShow,
+          OnShow() || OffDeck() || OnScores() => PieceGroup.onShow,
           _ => PieceGroup.onTable,
         };
   }
@@ -246,10 +247,24 @@ class PieceLayer extends StatelessWidget {
         return order != 0 ? order : a.serial.compareTo(b.serial);
       });
     }
+    // Where the cards off a deck pile up only the last of them is seen, and
+    // is drawn as high as the pile.
+    final piled = _moving
+        ? const <Sprite>[]
+        : [
+            for (final sprite in sprites)
+              if (sprite.to case OffDeck(:final passed)
+                  when passed >= layout.deckRow)
+                sprite,
+          ];
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        for (final sprite in sprites) ..._piece(sprite, poses[sprite]!),
+        for (final sprite in sprites)
+          if (!piled.contains(sprite))
+            ..._piece(sprite, poses[sprite]!)
+          else if (sprite == piled.last)
+            ..._piece(sprite, poses[piled.first]!, cards: piled.length),
       ],
     );
   }
@@ -266,23 +281,25 @@ class PieceLayer extends StatelessWidget {
     );
   }
 
-  List<Widget> _piece(Sprite sprite, Pose pose) {
+  /// A piece, or a pile of [cards] with that one on top.
+  List<Widget> _piece(Sprite sprite, Pose pose, {int cards = 1}) {
     switch (sprite.type) {
       case PieceType.card:
         final card = data.card(sprite.id);
+        final thickness = layout.deckThickness(cards);
         return standing(
           key: sprite.serial,
           camera: layout.camera,
           pose: pose,
           size: layout.card,
-          thickness: layout.cardThickness,
+          thickness: thickness,
           round: false,
           roundness: CardPiece.roundness,
           // The face of a card lying face down is not drawn at all.
           child: CardPiece(
             card: pose.turned < 0.5 ? card : null,
             tier: card.tier,
-            thickness: layout.cardThickness,
+            thickness: thickness,
           ),
         );
       case PieceType.token:

@@ -8,6 +8,7 @@ import 'package:luminor/ui/board_layout.dart';
 import 'package:luminor/ui/game_controller.dart';
 import 'package:luminor/ui/motion.dart';
 import 'package:luminor/ui/piece_layer.dart';
+import 'package:luminor/ui/solids.dart';
 
 import '../game/data_test.dart' show shippedData;
 
@@ -68,6 +69,12 @@ void main() {
             (OnDeck(tier, 30), InMarket(tier, slot)),
             (InMarket(tier, slot), OnDeck(tier, 30)),
           ],
+        // A deck being looked through, and put back.
+        for (var tier = 1; tier <= tierCount; tier++)
+          for (var passed = 1; passed <= 6; passed++) ...[
+            (OnDeck(tier, 30), OffDeck(tier, 30, 0, passed + 0.0)),
+            (OffDeck(tier, 25, 5, passed + 0.0), OnDeck(tier, 25)),
+          ],
         for (var player = 0; player < 4; player++)
           for (var slot = 0; slot < reserveLimit; slot++) ...[
             // Reserving, looking at what is reserved, and taking it back.
@@ -116,6 +123,73 @@ void main() {
       if (layout.handsBelow) expect(ways, containsAll(['top', 'bottom']));
     });
 
+    test('a card that a finger draws off its deck turns over like any that is '
+        'dealt, on $name', () {
+      for (var tier = 1; tier <= tierCount; tier++) {
+        for (final (passed, first) in [(0.4, true), (0.6, false)]) {
+          final edges = edgesOf(
+            layout,
+            layout.poseOf(OffDeck(tier, 20, 3, passed), PieceType.card),
+          );
+          expect(
+            first ? edges.left / edges.right : edges.right / edges.left,
+            greaterThan(1.01),
+          );
+        }
+      }
+    });
+
+    testWidgets('of the cards piled up off a deck only the top one is drawn, '
+        'as high as the pile, on $name', (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final over = rules
+          .newGame(names: ['A', 'B', 'C', 'D'], random: Random(1))
+          .copyWith(phase: Phase.gameOver);
+      final deck = over.decks[0].reversed.toList();
+      final game = GameController(rules, over);
+      final motion = Motion()..show(Arrangement.of(game));
+      addTearDown(motion.dispose);
+      addTearDown(game.dispose);
+      motion.advance(const Duration(seconds: 20));
+      game.showDeck(1, cards: 12);
+      motion
+        ..show(Arrangement.of(game))
+        ..advance(const Duration(seconds: 40));
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: PieceLayer(
+            motion: motion,
+            layout: layout,
+            data: rules.data,
+            group: PieceGroup.onShow,
+          ),
+        ),
+      );
+      List<CardPiece> drawn() =>
+          tester.widgetList<CardPiece>(find.byType(CardPiece)).toList();
+      final piled = 12 - layout.deckRow + 1;
+      expect(
+        [for (final piece in drawn()) piece.card?.id],
+        [for (var i = piled - 1; i < 12; i++) deck[i]],
+      );
+      expect(drawn().first.thickness, layout.deckThickness(piled));
+      expect(drawn()[1].thickness, layout.cardThickness);
+
+      // One on its way there is seen above the pile, and one more leaves the
+      // deck with its back up.
+      game.offDeck.value = 12.3;
+      motion.slide(Arrangement.of(game));
+      await tester.pump();
+      expect(
+        [for (final piece in drawn()) piece.card?.id],
+        [for (var i = piled - 1; i < 12; i++) deck[i], null],
+      );
+      expect(drawn().first.thickness, layout.deckThickness(piled));
+    });
+
     test('a card sent back while it is turning over does not jump, on '
         '$name', () {
       const deck = OnDeck(2, 30);
@@ -126,6 +200,8 @@ void main() {
         (deck, slot, OnStage(0, faceUp: true)),
         (held, shown, OnStage(2, faceUp: true)),
         (shown, held, shown),
+        (deck, OffDeck(2, 30, 0, 4), OffDeck(2, 30, 0, 6)),
+        (OffDeck(2, 30, 0, 6), deck, OffDeck(2, 30, 0, 4)),
       ]) {
         for (final progress in [0.3, 0.45, 0.55, 0.7]) {
           final before = edgesOf(layout, onTheWay(from, to, progress));

@@ -72,7 +72,7 @@ These were decided together. Ask before changing any of them.
   hands not. Tapping one stages it, and the others go back. Tapping the table
   puts them all back, and so does tapping any of the hands, wherever it is: a
   second tap in the same place undoes the first. Nobody can get out another
-  player's.
+  player's, until the game is over.
 - A move is put together in the staging area. Tapping tokens in the supply,
   a card in the market or a deck, or picking one of the player's own reserved
   cards, moves it there: beside the hand of the player to move, between it
@@ -131,6 +131,15 @@ These were decided together. Ask before changing any of them.
   avatar, where "Finished" was. Players who are level in both points and
   cards share a place, and the next place is left out. From there "Exit" is
   in the menu, in the place of "New game".
+- Back in a game that is over there are no secrets. The reserved cards stay
+  face down in the hands, but tapping any player's hand shows theirs over the
+  middle of the table, as during the game. Tapping a deck shows the cards that
+  were left in it. They come off it one after another, each turning over, into
+  a row beside it over the market, and the rest stay on the deck. Dragging to
+  the right brings more of them: they move along, and pile up face up at the
+  far end of the row. Dragging to the left sends them back the same way. A
+  card is wherever the finger has it, and none is left half turned over. A tap
+  anywhere puts all of them back.
 - A game that is over is kept until "Exit" is pressed. After a reload the
   notice is there again. Its last move can still be taken back from the
   menu, and it then goes on.
@@ -270,6 +279,11 @@ None of this is settled the way the list above is.
 - A new game has its market dealt, the top row first. The cards come off the
   tops of their decks, the first of a row to its far end and each after it
   not so far, so that none has to pass through another in the air.
+- The cards of a deck that is looked through lie on the table like any
+  others, exactly over the market and then one or more places beyond it. The
+  last place is where they pile up. The deck itself is not dimmed meanwhile.
+  They come out as the market is dealt, the first to the far end. However many
+  have to go back, it takes no longer.
 - How long everything takes is at the top of `Motion`. It was twice as fast
   at first, which was too fast to follow.
 - The cards that score lie in line across the players: a tier begins at the
@@ -298,7 +312,8 @@ None of this is settled the way the list above is.
 - `lib/ui/` draws a `GameState`. `GameController` holds the state and what
   belongs to the turn in progress: whatever is in the staging area, whether a
   card there is to be reserved although it could be bought (`reserving`), and
-  whether the player has their reserved cards out (`showingReserved`). It
+  what is out to be looked at: somebody's reserved cards (`reservedOf`), a
+  deck (`showingDeck`) or the scores, and never two of them at once. It
   works out which moves the buttons there would make (`takeMove`, `buyMove`,
   `reserveMove`, each null while the rules do not allow it), and clears all of
   it when a move is made. It also holds how the game stood when the last turn
@@ -373,13 +388,20 @@ None of this is settled the way the list above is.
   has its middle by the middle of the hand. The buttons are the same for
   everyone (`BoardLayout.buttons`), and so is the place of the number of
   tokens beside them, which `StagingArea` draws as well.
-- `OverTable` is what the player to move has in front of them over the
-  table: their reserved cards, or the choice of tokens to give back
-  (`HandBack`). It lies over the table and the staging area and under the
-  hands, which is why the hands are not dimmed. The reserved cards that are
-  out are pieces like all others, in the places `OnShow`; `OverTable` has
-  only the dimness and the places to tap. It does the same for the scores
-  (`GameController.showingScores`), which are not only the player's to move.
+- `OverTable` is what there is to look at over the table: reserved cards, a
+  deck, or the choice of tokens to give back (`HandBack`). It lies over the
+  table and the staging area and under the hands, which is why the hands are
+  not dimmed. The cards that are out are pieces like all others, in the places
+  `OnShow` and `OffDeck`; `OverTable` has only the dimness and the places to
+  tap. It does the same for the scores (`GameController.showingScores`).
+- A deck that is looked through goes by one number: how many cards are off it
+  (`GameController.offDeck`), which is not a whole one while a card is on its
+  way. `DeckDrag` changes it with the finger, and draws nothing. Each card off
+  the deck has the place `OffDeck`, which says how many places it has gone,
+  and `BoardLayout` can say where that is at any point of the way. The motion
+  is told with `slide`, which moves the pieces there at once, where `show`
+  would send them on their way. Of the cards that are piled up only the top
+  one is drawn, as high as the pile.
 - The cards and patrons that score are pieces too while they are out, in the
   places `OnScores`: which player's, which group (the tiers and then the
   patrons), and which one of it. Each also carries how many there are in

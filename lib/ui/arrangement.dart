@@ -74,7 +74,7 @@ class OnStage extends Place {
 }
 
 /// Held up over the table, face up: number [index] of the [count] reserved
-/// cards that the player to move is looking at.
+/// cards of somebody that are being looked at.
 class OnShow extends Place {
   const OnShow(this.index, this.count);
 
@@ -83,6 +83,26 @@ class OnShow extends Place {
 
   @override
   List<Object?> get parts => [index, count];
+}
+
+/// Off the deck of [tier], which is being looked through. Its cards go one
+/// after another into a row of places beside it, each making room for the
+/// next, and pile up at the end of the row.
+class OffDeck extends Place {
+  const OffDeck(this.tier, this.height, this.order, this.passed);
+
+  final int tier;
+
+  /// How high in the deck the card was, and how many have come off before it.
+  final int height;
+  final int order;
+
+  /// How many places it has gone: 0 while it is still on the deck, 1 when it
+  /// is in the first place beside it. In between it is on its way.
+  final double passed;
+
+  @override
+  List<Object?> get parts => [tier, height, order, passed];
 }
 
 /// Held up over the table next to the hand of [player], for everyone to see
@@ -254,7 +274,8 @@ class Midway extends Place {
 ///
 /// The player to move may also have their reserved cards out, to look at. And
 /// everything that scores can be out of all the hands, to see who has how many
-/// points for what.
+/// points for what. When the game is over anyone's reserved cards can be out,
+/// and a deck can be looked through.
 class Arrangement {
   Arrangement({
     required this.data,
@@ -264,6 +285,8 @@ class Arrangement {
     this.stagedTokens = const [],
     this.stagesWild = false,
     this.shown = const [],
+    this.openDeck,
+    this.offDeck = 0,
     this.scores = false,
   });
 
@@ -276,9 +299,9 @@ class Arrangement {
       stagedFaceUp: game.stagedCard is! StagedFromDeck,
       stagedTokens: game.stagedTokens,
       stagesWild: game.stagesWild,
-      shown: [
-        for (final index in game.shownReserved) game.player.reserved[index],
-      ],
+      shown: game.shownCards,
+      openDeck: game.showingDeck,
+      offDeck: game.offDeck.value,
       scores: game.showingScores,
     );
   }
@@ -295,8 +318,13 @@ class Arrangement {
   final List<Resource?> stagedTokens;
   final bool stagesWild;
 
-  /// The reserved cards that the player to move is looking at.
+  /// The reserved cards that are out to be looked at.
   final List<int> shown;
+
+  /// The tier of the deck that is being looked through, if one is, and how
+  /// many cards have come off it: not a whole number while one is on its way.
+  final int? openDeck;
+  final double offDeck;
 
   /// Whether what scores is out of the hands.
   final bool scores;
@@ -326,11 +354,18 @@ class Arrangement {
           AmongStaged(state.current, index),
   ];
 
-  /// How many cards lie in the deck of [tier].
-  int deckHeight(int tier) {
-    final deck = state.decks[tier - 1];
-    final topIsStaged = deck.isNotEmpty && deck.last == stagedCard;
-    return deck.length - (topIsStaged ? 1 : 0);
+  /// How many cards lie in the deck of [tier]: all but a top one that is
+  /// staged, and those that have come off it to be looked at.
+  int deckHeight(int tier) =>
+      state.decks[tier - 1].where((id) => id != stagedCard).length -
+      (tier == openDeck ? offDeck.ceil() : 0);
+
+  /// Where a card of the deck of [tier] is that was [height] high in it.
+  Place _inDeck(int tier, int height) {
+    final order = state.decks[tier - 1].length - height;
+    return tier == openDeck && order < offDeck
+        ? OffDeck(tier, height, order, offDeck - order)
+        : OnDeck(tier, height);
   }
 
   /// What each player has that scores, in groups: the cards of each tier,
@@ -377,8 +412,8 @@ class Arrangement {
     ScoreSpread.patrons,
   ]);
 
-  /// The cards that are loose, and where: in the market, in the staging area
-  /// or out of a hand to be looked at.
+  /// The cards that are loose, and where: in the market, in the staging area,
+  /// or out of a hand or a deck to be looked at.
   Map<int, Place> get looseCards {
     final cards = <int, Place>{};
     for (var tier = 1; tier <= state.market.length; tier++) {
@@ -393,6 +428,12 @@ class Arrangement {
     for (var index = 0; index < shown.length; index++) {
       cards[shown[index]] = OnShow(index, shown.length);
     }
+    if (openDeck case final tier?) {
+      final deck = state.decks[tier - 1];
+      for (var height = deck.length; height > deckHeight(tier); height--) {
+        cards[deck[height - 1]] = _inDeck(tier, height);
+      }
+    }
     return cards..addAll(_scoringCards);
   }
 
@@ -403,12 +444,11 @@ class Arrangement {
       if (id != stagedCard && !shown.contains(id)) id,
   ];
 
-  /// Where a card is. A card inside a deck counts as on top of it.
+  /// Where a card is. One inside a deck is as high in it as there are cards
+  /// up to it.
   Place? placeOf(int card) {
     if (card == stagedCard) return _onStage;
-    if (shown.contains(card)) {
-      return OnShow(shown.indexOf(card), shown.length);
-    }
+    if (shown.contains(card)) return OnShow(shown.indexOf(card), shown.length);
     if (_scoringCards[card] case final out?) return out;
     for (var tier = 1; tier <= state.market.length; tier++) {
       final slot = state.market[tier - 1].indexOf(card);
@@ -425,9 +465,8 @@ class Arrangement {
       }
     }
     for (var tier = 1; tier <= state.decks.length; tier++) {
-      if (state.decks[tier - 1].contains(card)) {
-        return OnDeck(tier, deckHeight(tier));
-      }
+      final below = state.decks[tier - 1].indexOf(card);
+      if (below >= 0) return _inDeck(tier, below + 1);
     }
     return null;
   }

@@ -66,9 +66,16 @@ class Pose {
 
   /// The pose [progress] of the way from [a] to [b]. A travelling piece
   /// rises and comes down again, at most [hop] high; a card that has to turn
-  /// over does so in the air.
-  static Pose between(Pose a, Pose b, double progress, {required double hop}) {
-    final eased = _ease(progress);
+  /// over does so in the air. It sets off slowly and slows down to land,
+  /// unless it is [steady]: then it keeps up with whatever moves it.
+  static Pose between(
+    Pose a,
+    Pose b,
+    double progress, {
+    required double hop,
+    bool steady = false,
+  }) {
+    final eased = steady ? progress : _ease(progress);
     final distance = (b.centre - a.centre).distance;
     final fade = a.opacity < b.opacity
         ? (progress / 0.3).clamp(0.0, 1.0)
@@ -377,9 +384,13 @@ class BoardLayout {
 
   /// How far what is staged is from what is behind it, as a share of a
   /// card's height: enough for it to throw a little shadow there. And how
-  /// far reserved cards are above the table when their holder looks at them.
+  /// far reserved cards are above the table while they are looked at.
   static const double _stageClear = 0.05;
   static const double _showClear = 0.12;
+
+  /// And how far the cards of a deck are above it that are laid out over the
+  /// market.
+  static const double _laidLift = 0.03;
 
   // ---- On the screen
 
@@ -741,7 +752,7 @@ class BoardLayout {
     ];
   }
 
-  /// Where a player's reserved cards are held up for them to look at: in the
+  /// Where a player's reserved cards are held up to be looked at: in the
   /// middle of the view of the table, side by side, and as large as the
   /// cards on it. This is number [index] of [count].
   Rect shown(int index, int count) {
@@ -752,6 +763,63 @@ class BoardLayout {
       view.center.dy - card.height / 2,
       card.width,
       card.height,
+    );
+  }
+
+  /// How far apart the cards of a deck are that are laid out: as far as those
+  /// of the market.
+  double get _deckStep => cards[0][1].left - cards[0][0].left;
+
+  /// How many places there are for them, side by side: over the market and as
+  /// far beyond it as the table goes. The last is where they pile up.
+  late final int deckRow =
+      marketSize +
+      max(0, ((table.right - cards[0].last.right) / _deckStep).floor());
+
+  /// How far a finger goes to move the cards of the deck of [tier] along by
+  /// one.
+  double deckStepOf(int tier) =>
+      _deckStep *
+      camera.scaleAt(cards[tier - 1].first.center, card.height * _laidLift);
+
+  /// Where a card is that has come off its deck to be looked at.
+  ///
+  /// It lifts off the deck, turns over and lies down over the nearest place
+  /// of the market. From there it goes from one place to the next as others
+  /// follow, and at the last it lies on those that came before it. All that
+  /// goes by how many places it has [OffDeck.passed], so that a finger can
+  /// hold it anywhere on the way.
+  Pose _offDeck(OffDeck place) {
+    final OffDeck(:tier, :height, :order, :passed) = place;
+    final row = cards[tier - 1].first.center;
+    Pose after(int places) {
+      if (places == 0) return poseOf(OnDeck(tier, height), PieceType.card);
+      final piled = places < deckRow ? 0.0 : deckThickness(order);
+      return Pose(
+        row + Offset(_deckStep * (min(places, deckRow) - 1), 0),
+        lift: card.height * _laidLift + piled,
+        ground: piled == 0 ? 0 : card.height * _laidLift + piled,
+      );
+    }
+
+    final places = passed.floor();
+    if (places >= deckRow || passed == places) return after(places);
+    return Pose.between(
+      after(places),
+      after(places + 1),
+      passed - places,
+      hop: places == 0 ? hopOf(PieceType.card) : 0,
+      steady: true,
+    );
+  }
+
+  /// About where on the screen such a card is seen.
+  Rect seenOffDeck(OffDeck place) {
+    final pose = _offDeck(place);
+    final corner = card.bottomRight(Offset.zero) / 2;
+    return Rect.fromPoints(
+      camera.project(pose.centre - corner, pose.lift),
+      camera.project(pose.centre + corner, pose.lift),
     );
   }
 
@@ -926,6 +994,8 @@ class BoardLayout {
           turned: faceUp ? 0 : 1,
           clear: card.height * _stageClear,
         );
+      case OffDeck():
+        return _offDeck(place);
       case OnShow(:final index, :final count):
         return held(
           shown(index, count),
@@ -1004,6 +1074,7 @@ class BoardLayout {
     AmongStaged(:final index) => 310 + index,
     WithStaged() => 320,
     OnShow(:final index) => 400 + index,
+    OffDeck(:final order) => 400 + order,
     OnScores(:final index) => 400 + index,
     _ => 500,
   };

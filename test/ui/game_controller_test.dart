@@ -183,26 +183,26 @@ void main() {
       'and what is staged stays staged', () {
     final game = GameController(rules, newGame());
     // Nobody has any yet.
-    game.showReserved(true);
+    game.showReserved(game.state.current);
     expect(game.showingReserved, isFalse);
     game.play(const ReserveFromDeck(1));
     game.play(TakeTokens(Counts([1, 1, 1, 0, 0])));
     game.play(TakeTokens(Counts([1, 1, 1, 0, 0])));
 
     game.pick(Resource.blue);
-    game.showReserved(true);
+    game.showReserved(game.state.current);
     expect(game.shownReserved, [0]);
     expect(game.picked.total, 1);
-    game.showReserved(false);
+    game.putAway();
     expect(game.shownReserved, isEmpty);
     expect(game.picked.total, 1);
 
     // Staging the only one puts the token back, and leaves none to look at.
-    game.showReserved(true);
+    game.showReserved(game.state.current);
     game.stage(const StagedFromReserve(0));
     expect(game.showingReserved, isFalse);
     expect(game.picked.total, 0);
-    game.showReserved(true);
+    game.showReserved(game.state.current);
     expect(game.showingReserved, isFalse);
   });
 
@@ -210,50 +210,120 @@ void main() {
       'not while there is something to choose', () {
     final game = GameController(rules, newGame());
     game.pick(Resource.red);
-    game.showScores(true);
+    game.showScores();
     expect(game.showingScores, isTrue);
     // What is staged stays as it is meanwhile, and nothing is kept of it.
     expect(game.picked.total, 1);
     expect(game.canUndo, isFalse);
-    game.showScores(false);
+    game.putAway();
     expect(game.showingScores, isFalse);
     expect(game.picked.total, 1);
 
     // They go away by themselves with a move, and when something is staged.
-    game.showScores(true);
+    game.showScores();
     game.stage(const StagedFromDeck(1));
     expect(game.showingScores, isFalse);
-    game.showScores(true);
+    game.showScores();
     game.play(const ReserveFromDeck(1));
     expect(game.showingScores, isFalse);
 
     // They and the reserved cards are never out together.
     game.play(const ReserveFromDeck(1));
     game.play(const ReserveFromDeck(1));
-    game.showReserved(true);
-    game.showScores(true);
+    game.showReserved(game.state.current);
+    game.showScores();
     expect((game.showingReserved, game.showingScores), (false, true));
-    game.showReserved(true);
+    game.showReserved(game.state.current);
     expect((game.showingReserved, game.showingScores), (true, false));
 
     final over = GameController(
       rules,
       newGame().copyWith(phase: Phase.gameOver),
     );
-    over.showScores(true);
+    over.showScores();
     expect(over.showingScores, isTrue);
-    // Nothing else can be done with a game that is over.
+    // Nothing can be staged in a game that is over.
     over.pick(Resource.red);
     over.stage(const StagedFromDeck(1));
-    over.showReserved(true);
+    over.showReserved(over.state.current);
     expect(over.isStageEmpty, isTrue);
     expect((over.showingReserved, over.showingScores), (false, true));
 
     for (final phase in [Phase.choosePatron, Phase.returnTokens]) {
       final asking = GameController(rules, newGame().copyWith(phase: phase));
-      asking.showScores(true);
+      asking.showScores();
       expect(asking.showingScores, isFalse, reason: '$phase');
     }
+  });
+
+  test('nobody can look at the reserved cards of another player, or into a '
+      'deck, until the game is over, and then everybody can', () {
+    final start = newGame();
+    final first = start.decks[0].last;
+    final second = start.decks[0][0];
+    final third = start.decks[0][1];
+    final state = start.copyWith(
+      decks: [start.decks[0].sublist(2)..removeLast(), ...start.decks.skip(1)],
+      players: [
+        start.players[0].copyWith(reserved: [first]),
+        start.players[1].copyWith(reserved: [second, third]),
+        ...start.players.skip(2),
+      ],
+    );
+    final other = 1 - state.current;
+
+    final playing = GameController(rules, state);
+    expect(playing.canShowReserved(state.current), isTrue);
+    expect(playing.canShowReserved(other), isFalse);
+    playing.showReserved(other);
+    for (var tier = 1; tier <= tierCount; tier++) {
+      expect(playing.canShowDeck(tier), isFalse);
+      playing.showDeck(tier, cards: 5);
+    }
+    expect(playing.isLooking, isFalse);
+    expect(playing.shownCards, isEmpty);
+
+    final over = GameController(
+      rules,
+      state.copyWith(
+        phase: Phase.gameOver,
+        decks: [state.decks[0], state.decks[1], const []],
+      ),
+      before: state,
+    );
+    over.showReserved(0);
+    expect(over.reservedOf, 0);
+    expect(over.shownCards, [first]);
+    // One thing takes the place of another.
+    over.showReserved(1);
+    expect(over.reservedOf, 1);
+    expect(over.shownCards, [second, third]);
+    over.showDeck(2, cards: 5);
+    expect((over.reservedOf, over.showingDeck), (null, 2));
+    expect(over.shownCards, isEmpty);
+    expect(over.offDeck.value, 5);
+    over.offDeck.value = 8.5;
+    over.showScores();
+    expect((over.showingDeck, over.showingScores), (null, true));
+    over.showDeck(1, cards: 5);
+    expect((over.showingDeck, over.showingScores), (1, false));
+    expect(over.offDeck.value, 5);
+    // There can be fewer cards in it than there is room for.
+    over.showDeck(2, cards: 99);
+    expect(over.offDeck.value, state.decks[1].length);
+    over.putAway();
+    expect(over.isLooking, isFalse);
+    // Where there is nothing, nothing can be got out.
+    expect(over.canShowDeck(3), isFalse);
+    over.showDeck(3, cards: 5);
+    expect(over.isLooking, isFalse);
+    // Looking changes nothing, and going on with the game ends it.
+    expect(over.canUndo, isTrue);
+    over.showDeck(1, cards: 5);
+    over.undo();
+    expect(over.isLooking, isFalse);
+    expect(over.canShowReserved(other), isFalse);
+    expect(over.canShowDeck(1), isFalse);
   });
 
   test('a move that means handing tokens back is not made until they are '
@@ -326,7 +396,7 @@ void main() {
     game.play(const ReserveFromDeck(1));
     game.play(TakeTokens(Counts([1, 1, 1, 0, 0])));
     game.pick(Resource.red);
-    game.showReserved(true);
+    game.showReserved(game.state.current);
     expect(game.showingReserved, isTrue);
 
     game.undo();

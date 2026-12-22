@@ -492,6 +492,90 @@ void main() {
         }
       });
 
+      test('the cards that come off a deck go along over the market and pile '
+          'up beyond it, on $name', () {
+        final layout = layoutFor(size, players);
+        final last = layout.deckRow;
+        expect(last, greaterThanOrEqualTo(marketSize));
+        Pose poseOf(OffDeck place) => layout.poseOf(place, PieceType.card);
+        for (var tier = 1; tier <= tierCount; tier++) {
+          final count = fullDecks[tier - 1];
+          final deck = layout.poseOf(OnDeck(tier, count), PieceType.card);
+          OffDeck first(num passed) => OffDeck(tier, count, 0, passed + 0.0);
+
+          // At rest each lies face up in a place of its own, the nearest ones
+          // exactly over the market.
+          for (var place = 1; place <= last; place++) {
+            final pose = poseOf(first(place));
+            expect((pose.turned, pose.facing, pose.opacity), (0, 0, 1));
+            if (place <= marketSize) {
+              expect(pose.centre, layout.cards[tier - 1][place - 1].center);
+            } else {
+              expect(
+                pose.centre.dx - poseOf(first(place - 1)).centre.dx,
+                greaterThan(layout.card.width),
+              );
+            }
+            final seen = layout.seenOffDeck(first(place));
+            final reason = 'place $place of tier $tier at $seen';
+            expect(within(seen, Offset.zero & size), isTrue, reason: reason);
+            for (final panel in layout.panels) {
+              expect(seen.overlaps(panel), isFalse, reason: reason);
+            }
+          }
+
+          // At the end they lie on one another, and even the highest pile is
+          // on the screen.
+          var under = poseOf(first(last));
+          for (var order = 1; order < count; order++) {
+            final place = OffDeck(tier, count - order, order, last + 0.0);
+            final pose = poseOf(place);
+            expect(pose.centre, under.centre);
+            expect(pose.lift, greaterThan(under.lift));
+            expect(
+              poseOf(OffDeck(tier, count - order, order, 60)).lift,
+              pose.lift,
+            );
+            expect(
+              within(layout.seenOffDeck(place), Offset.zero & size),
+              isTrue,
+              reason:
+                  'card $order on the pile of tier $tier at '
+                  '${layout.seenOffDeck(place)}',
+            );
+            under = pose;
+          }
+
+          // On its way from one place to the next a card keeps up with the
+          // finger, and never jumps.
+          expect(poseOf(first(0)).centre, deck.centre);
+          expect(poseOf(first(0)).turned, 1);
+          var before = poseOf(first(0));
+          for (var step = 1; step <= (last + 1) * 50; step++) {
+            final pose = poseOf(first(step / 50));
+            final moved = pose.centre.dx - before.centre.dx;
+            expect(moved, greaterThanOrEqualTo(0));
+            expect(moved, lessThan(layout.card.width * 0.05));
+            expect(pose.centre.dy, closeTo(deck.centre.dy, 0.001));
+            expect(
+              (pose.lift - before.lift).abs(),
+              lessThan(layout.card.height * 0.08),
+            );
+            expect(pose.turned, lessThanOrEqualTo(before.turned));
+            expect(before.turned - pose.turned, lessThan(0.12));
+            // It turns over in the air and not in the pile, and lies flat
+            // once it is beside the deck.
+            if (step >= 50) expect(pose.turned, 0);
+            before = pose;
+          }
+          final from = layout.seenOffDeck(first(1)).center.dx;
+          expect(
+            layout.seenOffDeck(first(1.5)).center.dx - from,
+            closeTo(layout.deckStepOf(tier) / 2, 0.5),
+          );
+        }
+      });
+
       test('the buttons are in a row under the table, large enough to hit, '
           'on $name', () {
         final layout = layoutFor(size, players);
@@ -864,6 +948,8 @@ void main() {
       (const InMarket(3, 3), PieceType.card),
       (const OnStage(1, faceUp: true), PieceType.card),
       (const OnShow(2, 3), PieceType.card),
+      (const OffDeck(3, 5, 0, 2), PieceType.card),
+      (const OffDeck(1, 30, 8, 9), PieceType.card),
       (const HeldCards(3, Resource.purple), PieceType.card),
       (const HeldReserved(2, 2, 3), PieceType.card),
       (const InLine(4), PieceType.patron),

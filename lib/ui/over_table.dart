@@ -1,16 +1,21 @@
+import 'dart:math';
+
+import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../game/game.dart';
 import 'arrangement.dart';
 import 'board_layout.dart';
 import 'controls.dart';
+import 'deck_drag.dart';
 import 'game_controller.dart';
 import 'palette.dart';
 import 'pieces.dart';
 
 /// What there is to look at over the table, if anything: what everyone's
 /// points are made of, or what the player to move has in front of them. That
-/// is their reserved cards, or the choice of the tokens to hand back.
+/// is their reserved cards, or the choice of the tokens to hand back. When
+/// the game is over it can be anyone's reserved cards, or a deck.
 ///
 /// The table is dimmed for that, with everything on it and what is staged,
 /// and none of it is read out or can be tapped. The hands lie on top of this
@@ -24,7 +29,7 @@ class OverTable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final handingBack = game.handingBack;
-    final showing = game.showingReserved || game.showingScores;
+    final showing = game.isLooking;
     return BlockSemantics(
       blocking: showing || handingBack != null,
       child: Stack(
@@ -53,6 +58,8 @@ class OverTable extends StatelessWidget {
             _handBack(handingBack),
           ] else if (game.showingScores)
             ..._scores()
+          else if (game.showingDeck case final tier?)
+            _deck(tier)
           else if (showing)
             ..._reserved(),
         ],
@@ -60,32 +67,87 @@ class OverTable extends StatelessWidget {
     );
   }
 
-  /// The places to tap while the reserved cards are out. Tapping one of the
-  /// cards stages it, and the others go back to the hand; tapping anything
-  /// else puts them all back, the hands included, which see to that
-  /// themselves. The cards are drawn with all the other loose pieces, on top
-  /// of this.
+  /// The places to tap while somebody's reserved cards are out. Tapping one
+  /// of the player's own stages it, and the others go back to the hand;
+  /// tapping anything else puts them all back, the hands included, which see
+  /// to that themselves. When the game is over nothing can be staged, and a
+  /// tap on a card puts them back like any other. The cards are drawn with
+  /// all the other loose pieces, on top of this.
   List<Widget> _reserved() {
-    final shown = game.shownReserved;
+    final cards = game.shownCards;
+    final positions = game.shownReserved;
     return [
       Tappable(
         label: 'Put the reserved cards back',
-        onTap: () => game.showReserved(false),
+        onTap: game.putAway,
         child: const SizedBox.expand(),
       ),
-      for (var i = 0; i < shown.length; i++)
+      for (var i = 0; i < cards.length; i++)
         Positioned.fromRect(
-          rect: layout.shown(i, shown.length),
-          child: Tappable(
-            label:
-                'Reserved: '
-                '${describeCard(game.rules.data.card(game.player.reserved[shown[i]]))}',
-            onTap: () => game.stage(StagedFromReserve(shown[i])),
-            child: const SizedBox.expand(),
-          ),
+          rect: layout.shown(i, cards.length),
+          child: () {
+            final label = 'Reserved: ${describeCard(_card(cards[i]))}';
+            return game.canStage
+                ? Tappable(
+                    label: label,
+                    onTap: () => game.stage(StagedFromReserve(positions[i])),
+                    child: const SizedBox.expand(),
+                  )
+                : _said(i, label);
+          }(),
         ),
     ];
   }
+
+  /// What there is to do while a deck is looked through: its cards can be
+  /// dragged off it and back on, if they do not all lie side by side, and a
+  /// tap anywhere puts them all back. Every card of it is read out, in the
+  /// order in which they would have come.
+  Widget _deck(int tier) {
+    final deck = game.state.decks[tier - 1];
+    final off = game.offDeck.value.ceil();
+    final places = Stack(
+      fit: StackFit.expand,
+      children: [
+        Tappable(
+          label: 'Put the cards back on the deck',
+          onTap: game.putAway,
+          child: const SizedBox.expand(),
+        ),
+        for (var i = 0; i < deck.length; i++)
+          Positioned.fromRect(
+            rect: layout.seenOffDeck(
+              OffDeck(tier, deck.length - i, i, max(0, off - i).toDouble()),
+            ),
+            child: _said(
+              i,
+              'In the deck: ${describeCard(_card(deck[deck.length - 1 - i]))}',
+            ),
+          ),
+      ],
+    );
+    return deck.length <= layout.deckRow
+        ? places
+        : DeckDrag(
+            off: game.offDeck,
+            least: layout.deckRow,
+            most: deck.length,
+            step: layout.deckStepOf(tier),
+            child: places,
+          );
+  }
+
+  GameCard _card(int id) => game.rules.data.card(id);
+
+  /// Something that is read out, in its turn, and lets taps through.
+  Widget _said(int order, String label) => IgnorePointer(
+    child: Semantics(
+      container: true,
+      sortKey: OrdinalSortKey(order.toDouble()),
+      label: label,
+      child: const SizedBox.expand(),
+    ),
+  );
 
   /// What everyone has that scores, each next to their own hand. There is
   /// only one thing to do here: a tap anywhere puts it all away. Its pieces
@@ -116,7 +178,7 @@ class OverTable extends StatelessWidget {
     return [
       Tappable(
         label: 'Put the scores away',
-        onTap: () => game.showScores(false),
+        onTap: game.putAway,
         child: const SizedBox.expand(),
       ),
       for (var i = 0; i < players.length; i++)

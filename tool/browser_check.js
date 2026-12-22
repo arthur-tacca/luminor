@@ -284,6 +284,65 @@ async function main() {
     expect((await position()) === before && !(await labels()).some((label) => / scores: | has no points$/.test(label)),
       'a second tap in the same place puts them away, with nothing changed');
   };
+  // With the game over, looks through the largest deck, dragging its cards
+  // off it and back, and at the reserved cards of whoever has any.
+  const checkSecrets = async () => {
+    const before = await position();
+    const decks = (await labels()).map((label) => label.match(/^Tier (\d) deck, (\d+) cards left$/)).filter(Boolean)
+      .map(([label, tier, left]) => ({ label, tier, left: Number(left) })).sort((a, b) => b.left - a.left);
+    const { label, tier, left } = decks[0];
+    const deck = await find(exactly(label));
+    const inDeck = async () => (await labels()).filter((each) => /^In the deck: /.test(each));
+    const press = () => page.mouse.click(deck.x, deck.y);
+    const tapDeck = async (filmed) => {
+      if (shots) await film(filmed, press); else await press();
+      await sleep(1800);
+    };
+    await tapDeck('film-deck-out');
+    await shot('13-deck');
+    const cards = await inDeck();
+    expect(cards.length === left && cards.every((each) => each.startsWith(`In the deck: tier ${tier} `)),
+      `a deck can be looked through when the game is over: ${cards.length} cards of tier ${tier}`);
+    // How far across the screen the cards are that are off the deck.
+    const across = async () => {
+      const found = [];
+      for (const each of cards) found.push(Math.round((await find(exactly(each))).x));
+      return found.filter((x) => x > deck.x + 20);
+    };
+    const drag = async (way) => {
+      const from = width * (way > 0 ? 0.4 : 0.9);
+      await page.mouse.move(from, height * 0.4);
+      await page.mouse.down();
+      for (let i = 1; i <= 30; i++) { await page.mouse.move(from + way * i * width * 0.016, height * 0.4); await sleep(24); }
+      await page.mouse.up();
+    };
+    const atFirst = await across();
+    if (shots) await film('film-deck-dragged', () => drag(1)); else await drag(1);
+    await sleep(1500);
+    await shot('13-deck-dragged');
+    const further = await across();
+    if (shots) await film('film-deck-dragged-back', () => drag(-1)); else await drag(-1);
+    await sleep(1500);
+    const atLast = await across();
+    expect((await inDeck()).length === left && (left <= atFirst.length || further.length > atFirst.length)
+        && atLast.length === atFirst.length,
+      `and more of it dragged off and back on: ${atFirst.length}, then ${further.length}, then ${atLast.length} cards off it`);
+    await tapDeck('film-deck-back');
+    expect((await inDeck()).length === 0 && (await position()) === before, 'a tap puts its cards back');
+
+    const held = (await labels()).filter((label) => /: reserved card \d, /.test(label));
+    for (const name of new Set(held.map((label) => label.split(':')[0]))) {
+      const own = held.filter((label) => label.startsWith(`${name}: `));
+      const hand = await find(exactly(own[0]));
+      await page.mouse.click(hand.x, hand.y);
+      await shot(`13-reserved-by-${name.replace(/\W/g, '')}`);
+      const shown = (await labels()).filter((label) => /^Reserved: /.test(label));
+      await page.mouse.click(hand.x, hand.y);
+      await sleep(900);
+      expect(shown.length === own.length && (await position()) === before,
+        `a tap on the hand of ${name} shows them, and another puts them back: ${shown.length}`);
+    }
+  };
   const pilesLeft = async () => (await labels()).filter(
     (label) => /^Supply: [1-9]\d* (red|orange|green|blue|purple)$/.test(label));
   const takeTokens = async () => {
@@ -682,11 +741,13 @@ async function main() {
         && placed.every((one) => placed.every((other) => one.points <= other.points || one.place <= other.place)),
       `back in the game, each player has their place: ${placed.map((player) => `${player.name} ${player.place} with ${player.points}`).join(', ')}`);
     await checkScores('when the game is over', '13-final-scores');
-    for (const pattern of [/^Supply: [1-9]/, /^Market: /, /^Tier 1 deck/]) {
+    for (const pattern of [/^Supply: [1-9]/, /^Market: /]) {
       const target = await find(pattern);
       if (target) { await page.mouse.click(target.x, target.y); await sleep(200); }
     }
-    expect((await staged()).length === 0 && (await kept()) === ended, 'and nothing on the table can be tapped any more');
+    expect((await staged()).length === 0 && (await kept()) === ended, 'and nothing on the table can be moved any more');
+    await checkSecrets();
+    expect((await kept()) === ended, 'and looking at them has changed nothing');
     await page.reload();
     await open();
     expect((await labels()).includes(finished) && (await kept()) === ended, 'after a reload the end of the game is there again');

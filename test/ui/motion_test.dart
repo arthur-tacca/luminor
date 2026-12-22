@@ -24,6 +24,7 @@ class Table {
   Table(GameState state, {bool dealt = true})
     : game = GameController(rules, state) {
     game.addListener(_show);
+    game.offDeck.addListener(() => motion.slide(arrangement));
     _show();
     if (dealt) settle();
   }
@@ -541,7 +542,7 @@ void main() {
     final motion = table.motion;
     final game = table.game;
 
-    game.showReserved(true);
+    game.showReserved(game.state.current);
     for (var i = 0; i < 3; i++) {
       expect(table.card(deck[i]).from, HeldReserved(0, i, 3));
       expect(table.card(deck[i]).to, OnShow(i, 3));
@@ -550,13 +551,13 @@ void main() {
     table.settle();
     table.expectAtRest();
 
-    game.showReserved(false);
+    game.putAway();
     for (var i = 0; i < 3; i++) {
       expect(motion.arriving(HeldReserved(0, i, 3)), 1);
     }
     // Asked for again before they are back, they turn round.
     table.wait(Motion.cardFlight ~/ 2);
-    game.showReserved(true);
+    game.showReserved(game.state.current);
     expect(motion.arrivingFor(0), isEmpty);
     table.settle();
     table.expectAtRest();
@@ -574,10 +575,191 @@ void main() {
     table.expectAtRest();
 
     // With one staged, the others are what there is to look at.
-    game.showReserved(true);
+    game.showReserved(game.state.current);
     expect(table.card(deck[0]).to, const OnShow(0, 2));
     expect(table.card(deck[1]).to, const OnStage(0, faceUp: true));
     expect(table.card(deck[2]).to, const OnShow(1, 2));
+    table.settle();
+    table.expectAtRest();
+  });
+
+  test('when the game is over cards come off a deck one after another, and go '
+      'back with the last to come first', () {
+    final dealt = newGame(3);
+    final table = Table(dealt.copyWith(phase: Phase.gameOver));
+    final motion = table.motion;
+    final game = table.game;
+    final deck = dealt.decks[1];
+    final n = deck.length;
+    final still = motion.sprites.length;
+    int pile() => table.arrangement.deckHeight(2) - motion.returningToDeck(2);
+    expect(pile(), n);
+
+    game.showDeck(2, cards: 5);
+    expect(pile(), n - 5);
+    expect(motion.sprites.length, still + 5);
+    for (var i = 0; i < 5; i++) {
+      final card = table.card(deck[n - 1 - i]);
+      expect(card.from, OnDeck(2, n - i));
+      expect(card.to, OffDeck(2, n - i, i, 5.0 - i));
+      expect(card.begin - motion.now, Motion.dealStagger * i);
+    }
+    // The other decks stay as they are, and it is not a move.
+    expect(table.arrangement.deckHeight(1), dealt.decks[0].length);
+    expect(motion.isResolving, isFalse);
+    table.settle();
+    table.expectAtRest();
+
+    game.offDeck.value = n.toDouble();
+    expect(pile(), 0);
+    table.expectAtRest();
+    game.putAway();
+    expect(pile(), 0);
+    for (var i = 0; i < n; i++) {
+      final card = table.card(deck[i]);
+      expect(card.from, OffDeck(2, i + 1, n - 1 - i, i + 1.0));
+      expect(card.to, OnDeck(2, i + 1));
+      // However many there are, it does not take long.
+      expect(card.begin - motion.now, lessThan(Motion.deckSpread));
+      if (i > 0) {
+        expect(card.end, greaterThan(table.card(deck[i - 1]).end));
+      }
+    }
+    // The pile grows from the bottom as they land.
+    table.wait(Motion.cardFlight + Motion.deckSpread ~/ 2);
+    expect(pile(), inInclusiveRange(1, n - 1));
+    for (final sprite in motion.sprites) {
+      if (sprite.to case OnDeck(:final height)) {
+        expect(height, greaterThan(pile()));
+      }
+    }
+    table.settle();
+    table.expectAtRest();
+    expect(pile(), n);
+    expect(motion.sprites.length, still);
+  });
+
+  test('the cards off a deck are at once where a finger moves them', () {
+    final dealt = newGame(2);
+    final table = Table(dealt.copyWith(phase: Phase.gameOver));
+    final motion = table.motion;
+    final game = table.game;
+    final deck = dealt.decks[0];
+    final n = deck.length;
+    var told = 0;
+    var ticks = 0;
+    motion.addListener(() => told++);
+    motion.ticks.addListener(() => ticks++);
+    game.showDeck(1, cards: 5);
+
+    // Those that are still on their way are sent to where they now belong.
+    table.wait(Motion.cardFlight + Motion.dealStagger);
+    game.offDeck.value = 6.4;
+    for (var i = 0; i < 7; i++) {
+      final card = table.card(deck[n - 1 - i]);
+      final there = OffDeck(1, n - i, i, 6.4 - i);
+      expect(card.to, there);
+      expect(card.isTravelling(motion.now), i >= 2 && i < 5);
+      expect(
+        card.from,
+        card.isTravelling(motion.now) ? OnDeck(1, n - i) : there,
+      );
+    }
+    table.settle();
+    table.expectAtRest();
+
+    // While the same cards are off the deck only they have to be drawn again.
+    told = ticks = 0;
+    game.offDeck.value = 6.9;
+    expect((told, ticks), (0, 1));
+    table.expectAtRest();
+    game.offDeck.value = 7.1;
+    expect((told, ticks), (1, 2));
+    table.expectAtRest();
+    game.offDeck.value = 5;
+    expect((told, ticks), (2, 3));
+    expect(motion.isMoving, isFalse);
+    expect(table.arrangement.deckHeight(1), n - 5);
+    table.expectAtRest();
+  });
+
+  test('a deck asked for and put back in haste ends up where it belongs', () {
+    final dealt = newGame(2);
+    for (final pause in [0, 1, 90, 400, 700, 1100]) {
+      final table = Table(dealt.copyWith(phase: Phase.gameOver));
+      final motion = table.motion;
+      final still = motion.sprites.length;
+      final n = dealt.decks[0].length;
+      void expectAll() {
+        // Every card is either in the pile or seen on its own.
+        final cards = [
+          for (final sprite in motion.sprites)
+            if (dealt.decks[0].contains(sprite.id) &&
+                sprite.type == PieceType.card)
+              sprite.id,
+        ];
+        expect(cards.toSet().length, cards.length);
+        final pile =
+            table.arrangement.deckHeight(1) - motion.returningToDeck(1);
+        expect(pile + cards.length, n);
+      }
+
+      for (var i = 0; i < 3; i++) {
+        table.game.showDeck(1, cards: 5);
+        table.wait(ms(pause));
+        expectAll();
+        table.game.offDeck.value = 14.5;
+        expectAll();
+        table.wait(ms(pause));
+        table.game.offDeck.value = 11;
+        expectAll();
+        table.game.putAway();
+        expectAll();
+        table.wait(ms(pause));
+        expectAll();
+      }
+      // Another takes its place without its being put back first.
+      table.game.showDeck(1, cards: 5);
+      table.wait(ms(pause));
+      table.game.showDeck(3, cards: 5);
+      table.settle();
+      table.expectAtRest();
+      expect(table.arrangement.deckHeight(1), n);
+      expect(table.arrangement.deckHeight(3), dealt.decks[2].length - 5);
+      table.game.putAway();
+      table.settle();
+      table.expectAtRest();
+      expect(motion.sprites.length, still);
+    }
+  });
+
+  test('when the game is over the reserved cards of any player come out of '
+      'their hand', () {
+    final dealt = newGame(3);
+    final deck = dealt.decks[2];
+    final held = deck.take(2).toList();
+    final table = Table(
+      dealt.copyWith(
+        phase: Phase.gameOver,
+        decks: [dealt.decks[0], dealt.decks[1], deck.sublist(2)],
+        players: [
+          dealt.players[0],
+          dealt.players[1],
+          dealt.players[2].copyWith(reserved: held),
+        ],
+      ),
+    );
+    expect(table.game.state.current, 0);
+    table.game.showReserved(2);
+    for (var i = 0; i < 2; i++) {
+      final card = table.card(held[i]);
+      expect(card.from, HeldReserved(2, i, 2));
+      expect(card.to, OnShow(i, 2));
+    }
+    table.settle();
+    table.expectAtRest();
+    table.game.putAway();
+    expect(table.motion.arrivingFor(2), hasLength(2));
     table.settle();
     table.expectAtRest();
   });
@@ -792,7 +974,7 @@ void main() {
       expect(motion.isResolving, isFalse);
     }
 
-    game.showScores(true);
+    game.showScores();
     table.wait(ms(300));
     expect(motion.isMoving, isTrue);
     expectAllCounted();
@@ -826,17 +1008,17 @@ void main() {
     final points = [for (final id in second) data.card(id).points];
     expect(points, [...points]..sort((a, b) => b.compareTo(a)));
 
-    game.showScores(false);
+    game.putAway();
     table.wait(ms(300));
     expect(motion.isMoving, isTrue);
     expectAllCounted();
     // Asked for again on their way back, they turn round where they are.
-    game.showScores(true);
+    game.showScores();
     expect(motion.sprites.length, still + 6);
     expectAllCounted();
     table.settle();
     table.expectAtRest();
-    game.showScores(false);
+    game.putAway();
     table.settle();
     table.expectAtRest();
     expect(motion.sprites.length, still);
@@ -859,11 +1041,11 @@ void main() {
     table.buy();
     table.wait(ms(200));
     expect(table.motion.arriving(HeldCards(0, card.bonus)), 1);
-    table.game.showScores(true);
+    table.game.showScores();
     expect(table.motion.arriving(HeldCards(0, card.bonus)), 0);
     table.settle();
     expect(table.card(card.id).to, isA<OnScores>());
-    table.game.showScores(false);
+    table.game.putAway();
     table.settle();
     table.expectAtRest();
   });
@@ -979,12 +1161,12 @@ void main() {
               game.stage(StagedFromDeck(tier));
             }
           case BuyReserved(:final index):
-            game.showReserved(true);
+            game.showReserved(game.state.current);
             dawdle();
             if (random.nextInt(3) == 0) {
-              game.showReserved(false);
+              game.putAway();
               dawdle();
-              game.showReserved(true);
+              game.showReserved(game.state.current);
               dawdle();
             }
             game.stage(StagedFromReserve(index));

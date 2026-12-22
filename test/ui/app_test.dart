@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:luminor/game/game.dart';
@@ -13,6 +14,7 @@ import 'package:luminor/ui/arrangement.dart';
 import 'package:luminor/ui/avatars.dart';
 import 'package:luminor/ui/board_layout.dart';
 import 'package:luminor/ui/controls.dart';
+import 'package:luminor/ui/deck_drag.dart';
 import 'package:luminor/ui/final_round.dart';
 import 'package:luminor/ui/kept.dart';
 import 'package:luminor/ui/motion.dart';
@@ -1731,27 +1733,40 @@ void main() {
     final backs = find.byType(HeldCardBack);
     expect(backs, findsNWidgets(4));
     // How far above its place in the fan a card is, as a share of its height.
-    double raised(String label, int back) {
-      final place = tester.getCenter(labelled(label)).dy;
-      final card = tester.getCenter(backs.at(back)).dy;
-      return (place - card) / tester.getSize(backs.at(back)).height;
+    double raised(int player, int slot) {
+      final panel = find.byType(PlayerPanel).at(player);
+      final count = start.players[player].reserved.length;
+      final spot = tester
+          .widget<PlayerPanel>(panel)
+          .layout
+          .reserved(slot, count)
+          .spot;
+      final place = tester.getTopLeft(panel) + spot.center;
+      final card = backs.at(player == 0 ? slot : 3 + slot);
+      return (place.dy - tester.getCenter(card).dy) /
+          tester.getSize(card).height;
     }
 
     expect(
-      raised('Ann: reserved card 1, face down, can be bought', 0),
-      closeTo(PanelLayout.reservedRise, 0.02),
+      labelled('Ann: reserved card 1, face down, can be bought'),
+      findsOneWidget,
     );
-    expect(raised('Ann: reserved card 2, face down', 1), closeTo(0, 0.001));
-    expect(raised('Ann: reserved card 3, face down', 2), closeTo(0, 0.001));
+    expect(raised(0, 0), closeTo(PanelLayout.reservedRise, 0.02));
+    expect(labelled('Ann: reserved card 2, face down'), findsOneWidget);
+    expect(raised(0, 1), closeTo(0, 0.001));
+    expect(labelled('Ann: reserved card 3, face down'), findsOneWidget);
+    expect(raised(0, 2), closeTo(0, 0.001));
     // Bob holds as much, but it is not his turn.
-    expect(raised('Bob: reserved card 1, face down', 3), closeTo(0, 0.001));
+    expect(labelled('Bob: reserved card 1, face down'), findsOneWidget);
+    expect(raised(1, 0), closeTo(0, 0.001));
 
     // Once she has moved, none of hers is.
     await tapLabel(tester, 'Supply: 4 red');
     await tapLabel(tester, 'Supply: 4 red, 1 picked');
     await tapLabel(tester, 'Take');
     expect(labelled(RegExp(r'^Bob, to play:')), findsOneWidget);
-    expect(raised('Ann: reserved card 1, face down', 0), closeTo(0, 0.001));
+    expect(labelled('Ann: reserved card 1, face down'), findsOneWidget);
+    expect(raised(0, 0), closeTo(0, 0.001));
     expect(rules.payment(start.players[0], anns[0]), isNotNull);
     handle.dispose();
   });
@@ -2462,12 +2477,11 @@ void main() {
       );
       expect(find.textContaining('/10'), findsNothing);
 
-      // Nothing on the table does anything.
+      // Nothing on the table can be moved, and nobody has reserved a card.
       final kept = storage.entries['luminor.game'];
       for (final label in [
         RegExp(r'^Supply: \d+ red'),
         RegExp(r'^Market: tier 2 '),
-        RegExp(r'^Tier 1 deck'),
         RegExp(r'^Ann, 1st: 15 points'),
       ]) {
         expect(canTap(tester, label), isFalse, reason: '$label');
@@ -2494,6 +2508,291 @@ void main() {
       expect(labelled('Start game'), findsOneWidget);
       expect(storage.entries.containsKey('luminor.game'), isFalse);
       expect(tester.takeException(), isNull);
+      handle.dispose();
+    });
+
+    for (final size in const [Size(780, 360), Size(412, 915)]) {
+      testWidgets('there are no secrets left: a tap gets out the reserved '
+          'cards of any player, or a deck, on '
+          '${size.width.round()}x${size.height.round()}', (tester) async {
+        final handle = tester.ensureSemantics();
+        final dealt = game(['Ann', 'Bob', 'Cat']);
+        final top = dealt.decks[1].sublist(dealt.decks[1].length - 3);
+        final start = dealt.copyWith(
+          decks: [
+            dealt.decks[0],
+            dealt.decks[1].sublist(0, dealt.decks[1].length - 3),
+            const [],
+          ],
+          players: [
+            dealt.players[0].copyWith(reserved: [top[0]]),
+            dealt.players[1].copyWith(reserved: [top[1], top[2]]),
+            dealt.players[2],
+          ],
+        );
+        String words(int id) => describeCard(rules.data.card(id));
+        Finder inHand(int index) => find.descendant(
+          of: find.byType(PlayerPanel).at(index),
+          matching: find.byType(HeldCardBack),
+        );
+
+        final storage = await pumpApp(
+          tester,
+          size: size,
+          savedGame: start.copyWith(finalRound: true, phase: Phase.gameOver),
+        );
+        await tester.pumpAndSettle();
+        await tapLabel(tester, 'Back to game');
+        final kept = storage.entries['luminor.game'];
+        // They stay face down in the hands.
+        expect(
+          [for (var i = 0; i < 3; i++) inHand(i).evaluate().length],
+          [1, 2, 0],
+        );
+        expect(labelled('Bob: reserved card 2, face down'), findsOneWidget);
+        expect(spoken(tester).where((l) => l.contains(words(top[1]))), isEmpty);
+
+        // Any hand can be tapped, anywhere on it. The cards come out of it,
+        // and a second tap in the same place puts them back.
+        for (final (index, cards) in [(0, top.take(1)), (1, top.skip(1))]) {
+          final at = panelOf(tester, index).topRight + const Offset(-9, 9);
+          await tester.tapAt(at);
+          await tester.pumpAndSettle();
+          expect(inHand(index), findsNothing);
+          expect(
+            spoken(tester).where((label) => label.startsWith('Reserved: ')),
+            [for (final id in cards) 'Reserved: ${words(id)}'],
+          );
+          await tester.tapAt(at);
+          await tester.pumpAndSettle();
+          expect(labelled(RegExp('^Reserved: ')), findsNothing);
+          expect(inHand(index), findsNWidgets(cards.length));
+        }
+        // So does a tap on another hand, or on one of the cards: there is
+        // nothing to be done with it.
+        await tester.tapAt(panelOf(tester, 1).center);
+        await tester.pumpAndSettle();
+        await tester.tapAt(panelOf(tester, 2).center);
+        await tester.pumpAndSettle();
+        expect(labelled(RegExp('^Reserved: ')), findsNothing);
+        await tester.tapAt(panelOf(tester, 1).center);
+        await tester.pumpAndSettle();
+        await tester.tapAt(
+          tester.getCenter(labelled('Reserved: ${words(top[1])}')),
+        );
+        await tester.pumpAndSettle();
+        expect(labelled(RegExp('^(Reserved|Staged): ')), findsNothing);
+        // One with nothing in it has nothing to show.
+        await tester.tapAt(panelOf(tester, 2).center);
+        await tester.pumpAndSettle();
+        expect(labelled(RegExp('^Put the ')), findsNothing);
+
+        // A deck shows all that is left of it, the next card first. Not all
+        // of them are off it at once.
+        final faces = find.byType(CardFace).evaluate().length;
+        for (final tier in [1, 2]) {
+          final deck = start.decks[tier - 1];
+          final pile = tester.getCenter(labelled(RegExp('^Tier $tier deck')));
+          await tester.tapAt(pile);
+          await tester.pumpAndSettle();
+          expect(
+            spoken(tester).where((label) => label.startsWith('In the deck: ')),
+            [for (final id in deck.reversed) 'In the deck: ${words(id)}'],
+          );
+          final seen = find.byType(CardFace).evaluate().length - faces;
+          expect(seen, inInclusiveRange(4, deck.length - 1));
+          // A second tap in the same place puts them all back.
+          await tester.tapAt(pile);
+          await tester.pumpAndSettle();
+          expect(labelled(RegExp('^In the deck: ')), findsNothing);
+          expect(find.byType(CardFace), findsNWidgets(faces));
+        }
+        expect(canTap(tester, 'Tier 3 deck, 0 cards left'), isFalse);
+        // And so does a tap on a hand.
+        await tapLabel(tester, RegExp('^Tier 2 deck'));
+        await tester.tapAt(panelOf(tester, 0).center);
+        await tester.pumpAndSettle();
+        expect(labelled(RegExp('^(In the deck|Reserved): ')), findsNothing);
+
+        // Nothing of the game has changed with all that.
+        expect(storage.entries['luminor.game'], kept);
+        expect(tester.takeException(), isNull);
+        handle.dispose();
+      });
+    }
+
+    for (final size in const [Size(780, 360), Size(412, 915)]) {
+      testWidgets('the cards of a deck are dragged off it and back on again, '
+          'on ${size.width.round()}x${size.height.round()}', (tester) async {
+        final handle = tester.ensureSemantics();
+        final over = game(['Ann', 'Bob'])
+            .copyWith(finalRound: true, phase: Phase.gameOver);
+        await pumpApp(tester, size: size, savedGame: over);
+        await tester.pumpAndSettle();
+        await tapLabel(tester, 'Back to game');
+        final deck = over.decks[0].reversed.toList();
+        final pile = tester.getCenter(labelled(RegExp('^Tier 1 deck')));
+        await tester.tapAt(pile);
+        await tester.pumpAndSettle();
+        final drag = tester.widget<DeckDrag>(find.byType(DeckDrag));
+        final row = drag.least;
+        final step = drag.step;
+
+        // Which cards of the deck are seen face up, by their order in it, and
+        // how far across the screen.
+        Map<int, double> seen() => {
+          for (final (order, id) in deck.indexed)
+            for (final element
+                in find
+                    .byWidgetPredicate(
+                      (widget) => widget is CardFace && widget.card.id == id,
+                    )
+                    .evaluate())
+              order: tester
+                  .getCenter(find.byElementPredicate((e) => e == element))
+                  .dx,
+        };
+        // The next that would have come is the furthest from the deck.
+        final places = seen().values.toList();
+        expect(seen().keys, [for (var i = 0; i < row; i++) i]);
+        for (var i = 1; i < row; i++) {
+          expect(places[i], lessThan(places[i - 1]));
+        }
+        expect(places.last, greaterThan(pile.dx));
+        void expectInPlace({required int off}) {
+          final now = seen();
+          expect(now.keys, [for (var i = off - row; i < off; i++) i]);
+          for (var i = 0; i < row; i++) {
+            // The furthest are on a pile, which leans a little as it grows.
+            expect(now[off - row + i], closeTo(places[i], i == 0 ? 4 : 0.5));
+          }
+          expect(
+            spoken(tester).where((label) => label.startsWith('In the deck: ')),
+            hasLength(deck.length),
+          );
+        }
+
+        // They follow the finger, from wherever that is on the table. One
+        // that is let go of on its way goes on to the nearest place. That is
+        // not a tap.
+        final from = Offset(
+          size.width * 0.5,
+          tester.getCenter(find.byType(DeckDrag)).dy,
+        );
+        final finger = await tester.startGesture(from);
+        Future<void> move(double dx) async {
+          await finger.moveBy(Offset(dx, 0));
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+
+        await move(25);
+        final begun = seen()[row - 1]!;
+        await move(step * 0.4);
+        expect(seen()[row - 1], closeTo(begun + step * 0.4, step * 0.03));
+        await move(step * 0.4);
+        // The next has turned over by now, and is not where it is going yet.
+        expect(seen()[row], lessThan(places.last - 1));
+        expect(seen()[row], greaterThan(pile.dx));
+        await tester.pump(const Duration(milliseconds: 400));
+        await finger.up();
+        await tester.pumpAndSettle();
+        expectInPlace(off: row + 1);
+        // Some of the way is lost until it is known for a drag.
+        await tester.dragFrom(from, Offset(-step * 0.7 - kTouchSlop, 0));
+        await tester.pumpAndSettle();
+        expectInPlace(off: row);
+        // No more go back on it than there have to be to fill the row.
+        await tester.dragFrom(from, Offset(-step * 2, 0));
+        await tester.pumpAndSettle();
+        expectInPlace(off: row);
+
+        // Thrown, they go on by themselves. A tap stops them and does no
+        // more, and then too none is left on its way.
+        await tester.flingFrom(from, const Offset(60, 0), 900);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 60));
+        final going = seen();
+        await tester.pump(const Duration(milliseconds: 60));
+        expect(seen(), isNot(going));
+        await tester.tapAt(from);
+        await tester.pumpAndSettle();
+        final stopped = seen().keys.last + 1;
+        expect(stopped, inExclusiveRange(row, deck.length));
+        expectInPlace(off: stopped);
+        await tester.flingFrom(from, const Offset(60, 0), 900);
+        await tester.pumpAndSettle();
+        final further = seen().keys.last + 1;
+        expect(further, inExclusiveRange(stopped + 1, deck.length));
+        expectInPlace(off: further);
+
+        // The last card is the end of it.
+        for (var i = 0; i < 8; i++) {
+          await tester.flingFrom(from, const Offset(100, 0), 5000);
+          await tester.pumpAndSettle();
+        }
+        expectInPlace(off: deck.length);
+        for (var i = 0; i < 8; i++) {
+          await tester.flingFrom(from, const Offset(-100, 0), 5000);
+          await tester.pumpAndSettle();
+        }
+        expectInPlace(off: row);
+
+        // At rest, a tap puts the cards back. It begins afresh the next time.
+        await tester.flingFrom(from, const Offset(100, 0), 900);
+        await tester.pumpAndSettle();
+        await tester.tapAt(from);
+        await tester.pumpAndSettle();
+        expect(labelled(RegExp('^In the deck: ')), findsNothing);
+        expect(seen(), isEmpty);
+        await tester.tapAt(pile);
+        await tester.pumpAndSettle();
+        expectInPlace(off: row);
+        expect(tester.takeException(), isNull);
+        handle.dispose();
+      });
+    }
+
+    testWidgets('what is hidden is hidden again when the last move is taken '
+        'back', (tester) async {
+      final handle = tester.ensureSemantics();
+      final (start, cheap) = ending();
+      final card = start.decks[0].last;
+      final other = start.decks[0][start.decks[0].length - 2];
+      await pumpApp(
+        tester,
+        savedGame: start.copyWith(
+          decks: [
+            start.decks[0].sublist(0, start.decks[0].length - 2),
+            ...start.decks.skip(1),
+          ],
+          players: [
+            start.players[0].copyWith(reserved: [card]),
+            start.players[1].copyWith(reserved: [other]),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tapLabel(tester, 'Market: ${describeCard(cheap)}');
+      await tapLabel(tester, 'Buy');
+      await tapLabel(tester, 'Back to game');
+      await tester.tapAt(panelOf(tester, 1).center);
+      await tester.pumpAndSettle();
+      expect(
+        labelled('Reserved: ${describeCard(rules.data.card(other))}'),
+        findsOneWidget,
+      );
+      await tester.tapAt(panelOf(tester, 1).center);
+      await tester.pumpAndSettle();
+
+      await tapLabel(tester, 'Menu');
+      await tapLabel(tester, 'Undo last move');
+      await tester.tapAt(panelOf(tester, 1).center);
+      await tester.pumpAndSettle();
+      expect(labelled(RegExp('^Reserved: ')), findsNothing);
+      // A deck is there to reserve from again, unseen.
+      await tapLabel(tester, RegExp('^Tier 1 deck'));
+      expect(labelled(RegExp('^In the deck: ')), findsNothing);
+      expect(labelled('Staged: unseen tier 1 card'), findsOneWidget);
       handle.dispose();
     });
 
@@ -4317,6 +4616,18 @@ void main() {
           await tapLabel(tester, 'Scores');
           expect(tester.takeException(), isNull);
           await tapLabel(tester, 'Put the scores away');
+          // A deck laid out, and somebody's reserved cards.
+          await tapLabel(tester, RegExp('^Tier 1 deck'));
+          expect(labelled(RegExp('^In the deck: ')), findsWidgets);
+          expect(tester.takeException(), isNull);
+          await tester.tapAt(panelOf(tester, 0).center);
+          await tester.pumpAndSettle();
+          await tester.tapAt(panelOf(tester, players - 1).center);
+          await tester.pumpAndSettle();
+          expect(labelled(RegExp('^Reserved: ')), findsWidgets);
+          expect(tester.takeException(), isNull);
+          await tester.tapAt(panelOf(tester, 0).center);
+          await tester.pumpAndSettle();
           await tapLabel(tester, 'Menu');
           expect(tester.takeException(), isNull);
           await tapLabel(tester, 'Exit');

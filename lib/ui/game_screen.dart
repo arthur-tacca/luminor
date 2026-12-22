@@ -32,7 +32,8 @@ import 'table_surface.dart';
 /// beside the player's hand; a button under the table makes the move. Their
 /// own reserved cards the player gets out of their hand first, by tapping
 /// them there: they are then held up over the table, to look at and to
-/// choose from.
+/// choose from. When the game is over, everyone's reserved cards can be
+/// looked at like that, and so can the cards still in a deck.
 ///
 /// Whenever the game or the staging area changes, [Motion] sends the pieces
 /// that have changed place on their way. What can be tapped, and what is
@@ -89,6 +90,7 @@ class _GameScreenState extends State<GameScreen>
     super.initState();
     _ticker = createTicker(_tick);
     _game.addListener(_arrange);
+    _game.offDeck.addListener(_slide);
     // A game that is only just set up has its market dealt.
     _arrange();
   }
@@ -96,6 +98,7 @@ class _GameScreenState extends State<GameScreen>
   @override
   void dispose() {
     _game.removeListener(_arrange);
+    _game.offDeck.removeListener(_slide);
     _ticker.dispose();
     _motion.dispose();
     super.dispose();
@@ -108,6 +111,9 @@ class _GameScreenState extends State<GameScreen>
     _motion.show(Arrangement.of(_game));
     if (_motion.isMoving && !_ticker.isActive) _ticker.start();
   }
+
+  /// Keeps the cards off a deck under the finger that moves them.
+  void _slide() => _motion.slide(Arrangement.of(_game));
 
   void _tick(Duration elapsed) {
     _motion.advance(_clock + elapsed);
@@ -177,7 +183,9 @@ class _GameScreenState extends State<GameScreen>
                     ),
                   ),
                   ..._cornerButtons(layout, constraints.biggest),
-                  Positioned.fill(child: _decks(layout, arrangement)),
+                  Positioned.fill(
+                    child: _decks(layout, arrangement, open: false),
+                  ),
                   Positioned.fill(child: pieces(PieceGroup.onTable)),
                   ..._counts(layout),
                   Positioned.fill(
@@ -206,6 +214,9 @@ class _GameScreenState extends State<GameScreen>
                     child: OverTable(game: _game, layout: layout),
                   ),
                   ..._hands(state, layout, arrangement),
+                  Positioned.fill(
+                    child: _decks(layout, arrangement, open: true),
+                  ),
                   Positioned.fill(child: pieces(PieceGroup.onShow)),
                   Positioned.fill(child: pieces(PieceGroup.moving)),
                   ?_sheet(state),
@@ -254,7 +265,9 @@ class _GameScreenState extends State<GameScreen>
             label:
                 'Tier $tier deck, '
                 '${state.decks[tier - 1].length} cards left',
-            onTap: acting && state.decks[tier - 1].isNotEmpty
+            onTap: _game.canShowDeck(tier)
+                ? () => _game.showDeck(tier, cards: layout.deckRow)
+                : acting && state.decks[tier - 1].isNotEmpty
                 ? () => _game.stage(StagedFromDeck(tier))
                 : null,
             child: nothing,
@@ -317,11 +330,7 @@ class _GameScreenState extends State<GameScreen>
   /// screen, and as far as half way to the next.
   List<Widget> _cornerButtons(BoardLayout layout, Size screen) {
     final buttons = [
-      (
-        label: 'Scores',
-        icon: Icons.emoji_events,
-        onTap: () => _game.showScores(true),
-      ),
+      (label: 'Scores', icon: Icons.emoji_events, onTap: _game.showScores),
       (
         label: 'Menu',
         icon: Icons.settings,
@@ -407,15 +416,15 @@ class _GameScreenState extends State<GameScreen>
     Arrangement arrangement,
   ) {
     final staged = _game.stagedCard;
-    // The player to move taps their hand to get their reserved cards out.
-    // Whatever is out is put back by a tap on any hand, so that a second tap
-    // where the first one was is sure to do it.
-    final putBack = _game.showingReserved
-        ? () => _game.showReserved(false)
-        : _game.showingScores
-        ? () => _game.showScores(false)
+    // The player to move taps their hand to get their reserved cards out, and
+    // when the game is over any hand can be tapped for that. Whatever is out
+    // is put back by a tap on any hand, so that a second tap where the first
+    // one was is sure to do it.
+    VoidCallback? tap(int player) => _game.isLooking
+        ? _game.putAway
+        : _game.canShowReserved(player)
+        ? () => _game.showReserved(player)
         : null;
-    final getOut = _game.canStage ? () => _game.showReserved(true) : null;
     return [
       for (var i = 0; i < state.players.length; i++)
         Positioned.fromRect(
@@ -430,8 +439,8 @@ class _GameScreenState extends State<GameScreen>
             stagedSlot: i == state.current && staged is StagedFromReserve
                 ? staged.index
                 : null,
-            showing: i == state.current && _game.showingReserved,
-            onTap: putBack ?? (i == state.current ? getOut : null),
+            showing: i == _game.reservedOf,
+            onTap: tap(i),
           ),
         ),
     ];
@@ -500,7 +509,16 @@ class _GameScreenState extends State<GameScreen>
   /// The decks: each a pile as high as the cards in it. A card on its way
   /// back to its deck is not in the pile until it lands. The far ones are
   /// drawn first, so that a high pile hides what is behind it.
-  Widget _decks(BoardLayout layout, Arrangement arrangement) {
+  ///
+  /// One that is being looked through is [open], and is not dimmed with the
+  /// table. It stays so until its cards are back.
+  Widget _decks(
+    BoardLayout layout,
+    Arrangement arrangement, {
+    required bool open,
+  }) {
+    bool isOpen(int tier) =>
+        tier == _game.showingDeck || _motion.returningToDeck(tier) > 0;
     return IgnorePointer(
       child: ExcludeSemantics(
         child: Stack(
@@ -508,7 +526,7 @@ class _GameScreenState extends State<GameScreen>
           children: [
             for (var tier = tierCount; tier >= 1; tier--)
               if (arrangement.deckHeight(tier) - _motion.returningToDeck(tier)
-                  case final height when height > 0)
+                  case final height when height > 0 && isOpen(tier) == open)
                 ...standing(
                   key: ('deck', tier),
                   camera: layout.camera,

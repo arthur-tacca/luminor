@@ -55,7 +55,8 @@ class HandView {
 ///
 /// Reserved cards are face down. The player whose turn it is taps their hand
 /// to get them out and look at them, anywhere on it, since the cards are
-/// small. Those they can afford stick up out of the fan a little.
+/// small. Those they can afford stick up out of the fan a little. When the
+/// game is over there is nothing left to hide, and everyone's can be got out.
 class PlayerPanel extends StatelessWidget {
   const PlayerPanel({
     super.key,
@@ -83,8 +84,8 @@ class PlayerPanel extends StatelessWidget {
   /// moment, and so is missing from the fan.
   final int? stagedSlot;
 
-  /// Whether the other reserved cards are out for this player to look at,
-  /// and so are missing from it too.
+  /// Whether the other reserved cards are out to be looked at, and so are
+  /// missing from it too.
   final bool showing;
 
   /// Called when the panel is tapped, or null if that does nothing.
@@ -306,15 +307,18 @@ class PlayerPanel extends StatelessWidget {
           child: Tappable(
             label:
                 '${player.name}: reserved card ${slot + 1}, '
-                '${isTurn && slot == stagedSlot
+                '${slot == stagedSlot
                     ? 'staged'
-                    : isTurn && showing
+                    : showing
                     ? 'out to look at'
                     : _affordable(slot, isTurn)
                     ? 'face down, can be bought'
                     : 'face down'}',
             // Tapping the only one there is when it is staged does nothing.
-            onTap: isTurn && !(slot == stagedSlot && count == 1) ? onTap : null,
+            onTap:
+                (isTurn || state.isOver) && !(slot == stagedSlot && count == 1)
+                ? onTap
+                : null,
             child: const SizedBox.expand(),
           ),
         ),
