@@ -370,7 +370,7 @@ void main() {
 
     table.reserve();
     expect(table.game.state.players[0].reserved, [id]);
-    expect(motion.arriving(const HeldReserved(0, 0)), 1);
+    expect(motion.arriving(const HeldReserved(0, 0, 1)), 1);
     expect(motion.arriving(const HeldTokens(0, wildKind)), 1);
     expect(travelling().from, besideCard);
     expect(travelling().to, const HeldTokens(0, wildKind));
@@ -543,7 +543,7 @@ void main() {
 
     game.showReserved(true);
     for (var i = 0; i < 3; i++) {
-      expect(table.card(deck[i]).from, HeldReserved(0, i));
+      expect(table.card(deck[i]).from, HeldReserved(0, i, 3));
       expect(table.card(deck[i]).to, OnShow(i, 3));
     }
     expect(motion.isResolving, isFalse);
@@ -552,24 +552,24 @@ void main() {
 
     game.showReserved(false);
     for (var i = 0; i < 3; i++) {
-      expect(motion.arriving(HeldReserved(0, i)), 1);
+      expect(motion.arriving(HeldReserved(0, i, 3)), 1);
     }
     // Asked for again before they are back, they turn round.
     table.wait(Motion.cardFlight ~/ 2);
     game.showReserved(true);
-    expect(motion.arriving(const HeldReserved(0, 0)), 0);
+    expect(motion.arrivingFor(0), isEmpty);
     table.settle();
     table.expectAtRest();
 
     // One is staged, face up, though it cannot be bought. The others go
-    // back into the hand.
+    // back into the hand, and close up there.
     game.stage(const StagedFromReserve(1));
     expect(game.showingReserved, isFalse);
     expect(table.card(deck[1]).from, const OnShow(1, 3));
     expect(table.card(deck[1]).to, const OnStage(0, faceUp: true));
-    expect(motion.arriving(const HeldReserved(0, 0)), 1);
-    expect(motion.arriving(const HeldReserved(0, 1)), 0);
-    expect(motion.arriving(const HeldReserved(0, 2)), 1);
+    expect(table.card(deck[0]).to, const HeldReserved(0, 0, 2));
+    expect(table.card(deck[2]).to, const HeldReserved(0, 1, 2));
+    expect(motion.arrivingFor(0), hasLength(2));
     table.settle();
     table.expectAtRest();
 
@@ -603,7 +603,7 @@ void main() {
     final table = Table(start);
 
     table.game.stage(const StagedFromReserve(0));
-    expect(table.card(card.id).from, const HeldReserved(0, 0));
+    expect(table.card(card.id).from, const HeldReserved(0, 0, 1));
     expect(table.card(card.id).to, const OnStage(0, faceUp: true));
     // Its own reserved card is the player's already: it cannot be reserved
     // again.
@@ -611,7 +611,7 @@ void main() {
     table.settle();
 
     table.game.clearStage();
-    expect(table.motion.arriving(const HeldReserved(0, 0)), 1);
+    expect(table.motion.arriving(const HeldReserved(0, 0, 1)), 1);
     table.settle();
     table.expectAtRest();
 
@@ -916,7 +916,7 @@ void main() {
 
     table.game.undo();
     final card = table.card(top);
-    expect(card.from, const HeldReserved(0, 0));
+    expect(card.from, const HeldReserved(0, 0, 1));
     expect(card.to, OnDeck(2, start.decks[1].length));
     expect(card.leaving, isTrue);
     expect(motion.returningToDeck(2), 1);

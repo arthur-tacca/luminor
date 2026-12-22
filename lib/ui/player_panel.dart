@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../game/game.dart';
@@ -21,7 +23,6 @@ class HandView {
     required this.tokens,
     required this.bonuses,
     required this.points,
-    required this.patrons,
     required this.reserved,
   });
 
@@ -37,24 +38,24 @@ class HandView {
   final Tokens tokens;
   final Counts bonuses;
   final int points;
-  final int patrons;
 
-  /// The id of the card lying in each place for a reserved card, or null
-  /// where none lies.
-  final List<int?> reserved;
+  /// The reserved cards in the fan, by their ids, and whether each is there
+  /// yet or still on its way.
+  final List<({int id, bool landed})> reserved;
 }
 
-/// One player's hand, in symbols: points, the cards owned and the tokens
-/// held of each resource, patrons, and the reserved cards.
+/// One player's hand: their avatar with their name over it and their reserved
+/// cards held in front of it, and in symbols their points and the cards owned
+/// and tokens held of each resource.
 ///
 /// Every player's panel is always shown. The panel of the player to move
 /// stands out, and their avatar with it; none of them ever moves. In the
 /// final round the avatar of a player who has had their last turn says so,
 /// and when the game is over each has the place that player is in.
 ///
-/// Reserved cards lie face down. The player whose turn it is taps theirs to
-/// get them out and look at them. Those of them they can afford are drawn a
-/// little larger than the rest.
+/// Reserved cards are face down. The player whose turn it is taps their hand
+/// to get them out and look at them, anywhere on it, since the cards are
+/// small. Those they can afford stick up out of the fan a little.
 class PlayerPanel extends StatelessWidget {
   const PlayerPanel({
     super.key,
@@ -66,7 +67,6 @@ class PlayerPanel extends StatelessWidget {
     required this.view,
     this.stagedSlot,
     this.showing = false,
-    this.onReservedTap,
     this.onTap,
   });
 
@@ -80,19 +80,14 @@ class PlayerPanel extends StatelessWidget {
   final HandView view;
 
   /// The position of a reserved card that is in the staging area at the
-  /// moment, and so is missing from its slot.
+  /// moment, and so is missing from the fan.
   final int? stagedSlot;
 
   /// Whether the other reserved cards are out for this player to look at,
-  /// and so are missing from theirs.
+  /// and so are missing from it too.
   final bool showing;
 
-  /// Called when the player whose turn it is taps where their own reserved
-  /// cards are: a card, an empty place, or anywhere around them.
-  final VoidCallback? onReservedTap;
-
-  /// Called when the panel is tapped anywhere else, whoever's it is, or null
-  /// if that does nothing.
+  /// Called when the panel is tapped, or null if that does nothing.
   final VoidCallback? onTap;
 
   @override
@@ -101,6 +96,7 @@ class PlayerPanel extends StatelessWidget {
     final isTurn = index == state.current && !state.isOver;
     final bonuses = rules.bonuses(player);
     final wild = layout.tokens[wildKind];
+    final ended = view.place;
 
     return GestureDetector(
       // Nothing under a panel can be tapped through it.
@@ -130,17 +126,43 @@ class PlayerPanel extends StatelessWidget {
                 ),
               ),
             ),
-            if (view.place case final place?)
+            Positioned.fromRect(
+              rect: layout.name.expandToInclude(layout.avatar),
+              child: _name(player),
+            ),
+            ..._reserved(player, isTurn),
+            // These are over the cards, which are of no more use by then.
+            if (ended != null)
               Positioned.fromRect(
                 rect: layout.place,
-                child: ExcludeSemantics(child: _Sign(ordinal(place))),
+                child: ExcludeSemantics(child: _Sign(ordinal(ended))),
               )
             else if (view.finished)
               Positioned.fromRect(
                 rect: layout.finished,
                 child: const ExcludeSemantics(child: _Sign('Finished')),
               ),
-            Positioned.fromRect(rect: layout.header, child: _header(player)),
+            // Who went first. When the game is over that could be taken for
+            // the place they are in.
+            if (index == state.firstPlayer && ended == null)
+              Positioned.fromRect(
+                rect: layout.first,
+                child: const ExcludeSemantics(child: _Sign('1st')),
+              ),
+            Positioned.fromRect(
+              rect: layout.points,
+              child: ExcludeSemantics(child: _points()),
+            ),
+            Positioned.fromRect(
+              rect: layout.count,
+              child: ExcludeSemantics(
+                child: FitText(
+                  '${view.tokens.total}/$tokenLimit',
+                  size: layout.unit * 0.56,
+                  colour: dimTextColour,
+                ),
+              ),
+            ),
             // A column per resource: cards owned above, tokens held below.
             for (final r in Resource.values) ...[
               Positioned.fromRect(
@@ -170,11 +192,6 @@ class PlayerPanel extends StatelessWidget {
                 ),
               ),
             ],
-            // The sixth column: patrons above, wild tokens below.
-            Positioned.fromRect(
-              rect: layout.patrons,
-              child: ExcludeSemantics(child: _PatronCount(view.patrons)),
-            ),
             Positioned.fromRect(
               rect: wild,
               child: Semantics(
@@ -188,190 +205,141 @@ class PlayerPanel extends StatelessWidget {
                 ),
               ),
             ),
-            Positioned.fromRect(
-              rect: layout.reservedArea,
-              child: GestureDetector(
-                // A tap that misses the cards counts as one on them. A screen
-                // reader has the cards to go by, and is not told of this.
-                behavior: HitTestBehavior.opaque,
-                excludeFromSemantics: true,
-                onTap: isTurn ? onReservedTap : null,
-                child: Stack(
-                  children: [
-                    for (var slot = 0; slot < reserveLimit; slot++)
-                      Positioned.fromRect(
-                        rect: layout.reservedRoom[slot].shift(
-                          -layout.reservedArea.topLeft,
-                        ),
-                        child: _reservedSlot(player, slot, isTurn),
-                      ),
-                  ],
-                ),
-              ),
-            ),
           ],
         ),
       ),
     );
   }
 
-  /// Beside the avatar: whose hand it is, how much they hold and their
-  /// points. In a tall panel the name has a line to itself, and otherwise
-  /// all of it is in one, the name on the left and the rest on the right.
-  /// Each part shrinks to fit rather than push another out.
-  Widget _header(PlayerState player) {
-    final tall = layout.shape == HandShape.tall;
-    final fontSize = tall ? layout.unit * 0.62 : layout.header.height * 0.6;
-    Widget part(Alignment alignment, List<Widget> children) => FittedBox(
-      fit: BoxFit.scaleDown,
-      alignment: alignment,
-      child: Row(children: children),
-    );
-    final name = part(Alignment.centerLeft, [
-      Text(
-        player.name,
-        style: TextStyle(
-          fontSize: fontSize,
-          height: 1.1,
-          fontWeight: FontWeight.w700,
-          color: textColour,
+  /// Over the avatar: whose hand it is. For a screen reader all of the hand
+  /// is put into words here, but for the tokens and the reserved cards.
+  Widget _name(PlayerState player) => Semantics(
+    container: true,
+    label:
+        '${player.name}'
+        '${view.marked
+            ? ', to play'
+            : view.place != null
+            ? ', ${ordinal(view.place!)}'
+            : view.finished
+            ? ', finished'
+            : ''}: '
+        '${rules.points(player)} points, ${player.tokens.total} tokens, '
+        '${player.cards.length} cards, ${player.patrons.length} patrons',
+    excludeSemantics: true,
+    child: Align(
+      alignment: Alignment.topCenter,
+      child: SizedBox.fromSize(
+        size: layout.name.size,
+        child: FitText(
+          player.name,
+          size: layout.name.height * 0.84,
+          bold: true,
         ),
       ),
-      // Who went first. When the game is over that could be taken for the
-      // place they are in.
-      if (index == state.firstPlayer && view.place == null)
-        Text(
-          ' 1st',
-          style: TextStyle(fontSize: fontSize * 0.7, color: dimTextColour),
-        ),
-    ]);
-    final held = Text(
-      '${view.tokens.total}/$tokenLimit',
-      style: TextStyle(fontSize: fontSize * 0.78, color: dimTextColour),
-    );
-    final points = Text(
-      '${view.points} pts',
-      style: TextStyle(
-        fontSize: fontSize * 1.08,
-        height: 1.1,
-        fontWeight: FontWeight.w800,
-        color: textColour,
-      ),
-    );
-    return Semantics(
-      container: true,
-      label:
-          '${player.name}'
-          '${view.marked
-              ? ', to play'
-              : view.place != null
-              ? ', ${ordinal(view.place!)}'
-              : view.finished
-              ? ', finished'
-              : ''}: '
-          '${rules.points(player)} points, ${player.tokens.total} tokens, '
-          '${player.cards.length} cards, ${player.patrons.length} patrons',
-      excludeSemantics: true,
-      child: tall
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(child: name),
-                Expanded(
-                  child: Row(
-                    children: [
-                      Expanded(child: part(Alignment.centerLeft, [points])),
-                      SizedBox(width: layout.unit * 0.15),
-                      Flexible(child: part(Alignment.centerRight, [held])),
-                    ],
-                  ),
-                ),
-              ],
-            )
-          : Row(
-              children: [
-                Expanded(child: name),
-                SizedBox(width: layout.unit * 0.15),
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: layout.header.width * 0.46,
-                  ),
-                  child: part(Alignment.centerRight, [
-                    held,
-                    SizedBox(width: fontSize * 0.5),
-                    points,
-                  ]),
-                ),
-              ],
-            ),
-    );
-  }
+    ),
+  );
 
-  /// One of the places for reserved cards.
-  Widget _reservedSlot(PlayerState player, int slot, bool isTurn) {
-    Widget place(String what, {Widget? card, VoidCallback? onTap}) => Tappable(
-      label: '${player.name}: $what',
-      onTap: onTap,
-      child: Center(
-        child: SizedBox.fromSize(
-          size: layout.reserved[slot].size,
-          child: card ?? const _EmptyPlace(),
-        ),
-      ),
-    );
-
-    if (slot >= player.reserved.length) return place('empty reserved slot');
-    final which = 'reserved card ${slot + 1}';
-    final tap = isTurn ? onReservedTap : null;
-    if (isTurn && slot == stagedSlot) {
-      // Tapping it gets the others out, if there are any.
-      return place(
-        '$which, staged',
-        onTap: player.reserved.length > 1 ? tap : null,
-      );
-    }
-    if (isTurn && showing) return place('$which, out to look at', onTap: tap);
-
-    // The player to move is shown which of their own they can afford, once
-    // the move before theirs has been carried out.
-    final affordable =
-        isTurn && view.marked && rules.whyNot(state, BuyReserved(slot)) == null;
-    final id = player.reserved[slot];
-    return place(
-      '$which, face down${affordable ? ', can be bought' : ''}',
-      onTap: tap,
-      // A card still on its way here is the player's already, and can be
-      // tapped, but its place stays empty until it lands.
-      card: view.reserved[slot] == id
-          ? AnimatedScale(
-              scale: affordable ? PanelLayout.reservedGrowth : 1,
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeInOut,
-              child: CardBack(tier: rules.data.card(id).tier),
-            )
-          : null,
-    );
-  }
-}
-
-/// The outline of a place for a reserved card, where none lies.
-class _EmptyPlace extends StatelessWidget {
-  const _EmptyPlace();
-
-  @override
-  Widget build(BuildContext context) {
+  /// The points, on a dark tile of their own. The figures are as high as the
+  /// tile lets them be: a line of text is higher than the figures in it, and
+  /// is cut down to them.
+  Widget _points() {
+    final u = layout.unit;
     return DecoratedBox(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(5),
-        border: Border.all(color: panelLineColour, width: 1),
+        color: tableShadeColour,
+        borderRadius: BorderRadius.circular(u * 0.3),
+        border: Border.all(color: cardLineColour, width: 1.5),
       ),
-      child: const SizedBox.expand(),
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: u * 0.14, vertical: u * 0.16),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            '${view.points}',
+            style: TextStyle(
+              fontSize: u * 1.6,
+              height: 0.76,
+              leadingDistribution: TextLeadingDistribution.even,
+              fontWeight: FontWeight.w800,
+              color: textColour,
+            ),
+          ),
+        ),
+      ),
     );
   }
+
+  /// The reserved cards, held in front of the avatar.
+  ///
+  /// The cards that are drawn are those in the hand, which close up when one
+  /// of them leaves. A screen reader is told of all that the player has
+  /// reserved, wherever each is at the moment, from where it is when none is
+  /// missing.
+  List<Widget> _reserved(PlayerState player, bool isTurn) {
+    const slide = Duration(milliseconds: 200);
+    final held = view.reserved;
+    final count = player.reserved.length;
+    return [
+      for (final (i, (:id, :landed)) in held.indexed)
+        // A card still on its way here is the player's already, and can be
+        // tapped, but it is not drawn until it lands.
+        if (landed)
+          () {
+            final (:spot, :tilt) = layout.reserved(i, held.length);
+            return AnimatedPositioned.fromRect(
+              key: ValueKey(id),
+              rect: spot,
+              duration: slide,
+              curve: Curves.easeInOut,
+              child: AnimatedRotation(
+                turns: tilt / (2 * pi),
+                duration: slide,
+                curve: Curves.easeInOut,
+                child: AnimatedSlide(
+                  offset: Offset(
+                    0,
+                    _affordable(player.reserved.indexOf(id), isTurn)
+                        ? -PanelLayout.reservedRise
+                        : 0,
+                  ),
+                  duration: slide,
+                  curve: Curves.easeInOut,
+                  child: HeldCardBack(tier: rules.data.card(id).tier),
+                ),
+              ),
+            );
+          }(),
+      for (var slot = 0; slot < count; slot++)
+        Positioned.fromRect(
+          rect: layout.reserved(slot, count).spot,
+          child: Tappable(
+            label:
+                '${player.name}: reserved card ${slot + 1}, '
+                '${isTurn && slot == stagedSlot
+                    ? 'staged'
+                    : isTurn && showing
+                    ? 'out to look at'
+                    : _affordable(slot, isTurn)
+                    ? 'face down, can be bought'
+                    : 'face down'}',
+            // Tapping the only one there is when it is staged does nothing.
+            onTap: isTurn && !(slot == stagedSlot && count == 1) ? onTap : null,
+            child: const SizedBox.expand(),
+          ),
+        ),
+    ];
+  }
+
+  /// Whether the player to move is shown that they can afford that reserved
+  /// card of theirs. They are once the move before theirs has been carried
+  /// out.
+  bool _affordable(int slot, bool isTurn) =>
+      isTurn && view.marked && rules.whyNot(state, BuyReserved(slot)) == null;
 }
 
-/// Says something over the foot of an avatar: that the player has had their
-/// last turn, or which place they are in.
+/// Says something over a part of an avatar: that the player went first, or has
+/// had their last turn, or which place they are in.
 class _Sign extends StatelessWidget {
   const _Sign(this.words);
 
@@ -391,42 +359,6 @@ class _Sign extends StatelessWidget {
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: height * 0.2),
             child: FitText(words, size: height * 0.76, bold: true),
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// The patrons a player has won: a small tile, square like the
-/// real ones, with their number on it.
-class _PatronCount extends StatelessWidget {
-  const _PatronCount(this.count);
-
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final side = constraints.biggest.shortestSide;
-        return Opacity(
-          opacity: count == 0 ? 0.28 : 1,
-          child: Center(
-            child: Container(
-              width: side,
-              height: side,
-              alignment: Alignment.center,
-              padding: EdgeInsets.all(side * 0.08),
-              decoration: BoxDecoration(
-                color: cardColour,
-                borderRadius: BorderRadius.circular(side * 0.16),
-                border: Border.all(color: textColour, width: 1.5),
-              ),
-              child: count == 0
-                  ? null
-                  : FitText('$count', size: side * 0.6, bold: true),
-            ),
           ),
         );
       },

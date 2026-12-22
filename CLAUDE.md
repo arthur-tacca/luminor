@@ -51,15 +51,22 @@ These were decided together. Ask before changing any of them.
 - Every player's tokens, bonuses and points are on screen all the time, and
   the panels never move. The player to move is marked; nothing else about
   them changes.
-- Reserved cards are the one secret. All of them lie face down, whether they
-  came from the market or unseen from a deck. The player whose turn it is
-  taps theirs to look at them: a tap, not a long press, on any of the three
-  places for them or around those, an empty place too. All of them are then
-  shown face up over the middle of the table, at the size of the cards on it,
-  with the table dimmed and the hands not. Tapping one stages it, and the
-  others go back. Tapping the table puts them all back, and so does tapping
-  any of the hands, wherever it is: a second tap in the same place undoes the
-  first. Nobody can get out another player's.
+- The points are the largest number in a hand, on a dark tile in its top
+  right corner, inside the panel, with no word beside them. The tile is dark
+  for the player to move as well. How many tokens a player holds, of the ten
+  they may, is written small near it. The patrons a player has won are not
+  shown in their hand, except in the points: they are seen among the scores.
+- The hands are kept small, so that the table has the room.
+- Reserved cards are the one secret. All of them are face down, whether they
+  came from the market or unseen from a deck. They are small, and held in
+  front of the player's avatar, in a small fan if there is more than one. The
+  player whose turn it is taps their hand to look at them: a tap, not a long
+  press, anywhere on it. All of them are then shown face up over the middle of
+  the table, at the size of the cards on it, with the table dimmed and the
+  hands not. Tapping one stages it, and the others go back. Tapping the table
+  puts them all back, and so does tapping any of the hands, wherever it is: a
+  second tap in the same place undoes the first. Nobody can get out another
+  player's.
 - A move is put together in the staging area. Tapping tokens in the supply,
   a card in the market or a deck, or picking one of the player's own reserved
   cards, moves it there: beside the hand of the player to move, between it
@@ -95,9 +102,8 @@ These were decided together. Ask before changing any of them.
   of the first. It is not explained, and nothing is laid over the game for
   it, so that the menu can still be reached to take the last move back.
 - Nothing marks which cards on the table a player can afford. A player's own
-  reserved cards are drawn slightly larger in their hand while it is their
-  turn and they can afford them. Nothing records what a player did on their
-  last turn.
+  reserved cards stick up out of the fan a little while it is their turn and
+  they can afford them. Nothing records what a player did on their last turn.
 - When a player reaches the target and others still have a turn, "Final
   round" is said over the middle of the table: large, for about two seconds,
   and then it fades. It is said once, there is nothing to press, and the next
@@ -185,9 +191,11 @@ These were decided together. Ask before changing any of them.
   a screen of its own with all the avatars in a grid, where the ones the
   other players have cannot be picked. The avatars are stand-ins until the
   game is given its look. They are kept between visits with the names.
-- In the game, a player's avatar is at the left of their hand, and large: it
-  is the first thing seen of whose hand it is. It is drawn in white for the
-  player to move, like the frame of their hand.
+- In the game, a player's avatar is at the left of their hand, with their name
+  over it and no wider, and large: it is the first thing seen of whose hand it
+  is. It is drawn in white for the player to move, like the frame of their
+  hand. A small tag at the top of it says "1st" for the player who went first.
+- A name has eight letters at most, so that it can be read over the avatar.
 - A player who types no name is called "Player 2" in the game, and has an
   empty box again the next time. Nobody types that as a name, so a name like
   it is never taken for one that was typed.
@@ -216,15 +224,19 @@ None of this is settled the way the list above is.
   read the layout takes the one that is the best balance between its own size
   and that of the cards on the table, which counts for more
   (`PanelLayout.choices`).
-- A hand is put together in one of three ways, by how high its panel is
-  (`HandShape`). With four players on a phone the avatar, the columns with
-  the name over them, and the reserved cards are side by side. With three
-  the reserved cards are under the other two. Where a panel can be higher
-  still, mostly with two players or on a large screen, the avatar is over the
-  columns with the name beside it, which makes the narrowest panel. An avatar
-  beside the columns costs the cards on the table about a pixel of their
-  width for every eight of its own, unless the screen is so wide that there
-  is room to spare.
+- A hand is put together in one of two ways, by how high its panel is
+  (`HandShape`). With four players on a phone, and with three on a small one,
+  the avatar is beside the columns, and the wild tokens, the number of tokens
+  and the points are in a line over those. Where a panel can be higher, with
+  two players or on a large screen, the columns are under the avatar and the
+  rest is to the right of it, which makes a narrower panel. No panel is chosen
+  that has an avatar too small for its face to be seen over the reserved cards
+  (`PanelLayout.showsFace`), if there is another. On most phones a hand any
+  narrower than that would gain the cards on the table little: it is the
+  height of the screen that they are short of.
+- A reserved card in a hand has the dots of its tier down its left edge, where
+  another card over it leaves them to be seen. That a player has finished, and
+  their place at the end, is said over the lower part of the cards.
 - A lane is kept clear for the staging area between the hands and the table,
   as wide as a card, and a row under the table for the buttons. Where the
   hands lie along the bottom the lane is above them, and the buttons are
@@ -508,11 +520,12 @@ None of this is settled the way the list above is.
   during a press is never told that the finger was lifted. Nothing in the game
   is held down now; should something be again, whatever the press switches on
   must also be switched off by the move that ends its purpose.
-- A place for a reserved card in a hand (`PanelLayout.reserved`) is smaller
-  than the room there is for it (`reservedRoom`), so that a card that can be
-  afforded can be drawn larger without touching the next. What can be
-  tapped is larger than both: all of the panel that is around the three
-  places (`reservedArea`).
+- Where a reserved card is in a hand depends on how many are there
+  (`PanelLayout.reserved`), and so its place says that too (`HeldReserved`).
+  Those that are staged or out to be looked at are not there
+  (`Arrangement.fanOf`), and the others close up. A card still on its way in
+  has its place kept for it. A screen reader is told of every card a player
+  has reserved, wherever it is at the moment.
 - Pieces fly to where the layout says a symbol is, so nothing may shift what
   is inside a hand's panel. A `Container` with a border pushes its child in by
   the width of the border; the panels use a `DecoratedBox`, which does not.

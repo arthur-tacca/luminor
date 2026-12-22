@@ -71,13 +71,16 @@ void main() {
         for (var player = 0; player < 4; player++)
           for (var slot = 0; slot < reserveLimit; slot++) ...[
             // Reserving, looking at what is reserved, and taking it back.
-            (OnStage(player, faceUp: true), HeldReserved(player, slot)),
             for (var count = slot + 1; count <= reserveLimit; count++) ...[
-              (HeldReserved(player, slot), OnShow(slot, count)),
-              (OnShow(slot, count), HeldReserved(player, slot)),
+              (
+                OnStage(player, faceUp: true),
+                HeldReserved(player, slot, count),
+              ),
+              (HeldReserved(player, slot, count), OnShow(slot, count)),
+              (OnShow(slot, count), HeldReserved(player, slot, count)),
+              for (var tier = 1; tier <= tierCount; tier++)
+                (HeldReserved(player, slot, count), InMarket(tier, slot)),
             ],
-            for (var tier = 1; tier <= tierCount; tier++)
-              (HeldReserved(player, slot), InMarket(tier, slot)),
           ],
       ];
       Offset seen(Place place) =>
@@ -117,7 +120,7 @@ void main() {
         '$name', () {
       const deck = OnDeck(2, 30);
       const slot = InMarket(2, 3);
-      const held = HeldReserved(2, 1);
+      const held = HeldReserved(2, 1, 3);
       const shown = OnShow(1, 3);
       for (final (from, to, elsewhere) in const [
         (deck, slot, OnStage(0, faceUp: true)),
@@ -150,7 +153,7 @@ void main() {
         OnStage(1, faceUp: true),
         OnStage(1, faceUp: false),
         OnShow(0, 2),
-        HeldReserved(3, 2),
+        HeldReserved(3, 0, 1),
       ]) {
         final edges = edgesOf(layout, layout.poseOf(place, PieceType.card));
         expect(edges.left, closeTo(edges.right, 0.001));

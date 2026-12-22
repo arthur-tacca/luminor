@@ -44,6 +44,11 @@ const Color panelLineColour = Color(0xFF4A4E59);
 const Color cardColour = Color(0xFF2D3038);
 const Color cardBandColour = Color(0xFF3A3E48);
 const Color cardLineColour = Color(0xFF6A6F7C);
+
+/// The back of a reserved card in a hand. It is so small there that it has to
+/// stand out more than a card on the table.
+const Color heldCardColour = Color(0xFF565C68);
+const Color heldCardLineColour = Color(0xFFB9BEC9);
 const Color textColour = Color(0xFFE8E8EE);
 const Color dimTextColour = Color(0xFFA9ADB8);
 

@@ -197,25 +197,31 @@ class CardFace extends StatelessWidget {
 
 /// A row of small dots showing a tier: one dot for tier 1, three for tier 3.
 class TierPips extends StatelessWidget {
-  const TierPips(this.tier, {super.key, required this.size});
+  const TierPips(
+    this.tier, {
+    super.key,
+    required this.size,
+    this.direction = Axis.horizontal,
+    this.colour = dimTextColour,
+  });
 
   final int tier;
   final double size;
+  final Axis direction;
+  final Color colour;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return Flex(
+      direction: direction,
       mainAxisSize: MainAxisSize.min,
       children: [
         for (var i = 0; i < tier; i++)
           Container(
             width: size,
             height: size,
-            margin: EdgeInsets.symmetric(horizontal: size * 0.15),
-            decoration: const BoxDecoration(
-              color: dimTextColour,
-              shape: BoxShape.circle,
-            ),
+            margin: EdgeInsets.all(size * 0.15),
+            decoration: BoxDecoration(color: colour, shape: BoxShape.circle),
           ),
       ],
     );
@@ -242,6 +248,42 @@ class CardBack extends StatelessWidget {
           ),
           padding: EdgeInsets.all(w * 0.08),
           child: TierPips(tier, size: w * 0.16),
+        );
+      },
+    );
+  }
+}
+
+/// The back of a reserved card in a hand, showing its tier too. The dots are
+/// down the left edge, which is all that is seen of a card that has another
+/// over it in a fan.
+class HeldCardBack extends StatelessWidget {
+  const HeldCardBack({super.key, required this.tier});
+
+  final int tier;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final w = constraints.maxWidth;
+        return Container(
+          alignment: Alignment.centerLeft,
+          decoration: BoxDecoration(
+            color: heldCardColour,
+            borderRadius: BorderRadius.circular(w * 0.12),
+            border: Border.all(
+              color: heldCardLineColour,
+              width: max(1, w * 0.05),
+            ),
+          ),
+          padding: EdgeInsets.only(left: w * 0.1),
+          child: TierPips(
+            tier,
+            size: w * 0.2,
+            direction: Axis.vertical,
+            colour: textColour,
+          ),
         );
       },
     );

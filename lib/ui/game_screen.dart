@@ -406,6 +406,7 @@ class _GameScreenState extends State<GameScreen>
     Arrangement arrangement,
   ) {
     final staged = _game.stagedCard;
+    // The player to move taps their hand to get their reserved cards out.
     // Whatever is out is put back by a tap on any hand, so that a second tap
     // where the first one was is sure to do it.
     final putBack = _game.showingReserved
@@ -429,8 +430,7 @@ class _GameScreenState extends State<GameScreen>
                 ? staged.index
                 : null,
             showing: i == state.current && _game.showingReserved,
-            onReservedTap: putBack ?? getOut,
-            onTap: putBack,
+            onTap: putBack ?? (i == state.current ? getOut : null),
           ),
         ),
     ];
@@ -454,13 +454,11 @@ class _GameScreenState extends State<GameScreen>
 
     final bonuses = _rules.bonuses(hand);
     var points = _rules.points(hand);
-    var patrons = hand.patrons.length;
     for (final sprite in _motion.arrivingFor(player)) {
       if (sprite.type == PieceType.card && sprite.to is HeldCards) {
         points -= data.card(sprite.id).points;
       } else if (sprite.type == PieceType.patron) {
         points -= data.patron(sprite.id).points;
-        patrons--;
       }
     }
     return HandView(
@@ -484,14 +482,16 @@ class _GameScreenState extends State<GameScreen>
           max(0, bonuses[r] - _motion.arriving(HeldCards(player, r))),
       ]),
       points: points,
-      patrons: patrons,
       reserved: [
-        for (var slot = 0; slot < reserveLimit; slot++)
-          slot < hand.reserved.length &&
-                  arrangement.placeOf(hand.reserved[slot]) is HeldReserved &&
-                  _motion.arriving(HeldReserved(player, slot)) == 0
-              ? hand.reserved[slot]
-              : null,
+        for (final id in arrangement.fanOf(player))
+          (
+            id: id,
+            landed: !_motion
+                .arrivingFor(player)
+                .any(
+                  (sprite) => sprite.type == PieceType.card && sprite.id == id,
+                ),
+          ),
       ],
     );
   }

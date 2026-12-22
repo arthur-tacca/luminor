@@ -9,7 +9,9 @@ import 'package:luminor/platform/game_lock.dart';
 import 'package:luminor/platform/immersive.dart';
 import 'package:luminor/platform/storage.dart';
 import 'package:luminor/ui/app.dart';
+import 'package:luminor/ui/arrangement.dart';
 import 'package:luminor/ui/avatars.dart';
+import 'package:luminor/ui/board_layout.dart';
 import 'package:luminor/ui/controls.dart';
 import 'package:luminor/ui/final_round.dart';
 import 'package:luminor/ui/kept.dart';
@@ -823,7 +825,7 @@ void main() {
       expect(inHands(tester), [5, 3, 10]);
       expect(marked(tester), [1]);
 
-      // It is at the left of the hand, large, with the name to the right.
+      // It is at the left of the hand, large, with the name over it.
       for (final (i, name) in ['Ann', 'Bob', 'Cat'].indexed) {
         final panel = panelOf(tester, i);
         final at = tester.getRect(
@@ -840,8 +842,10 @@ void main() {
         );
         expect(at.left - panel.left, lessThan(at.width * 0.2));
         expect(at.height, greaterThan(panel.height * 0.4));
-        expect(at.right, lessThan(written.left));
-        expect(written.top, lessThan(at.center.dy));
+        expect(written.bottom, lessThan(at.top + 1));
+        expect(written.top, greaterThan(panel.top));
+        expect(written.center.dx, closeTo(at.center.dx, 1));
+        expect(written.width, lessThan(at.width * 1.35));
       }
 
       // The mark goes on to the next player with the turn, and the names
@@ -1636,10 +1640,8 @@ void main() {
     await tapLabel(tester, 'Ann: reserved card 3, out to look at');
     expect(find.byType(CardFace), findsNWidgets(cardsShown));
 
-    // Holding a finger on the panel does nothing, and nobody can get
-    // another player's cards out.
+    // Nobody can get another player's cards out, however long they press.
     for (final label in [
-      RegExp(r'^Ann, to play:'),
       RegExp(r'^Bob: 0 points'),
       'Bob: reserved card 1, face down',
     ]) {
@@ -1652,37 +1654,36 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('a reserved card is a little larger while its holder is to '
-      'move and can afford it', (tester) async {
+  testWidgets('a reserved card sticks up out of the fan while its holder is '
+      'to move and can afford it', (tester) async {
     final handle = tester.ensureSemantics();
     final (start, anns, _) = withReserved();
     await pumpApp(tester, savedGame: start);
     await tester.pumpAndSettle();
-    Size drawn(String label) => tester
-        .getRect(
-          find.descendant(of: labelled(label), matching: find.byType(CardBack)),
-        )
-        .size;
-
-    final affordable = drawn('Ann: reserved card 1, face down, can be bought');
-    final other = drawn('Ann: reserved card 2, face down');
-    void expectSame(String label) {
-      expect(drawn(label).width, closeTo(other.width, 0.001));
-      expect(drawn(label).height, closeTo(other.height, 0.001));
+    final backs = find.byType(HeldCardBack);
+    expect(backs, findsNWidgets(4));
+    // How far above its place in the fan a card is, as a share of its height.
+    double raised(String label, int back) {
+      final place = tester.getCenter(labelled(label)).dy;
+      final card = tester.getCenter(backs.at(back)).dy;
+      return (place - card) / tester.getSize(backs.at(back)).height;
     }
 
-    expect(affordable.width, greaterThan(other.width * 1.1));
-    expect(affordable.width, lessThan(other.width * 1.3));
-    expectSame('Ann: reserved card 3, face down');
+    expect(
+      raised('Ann: reserved card 1, face down, can be bought', 0),
+      closeTo(PanelLayout.reservedRise, 0.02),
+    );
+    expect(raised('Ann: reserved card 2, face down', 1), closeTo(0, 0.001));
+    expect(raised('Ann: reserved card 3, face down', 2), closeTo(0, 0.001));
     // Bob holds as much, but it is not his turn.
-    expectSame('Bob: reserved card 1, face down');
+    expect(raised('Bob: reserved card 1, face down', 3), closeTo(0, 0.001));
 
     // Once she has moved, none of hers is.
     await tapLabel(tester, 'Supply: 4 red');
     await tapLabel(tester, 'Supply: 4 red, 1 picked');
     await tapLabel(tester, 'Take');
     expect(labelled(RegExp(r'^Bob, to play:')), findsOneWidget);
-    expectSame('Ann: reserved card 1, face down');
+    expect(raised('Ann: reserved card 1, face down', 0), closeTo(0, 0.001));
     expect(rules.payment(start.players[0], anns[0]), isNotNull);
     handle.dispose();
   });
@@ -1691,15 +1692,7 @@ void main() {
       'any hand', (tester) async {
     final handle = tester.ensureSemantics();
     final (start, _, _) = withReserved();
-    // One of Ann's three places is empty.
-    await pumpApp(
-      tester,
-      savedGame: start.withCurrentPlayer(
-        start.players[0].copyWith(
-          reserved: start.players[0].reserved.take(2).toList(),
-        ),
-      ),
-    );
+    await pumpApp(tester, savedGame: start);
     await tester.pumpAndSettle();
     await tapLabel(tester, 'Supply: 4 red');
     final out = labelled(RegExp(r'^Reserved: '));
@@ -1711,11 +1704,8 @@ void main() {
     );
     final places = {
       'where the first tap was': first,
-      'the other card': second,
+      'another card': second,
       'between the two': Offset.lerp(first, second, 0.5)!,
-      'an empty place': tester.getCenter(
-        labelled('Ann: empty reserved slot').first,
-      ),
       'her name': tester.getCenter(labelled(RegExp(r'^Ann, to play:'))),
       'her tokens': tester.getCenter(
         labelled(RegExp(r'^Ann: \d+ red bonuses')),
@@ -1734,21 +1724,25 @@ void main() {
     for (final MapEntry(key: name, value: place) in places.entries) {
       await tester.tapAt(first);
       await tester.pumpAndSettle();
-      expect(out, findsNWidgets(2), reason: name);
+      expect(out, findsNWidgets(3), reason: name);
       await tester.tapAt(place);
       await tester.pumpAndSettle();
       expect(out, findsNothing, reason: name);
       expect(
         labelled(RegExp(r'^Ann: reserved card \d, face down')),
-        findsNWidgets(2),
+        findsNWidgets(3),
         reason: name,
       );
       // What is staged stays there all the while.
       expect(labelled('Staged: red token'), findsOneWidget, reason: name);
     }
 
-    // With nothing out, a tap beside the cards does nothing.
-    for (final name in ['her name', 'her tokens', "Bob's reserved card"]) {
+    // With nothing out, a tap on the hand of someone else does nothing.
+    for (final name in [
+      "Bob's reserved card",
+      'the avatar of player 1',
+      'the edge of the hand of player 1',
+    ]) {
       await tester.tapAt(places[name]!);
       await tester.pumpAndSettle();
       expect(out, findsNothing, reason: name);
@@ -1764,8 +1758,8 @@ void main() {
     ['Ann', 'Bob', 'Cat'],
     ['Ann', 'Bob', 'Cat', 'Dan'],
   ]) {
-    testWidgets('one reserved card is got out by a tap on any of the places, '
-        'or between them, with ${names.length} players', (tester) async {
+    testWidgets('one reserved card is got out by a tap anywhere on the hand, '
+        'with ${names.length} players', (tester) async {
       final handle = tester.ensureSemantics();
       final start = game(names, (state) {
         final deck = [...state.decks[0]];
@@ -1785,16 +1779,18 @@ void main() {
           .layout;
       final anns = panelOf(tester, 0).topLeft;
       final bobs = panelOf(tester, 1).topLeft;
-      final rooms = hand.reservedRoom;
-      final area = hand.reservedArea.deflate(1);
+      final area = (Offset.zero & hand.size).deflate(3);
+      final card = hand.reserved(0, 1).spot.center;
       final places = {
-        for (final (i, room) in rooms.indexed) 'place ${i + 1}': room.center,
-        for (var i = 1; i < rooms.length; i++)
-          'between places $i and ${i + 1}': Offset.lerp(
-            rooms[i - 1].centerRight,
-            rooms[i].centerLeft,
-            0.5,
-          )!,
+        'the card': card,
+        'where another would be': hand.reserved(2, 3).spot.center,
+        'the avatar': hand.avatar.topCenter + const Offset(0, 4),
+        'the name': hand.name.center,
+        'the points': hand.points.center,
+        'the number of tokens': hand.count.center,
+        'a bonus': hand.bonuses[2].center,
+        'a token': hand.tokens[3].center,
+        'the wild tokens': hand.tokens[wildKind].center,
         'the top left': area.topLeft,
         'the top right': area.topRight,
         'the bottom left': area.bottomLeft,
@@ -1813,21 +1809,8 @@ void main() {
         expect(out, findsNothing, reason: "$name in Bob's hand");
       }
 
-      // The rest of her hand gets nothing out.
-      for (final part in [
-        hand.avatar,
-        hand.header,
-        ...hand.bonuses,
-        ...hand.tokens,
-        hand.patrons,
-      ]) {
-        await tester.tapAt(anns + part.center);
-        await tester.pumpAndSettle();
-        expect(out, findsNothing, reason: '$part');
-      }
-
       // With her only card staged there is none to get out.
-      await tester.tapAt(anns + rooms[2].center);
+      await tester.tapAt(anns + card);
       await tester.pumpAndSettle();
       await tapLabel(tester, RegExp(r'^Reserved: '));
       for (final MapEntry(key: name, value: place) in places.entries) {
@@ -1841,21 +1824,68 @@ void main() {
     });
   }
 
-  testWidgets(
-    'with nothing reserved, a tap on the places for it does nothing',
-    (tester) async {
-      final handle = tester.ensureSemantics();
-      await pumpApp(tester, savedGame: game(['Ann', 'Bob']));
+  testWidgets('with nothing reserved, a tap on the hand does nothing', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await pumpApp(tester, savedGame: game(['Ann', 'Bob']));
+    await tester.pumpAndSettle();
+    final before = spoken(tester);
+    expect(before.where((label) => label.contains('reserved')), isEmpty);
+    final hand = tester
+        .widget<PlayerPanel>(find.byType(PlayerPanel).first)
+        .layout;
+    for (final place in [
+      hand.avatar.center,
+      hand.reserved(0, 1).spot.center,
+      hand.bonuses[2].center,
+    ]) {
+      await tester.tapAt(panelOf(tester, 0).topLeft + place);
       await tester.pumpAndSettle();
-      final before = spoken(tester);
-      for (var slot = 0; slot < reserveLimit; slot++) {
-        await tester.tap(labelled('Ann: empty reserved slot').at(slot));
-        await tester.pumpAndSettle();
-        expect(spoken(tester), before);
+      expect(spoken(tester), before);
+    }
+    handle.dispose();
+  });
+
+  testWidgets('the reserved cards close up when one of them is staged, and '
+      'make room for it again when it comes back', (tester) async {
+    final handle = tester.ensureSemantics();
+    final (start, anns, _) = withReserved();
+    await pumpApp(tester, savedGame: start);
+    await tester.pumpAndSettle();
+    final hand = tester
+        .widget<PlayerPanel>(find.byType(PlayerPanel).first)
+        .layout;
+    final corner = panelOf(tester, 0).topLeft;
+    final backs = find.descendant(
+      of: find.byType(PlayerPanel).first,
+      matching: find.byType(HeldCardBack),
+    );
+    void expectFan(int count) {
+      expect(backs, findsNWidgets(count));
+      for (var i = 0; i < count; i++) {
+        expect(
+          tester.getCenter(backs.at(i)).dx,
+          closeTo(
+            corner.dx + hand.reserved(i, count).spot.center.dx,
+            hand.unit * 0.1,
+          ),
+        );
       }
-      handle.dispose();
-    },
-  );
+    }
+
+    expectFan(3);
+    await tapLabel(tester, 'Ann: reserved card 2, face down');
+    expect(backs, findsNothing);
+    await tapLabel(tester, 'Reserved: ${describeCard(anns[1])}');
+    expectFan(2);
+    // All three are still hers, and are still read out in their order.
+    expect(labelled('Ann: reserved card 2, staged'), findsOneWidget);
+    expect(labelled('Ann: reserved card 3, face down'), findsOneWidget);
+    await tapLabel(tester, RegExp('^Staged: '));
+    expectFan(3);
+    handle.dispose();
+  });
 
   testWidgets('a reserved card the player can afford is picked and bought', (
     tester,
@@ -1894,7 +1924,10 @@ void main() {
       labelled(RegExp(r'^Ann: \d+ points, 0 tokens, 1 cards')),
       findsOneWidget,
     );
-    expect(labelled('Ann: empty reserved slot'), findsOneWidget);
+    expect(
+      labelled(RegExp(r'^Ann: reserved card \d, face down')),
+      findsNWidgets(2),
+    );
     handle.dispose();
   });
 
@@ -2344,7 +2377,7 @@ void main() {
       await tapLabel(tester, 'Back to game');
       expect(find.text('Game over'), findsNothing);
       // Bob went first, which is no longer said: he came second.
-      expect(find.text(' 1st'), findsNothing);
+      expect(find.text('1st'), findsOneWidget);
       expect(signOf(tester, 0), '1st');
       expect(signOf(tester, 1), '2nd');
       expect(labelled(RegExp(r'^Ann, 1st: 1\d points')), findsOneWidget);
@@ -2367,7 +2400,7 @@ void main() {
         RegExp(r'^Supply: \d+ red'),
         RegExp(r'^Market: tier 2 '),
         RegExp(r'^Tier 1 deck'),
-        RegExp(r'^Ann: empty reserved slot'),
+        RegExp(r'^Ann, 1st: 15 points'),
       ]) {
         expect(canTap(tester, label), isFalse, reason: '$label');
         await tester.tapAt(tester.getCenter(labelled(label).first));
@@ -2404,8 +2437,11 @@ void main() {
       await tapLabel(tester, 'Menu');
       await tapLabel(tester, 'Undo last move');
       expect(labelled(RegExp(r'^Ann, to play: 15 points')), findsOneWidget);
-      expect([signOf(tester, 0), signOf(tester, 1)], ['', '']);
-      expect(find.text(' 1st'), findsOneWidget, reason: 'Bob went first');
+      expect(
+        [signOf(tester, 0), signOf(tester, 1)],
+        ['', '1st'],
+        reason: 'Bob went first',
+      );
 
       final (_, cheap) = ending();
       await tapLabel(tester, 'Market: ${describeCard(cheap)}');

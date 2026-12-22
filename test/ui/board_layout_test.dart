@@ -52,6 +52,15 @@ void main() {
     );
   }
 
+  /// The part of a hand that a reserved card takes up, turned as it is in
+  /// the fan.
+  Rect fanned(PanelLayout hand, int index, int count) {
+    final (:spot, :tilt) = hand.reserved(index, count);
+    final across = spot.width * cos(tilt) + spot.height * sin(tilt.abs());
+    final down = spot.height * cos(tilt) + spot.width * sin(tilt.abs());
+    return Rect.fromCenter(center: spot.center, width: across, height: down);
+  }
+
   bool within(Rect inner, Rect outer, [double slack = 0.01]) =>
       inner.left >= outer.left - slack &&
       inner.top >= outer.top - slack &&
@@ -287,19 +296,13 @@ void main() {
         final panel = Offset.zero & hand.size;
         final parts = <String, Rect>{
           'avatar': hand.avatar,
-          'header': hand.header,
-          'patrons': hand.patrons,
+          'name': hand.name,
+          'points': hand.points,
+          'count': hand.count,
           for (var i = 0; i < hand.bonuses.length; i++)
             'bonus $i': hand.bonuses[i],
           for (var i = 0; i < hand.tokens.length; i++)
             'tokens $i': hand.tokens[i],
-          // Each has room to be drawn a little larger.
-          for (var i = 0; i < hand.reserved.length; i++)
-            'reserved $i': Rect.fromCenter(
-              center: hand.reserved[i].center,
-              width: hand.reserved[i].width * PanelLayout.reservedGrowth,
-              height: hand.reserved[i].height * PanelLayout.reservedGrowth,
-            ),
         };
         final names = parts.keys.toList();
         for (final name in names) {
@@ -312,24 +315,47 @@ void main() {
             reason: '$name $rect is outside the panel $panel',
           );
         }
-        // What is tapped to get the reserved cards out is all around them,
-        // and over nothing else.
-        expect(within(hand.reservedArea, panel), isTrue);
-        for (final room in hand.reservedRoom) {
-          expect(within(room, hand.reservedArea), isTrue);
+        // The reserved cards are held in front of the avatar, as many as
+        // there are, and over nothing else. One that can be afforded sticks
+        // up, and leaves the name to be read.
+        for (var count = 1; count <= reserveLimit; count++) {
+          for (var i = 0; i < count; i++) {
+            final reason = 'card $i of $count';
+            final around = fanned(hand, i, count);
+            expect(within(around, panel), isTrue, reason: reason);
+            expect(
+              around.top - hand.unit * 0.25,
+              greaterThan(hand.name.bottom),
+              reason: reason,
+            );
+            expect(
+              around.top,
+              greaterThan(hand.avatar.center.dy),
+              reason: '$reason hides the face',
+            );
+            for (final part in [
+              ...hand.bonuses,
+              ...hand.tokens,
+              hand.points,
+              hand.count,
+            ]) {
+              final overlap = part.intersect(around);
+              expect(
+                overlap.width <= 0.5 || overlap.height <= 0.5,
+                isTrue,
+                reason: '$reason lies over $part',
+              );
+            }
+          }
         }
-        for (final name in names.where((name) => !name.startsWith('res'))) {
-          final overlap = parts[name]!.intersect(hand.reservedArea);
-          expect(
-            overlap.width <= 0.01 || overlap.height <= 0.01,
-            isTrue,
-            reason: '$name is where the reserved cards are tapped',
-          );
+        // What is said of a player is over the avatar, where it hides
+        // nothing else.
+        for (final sign in [hand.finished, hand.place, hand.first]) {
+          expect(within(sign, hand.avatar), isTrue);
+          expect(sign.height, lessThan(hand.avatar.height * 0.35));
         }
-        // That a player has finished is said over the foot of the avatar,
-        // where it hides nothing else.
-        expect(within(hand.finished, hand.avatar), isTrue);
-        expect(hand.finished.height, lessThan(hand.avatar.height / 3));
+        expect(hand.first.overlaps(hand.finished), isFalse);
+        expect(hand.first.overlaps(hand.place), isFalse);
         for (var a = 0; a < names.length; a++) {
           for (var b = a + 1; b < names.length; b++) {
             final overlap = parts[names[a]]!.intersect(parts[names[b]]!);
@@ -574,7 +600,12 @@ void main() {
           }
           expect(
             layout.patron,
-            inInclusiveRange(layout.card.width * 0.74, layout.card.width),
+            // The tiles make way for the buttons in the corner, and a third
+            // button there can make them a little smaller.
+            inInclusiveRange(
+              layout.card.width * (cornerCount == 2 ? 0.74 : 0.7),
+              layout.card.width,
+            ),
             reason: reason,
           );
         }
@@ -596,11 +627,11 @@ void main() {
         final layout = layoutFor(size, players);
         final reason = '$size, $players players';
         if (layout.handsBelow) continue;
-        // Little more than a third of the width is as much as they take, and
-        // that only where four of them share the height of a phone.
+        // They take no more than a quarter of the width, but in a window much
+        // narrower than any phone on its side.
         expect(
           layout.panels[0].width,
-          lessThan(size.width * (players == 4 ? 0.385 : 0.31)),
+          lessThan(size.width * (size.width < 600 ? 0.34 : 0.255)),
           reason: reason,
         );
         // Their symbols can still be read. In a window narrower than a phone
@@ -611,9 +642,10 @@ void main() {
           greaterThanOrEqualTo(small ? 15 : 16.5),
           reason: reason,
         );
+        // The points are plain to see from across the table.
         expect(
-          layout.hand.reserved[0].width,
-          greaterThanOrEqualTo(small ? 17 : 22),
+          layout.hand.points.height,
+          greaterThan(layout.hand.tokens[0].height * 1.35),
           reason: reason,
         );
       }
@@ -687,18 +719,27 @@ void main() {
         final reason = '$size, $players players, ${hand.shape}';
         shapes.add(hand.shape);
         expect(hand.avatar.width, closeTo(hand.avatar.height, 0.01));
-        // More than twice as wide as the symbols are.
+        // More than twice as wide as the symbols are, and where the hands
+        // are at the side large enough for the face to be seen over cards.
         expect(
           hand.avatar.width,
           greaterThan(hand.tokens[0].width * 2.3),
           reason: reason,
         );
-        // The name is to the right of it, and the columns are either beside
-        // it too or under it.
-        expect(hand.header.left, greaterThan(hand.avatar.right));
+        if (!layoutFor(size, players).handsBelow) {
+          expect(hand.showsFace, isTrue, reason: reason);
+        }
+        // The name is right over it, the points are in the top right corner,
+        // and the columns are either beside it or under it.
+        expect(hand.name.bottom, closeTo(hand.avatar.top, 0.01));
+        expect(hand.name.center.dx, closeTo(hand.avatar.center.dx, 0.6));
+        expect(hand.points.right, greaterThan(hand.size.width * 0.93));
+        expect(hand.points.bottom, lessThan(hand.bonuses[4].top));
         if (hand.shape == HandShape.tall) {
+          expect(hand.count.top, greaterThan(hand.points.bottom));
           expect(hand.bonuses[0].top, greaterThan(hand.avatar.bottom));
         } else {
+          expect(hand.count.right, lessThan(hand.points.left));
           expect(hand.bonuses[0].left, greaterThan(hand.avatar.right));
         }
       }
@@ -709,21 +750,49 @@ void main() {
     HandShape onPhone(int players) =>
         layoutFor(const Size(780, 360), players).hand.shape;
     expect(onPhone(2), HandShape.tall);
-    expect(onPhone(3), HandShape.middling);
+    expect(onPhone(3), HandShape.low);
     expect(onPhone(4), HandShape.low);
   });
 
-  test('a hand is narrow when its panel is tall, with the reserved cards '
-      'under the columns', () {
+  test('a hand is narrower when its panel is tall', () {
     final two = layoutFor(const Size(780, 360), 2);
     final four = layoutFor(const Size(780, 360), 4);
-    expect(two.hand.reservedBelow, isTrue);
-    expect(four.hand.reservedBelow, isFalse);
-    expect(two.panels[0].width, lessThan(four.panels[0].width * 0.75));
+    expect(two.panels[0].width, lessThan(four.panels[0].width * 0.9));
     // The table gets the room: the cards are no smaller for it.
     expect(two.card.width, greaterThanOrEqualTo(four.card.width));
-    expect(two.hand.reserved[0].top, greaterThan(two.hand.tokens[0].bottom));
-    expect(four.hand.reserved[0].left, greaterThan(four.hand.tokens[5].right));
+  });
+
+  test('reserved cards are held in a small fan, evenly about the middle of '
+      'the avatar', () {
+    for (final size in sizes) {
+      final hand = layoutFor(size, 4).hand;
+      final middle = hand.avatar.center.dx;
+      final one = hand.reserved(0, 1);
+      expect(one.tilt, 0);
+      expect(one.spot.center.dx, closeTo(middle, 0.001));
+
+      final two = [for (var i = 0; i < 2; i++) hand.reserved(i, 2)];
+      final three = [for (var i = 0; i < 3; i++) hand.reserved(i, 3)];
+      for (final fan in [two, three]) {
+        expect(
+          (fan.first.spot.center.dx + fan.last.spot.center.dx) / 2,
+          closeTo(middle, 0.001),
+        );
+        expect(fan.first.tilt, -fan.last.tilt);
+        expect(fan.first.tilt, lessThan(0));
+        for (var i = 1; i < fan.length; i++) {
+          // Each lies over the one before, and leaves the dots down the left
+          // edge of that to be seen.
+          final step = fan[i].spot.left - fan[i - 1].spot.left;
+          expect(step, lessThan(fan[i].spot.width));
+          expect(step, greaterThan(fan[i].spot.width * 0.5));
+          expect(fan[i].tilt, greaterThan(fan[i - 1].tilt));
+        }
+      }
+      expect(three[1].tilt, 0);
+      expect(three[1].spot, one.spot);
+      expect(three[0].spot.center.dy, greaterThan(three[1].spot.center.dy));
+    }
   });
 
   test('tokens are as large as suits the cards, and round', () {
@@ -794,7 +863,7 @@ void main() {
       (const OnStage(1, faceUp: true), PieceType.card),
       (const OnShow(2, 3), PieceType.card),
       (const HeldCards(3, Resource.purple), PieceType.card),
-      (const HeldReserved(2, 2), PieceType.card),
+      (const HeldReserved(2, 2, 3), PieceType.card),
       (const InLine(4), PieceType.patron),
       (const HeldPatrons(1), PieceType.patron),
       (const InPile(wildKind, 4), PieceType.token),
@@ -823,7 +892,10 @@ void main() {
     }
     // Cards lie face down on a deck and in a hand's reserve.
     expect(layout.poseOf(const OnDeck(1, 5), PieceType.card).turned, 1);
-    expect(layout.poseOf(const HeldReserved(0, 0), PieceType.card).turned, 1);
+    const held = HeldReserved(0, 0, 3);
+    expect(layout.poseOf(held, PieceType.card).turned, 1);
+    // It is turned there as the fan is.
+    expect(layout.poseOf(held, PieceType.card).tilt, lessThan(0));
     expect(layout.poseOf(const InMarket(1, 0), PieceType.card).turned, 0);
     // A piece lands in a hand where the symbol it joins is seen, and at
     // the size of that symbol.
@@ -906,7 +978,7 @@ void main() {
       'turns up to face the viewer and fades into the hand', () {
     final layout = layoutFor(const Size(915, 412), 2);
     final from = layout.poseOf(const InMarket(1, 0), PieceType.card);
-    final to = layout.poseOf(const HeldReserved(0, 0), PieceType.card);
+    final to = layout.poseOf(const HeldReserved(0, 0, 1), PieceType.card);
     Pose at(double progress) =>
         Pose.between(from, to, progress, hop: layout.hopOf(PieceType.card));
 

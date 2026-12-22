@@ -7,8 +7,9 @@ import 'avatars.dart';
 import 'controls.dart';
 import 'palette.dart';
 
-/// The longest name a player can enter.
-const int maxNameLength = 12;
+/// The longest name a player can enter. In a hand there is room for the name
+/// over the avatar and no more, and one this long can still be read there.
+const int maxNameLength = 8;
 
 /// What a player who types no name is called, such as "Player 2". Nobody
 /// types that as a name, so where it turns up as one it stands for a box

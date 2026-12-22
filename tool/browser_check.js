@@ -458,9 +458,10 @@ async function main() {
   await sleep(600);
   expect((await onTheirBacks()) && (await labels()).some((label) => /^Market: /.test(label)),
     'tapping the table puts them back');
-  const empty = await find(new RegExp('^' + escape(third) + ': empty reserved slot'));
+  const herName = await find(new RegExp('^' + escape(third) + ', to play:'));
+  const herTokens = await find(new RegExp('^' + escape(third) + ': \\d+ blue bonuses'));
   const gotOut = [];
-  for (const place of [empty, { x: (getOut.x + empty.x) / 2, y: (getOut.y + empty.y) / 2 }]) {
+  for (const place of [herName, herTokens]) {
     await page.mouse.click(place.x, place.y);
     await sleep(600);
     gotOut.push((await labels()).includes(`Reserved: ${dearOne}`));
@@ -468,11 +469,10 @@ async function main() {
     await sleep(600);
   }
   expect(gotOut.every(Boolean) && await onTheirBacks(),
-    `an empty place gets them out as well, and so does a tap between two: ${gotOut.join(', ')}`);
-  const beside = await find(new RegExp('^' + escape(third) + ', to play:'));
+    `a tap anywhere on her hand gets them out as well: ${gotOut.join(', ')}`);
   const others = await find(new RegExp('^' + escape(fourth) + ': '));
   const shut = [];
-  for (const place of [getOut, beside, others]) {
+  for (const place of [getOut, herTokens, others]) {
     await page.mouse.click(getOut.x, getOut.y);
     await sleep(600);
     const opened = (await labels()).some((label) => /^Reserved: /.test(label));

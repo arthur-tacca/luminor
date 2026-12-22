@@ -208,14 +208,17 @@ class HeldCards extends InHand {
   List<Object?> get parts => [player, resource];
 }
 
-/// One of a player's reserved cards.
+/// One of a player's reserved cards, in the fan they are held in: number
+/// [index] of [count]. Where in the fan a card is depends on how many there
+/// are.
 class HeldReserved extends InHand {
-  const HeldReserved(super.player, this.slot);
+  const HeldReserved(super.player, this.index, this.count);
 
-  final int slot;
+  final int index;
+  final int count;
 
   @override
-  List<Object?> get parts => [player, slot];
+  List<Object?> get parts => [player, index, count];
 }
 
 /// With a player's patrons.
@@ -393,6 +396,13 @@ class Arrangement {
     return cards..addAll(_scoringCards);
   }
 
+  /// The reserved cards that a player has in their hand: all of theirs but
+  /// those that are staged or out to be looked at.
+  List<int> fanOf(int player) => [
+    for (final id in state.players[player].reserved)
+      if (id != stagedCard && !shown.contains(id)) id,
+  ];
+
   /// Where a card is. A card inside a deck counts as on top of it.
   Place? placeOf(int card) {
     if (card == stagedCard) return _onStage;
@@ -406,8 +416,10 @@ class Arrangement {
     }
     for (var player = 0; player < state.players.length; player++) {
       final hand = state.players[player];
-      final slot = hand.reserved.indexOf(card);
-      if (slot >= 0) return HeldReserved(player, slot);
+      if (hand.reserved.contains(card)) {
+        final fan = fanOf(player);
+        return HeldReserved(player, fan.indexOf(card), fan.length);
+      }
       if (hand.cards.contains(card)) {
         return HeldCards(player, data.card(card).bonus);
       }
