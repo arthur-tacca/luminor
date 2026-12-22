@@ -178,9 +178,10 @@ typedef _Laid = ({Rect view, Rect lane, Rect bar, _Fit fit});
 ///
 /// The table itself is laid out flat, as on a plan, from its far left
 /// corner. The market is a deck and four cards for each tier, and the token
-/// supply is at the right edge. The patrons lie along the far edge or one
-/// behind another beside the market, whichever leaves the cards larger.
-/// Nothing ever scrolls: the cards are made as large as the view allows.
+/// supply is to the right of it. The patrons lie along the far edge, or one
+/// behind another down the right edge, beyond the supply, whichever leaves
+/// the cards larger. Nothing ever scrolls: the cards are made as large as the
+/// view allows with a good space between and around them.
 class BoardLayout {
   BoardLayout(
     Size size, {
@@ -207,9 +208,9 @@ class BoardLayout {
     _Fit fitIn(Rect view, {double widest = double.infinity}) =>
         _Fit(Camera.roomIn(view.size), gap, menuRoom, widest);
 
-    // The cloth reaches a little past the view of the table, so whatever
-    // lies beside or under the view is kept that much further from it.
-    final clothRoom = (gap * _clothMargin + gap).roundToDouble();
+    // Whatever lies beside or under the table is kept a little further from
+    // it than the hands are from each other.
+    final clothRoom = 2 * gap;
 
     // The buttons under the table are as high as it takes to hit them.
     final press = (min(w, h) * 0.11).clamp(40.0, 60.0).roundToDouble();
@@ -353,22 +354,38 @@ class BoardLayout {
     );
   }
 
-  /// How far the cloth reaches past everything that lies on it, as a
-  /// multiple of [gap].
-  static const double _clothMargin = 1.5;
+  // How loosely things lie on the table: the least room between them, all as
+  // shares of a card's width. The larger these are, the smaller everything
+  // on the table is.
 
-  /// The share of a card's height left between the rows of the market, so
-  /// that a full deck does not stand in front of the row behind it.
-  static const double _deckRoom = 0.07;
+  /// Between everything and the edge of the cloth. A full deck there leans
+  /// outward, and stays in view.
+  static const double _around = 0.2;
+
+  /// Between the cards of a row, and between the rows. Those are seen from
+  /// the front, and a full deck would stand before the row behind it if they
+  /// were no further apart than the cards. No card is nearer to another than
+  /// two hands are to each other.
+  static const double _cardsApart = 0.15;
+  static const double _rowsApart = 0.25;
+
+  /// Between the market, the supply and patrons that are in a column.
+  static const double _groupsApart = 0.32;
+
+  /// Between two patrons, and between two piles of tokens. That is a share of
+  /// the room for a pile.
+  static const double _tilesApart = 0.1;
+  static const double _pilesApart = 0.12;
+
+  /// How much further apart cards and rows are where there is room to spare,
+  /// and how much more is then left around everything, far and near.
+  static const double _cardsLoosened = 0.08;
+  static const double _rowsLoosened = 0.16;
+  static const double _aroundLoosened = 0.12;
 
   /// How much higher each card makes a deck, as a share of a card's height.
   /// This is about what a real card measures.
   static const double _ply = 0.0034;
-
-  /// The room left beside the decks, as a share of a card's width. Whatever
-  /// stands up at the edge of the table is seen leaning outward, and a full
-  /// deck must not lean out of the view.
-  static const double _leanRoom = 0.08;
 
   /// How wide a patron tile is, as a share of a card's width. It is square
   /// on every screen, wherever it lies. The cards leave this much room for
@@ -393,6 +410,9 @@ class BoardLayout {
   static const double _laidLift = 0.03;
 
   // ---- On the screen
+
+  /// The space left between neighbouring things there.
+  late final double gap;
 
   /// Whether the hands are in a row along the bottom, rather than down the
   /// left side.
@@ -430,12 +450,8 @@ class BoardLayout {
 
   // ---- On the table, measured flat from its far left corner
 
-  /// All of the table that anything lies on, and the cloth under it.
+  /// The cloth, which is all of the table that is seen.
   late final Rect table;
-  Rect get cloth => table.inflate(gap * _clothMargin);
-
-  /// The space left between neighbouring things.
-  late final double gap;
 
   /// The size of a card, and how thick a card lying by itself is drawn.
   /// That is thicker than life, or its edge would not show at all.
@@ -449,14 +465,14 @@ class BoardLayout {
   late final List<List<Rect>> cards;
 
   /// The patron tiles, which are square, and how thick they are. They lie in
-  /// a row along the far edge, from the left, or one behind another beside
-  /// the market, the far one first.
+  /// a row along the far edge, from the left, or one behind another down the
+  /// right edge, the far one first.
   late final List<Rect> patrons;
   late final double patronThickness;
 
   /// The room for each supply pile: the five resources in order, then the
-  /// wild tokens. They stand one behind another down the right edge, or two
-  /// abreast where the table is wide enough for that to cost the cards
+  /// wild tokens. They stand to the right of the market, one behind another,
+  /// or two abreast where the table is wide enough for that to cost the cards
   /// nothing.
   late final List<Rect> piles;
 
@@ -481,95 +497,115 @@ class BoardLayout {
     final cardH = (cardW / cardShape).floorToDouble();
     card = Size(cardW, cardH);
     cardThickness = max(1.6, cardH * 0.02);
+    final around = cardW * _around;
 
-    // The rows of the market, with room between them for the decks to stand.
-    // Patrons in a row lie beyond them, along the far edge.
+    // The rows of the market, further apart where there is depth to spare.
+    // Patrons in a row are one more, along the far edge.
     final inRow = fit.patronsInRow;
     final leastTile = (cardW * _tileShare).floorToDouble();
-    final kept = inRow ? leastTile + gap : 0.0;
-    var rowGap = gap + (cardH * _deckRoom).ceilToDouble();
-    final spareH = room.height - kept - 3 * cardH - 2 * rowGap;
-    if (spareH < 0) {
-      rowGap = max(1.0, ((room.height - kept - 3 * cardH) / 2).floorToDouble());
-    } else {
-      rowGap += min(spareH / 2, cardH * 0.06).floorToDouble();
-    }
+    final leastRowGap = cardW * _rowsApart;
+    final spareH =
+        room.height -
+        2 * around -
+        3 * cardH -
+        2 * leastRowGap -
+        (inRow ? leastTile + leastRowGap : 0);
+    final rowGap = max(
+      1.0,
+      leastRowGap + min(spareH / (inRow ? 3 : 2), cardW * _rowsLoosened),
+    ).floorToDouble();
     final gridH = 3 * cardH + 2 * rowGap;
 
-    // The right edge is for the piles of tokens, one behind another or two
-    // abreast.
+    // The piles of tokens, one behind another or two abreast.
     final cell = fit.cell;
     final abreast = fit.abreast;
+    final pileGap = cell * _pilesApart;
     token = (cell * _tokenShare).floorToDouble();
     tokenThickness = token * 0.09;
-    final supplyW = abreast * cell + (abreast - 1) * gap + 6;
-    final supplyX = room.width - supplyW;
+    final supplyW = abreast * cell + (abreast - 1) * pileGap;
 
-    // The columns: the decks and four of the market, and the patrons where
-    // they are not in a row. Width to spare goes between the columns first.
-    final columns = inRow ? 5 : 6;
-    final areaW = supplyX - gap;
-    final lean = (cardW * _leanRoom).ceilToDouble();
+    // From the left: the decks and four columns of the market, the supply,
+    // and the patrons where they are not in a row. Width to spare goes
+    // between the columns first.
+    final leastColGap = max(gap, cardW * _cardsApart);
     var spareW = max(
       0.0,
-      areaW - lean - 5 * cardW - (inRow ? 0 : leastTile) - (columns - 1) * gap,
+      room.width -
+          2 * around -
+          5 * cardW -
+          4 * leastColGap -
+          cardW * _groupsApart -
+          supplyW -
+          (inRow ? 0 : cardW * _groupsApart + leastTile),
     );
-    final colGap =
-        gap + min(spareW / (columns - 1), cardW * 0.1).floorToDouble();
-    spareW -= (columns - 1) * (colGap - gap);
+    final looser = min(spareW / 4, cardW * _cardsLoosened);
+    final colGap = (leastColGap + looser).floorToDouble();
+    spareW -= 4 * looser;
+    final marketW = 5 * cardW + 4 * colGap;
 
     // The tiles are as large as there is room for one way and the other: in
     // a row that is what the market leaves of the depth, and its width for
     // all of them; in a column, what it leaves of the width, and its depth.
+    final tileGap = cardW * _tilesApart;
     double tileIn(double length) =>
-        (length - (patronCount - 1) * gap) / patronCount;
+        (length - (patronCount - 1) * tileGap) / patronCount;
     var tile = max(
       6.0,
       (inRow
               ? [
                   cardW,
-                  room.height - gridH - gap,
-                  tileIn(5 * cardW + 4 * colGap),
+                  room.height - 2 * around - gridH - rowGap,
+                  tileIn(marketW),
                 ]
               : [cardW, leastTile + spareW, tileIn(gridH)])
           .reduce(min)
           .floorToDouble(),
     );
-    if (!inRow) spareW -= max(0.0, tile - leastTile);
-    final left = lean + (spareW / 2).floorToDouble();
-    final rowDepth = inRow ? tile + gap : 0.0;
-    final blockH = rowDepth + gridH;
+    if (!inRow) spareW = max(0.0, spareW - max(0.0, tile - leastTile));
 
-    // Down the right edge there is room for the corner buttons, then the
-    // piles, with a little space before the first for a full pile to rise
-    // into.
+    // What is left after that goes between the market, the supply and the
+    // patrons, and then to both sides of them all.
+    final groups = inRow ? 1 : 2;
+    final further = min(spareW / (groups + 2), cardW * _groupsApart);
+    final groupGap = cardW * _groupsApart + further;
+    final left = (around + (spareW - groups * further) / 2).floorToDouble();
+    final supplyX = left + marketW + groupGap;
+    final tileRoom = tile;
+
+    final blockH = (inRow ? tile + rowGap : 0.0) + gridH;
+
+    // The supply has the room for the corner buttons beyond it, which reach
+    // to the edge, and a little space before the first pile for a full one
+    // to rise into.
     final ranks = tokenKinds ~/ abreast;
     final menuH = fit.menuRoom;
     final headroom = fit.headroom;
-    final fixed = menuH + headroom + ranks * cell;
+    final fixed = menuH + headroom + ranks * cell + around;
     final spread =
-        gap +
+        pileGap +
         max(
           0.0,
           min(
-            (blockH - fixed - (ranks - 1) * gap) / (ranks - 1),
+            (blockH + 2 * around - fixed) / (ranks - 1) - pileGap,
             cell * (abreast == 1 ? 0.25 : 0.5),
-          ).floorToDouble(),
+          ),
         );
     final columnH = fixed + (ranks - 1) * spread;
 
-    // The table is as deep as the deeper of the two, with the other in the
-    // middle of it.
-    final depth = max(blockH, columnH);
+    // The table is as deep as the deeper of the two, or a little more, with
+    // both in the middle of it.
+    final least = max(blockH + 2 * around, columnH);
+    final depth =
+        least + min(max(0.0, room.height - least), 2 * cardW * _aroundLoosened);
     table = Rect.fromLTWH(0, 0, room.width, depth);
     final blockTop = ((depth - blockH) / 2).floorToDouble();
-    final gridTop = blockTop + rowDepth;
-    final columnTop = ((depth - columnH) / 2).floorToDouble();
-    final firstPile = columnTop + menuH + headroom;
+    final gridTop = blockTop + blockH - gridH;
+    final firstPile =
+        menuH + headroom + ((depth - columnH) / 2).floorToDouble();
     piles = [
       for (var i = 0; i < tokenKinds; i++)
         Rect.fromLTWH(
-          supplyX + (i % abreast) * (cell + gap),
+          supplyX + (i % abreast) * (cell + pileGap),
           firstPile + (i ~/ abreast) * (cell + spread),
           cell,
           cell,
@@ -597,21 +633,20 @@ class BoardLayout {
     // right corner of the view.
     camera = Camera.over(table, view);
     corner = _layCorner(
-      Offset(supplyX, columnTop),
-      Offset(supplyX, columnTop + menuH),
+      Offset(supplyX, 0),
+      Offset(supplyX, menuH),
       leastButton,
     );
-    final clear = corner.first.bottomLeft + Offset(-gap, gap);
+    final clear = corner.first.bottomLeft + Offset(-tileGap, tileGap);
 
     // The patrons lie along a line in the middle of the width of the market,
     // or of its depth, or of what the buttons leave of that where they reach
     // out over it. If that is too short for them they are all smaller.
     final double from;
     final double to;
-    final columnX = left + 5 * (cardW + colGap);
     if (inRow) {
       final edge = cards[0].last.right;
-      final near = camera.project(Offset(0, gridTop - gap)).dy;
+      final near = camera.project(Offset(0, gridTop - rowGap)).dy;
       final under = camera.project(Offset(0, blockTop)).dy >= clear.dy;
       from = left;
       to = under
@@ -621,11 +656,7 @@ class BoardLayout {
               camera.unproject(Offset(clear.dx, near)).dx.floorToDouble(),
             );
     } else {
-      final reached =
-          camera.project(Offset(columnX + tile, gridTop)).dx > clear.dx;
-      from = reached
-          ? max(gridTop, camera.unproject(clear).dy.ceilToDouble())
-          : gridTop;
+      from = max(gridTop, camera.unproject(clear).dy.ceilToDouble());
       to = gridTop + gridH;
     }
     tile = max(6.0, min(tile, tileIn(to - from)).floorToDouble());
@@ -637,18 +668,19 @@ class BoardLayout {
             0.0,
             min(
               (to - from - patronCount * tile) / (patronCount - 1),
-              max(gap, tile * 0.22),
+              max(tileGap, tile * 0.25),
             ).floorToDouble(),
           );
     final line = patronCount * tile + (patronCount - 1) * apart;
     final middle = inRow ? (from + to) / 2 : gridTop + gridH / 2;
     final first = max(from, (middle - line / 2).floorToDouble());
+    final columnX = supplyX + supplyW + groupGap + (tileRoom - tile) / 2;
     patrons = [
       for (var i = 0; i < patronCount; i++)
         inRow
             ? Rect.fromLTWH(
                 first + i * (tile + apart),
-                gridTop - gap - tile,
+                gridTop - rowGap - tile,
                 tile,
                 tile,
               )
@@ -774,7 +806,11 @@ class BoardLayout {
   /// far beyond it as the table goes. The last is where they pile up.
   late final int deckRow =
       marketSize +
-      max(0, ((table.right - cards[0].last.right) / _deckStep).floor());
+      max(
+        0,
+        ((table.right - card.width * _around - cards[0].last.right) / _deckStep)
+            .floor(),
+      );
 
   /// How far a finger goes to move the cards of the deck of [tier] along by
   /// one.
@@ -884,7 +920,7 @@ class BoardLayout {
   double _clothEdgeAt(double y) {
     final at = camera.unproject(Offset(view.left, y)).dy;
     return camera
-        .project(Offset(cloth.left, at.clamp(cloth.top, cloth.bottom)))
+        .project(Offset(table.left, at.clamp(table.top, table.bottom)))
         .dx;
   }
 
@@ -1279,17 +1315,12 @@ class _ScoreLayout {
 /// How large the cards and the tokens can be on a table of a given size,
 /// and how the table is best set out for that.
 class _Fit {
-  _Fit(
-    this.room,
-    double gap,
-    this.leastMenu, [
-    double widest = double.infinity,
-  ]) {
+  _Fit(this.room, this.gap, this.leastMenu, [double widest = double.infinity]) {
     // The patrons lie in a row along the far edge unless the cards are
-    // larger with them in a column beside the market, which takes width
+    // larger with them in a column at the right edge, which takes width
     // instead of depth.
-    final row = _with(gap, inRow: true);
-    final column = _with(gap, inRow: false);
+    final row = _with(inRow: true);
+    final column = _with(inRow: false);
     final best = column.card > row.card * 1.02 ? column : row;
     patronsInRow = identical(best, row);
     abreast = best.abreast;
@@ -1300,11 +1331,14 @@ class _Fit {
   /// The stretch of table there is room for.
   final Size room;
 
+  /// The least space between two cards side by side.
+  final double gap;
+
   /// The least depth of table to keep for the buttons in the corner.
   final double leastMenu;
 
   /// Whether the patrons lie in a row along the far edge, rather than one
-  /// behind another beside the market.
+  /// behind another down the right edge.
   late final bool patronsInRow;
 
   /// How many supply piles stand side by side.
@@ -1325,12 +1359,9 @@ class _Fit {
   static const double _headroom = 0.27;
 
   /// The best that can be done with the patrons one way or the other.
-  ({double card, double cell, int abreast}) _with(
-    double gap, {
-    required bool inRow,
-  }) {
-    final single = _piles(1, gap, inRow: inRow);
-    final double = _piles(2, gap, inRow: inRow);
+  ({double card, double cell, int abreast}) _with({required bool inRow}) {
+    final single = _piles(1, inRow: inRow);
+    final double = _piles(2, inRow: inRow);
     // Piles two abreast need less depth, so their tokens can be larger.
     // They are set out that way when it costs the cards next to nothing.
     final wide =
@@ -1340,49 +1371,52 @@ class _Fit {
         : (card: single.card, cell: single.cell, abreast: 1);
   }
 
-  ({double card, double cell}) _piles(
-    int abreast,
-    double gap, {
-    required bool inRow,
-  }) {
-    // The menu, the piles and the space between them, down the right edge:
-    // that is the most the room for a pile can be.
+  /// The largest cards there is room for with the piles that many abreast,
+  /// and the room for a pile that goes with them.
+  ({double card, double cell}) _piles(int abreast, {required bool inRow}) {
+    // The buttons, the piles and the space between them, from the far edge
+    // to the near one: that is the most the room for a pile can be.
     final ranks = tokenKinds ~/ abreast;
-    final free = room.height - ranks * gap;
-    var most = free / (ranks + _menuShare + _headroom);
-    if (most * _menuShare < leastMenu) {
-      most = (free - leastMenu) / (ranks + _headroom);
+    final share = ranks + (ranks - 1) * BoardLayout._pilesApart + _headroom;
+    double cellBeside(double card) {
+      final free = room.height - card * BoardLayout._around;
+      var most = free / (share + _menuShare);
+      if (most * _menuShare < leastMenu) most = (free - leastMenu) / share;
+      final suited = card * BoardLayout._suitedCell;
+      return max(8.0, min(most, suited).floorToDouble());
     }
-    final deepest = max(8.0, most.floorToDouble());
-    // The decks and four cards of the market side by side, and the patrons
-    // too where they are in a column; three rows of them, behind the
-    // patrons where those are in a row.
-    final columns =
-        5 + (inRow ? 0 : BoardLayout._tileShare) + BoardLayout._leanRoom;
-    final between = (inRow ? 5 : 6) * gap;
-    final byHeight =
-        (room.height - (inRow ? 3 : 2) * gap) /
-        ((3 + 2 * BoardLayout._deckRoom) / cardShape +
-            (inRow ? BoardLayout._tileShare : 0));
-    // First the cards as they would be beside piles as large as suits
-    // them, then the piles, then the cards beside the piles there are.
-    final beside = room.width - (abreast - 1) * gap - 6 - gap - between;
-    final card = min(
-      byHeight,
-      beside / (columns + BoardLayout._suitedCell * abreast),
-    );
-    final cell = min(
-      deepest,
-      max(8.0, (card * BoardLayout._suitedCell).floorToDouble()),
-    );
-    final areaW = room.width - (abreast * cell + (abreast - 1) * gap + 6) - gap;
-    return (
-      card: max(
-        8.0,
-        min(byHeight, (areaW - between) / columns).floorToDouble(),
-      ),
-      cell: cell,
-    );
+
+    // The decks and four cards of the market side by side, then the piles,
+    // then the patrons where they are in a column; and three rows of cards,
+    // with the patrons as one more where they are in a row.
+    final across =
+        5 +
+        2 * BoardLayout._around +
+        BoardLayout._groupsApart +
+        (inRow ? 0 : BoardLayout._groupsApart + BoardLayout._tileShare);
+    final deep =
+        3 / cardShape +
+        2 * BoardLayout._rowsApart +
+        2 * BoardLayout._around +
+        (inRow ? BoardLayout._rowsApart + BoardLayout._tileShare : 0);
+    bool fits(double card) =>
+        card * deep <= room.height &&
+        card * across +
+                4 * max(gap, card * BoardLayout._cardsApart) +
+                cellBeside(card) *
+                    (abreast + (abreast - 1) * BoardLayout._pilesApart) <=
+            room.width;
+    var card = 8.0;
+    var tooWide = max(9.0, room.width / across + 1).ceilToDouble();
+    while (tooWide - card > 1) {
+      final tried = ((card + tooWide) / 2).floorToDouble();
+      if (fits(tried)) {
+        card = tried;
+      } else {
+        tooWide = tried;
+      }
+    }
+    return (card: card, cell: cellBeside(card));
   }
 }
 

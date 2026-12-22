@@ -257,12 +257,16 @@ None of this is settled the way the list above is.
   hands lie along the bottom the lane is above them, and the buttons are
   between it and the table.
 - On the table, the market is a deck and four cards for each tier, and the
-  supply is at the right edge: in single file, or two piles abreast where the
+  supply is to the right of it: in single file, or two piles abreast where the
   table is wide enough for that to cost the cards nothing. The patrons lie in
-  a row along the far edge, or one behind another beside the market,
-  whichever leaves the cards larger. A tile is about four fifths as wide as a
-  card, for which the cards make room, and up to as wide as one where that
-  costs them nothing.
+  a row along the far edge, or one behind another down the right edge, beyond
+  the supply, whichever leaves the cards larger. A tile is about four fifths
+  as wide as a card, for which the cards make room, and up to as wide as one
+  where that costs them nothing.
+- Things lie loosely on the table, with a good space between them and around
+  them all, and more between the market, the supply and the patrons. That was
+  chosen over the largest cards there could be. How much space each gets is in
+  one place in `BoardLayout`, as shares of a card's width.
 - A deck is a pile as high as the cards in it, and shows no number. A pile of
   tokens is a stack of chips with a small label saying how many.
 - Pieces travel when they change place, and turn over in the air when they

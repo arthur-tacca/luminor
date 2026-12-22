@@ -369,7 +369,7 @@ void main() {
         // The cloth, as it is seen at some height on the screen.
         double clothEdge(double y) {
           final at = layout.camera.unproject(Offset(0, y)).dy;
-          final cloth = layout.cloth;
+          final cloth = layout.table;
           return layout.camera
               .project(Offset(cloth.left, at.clamp(cloth.top, cloth.bottom)))
               .dx;
@@ -594,7 +594,7 @@ void main() {
           expect(button.right, lessThanOrEqualTo(layout.view.right));
           expect(
             button.top,
-            greaterThan(layout.camera.project(layout.cloth.bottomLeft).dy),
+            greaterThan(layout.camera.project(layout.table.bottomLeft).dy),
           );
           expect(button.bottom, lessThanOrEqualTo(size.height));
           for (final panel in layout.panels) {
@@ -634,7 +634,7 @@ void main() {
   });
 
   test('the patrons lie in a row along the far edge, or one behind another '
-      'between the market and the supply', () {
+      'down the right edge, beyond the supply', () {
     for (final size in sizes) {
       for (var players = 2; players <= 4; players++) {
         final layout = layoutFor(size, players);
@@ -644,8 +644,8 @@ void main() {
         for (var i = 0; i < patrons.length; i++) {
           final patron = patrons[i];
           expect(patron.size, patrons[0].size);
-          expect(patron.right, lessThan(layout.piles.first.left));
           if (inRow) {
+            expect(patron.right, lessThan(layout.piles.first.left));
             // Beyond the far row of the market, over its width.
             expect(patron.bottom, lessThan(layout.cards[tierCount - 1][0].top));
             expect(patron.left, greaterThanOrEqualTo(layout.decks[0].left));
@@ -655,9 +655,11 @@ void main() {
               expect(patron.left, greaterThan(patrons[i - 1].right));
             }
           } else {
-            // Beside the market: no further off than its far row, no
-            // nearer than its near one.
-            expect(patron.left, greaterThan(layout.cards[0].last.right));
+            // Along the market: no further off than its far row, no nearer
+            // than its near one.
+            for (final pile in layout.piles) {
+              expect(patron.left, greaterThan(pile.right));
+            }
             expect(
               patron.top,
               greaterThanOrEqualTo(layout.cards[tierCount - 1][0].top),
@@ -669,6 +671,52 @@ void main() {
             }
           }
         }
+      }
+    }
+  });
+
+  test('there is a good space between things on the table, and around them '
+      'all', () {
+    for (final size in sizes) {
+      for (var players = 2; players <= 4; players++) {
+        final layout = layoutFor(size, players);
+        final reason = '$size, $players players';
+        final w = layout.card.width;
+        void apart(double space, double share) =>
+            expect(space, greaterThan(w * share), reason: reason);
+        final rows = [
+          for (var t = 0; t < tierCount; t++)
+            [layout.decks[t], ...layout.cards[t]],
+        ];
+        for (var t = 0; t < tierCount; t++) {
+          for (var i = 1; i < rows[t].length; i++) {
+            apart(rows[t][i].left - rows[t][i - 1].right, 0.12);
+          }
+          if (t > 0) apart(rows[t - 1][0].top - rows[t][0].bottom, 0.22);
+        }
+        for (var i = 1; i < layout.patrons.length; i++) {
+          final (one, next) = (layout.patrons[i - 1], layout.patrons[i]);
+          apart(max(next.left - one.right, next.top - one.bottom), 0.07);
+        }
+        // The market, the supply and the patrons are further apart than the
+        // cards are.
+        final market = rows[0][0].expandToInclude(rows[tierCount - 1].last);
+        final supply = layout.piles.first.expandToInclude(layout.piles.last);
+        final patrons = layout.patrons.first.expandToInclude(
+          layout.patrons.last,
+        );
+        apart(supply.left - market.right, 0.3);
+        apart(
+          patrons.left > supply.right
+              ? patrons.left - supply.right
+              : market.top - patrons.bottom,
+          0.22,
+        );
+        final all = market.expandToInclude(supply).expandToInclude(patrons);
+        apart(all.left - layout.table.left, 0.17);
+        apart(all.top - layout.table.top, 0.17);
+        apart(layout.table.right - all.right, 0.17);
+        apart(layout.table.bottom - all.bottom, 0.17);
       }
     }
   });
@@ -686,12 +734,9 @@ void main() {
           }
           expect(
             layout.patron,
-            // The tiles make way for the buttons in the corner, and a third
-            // button there can make them a little smaller.
-            inInclusiveRange(
-              layout.card.width * (cornerCount == 2 ? 0.74 : 0.7),
-              layout.card.width,
-            ),
+            // Down the right edge they make way for the buttons in the
+            // corner, however many those are.
+            inInclusiveRange(layout.card.width * 0.73, layout.card.width),
             reason: reason,
           );
         }
@@ -700,7 +745,7 @@ void main() {
   });
 
   test('the patrons go where the cards are larger for it: along the far '
-      'edge on a high screen, beside the market on a low and wide one', () {
+      'edge on a high screen, down the right edge on a low and wide one', () {
     bool inRow(BoardLayout layout) =>
         layout.patrons[1].top == layout.patrons[0].top;
     expect(inRow(layoutFor(const Size(1024, 768), 2)), isTrue);

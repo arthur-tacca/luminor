@@ -34,12 +34,11 @@ class _SurfacePainter extends CustomPainter {
     canvas.save();
     canvas.transform(layout.camera.matrix.storage);
 
-    // The cloth, a little larger than what lies on it, lit from above the
-    // middle.
-    final cloth = layout.cloth;
+    // The cloth, lit from above the middle.
+    final cloth = layout.table;
     final edge = RRect.fromRectAndRadius(
       cloth,
-      Radius.circular(layout.gap * 3),
+      Radius.circular(layout.card.width * 0.3),
     );
     canvas.drawRRect(
       edge,

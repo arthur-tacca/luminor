@@ -148,7 +148,7 @@ class CardFace extends StatelessWidget {
         final band = h * 0.25;
         // A very small card has no room for a lettered dot, so its whole band
         // takes the colour of its bonus instead.
-        final small = w < 48;
+        final small = w < 45;
         final costs = [
           for (final r in Resource.values)
             if (card.cost[r] > 0) r,
