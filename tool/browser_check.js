@@ -423,6 +423,19 @@ async function main() {
   await sleep(600);
   expect((await onTheirBacks()) && (await labels()).some((label) => /^Market: /.test(label)),
     'tapping the table puts them back');
+  const beside = await find(new RegExp('^' + escape(third) + ', to play:'));
+  const others = await find(new RegExp('^' + escape(fourth) + ': '));
+  const shut = [];
+  for (const place of [getOut, beside, others]) {
+    await page.mouse.click(getOut.x, getOut.y);
+    await sleep(600);
+    const opened = (await labels()).some((label) => /^Reserved: /.test(label));
+    await page.mouse.click(place.x, place.y);
+    await sleep(600);
+    shut.push(opened && await onTheirBacks() && !(await labels()).some((label) => /^Reserved: /.test(label)));
+  }
+  expect(shut.every(Boolean),
+    `so does a second tap in the same place, or one anywhere on a hand: ${shut.join(', ')}`);
   await lookAt();
   await tap(/^Reserved: /);
   await shot('7-own-card-staged');

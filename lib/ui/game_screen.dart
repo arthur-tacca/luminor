@@ -415,6 +415,11 @@ class _GameScreenState extends State<GameScreen>
             onReservedTap: _game.canStage
                 ? () => _game.showReserved(!_game.showingReserved)
                 : null,
+            // The cards that are out are put back by a tap on any hand, so
+            // that a second tap where the first one was is sure to do it.
+            onTap: _game.showingReserved
+                ? () => _game.showReserved(false)
+                : null,
           ),
         ),
     ];

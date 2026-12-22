@@ -64,6 +64,7 @@ class PlayerPanel extends StatelessWidget {
     this.stagedSlot,
     this.showing = false,
     this.onReservedTap,
+    this.onTap,
   });
 
   final Rules rules;
@@ -87,6 +88,10 @@ class PlayerPanel extends StatelessWidget {
   /// or the places those have been taken from.
   final VoidCallback? onReservedTap;
 
+  /// Called when the panel is tapped anywhere else, whoever's it is, or null
+  /// if that does nothing.
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context) {
     final player = state.players[index];
@@ -98,6 +103,7 @@ class PlayerPanel extends StatelessWidget {
       // Nothing under a panel can be tapped through it.
       behavior: HitTestBehavior.opaque,
       excludeFromSemantics: true,
+      onTap: onTap,
       // The decoration must not move what is inside it: pieces fly to where
       // the layout says the symbols are.
       child: DecoratedBox(

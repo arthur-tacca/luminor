@@ -54,8 +54,9 @@ These were decided together. Ask before changing any of them.
   taps theirs to look at them: a tap, not a long press. All of them are then
   shown face up over the middle of the table, at the size of the cards on it,
   with the table dimmed and the hands not. Tapping one stages it, and the
-  others go back. Tapping the table puts them all back. Nobody can get out
-  another player's.
+  others go back. Tapping the table puts them all back, and so does tapping
+  any of the hands, wherever it is: a second tap in the same place undoes the
+  first. Nobody can get out another player's.
 - A move is put together in the staging area. Tapping tokens in the supply,
   a card in the market or a deck, or picking one of the player's own reserved
   cards, moves it there: beside the hand of the player to move, between it

@@ -59,8 +59,9 @@ class OverTable extends StatelessWidget {
 
   /// The places to tap while the reserved cards are out. Tapping one of the
   /// cards stages it, and the others go back to the hand; tapping anything
-  /// else puts them all back. The cards themselves are drawn with all the
-  /// other loose pieces, on top of this.
+  /// else puts them all back, the hands included, which see to that
+  /// themselves. The cards are drawn with all the other loose pieces, on top
+  /// of this.
   List<Widget> _reserved() {
     final shown = game.shownReserved;
     return [

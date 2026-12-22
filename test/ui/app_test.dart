@@ -1687,6 +1687,77 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('reserved cards that are out are put back by a tap anywhere on '
+      'any hand', (tester) async {
+    final handle = tester.ensureSemantics();
+    final (start, _, _) = withReserved();
+    // One of Ann's three places is empty.
+    await pumpApp(
+      tester,
+      savedGame: start.withCurrentPlayer(
+        start.players[0].copyWith(
+          reserved: start.players[0].reserved.take(2).toList(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tapLabel(tester, 'Supply: 4 red');
+    final out = labelled(RegExp(r'^Reserved: '));
+    final first = tester.getCenter(
+      labelled(RegExp(r'^Ann: reserved card 1, face down')),
+    );
+    final second = tester.getCenter(
+      labelled(RegExp(r'^Ann: reserved card 2, face down')),
+    );
+    final places = {
+      'where the first tap was': first,
+      'the other card': second,
+      'between the two': Offset.lerp(first, second, 0.5)!,
+      'an empty place': tester.getCenter(
+        labelled('Ann: empty reserved slot').first,
+      ),
+      'her name': tester.getCenter(labelled(RegExp(r'^Ann, to play:'))),
+      'her tokens': tester.getCenter(
+        labelled(RegExp(r'^Ann: \d+ red bonuses')),
+      ),
+      "Bob's reserved card": tester.getCenter(
+        labelled('Bob: reserved card 1, face down'),
+      ),
+      for (var i = 0; i < 2; i++) ...{
+        'the avatar of player $i': tester.getCenter(
+          find.byType(AvatarDisc).at(i),
+        ),
+        'the edge of the hand of player $i':
+            panelOf(tester, i).bottomRight - const Offset(3, 3),
+      },
+    };
+    for (final MapEntry(key: name, value: place) in places.entries) {
+      await tester.tapAt(first);
+      await tester.pumpAndSettle();
+      expect(out, findsNWidgets(2), reason: name);
+      await tester.tapAt(place);
+      await tester.pumpAndSettle();
+      expect(out, findsNothing, reason: name);
+      expect(
+        labelled(RegExp(r'^Ann: reserved card \d, face down')),
+        findsNWidgets(2),
+        reason: name,
+      );
+      // What is staged stays there all the while.
+      expect(labelled('Staged: red token'), findsOneWidget, reason: name);
+    }
+
+    // With nothing out, a tap beside the cards does nothing.
+    for (final name in ['her name', 'an empty place', "Bob's reserved card"]) {
+      await tester.tapAt(places[name]!);
+      await tester.pumpAndSettle();
+      expect(out, findsNothing, reason: name);
+      expect(labelled('Staged: red token'), findsOneWidget, reason: name);
+    }
+    expect(tester.takeException(), isNull);
+    handle.dispose();
+  });
+
   testWidgets('a reserved card the player can afford is picked and bought', (
     tester,
   ) async {
