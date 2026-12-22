@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../game/game.dart';
@@ -400,7 +398,8 @@ class _Sign extends StatelessWidget {
   }
 }
 
-/// The patrons a player has won: a small tile with their number on it.
+/// The patrons a player has won: a small tile, square like the
+/// real ones, with their number on it.
 class _PatronCount extends StatelessWidget {
   const _PatronCount(this.count);
 
@@ -410,24 +409,23 @@ class _PatronCount extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final w = constraints.maxWidth;
-        final h = constraints.maxHeight;
+        final side = constraints.biggest.shortestSide;
         return Opacity(
           opacity: count == 0 ? 0.28 : 1,
           child: Center(
             child: Container(
-              width: w,
-              height: h * 0.7,
+              width: side,
+              height: side,
               alignment: Alignment.center,
-              padding: EdgeInsets.all(min(w, h) * 0.08),
+              padding: EdgeInsets.all(side * 0.08),
               decoration: BoxDecoration(
                 color: cardColour,
-                borderRadius: BorderRadius.circular(min(w, h) * 0.16),
+                borderRadius: BorderRadius.circular(side * 0.16),
                 border: Border.all(color: textColour, width: 1.5),
               ),
               child: count == 0
                   ? null
-                  : FitText('$count', size: h * 0.46, bold: true),
+                  : FitText('$count', size: side * 0.6, bold: true),
             ),
           ),
         );

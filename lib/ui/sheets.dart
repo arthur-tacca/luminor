@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../game/game.dart';
@@ -145,22 +147,11 @@ class _ChoosePatronSheetState extends State<ChoosePatronSheet> {
           ),
           SizedBox(height: unit * 4),
           Expanded(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                for (final patron in widget.patrons)
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: unit * 3),
-                    child: AspectRatio(
-                      aspectRatio: 0.84,
-                      child: Tappable(
-                        label: 'Choose patron: ${describePatron(patron)}',
-                        onTap: () => setState(() => _chosen = patron.id),
-                        child: PatronTile(patron, chosen: patron.id == _chosen),
-                      ),
-                    ),
-                  ),
-              ],
+            child: LayoutBuilder(
+              builder: (context, constraints) => _tiles(
+                constraints.biggest,
+                min(unit * 6, constraints.maxWidth * 0.06),
+              ),
             ),
           ),
           SizedBox(height: unit * 4),
@@ -173,6 +164,44 @@ class _ChoosePatronSheetState extends State<ChoosePatronSheet> {
           ]),
         ],
       ),
+    );
+  }
+
+  /// The tiles, [gap] apart, in as many rows as lets them be the largest.
+  Widget _tiles(Size room, double gap) {
+    final count = widget.patrons.length;
+    var perRow = count;
+    var side = 0.0;
+    for (var across = count; across > 0; across--) {
+      final rows = (count / across).ceil();
+      final fits = min(
+        (room.width - (across - 1) * gap) / across,
+        (room.height - (rows - 1) * gap) / rows,
+      );
+      if (fits > side) (perRow, side) = (across, fits);
+    }
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      spacing: gap,
+      children: [
+        for (var i = 0; i < count; i += perRow)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            spacing: gap,
+            children: [
+              for (final patron in widget.patrons.skip(i).take(perRow))
+                SizedBox.square(
+                  // A hair less, so that they fit however it is rounded.
+                  dimension: max(0, side - 0.01),
+                  child: Tappable(
+                    label: 'Choose patron: ${describePatron(patron)}',
+                    onTap: () => setState(() => _chosen = patron.id),
+                    child: PatronTile(patron, chosen: patron.id == _chosen),
+                  ),
+                ),
+            ],
+          ),
+      ],
     );
   }
 }

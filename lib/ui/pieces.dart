@@ -248,8 +248,11 @@ class CardBack extends StatelessWidget {
   }
 }
 
-/// A patron: its points and the bonuses it requires. A wide tile sets them
-/// side by side; an upright one puts the requirement underneath.
+/// A patron: its points, and to the right of them the bonuses it requires.
+///
+/// The tile is square wherever it is shown, and what is on it is always in
+/// the same places. Everything is as large as it is because the most that a
+/// patron requires is four kinds of bonus, two in each of two rows.
 class PatronTile extends StatelessWidget {
   const PatronTile(this.patron, {super.key, this.chosen = false});
 
@@ -258,89 +261,73 @@ class PatronTile extends StatelessWidget {
   /// Drawn with a bright outline, as the one picked.
   final bool chosen;
 
+  /// How many bonuses there are in a row, and how large each is, as a share
+  /// of the width of the tile.
+  static const int _perRow = 2;
+  static const double _chipWidth = 0.26;
+  static const double _chipHeight = 0.33;
+
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final w = constraints.maxWidth;
-        final h = constraints.maxHeight;
-        final needs = patron.requirement.present;
-        final wide = w > h * 1.3;
-        // Lying down, the requirement is all in one row. Upright, it is in
-        // one row or two, whichever lets its chips be larger.
-        double chipHeight(int rows) {
-          final across = (needs.length / rows).ceil();
-          return min(h * 0.5 / rows, (w * 0.8 / across - 2) * 1.25);
-        }
-
-        final rows = wide || chipHeight(1) >= chipHeight(2) ? 1 : 2;
-        final perRow = (needs.length / rows).ceil();
-        final chipH = wide ? h * 0.62 : chipHeight(rows);
-        final chipW = chipH / 1.25;
-        final points = Text(
-          '${patron.points}',
-          style: TextStyle(
-            fontSize: wide ? h * 0.56 : h * 0.28,
-            height: 1.1,
-            fontWeight: FontWeight.w700,
-            color: textColour,
-          ),
-        );
-        final requirement = Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (var row = 0; row < rows; row++)
-              Row(
+    return Center(
+      child: AspectRatio(
+        aspectRatio: 1,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final side = constraints.maxWidth;
+            final needs = patron.requirement.present;
+            // Two are one above the other, so that there are always two rows.
+            final perRow = needs.length <= _perRow ? 1 : _perRow;
+            return Container(
+              decoration: BoxDecoration(
+                color: cardColour,
+                borderRadius: BorderRadius.circular(side * 0.12),
+                border: Border.all(
+                  color: chosen ? accentColour : cardLineColour,
+                  width: chosen ? max(2.5, side * 0.03) : max(1, side * 0.02),
+                ),
+              ),
+              alignment: Alignment.center,
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  for (final r in needs.skip(row * perRow).take(perRow))
-                    Padding(
-                      padding: const EdgeInsets.all(1),
-                      child: BonusChip(
-                        resource: r,
-                        count: patron.requirement[r],
-                        width: chipW,
-                        height: chipH,
-                      ),
+                  SizedBox(
+                    width: side * 0.26,
+                    child: FitText(
+                      '${patron.points}',
+                      size: side * 0.44,
+                      bold: true,
                     ),
-                ],
-              ),
-          ],
-        );
-        return Container(
-          decoration: BoxDecoration(
-            color: cardColour,
-            borderRadius: BorderRadius.circular(min(w, h) * 0.12),
-            border: Border.all(
-              color: chosen ? accentColour : cardLineColour,
-              width: chosen ? max(2.5, w * 0.03) : max(1, min(w, h) * 0.02),
-            ),
-          ),
-          padding: EdgeInsets.all(min(w, h) * 0.08),
-          alignment: Alignment.center,
-          // Drawn at its natural size and shrunk if the tile is too small.
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: wide
-                ? Row(
+                  ),
+                  SizedBox(width: side * 0.04),
+                  Column(
                     mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      points,
-                      SizedBox(width: h * 0.14),
-                      requirement,
-                    ],
-                  )
-                : Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      points,
-                      SizedBox(height: h * 0.04),
-                      requirement,
+                      for (var i = 0; i < needs.length; i += perRow)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (final r in needs.skip(i).take(perRow))
+                              Padding(
+                                padding: EdgeInsets.all(side * 0.015),
+                                child: BonusChip(
+                                  resource: r,
+                                  count: patron.requirement[r],
+                                  width: side * _chipWidth,
+                                  height: side * _chipHeight,
+                                ),
+                              ),
+                          ],
+                        ),
                     ],
                   ),
-          ),
-        );
-      },
+                ],
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 }

@@ -46,6 +46,8 @@ These were decided together. Ask before changing any of them.
   tokens, the patron tiles) is drawn realistically, and the staging area
   fairly so. The players' hands are the opposite: compact, and shown in
   symbols.
+- A patron tile is square on every screen and wherever it is shown, and what
+  is on it is always in the same places, so that one picture will do for it.
 - Every player's tokens, bonuses and points are on screen all the time, and
   the panels never move. The player to move is marked; nothing else about
   them changes.
@@ -231,7 +233,9 @@ None of this is settled the way the list above is.
   supply is at the right edge: in single file, or two piles abreast where the
   table is wide enough for that to cost the cards nothing. The patrons lie in
   a row along the far edge, or one behind another beside the market,
-  whichever leaves the cards larger.
+  whichever leaves the cards larger. A tile is about four fifths as wide as a
+  card, for which the cards make room, and up to as wide as one where that
+  costs them nothing.
 - A deck is a pile as high as the cards in it, and shows no number. A pile of
   tokens is a stack of chips with a small label saying how many.
 - Pieces travel when they change place, and turn over in the air when they

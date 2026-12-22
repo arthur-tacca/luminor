@@ -2086,6 +2086,75 @@ void main() {
     handle.dispose();
   });
 
+  /// Checks that each patron tile on the screen is drawn as a square, and
+  /// that what is on it is inside it.
+  void expectSquareTiles(WidgetTester tester, Matcher count) {
+    final tiles = find.byType(PatronTile);
+    expect(tiles, count);
+    for (final tile in tiles.evaluate()) {
+      final face = find
+          .descendant(
+            of: find.byWidget(tile.widget),
+            matching: find.byType(Container),
+          )
+          .first;
+      final size = tester.getSize(face);
+      expect(size.width, closeTo(size.height, 0.01));
+      expect(size.width, closeTo(tile.size!.shortestSide, 0.01));
+      expect(tile.size!.width, closeTo(tile.size!.height, 0.02));
+    }
+  }
+
+  for (final size in const [
+    Size(640, 360),
+    Size(780, 360),
+    Size(1280, 800),
+    Size(412, 915),
+    Size(480, 800),
+  ]) {
+    testWidgets('the patrons are square on the table, among the scores and to '
+        'choose from: ${size.width.round()}x${size.height.round()}', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      for (final count in [2, 3, 5]) {
+        // Ann has enough of everything for each of them, and one already.
+        final [won, ...open] = rules.data.patrons.reversed
+            .take(count + 1)
+            .toList();
+        final start = game(['Ann', 'Bob', 'Cat', 'Dan'], (state) {
+          final cards = [for (final r in Resource.values) ...cardsOf(r, 4)];
+          return state
+              .copyWith(patrons: [for (final patron in open) patron.id])
+              .withCurrentPlayer(
+                state.currentPlayer.copyWith(cards: cards, patrons: [won.id]),
+              );
+        });
+        await tester.pumpWidget(const SizedBox());
+        await pumpApp(tester, size: size, savedGame: start);
+        await tester.pumpAndSettle();
+        expectSquareTiles(tester, findsNWidgets(count));
+        await tapLabel(tester, 'Scores');
+        expectSquareTiles(tester, findsNWidgets(count + 1));
+        await tapLabel(tester, 'Put the scores away');
+
+        for (final name in ['red', 'orange', 'green']) {
+          await tapLabel(tester, RegExp('^Supply: \\d $name'));
+        }
+        await tapLabel(tester, 'Take');
+        final choices = labelled(RegExp(r'^Choose patron: '));
+        expect(choices, findsNWidgets(count));
+        expectSquareTiles(tester, findsNWidgets(count * 2));
+        for (final choice in choices.evaluate()) {
+          // Large enough to hit, and to tell apart.
+          expect(choice.size!.shortestSide, greaterThan(60));
+        }
+        expect(tester.takeException(), isNull);
+      }
+      handle.dispose();
+    });
+  }
+
   testWidgets('choosing between two patrons', (tester) async {
     final handle = tester.ensureSemantics();
     // Put out one patron of each of two shapes and give Ann the bonuses for

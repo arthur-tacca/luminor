@@ -244,12 +244,8 @@ void main() {
                     );
                   }
                 } else {
-                  final tile = layout.patronSize;
-                  expect(
-                    spot.width / spot.height,
-                    closeTo(tile.width / tile.height, 0.001),
-                    reason: reason,
-                  );
+                  expect(spot.width, closeTo(spot.height, 0.001));
+                  expect(spot.width, greaterThan(17), reason: reason);
                   if (last != null) {
                     final overlap = spot.intersect(last);
                     expect(
@@ -542,10 +538,6 @@ void main() {
             expect(patron.bottom, lessThan(layout.cards[tierCount - 1][0].top));
             expect(patron.left, greaterThanOrEqualTo(layout.decks[0].left));
             expect(patron.right, lessThanOrEqualTo(layout.cards[0].last.right));
-            // On a very narrow screen a tile is higher than it is wide.
-            if (size.width >= 640) {
-              expect(patron.width, greaterThan(patron.height));
-            }
             if (i > 0) {
               expect(patron.top, patrons[0].top);
               expect(patron.left, greaterThan(patrons[i - 1].right));
@@ -559,14 +551,32 @@ void main() {
               greaterThanOrEqualTo(layout.cards[tierCount - 1][0].top),
             );
             expect(patron.bottom, lessThanOrEqualTo(layout.cards[0][0].bottom));
-            // A tile there is about as wide as a card, and nearly square.
-            expect(patron.width, greaterThan(layout.card.width * 0.8));
-            expect(patron.height, lessThanOrEqualTo(patron.width));
             if (i > 0) {
               expect(patron.left, patrons[0].left);
               expect(patron.top, greaterThan(patrons[i - 1].bottom));
             }
           }
+        }
+      }
+    }
+  });
+
+  test('a patron tile is square on every screen, wherever it lies, and of a '
+      'size that goes with the cards', () {
+    for (final size in sizes) {
+      for (var players = 2; players <= 4; players++) {
+        for (final cornerCount in [2, 3]) {
+          final layout = layoutFor(size, players, cornerCount: cornerCount);
+          final reason = '$size, $players players, $cornerCount buttons';
+          for (final patron in layout.patrons) {
+            expect(patron.width, closeTo(patron.height, 0.001), reason: reason);
+            expect(patron.size, layout.patronSize, reason: reason);
+          }
+          expect(
+            layout.patron,
+            inInclusiveRange(layout.card.width * 0.74, layout.card.width),
+            reason: reason,
+          );
         }
       }
     }
