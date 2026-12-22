@@ -69,8 +69,7 @@ class Table {
         {
           for (var i = 0; i < tokensOfKind(now.supply, kind); i++)
             InPile(kind, i),
-          for (var i = 0; i < tokensOfKind(now.staged, kind); i++)
-            AmongStaged(game.state.current, kind, i, all: now.staged),
+          ...now.stagedPlaces(kind),
         },
         reason: 'tokens of kind $kind',
       );
@@ -161,12 +160,12 @@ void main() {
   test('a token tapped in the supply travels from the top of its pile to '
       'the staging area', () {
     final table = Table(newGame(2));
-    table.game.tapPile(Resource.red);
+    table.game.pick(Resource.red);
 
     final moving = table.tokens(red).where((s) => s.from != s.to).toList();
     expect(moving, hasLength(1));
     expect(moving.single.from, const InPile(red, 3));
-    expect(moving.single.to, isA<AmongStaged>());
+    expect(moving.single.to, const AmongStaged(0, 0));
     expect(moving.single.leaving, isFalse);
     expect(table.motion.isMoving, isTrue);
     // Staging is not a move of the game.
@@ -180,9 +179,9 @@ void main() {
 
   test('a token sent back before it has arrived turns round where it is', () {
     final table = Table(newGame(2));
-    table.game.tapPile(Resource.red);
+    table.game.pick(Resource.red);
     table.wait(Motion.tokenFlight ~/ 2);
-    table.game.putBack(Resource.red);
+    table.game.putBack(0);
 
     final token = table.tokens(red).singleWhere((s) => s.from != s.to);
     expect(token.from, isA<Midway>());
@@ -191,17 +190,55 @@ void main() {
     table.expectAtRest();
   });
 
-  test('tokens already staged make room for another', () {
+  test('each token goes straight to its own place in the staging area, and '
+      'stays there when others come and go', () {
     final table = Table(newGame(2));
-    table.game.tapPile(Resource.red);
+    Sprite staged(int kind) =>
+        table.tokens(kind).singleWhere((s) => s.to is AmongStaged);
+    // Whatever their order as kinds, they lie in the order they were picked.
+    table.game.pick(Resource.blue);
     table.settle();
-    final first = table.tokens(red).singleWhere((s) => s.to is AmongStaged);
-    final before = first.to;
-    table.game.tapPile(Resource.green);
+    table.game.pick(Resource.red);
+    expect(staged(blue).isTravelling(table.motion.now), isFalse);
+    expect(staged(red).to, const AmongStaged(0, 1));
+    table.settle();
+    table.game.pick(Resource.green);
+    for (final kind in [blue, red]) {
+      expect(staged(kind).isTravelling(table.motion.now), isFalse);
+    }
+    expect(staged(green).to, const AmongStaged(0, 2));
+    table.settle();
+    table.expectAtRest();
 
-    // The red token is still number 0 of its kind, but among other company.
-    expect(first.to, isNot(before));
-    expect(first.end - first.begin, Motion.shuffle);
+    // One put back leaves its place empty, and the next one fills it.
+    table.game.putBack(1);
+    expect(staged(blue).to, const AmongStaged(0, 0));
+    expect(staged(green).to, const AmongStaged(0, 2));
+    expect(staged(green).isTravelling(table.motion.now), isFalse);
+    table.settle();
+    table.expectAtRest();
+    table.game.pick(Resource.purple);
+    expect(staged(Resource.purple.index).to, const AmongStaged(0, 1));
+    table.settle();
+    table.expectAtRest();
+  });
+
+  test('of two tokens alike, the one that was tapped goes back', () {
+    final table = Table(newGame(2));
+    table.game.pick(Resource.red);
+    table.game.pick(Resource.red);
+    table.settle();
+    final [first, second] = table
+        .tokens(red)
+        .where((s) => s.to is AmongStaged)
+        .toList();
+    expect(first.to, const AmongStaged(0, 0));
+    expect(second.to, const AmongStaged(0, 1));
+
+    table.game.putBack(0);
+    expect(first.to, isA<InPile>());
+    expect(second.to, const AmongStaged(0, 1));
+    expect(second.isTravelling(table.motion.now), isFalse);
     table.settle();
     table.expectAtRest();
   });
@@ -209,7 +246,7 @@ void main() {
   test('taken tokens go to the hand, which counts each one as it lands', () {
     final table = Table(newGame(2));
     for (final r in [Resource.red, Resource.green, Resource.blue]) {
-      table.game.tapPile(r);
+      table.game.pick(r);
     }
     table.settle();
     table.take();
@@ -312,17 +349,15 @@ void main() {
     final table = Table(start);
     final motion = table.motion;
 
-    const oneWild = Tokens(Counts.zero, 1);
-    const besideCard = AmongStaged(0, wildKind, 0, all: oneWild);
+    const besideCard = WithStaged(0);
     Sprite travelling() =>
         table.tokens(wildKind).singleWhere((s) => s.from != s.to);
     table.game.stage(const StagedFromMarket(3, 1));
     expect(table.game.stagesWild, isTrue);
-    expect(table.arrangement.staged, oneWild);
+    expect(table.arrangement.staged, const Tokens(Counts.zero, 1));
     expect(travelling().from, const InPile(wildKind, 4));
     expect(travelling().to, besideCard);
-    // The card makes room for it.
-    expect(table.card(id).to, const OnStage(0, faceUp: true, withWild: true));
+    expect(table.card(id).to, const OnStage(0, faceUp: true));
     table.settle();
     table.expectAtRest();
 
@@ -381,8 +416,8 @@ void main() {
     expect(full.arrangement.staged, Tokens.none);
   });
 
-  test('a card the player can afford may be bought or reserved, whichever '
-      'they choose', () {
+  test('a card the player can afford may be bought or reserved: choosing '
+      'moves the wild token, and nothing else', () {
     late GameCard card;
     final start = () {
       final dealt = newGame(2);
@@ -396,12 +431,33 @@ void main() {
     expect(game.buyMove, const TypeMatcher<BuyFromMarket>());
     expect(game.reserveMove, const TypeMatcher<ReserveFromMarket>());
     expect(game.takeMove, isNull);
-    // Reserving it is only one of two things that may happen, so the wild
-    // token that would come of it is not staged.
-    expect(game.stagesWild, isFalse);
+    // It is to be bought, unless the player says otherwise.
+    expect(game.reserving, isFalse);
     expect(table.arrangement.staged, Tokens.none);
     table.settle();
 
+    // To be reserved instead: the wild token that comes of it joins the
+    // card, which stays where it is. No move has been made.
+    Sprite moving() => table.motion.sprites.singleWhere(
+      (sprite) => sprite.isTravelling(table.motion.now),
+    );
+    game.reserveInstead(true);
+    expect(game.reserving, isTrue);
+    expect(moving().from, const InPile(wildKind, 4));
+    expect(moving().to, const WithStaged(0));
+    expect(identical(game.state, start), isTrue);
+    table.settle();
+    table.expectAtRest();
+
+    // To be bought after all: it goes back.
+    game.reserveInstead(false);
+    expect(game.reserving, isFalse);
+    expect(moving().to, const InPile(wildKind, 4));
+    table.settle();
+    table.expectAtRest();
+
+    game.reserveInstead(true);
+    table.settle();
     table.reserve();
     final player = game.state.players[0];
     expect(player.reserved, [card.id]);
@@ -422,10 +478,10 @@ void main() {
     ], everyElement(isNull));
 
     // Tokens can only be taken, and only once they make a whole move.
-    game.tapPile(Resource.red);
+    game.pick(Resource.red);
     expect(game.takeMove, isNull);
-    game.tapPile(Resource.green);
-    game.tapPile(Resource.blue);
+    game.pick(Resource.green);
+    game.pick(Resource.blue);
     expect(game.takeMove, const TypeMatcher<TakeTokens>());
     expect([game.buyMove, game.reserveMove], everyElement(isNull));
 
@@ -450,7 +506,7 @@ void main() {
 
     table.game.stage(const StagedFromDeck(2));
     expect(table.card(top).from, OnDeck(2, start.decks[1].length));
-    expect(table.card(top).to, const OnStage(0, faceUp: false, withWild: true));
+    expect(table.card(top).to, const OnStage(0, faceUp: false));
     table.wait(Motion.cardFlight ~/ 2);
 
     table.game.clearStage();
@@ -473,6 +529,60 @@ void main() {
       motion.sprites.where((s) => s.type == PieceType.card && s.id == top),
       isEmpty,
     );
+  });
+
+  test('a player\'s reserved cards come out to be looked at and go back, and '
+      'the one that is picked is staged', () {
+    final dealt = newGame(2);
+    final deck = dealt.decks[1];
+    final start = dealt
+        .copyWith(decks: [dealt.decks[0], deck.sublist(3), dealt.decks[2]])
+        .withCurrentPlayer(
+          dealt.currentPlayer.copyWith(reserved: deck.take(3).toList()),
+        );
+    final table = Table(start);
+    final motion = table.motion;
+    final game = table.game;
+
+    game.showReserved(true);
+    for (var i = 0; i < 3; i++) {
+      expect(table.card(deck[i]).from, HeldReserved(0, i));
+      expect(table.card(deck[i]).to, OnShow(i, 3));
+    }
+    expect(motion.isResolving, isFalse);
+    table.settle();
+    table.expectAtRest();
+
+    game.showReserved(false);
+    for (var i = 0; i < 3; i++) {
+      expect(motion.arriving(HeldReserved(0, i)), 1);
+    }
+    // Asked for again before they are back, they turn round.
+    table.wait(Motion.cardFlight ~/ 2);
+    game.showReserved(true);
+    expect(motion.arriving(const HeldReserved(0, 0)), 0);
+    table.settle();
+    table.expectAtRest();
+
+    // One is staged, face up, though it cannot be bought. The others go
+    // back into the hand.
+    game.stage(const StagedFromReserve(1));
+    expect(game.showingReserved, isFalse);
+    expect(table.card(deck[1]).from, const OnShow(1, 3));
+    expect(table.card(deck[1]).to, const OnStage(0, faceUp: true));
+    expect(motion.arriving(const HeldReserved(0, 0)), 1);
+    expect(motion.arriving(const HeldReserved(0, 1)), 0);
+    expect(motion.arriving(const HeldReserved(0, 2)), 1);
+    table.settle();
+    table.expectAtRest();
+
+    // With one staged, the others are what there is to look at.
+    game.showReserved(true);
+    expect(table.card(deck[0]).to, const OnShow(0, 2));
+    expect(table.card(deck[1]).to, const OnStage(0, faceUp: true));
+    expect(table.card(deck[2]).to, const OnShow(1, 2));
+    table.settle();
+    table.expectAtRest();
   });
 
   test('a reserved card comes out of the hand to be bought', () {
@@ -514,6 +624,37 @@ void main() {
     expect(table.motion.arriving(HeldCards(0, card.bonus)), 1);
     table.settle();
     table.expectAtRest();
+  });
+
+  test('tokens handed back go from the staging area or the hand to the '
+      'supply, together with those that are taken', () {
+    final table = Table(
+      withTokens(newGame(3), Tokens(Counts([1, 1, 1, 4, 2]))),
+    );
+    final game = table.game;
+    final motion = table.motion;
+    for (final r in [Resource.red, Resource.orange, Resource.green]) {
+      game.pick(r);
+    }
+    table.settle();
+    table.take();
+    // Nothing moves while the player chooses.
+    table.expectAtRest();
+
+    // One of the red ones, and one of the blue ones, of which none was
+    // taken.
+    game.play(ReturnTokens(Tokens(Counts([1, 0, 0, 1, 0]))));
+    Sprite travelling(int kind) =>
+        table.tokens(kind).singleWhere((s) => s.isTravelling(motion.now));
+    expect(travelling(red).from, const AmongStaged(0, 0));
+    expect(travelling(red).to, isA<InPile>());
+    expect(travelling(green).to, const HeldTokens(0, green));
+    expect(travelling(blue).from, const HeldTokens(0, blue));
+    expect(travelling(blue).to, isA<InPile>());
+    expect(motion.isResolving, isTrue);
+    table.settle();
+    table.expectAtRest();
+    expect(game.state.players[0].tokens.total, 10);
   });
 
   test('a patron goes to the player who won it, after the card that won '
@@ -688,13 +829,13 @@ void main() {
       var turns = 0;
       while (!game.state.isOver) {
         expect(++turns, lessThan(2000));
-        final moves = rules.legalMoves(game.state);
+        final moves = rules.legalMoves(game.handingBack ?? game.state);
         final move = moves[random.nextInt(moves.length)];
         switch (move) {
           case TakeTokens(:final tokens):
             for (final r in tokens.present) {
               for (var i = 0; i < tokens[r]; i++) {
-                game.tapPile(r);
+                game.pick(r);
                 dawdle();
               }
             }
@@ -715,6 +856,14 @@ void main() {
               game.stage(StagedFromDeck(tier));
             }
           case BuyReserved(:final index):
+            game.showReserved(true);
+            dawdle();
+            if (random.nextInt(3) == 0) {
+              game.showReserved(false);
+              dawdle();
+              game.showReserved(true);
+              dawdle();
+            }
             game.stage(StagedFromReserve(index));
           case ReturnTokens() || ChoosePatron() || Pass():
             break;
@@ -729,9 +878,19 @@ void main() {
         };
         if (staged != null) {
           expect(staged.runtimeType, move.runtimeType);
+          if (move is ReserveFromMarket) {
+            game.reserveInstead(true);
+            dawdle();
+          }
           game.play(staged);
+          // Given up when it turns out that tokens have to be handed back,
+          // and made again.
+          if (game.handingBack != null && random.nextBool()) {
+            game.cancelHandBack();
+            dawdle();
+            game.play(staged);
+          }
         } else {
-          game.clearStage();
           game.play(move);
         }
         dawdle();

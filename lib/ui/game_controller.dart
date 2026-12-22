@@ -34,11 +34,16 @@ class StagedFromReserve extends StagedCard {
 ///
 /// A move is staged before it is made. Tokens picked from the supply, or a
 /// card that was tapped, wait in the staging area until the player says what
-/// to do with them: take the tokens, or buy or reserve the card. Each of
-/// those is a move of its own, there to be made when the rules allow it.
+/// to do with them: take the tokens, or buy or reserve the card. For a card
+/// that could be either bought or reserved, the player says which it is to
+/// be before making the move.
 ///
-/// Whether the player is holding their reserved cards face up is kept here
-/// too, because it has to end with the move, like everything else here.
+/// Whether the player is looking at their reserved cards is kept here too,
+/// because it has to end with the move, like everything else here.
+///
+/// A move that would leave the player with too many tokens is not made until
+/// they have said which to hand back. Until then it can be given up: the game
+/// is as it was, and what was staged is staged still.
 ///
 /// The last turn can be taken back, and only the last: the game is then as
 /// it was when that turn began, and nothing more can be taken back until a
@@ -60,23 +65,71 @@ class GameController extends ChangeNotifier {
   /// How the game stood when the last turn began, while that turn can be
   /// taken back.
   GameState? _before;
-  Counts _picked = Counts.zero;
+
+  /// How the game would stand after the move the player is making, while
+  /// that waits for them to hand tokens back.
+  GameState? _halfway;
+  List<Resource?> _tokens = _noTokens;
   StagedCard? _card;
-  bool _revealing = false;
+  bool _wouldReserve = false;
+  bool _showingReserved = false;
+
+  static final List<Resource?> _noTokens = List.unmodifiable(
+    List<Resource?>.filled(takeLimit, null),
+  );
 
   GameState get state => _state;
   PlayerState get player => _state.currentPlayer;
 
-  /// Whether the current player is holding their reserved cards face up.
-  bool get revealing => _revealing;
+  /// How the game stands with the player to move holding too many tokens, if
+  /// they have to hand some back. The move that brings them the tokens is
+  /// not made yet, and [state] is still how it stood before that.
+  ///
+  /// A game kept by an earlier version may have been left in the middle of
+  /// this, with the move made already.
+  GameState? get handingBack =>
+      _halfway ?? (_state.phase == Phase.returnTokens ? _state : null);
 
-  /// The coloured tokens staged from the supply.
-  Counts get picked => _picked;
+  /// Whether that move can still be given up.
+  bool get canCancelHandBack => _halfway != null;
+
+  /// Whether anything can be staged now, or the reserved cards be got out.
+  bool get canStage => _state.phase == Phase.action && _halfway == null;
+
+  /// Whether the current player has their reserved cards out to look at.
+  bool get showingReserved => _showingReserved;
+
+  /// Which of the current player's reserved cards are out, by position: all
+  /// of them but one that is staged.
+  List<int> get shownReserved {
+    if (!_showingReserved) return const [];
+    return _unstagedReserved;
+  }
+
+  List<int> get _unstagedReserved {
+    final card = _card;
+    final staged = card is StagedFromReserve ? card.index : null;
+    return [
+      for (var index = 0; index < player.reserved.length; index++)
+        if (index != staged) index,
+    ];
+  }
+
+  /// The coloured tokens staged from the supply, each in the place where it
+  /// was put, and null where there is none. A token keeps its place for as
+  /// long as it is staged, whatever joins it or leaves.
+  List<Resource?> get stagedTokens => _tokens;
+
+  /// How many of each there are.
+  Counts get picked => Counts([
+    for (final r in Resource.values)
+      _tokens.where((token) => token == r).length,
+  ]);
 
   /// The card staged, if any. Tokens and a card are never staged together.
   StagedCard? get stagedCard => _card;
 
-  bool get isStageEmpty => _picked.isZero && _card == null;
+  bool get isStageEmpty => picked.isZero && _card == null;
 
   /// The id of the staged card.
   int? get stagedCardId => switch (_card) {
@@ -88,7 +141,7 @@ class GameController extends ChangeNotifier {
 
   /// Taking the staged tokens, or null while they are not ones that may be
   /// taken together.
-  Move? get takeMove => _card == null ? _ifAllowed(TakeTokens(_picked)) : null;
+  Move? get takeMove => _card == null ? _ifAllowed(TakeTokens(picked)) : null;
 
   /// Buying the staged card, or null if it cannot be bought. The top of a
   /// deck is unseen, and never can.
@@ -109,53 +162,57 @@ class GameController extends ChangeNotifier {
   Move? _ifAllowed(Move? move) =>
       move != null && rules.whyNot(_state, move) == null ? move : null;
 
-  /// Whether reserving a card now brings a wild token with it. It does for
-  /// as long as any are left.
-  bool get reservingBringsWild => _state.supply.wild > 0;
+  /// Whether the staged card is about to be reserved, rather than bought. It
+  /// is when that is all that can be done with it, and otherwise when the
+  /// player has said so with [reserveInstead].
+  bool get reserving =>
+      reserveMove != null && (_wouldReserve || buyMove == null);
 
-  /// Whether that token is staged together with the card. It is when
-  /// reserving is all that can be done with the card, and so what is about
-  /// to happen. A card that can be bought as well lies there by itself.
-  bool get stagesWild =>
-      buyMove == null && reserveMove != null && reservingBringsWild;
+  /// Whether the wild token that comes with reserving is staged together
+  /// with the card. There may be none left to come with it.
+  bool get stagesWild => reserving && _state.supply.wild > 0;
 
   /// Whether the current player can do nothing on this turn but pass.
   bool get mustPass =>
       _state.phase == Phase.action && !rules.hasAnyAction(_state);
 
-  /// Picks a token from a pile, or puts it back if it was already picked.
-  ///
-  /// Tapping the only picked pile a second time picks two from it, when the
-  /// pile is big enough; tapping it a third time puts both back.
-  void tapPile(Resource resource) {
-    if (_state.phase != Phase.action) return;
-    _card = null;
+  /// Whether another token can be picked from a pile: a third at the most,
+  /// all of them different, or a second of the only one picked if the pile
+  /// is high enough for that. A staged card would go back.
+  bool canPick(Resource resource) {
+    if (!canStage) return false;
     final pile = _state.supply.colours[resource];
-    final mine = _picked[resource];
-    final others = _picked.total - mine;
-    if (mine == 0) {
-      final pairPicked = Resource.values.any((r) => _picked[r] == 2);
-      if (pile > 0 && !pairPicked && _picked.total < 3) {
-        _picked = _picked.plus(resource, 1);
-      }
-    } else if (mine == 1 && others == 0 && pile >= takeTwoMinimumPile) {
-      _picked = _picked.plus(resource, 1);
-    } else {
-      _picked = _picked.plus(resource, -mine);
+    final mine = picked[resource];
+    final all = picked.total;
+    if (mine > 0) {
+      return mine == 1 && all == 1 && pile >= takeTwoMinimumPile;
     }
-    notifyListeners();
+    final pairPicked = Resource.values.any((r) => picked[r] > 1);
+    return pile > 0 && all < takeLimit && !pairPicked;
   }
 
-  /// Puts one staged token of [resource] back on its pile.
-  void putBack(Resource resource) {
-    if (_picked[resource] == 0) return;
-    _picked = _picked.plus(resource, -1);
+  /// Picks a token from a pile. It goes to the first place that is free, and
+  /// stays there. Does nothing when no more can be picked from that pile.
+  void pick(Resource resource) {
+    if (!canPick(resource)) return;
+    _card = null;
+    _wouldReserve = false;
+    _setToken(_tokens.indexOf(null), resource);
+  }
+
+  /// Puts the token staged in [place] back on its pile.
+  void putBack(int place) {
+    if (_tokens[place] != null) _setToken(place, null);
+  }
+
+  void _setToken(int place, Resource? resource) {
+    _tokens = List.unmodifiable([..._tokens]..[place] = resource);
     notifyListeners();
   }
 
   /// Moves a card to the staging area, in place of whatever was there.
   void stage(StagedCard card) {
-    if (_state.phase != Phase.action) return;
+    if (!canStage) return;
     final there = switch (card) {
       StagedFromMarket(:final tier, :final slot) =>
         _state.market[tier - 1][slot] != null,
@@ -163,40 +220,73 @@ class GameController extends ChangeNotifier {
       StagedFromReserve(:final index) => index < player.reserved.length,
     };
     if (!there) return;
-    _picked = Counts.zero;
+    _empty();
     _card = card;
     notifyListeners();
   }
 
-  /// Turns the current player's reserved cards face up, or down again.
-  ///
-  /// They also go down by themselves when a move is made. The screen may
-  /// never hear of the finger being lifted after that, and the cards must
-  /// not be found face up when the player's next turn comes.
-  void reveal(bool faceUp) {
-    if (_revealing == faceUp) return;
-    _revealing = faceUp;
+  /// Says whether the staged card is to be reserved rather than bought,
+  /// where it could be either. It is the move that is changed by this: it is
+  /// still to be made.
+  void reserveInstead(bool reserve) {
+    if (_wouldReserve == reserve || buyMove == null || reserveMove == null) {
+      return;
+    }
+    _wouldReserve = reserve;
+    notifyListeners();
+  }
+
+  /// Gets the current player's reserved cards out for them to look at, or
+  /// puts them away again. What is staged stays there meanwhile. They go
+  /// away by themselves when one of them is staged.
+  void showReserved(bool show) {
+    if (_showingReserved == show) return;
+    if (show && (!canStage || _unstagedReserved.isEmpty)) return;
+    _showingReserved = show;
     notifyListeners();
   }
 
   /// Empties the staging area: everything goes back where it came from.
   void clearStage() {
     if (isStageEmpty) return;
-    _picked = Counts.zero;
-    _card = null;
+    _empty();
     notifyListeners();
+  }
+
+  void _empty() {
+    _tokens = _noTokens;
+    _card = null;
+    _wouldReserve = false;
+    _showingReserved = false;
   }
 
   /// Whether there is a turn to take back.
   bool get canUndo => _before != null;
 
   /// Makes a move. The move must be legal.
+  ///
+  /// One after which tokens have to be handed back is only begun by this. It
+  /// is made, all at once, when that has been played as well.
   void play(Move move) {
+    final next = rules.apply(_halfway ?? _state, move);
+    if (_state.phase == Phase.action && next.phase == Phase.returnTokens) {
+      _halfway = next;
+      notifyListeners();
+      return;
+    }
     // An action begins a turn. What the rules then ask for, tokens handed
     // back or a patron chosen, is part of the same turn.
     if (_state.phase == Phase.action) _before = _state;
-    _state = rules.apply(_state, move);
+    _state = next;
     _changed();
+  }
+
+  /// Gives up a move that waits for tokens to be handed back. It has not
+  /// been made, and everything staged for it still is.
+  void cancelHandBack() {
+    if (_halfway == null) return;
+    _halfway = null;
+    notifyListeners();
   }
 
   /// Takes the last turn back. The game is as it was when that turn began,
@@ -212,9 +302,8 @@ class GameController extends ChangeNotifier {
   /// Clears away what the player was doing, which a move or a turn taken
   /// back puts an end to, and tells whoever keeps the game.
   void _changed() {
-    _picked = Counts.zero;
-    _card = null;
-    _revealing = false;
+    _halfway = null;
+    _empty();
     onChange?.call(_state, _before);
     notifyListeners();
   }

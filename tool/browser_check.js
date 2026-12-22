@@ -166,16 +166,6 @@ async function main() {
     await sleep(140);
     return target.label;
   };
-  const hold = async (pattern, task) => {
-    const target = await find(pattern);
-    if (!target) throw await lost(pattern);
-    await page.mouse.move(target.x, target.y);
-    await page.mouse.down();
-    await sleep(900);
-    await task();
-    await page.mouse.up();
-    await sleep(400);
-  };
   const picture = (name) => page.screenshot({ path: path.join(shots, `${name}-${tag}.png`) });
   // Films what the page draws while [action] runs and for a moment after,
   // and saves eight of the frames side by side, each with its time. This is
@@ -416,21 +406,32 @@ async function main() {
     'made again, the move can be taken back again');
 
   for (let turn = 0; turn < 12 && !(await toPlay()).startsWith(third + ','); turn++) await takeTokens();
-  await hold(new RegExp('^' + escape(third) + ', to play:'), async () => {
-    await shot('6-held-face-up');
-    const shown = (await labels()).filter((label) => /: reserved card 1, /.test(label));
-    expect(shown.includes(`${third}: reserved card 1, ${dear.replace('Market: ', '')}`)
-        && shown.includes(`${fourth}: reserved card 1, face down`),
-      'holding their panel turns the player\'s own reserved cards face up, and nobody else\'s');
-  });
-  expect((await labels()).includes(`${third}: reserved card 1, face down`), 'letting go turns them face down again');
-  await tap(exactly(`${third}: reserved card 1, face down`));
+  // Her reserved cards are got out by tapping them, and put back by tapping
+  // the table: under it, at the right, where the cross would be.
+  const onTheirBacks = async () => (await labels()).filter((label) => /: reserved card 1, face down/.test(label)).length === 2;
+  const dearOne = dear.replace('Market: ', '');
+  const ownCard = new RegExp('^' + escape(third) + ': reserved card 1, face down');
+  const lookAt = async () => { await tap(ownCard); await sleep(300); };
+  const getOut = await find(ownCard);
+  if (shots) await film('6-getting-out', () => page.mouse.click(getOut.x, getOut.y)); else await lookAt();
+  await shot('6-out-to-look-at');
+  const out = await labels();
+  expect(out.includes(`Reserved: ${dearOne}`) && out.filter((label) => /^Reserved: /.test(label)).length === 1
+      && out.includes(`${fourth}: reserved card 1, face down`) && !out.some((label) => /^Market: |^Menu/.test(label)),
+    'tapping their reserved cards holds the player\'s own up over the table, and nobody else\'s');
+  await page.mouse.click(width * 0.96, height * 0.94);
+  await sleep(600);
+  expect((await onTheirBacks()) && (await labels()).some((label) => /^Market: /.test(label)),
+    'tapping the table puts them back');
+  await lookAt();
+  await tap(/^Reserved: /);
   await shot('7-own-card-staged');
   expect(!(await find(/^Buy$/)).tappable && !(await find(/^Reserve/))
-      && (await staged()).join() === 'Staged: unseen tier 3 card',
-    'a reserved card the player cannot afford stays face down when staged, and nothing can be done with it');
+      && (await staged()).join() === `Staged: ${dearOne}`,
+    'one the player picks is staged, and cannot be bought if they cannot afford it');
   await tap(/^Cancel move$/);
-  expect(!(await labels()).some((label) => /can afford/.test(label)), 'no card is marked as affordable');
+  await sleep(300);
+  expect(await onTheirBacks(), 'the cross puts it back, face down');
 
   expect(!(await labels()).includes('Full screen'), 'nor has the game, where the cog has the corner to itself');
   await tap(/^Menu/);
@@ -460,7 +461,7 @@ async function main() {
   // ---- a whole game: buy whatever can be afforded, otherwise collect tokens
   if (wholeGame) {
     // What the player to move can afford is worked out here from what is on
-    // screen, since the game itself does not mark it.
+    // screen, since the game marks only the reserved cards they can afford.
     const holdings = (all) => {
       const name = (all.find((label) => /, to play:/.test(label)) || '').split(',')[0];
       const have = { wild: 0 };
@@ -481,14 +482,32 @@ async function main() {
     };
     let turns = 0;
     let finished = null;
-    const seen = { buys: 0, reserves: 0, reservedThoughAffordable: 0, handBacks: 0, patronChoices: 0, skips: 0 };
+    const seen = { buys: 0, buysFromReserve: 0, reserves: 0, reservedThoughAffordable: 0, handBacks: 0, patronChoices: 0, skips: 0 };
     for (let step = 0; step < 2500 && !finished; step++) {
       const all = await labels();
       finished = all.find((label) => /( wins| share the win)$/.test(label)) || null;
       if (finished) break;
       if (all.includes('Skip turn')) { await confirm(/^Skip turn$/); seen.skips++; continue; }
       if (all.some((label) => /^Keeping: /.test(label))) {
-        if (seen.handBacks++ === 0) await shot('10-hand-back');
+        if (seen.handBacks++ === 0) {
+          await shot('10-hand-back');
+          // Giving the move up leaves it staged, and nothing has been made
+          // of it: what is kept, the turn to take back too, is as it was.
+          const keptNow = () => page.evaluate(() => localStorage.getItem('luminor.game'));
+          const before = await keptNow();
+          expect(!all.some((label) => /^Market: |^Menu|^Cancel move$/.test(label)) && Boolean(whoseMove(all)),
+            'the choice of tokens to give back lies over the table, and the hands are still read out');
+          await tap(exactly(all.find((label) => /^Keeping: [1-9]/.test(label))));
+          await tap(/^Cancel$/);
+          await sleep(300);
+          const after = await labels();
+          const again = after.find((label) => /^(Take|Reserve)$/.test(label));
+          expect(!after.some((label) => /^Keeping: /.test(label)) && after.some((label) => /^Staged: /.test(label))
+              && Boolean(again) && whoseMove(after) === whoseMove(all) && (await keptNow()) === before,
+            'giving that move up makes no move, and leaves it staged');
+          await tap(exactly(again));
+          await sleep(300);
+        }
         for (let i = 0; i < 4 && !(await find(/^Give back$/)).tappable; i++) {
           const kept = (await labels()).find((label) => /^Keeping: [1-9]\d* (red|orange|green|blue|purple)/.test(label));
           await tap(exactly(kept));
@@ -505,22 +524,29 @@ async function main() {
       turns++;
       const { name, have } = holdings(all);
       const inMarket = all.find((label) => /^Market: /.test(label) && affordable(label.split('costs ')[1], have));
-      const mine = all.filter((label) => new RegExp('^' + escape(name) + ': reserved card \\d, face down$').test(label));
+      const mine = all.filter((label) => new RegExp('^' + escape(name) + ': reserved card \\d, face down').test(label));
       const piles = all.filter((label) => /^Supply: [1-9]\d* (red|orange|green|blue|purple)$/.test(label));
       if (inMarket) {
         const unbought = await position();
         await tap(exactly(inMarket));
-        const reserve = await find(/^Reserve, for [01] wild$/);
+        const instead = await find(/^Reserve instead$/);
         if (seen.buys === 0) {
           await shot('12-buy-staged');
           const room = mine.length < 3;
-          expect((await find(/^Buy$/)).tappable && Boolean(reserve) === room,
+          expect((await find(/^Buy$/)).tappable && Boolean(instead) === room,
             `a card the player can afford can be bought, and reserved instead ${room ? 'too' : 'only with room for it'}`);
         }
         // Now and then a card that could be bought is reserved instead.
-        if (turns % 11 === 5 && reserve) {
-          await confirm(/^Reserve, for [01] wild$/);
-          seen.reservedThoughAffordable++;
+        if (turns % 11 === 5 && instead) {
+          const wild = all.some((label) => /^Supply: [1-9]\d* wild$/.test(label));
+          await tap(/^Reserve instead$/);
+          if (seen.reservedThoughAffordable++ === 0) {
+            await shot('12-reserve-instead');
+            expect((await find(/^Reserve$/)).tappable && (await find(/^Buy instead$/)).tappable
+                && (await staged()).includes('Staged: wild token') === wild && whoseMove(await labels()) === name,
+              'the button to reserve it changes what is to be done, and does not do it yet');
+          }
+          await confirm(/^Reserve$/);
           continue;
         }
         await confirm(/^Buy$/, seen.buys === 0 ? '12-buying' : null);
@@ -536,15 +562,20 @@ async function main() {
         seen.buys++;
         continue;
       }
-      // Reserved cards are face down, so the only way to find out is to try.
-      let bought = false;
-      for (const card of turns % 4 === 0 ? mine : []) {
-        await tap(exactly(card));
-        const buy = await find(/^Buy$/);
-        if (buy && buy.tappable) { await confirm(/^Buy$/); seen.buys++; bought = true; break; }
-        await tap(/^Cancel move$/);
+      // A reserved card that can be bought says so to its holder.
+      const ready = mine.find((label) => /, can be bought$/.test(label));
+      if (ready) {
+        await tap(exactly(ready));
+        const pick = (await labels()).find((label) => /^Reserved: /.test(label) && affordable(label.split('costs ')[1], have));
+        if (seen.buysFromReserve++ === 0) {
+          await shot('12-own-cards');
+          expect(Boolean(pick), 'a reserved card that is marked as one to buy can be afforded');
+        }
+        await tap(exactly(pick));
+        await confirm(/^Buy$/);
+        seen.buys++;
+        continue;
       }
-      if (bought) continue;
       if (piles.length && turns % 9 !== 0) {
         // Start from a different pile each turn so that every resource gets collected.
         for (let i = 0; i < Math.min(3, piles.length); i++) await tap(exactly(piles[(turns + i) % piles.length]));

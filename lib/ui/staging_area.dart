@@ -13,12 +13,14 @@ import 'pieces.dart';
 /// player to move. Nothing marks the place. Only what is being acquired is
 /// staged: what a card costs is not. Tapping what is staged puts it back.
 ///
-/// The buttons that make the move are under the table, each always in the
-/// same place whoever is to move. First comes the one thing there is to do:
-/// taking tokens, buying a card, or reserving one that cannot be bought. A
-/// card that can be bought may be reserved instead with the second button,
-/// to the right of the first. The cross at the right end puts everything
-/// back. A player who can do nothing at all has a button to skip the turn.
+/// The buttons are under the table, each always in the same place whoever is
+/// to move. The first makes the move: it takes the tokens, or buys the card,
+/// or reserves one that cannot be bought. For a card that can be bought and
+/// reserved, a second button to the right of it has the other of the two.
+/// That one makes no move: the two change places, and with reserving comes
+/// the wild token it brings, to lie with the card. The cross at the right
+/// end puts everything back. A player who can do nothing at all has a button
+/// to skip the turn.
 ///
 /// This draws the buttons, and the places to tap on what is staged. The
 /// pieces themselves are drawn with all the other loose pieces. It fills the
@@ -54,6 +56,7 @@ class StagingArea extends StatelessWidget {
     }
     final buy = game.buyMove;
     final reserve = game.reserveMove;
+    final reserving = game.reserving;
     return Stack(
       children: [
         ..._staged(),
@@ -65,14 +68,18 @@ class StagingArea extends StatelessWidget {
             // that cannot be bought can only be reserved. Where that is not
             // possible either, the button is there and cannot be pressed.
             StagedFromReserve() => _make(buy, 'Buy'),
-            _ when buy != null => _make(buy, 'Buy'),
+            _ when buy != null && !reserving => _make(buy, 'Buy'),
             _ => _make(reserve, 'Reserve'),
           },
         ),
         if (buy != null && reserve != null)
           Positioned.fromRect(
             rect: buttons.second,
-            child: _reserveInstead(reserve),
+            child: BoardButton(
+              label: reserving ? 'Buy instead' : 'Reserve instead',
+              text: reserving ? 'Buy' : 'Reserve',
+              onTap: () => game.reserveInstead(!reserving),
+            ),
           ),
         Positioned.fromRect(
           rect: buttons.cancel,
@@ -94,57 +101,21 @@ class StagingArea extends StatelessWidget {
     onTap: move == null ? null : () => game.play(move),
   );
 
-  /// The button to reserve a card that could be bought. The wild token that
-  /// would come with it is drawn on the button, faint and saying 0 when
-  /// there are none left, as it would be in a hand.
-  Widget _reserveInstead(Move move) {
-    final brings = game.reservingBringsWild;
-    return BoardButton(
-      label: 'Reserve, for ${brings ? 1 : 0} wild',
-      onTap: () => game.play(move),
-      content: (ink, height) => FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Reserve',
-              style: TextStyle(
-                fontSize: height * 0.42,
-                height: 1.1,
-                color: ink,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            SizedBox(width: height * 0.18),
-            TokenDot.of(
-              null,
-              size: height * 0.62,
-              text: brings ? '+1' : '+0',
-              faded: !brings,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   /// The places to tap on what is staged. Tapping any of it puts it back.
   List<Widget> _staged() {
     const nothing = SizedBox.expand();
     final spots = layout.stages[game.state.current];
     final id = game.stagedCardId;
     if (id == null) {
-      final row = spots.tokens[game.picked.total - 1];
-      var position = 0;
+      final tokens = game.stagedTokens;
       return [
-        for (final r in Resource.values)
-          for (var i = 0; i < game.picked[r]; i++)
+        for (var place = 0; place < tokens.length; place++)
+          if (tokens[place] case final resource?)
             Positioned.fromRect(
-              rect: row[position++],
+              rect: spots.tokens[place],
               child: Tappable(
-                label: 'Staged: ${r.name} token',
-                onTap: () => game.putBack(r),
+                label: 'Staged: ${resource.name} token',
+                onTap: () => game.putBack(place),
                 child: nothing,
               ),
             ),
@@ -152,14 +123,11 @@ class StagingArea extends StatelessWidget {
     }
 
     final card = game.rules.data.card(id);
-    // The top of a deck is unseen, and so is a reserved card that cannot be
-    // bought after all.
-    final unseen =
-        game.stagedCard is StagedFromDeck ||
-        (game.stagedCard is StagedFromReserve && game.buyMove == null);
+    // The top of a deck is unseen.
+    final unseen = game.stagedCard is StagedFromDeck;
     return [
       Positioned.fromRect(
-        rect: game.stagesWild ? spots.cardWithWild : spots.card,
+        rect: spots.card,
         child: Tappable(
           label: unseen
               ? 'Staged: unseen tier ${card.tier} card'

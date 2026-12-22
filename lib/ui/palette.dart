@@ -32,6 +32,9 @@ const Color tableEdgeColour = Color(0xFF1F2127);
 const Color tableShadeColour = Color(0xFF111215);
 const Color markColour = Color(0x1FFFFFFF);
 
+/// Laid over what cannot be used while something else is in front of it.
+const Color dimmingColour = Color(0xC0000000);
+
 /// The sides of things: card, the cards of a deck, and a patron tile.
 const Color cardSideColour = Color(0xFFA4A9B5);
 const Color deckLineColour = Color(0xFF6F7480);

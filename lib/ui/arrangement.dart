@@ -62,16 +62,25 @@ class InMarket extends Place {
 
 /// The card in the staging area of [player], the player to move.
 class OnStage extends Place {
-  const OnStage(this.player, {required this.faceUp, this.withWild = false});
+  const OnStage(this.player, {required this.faceUp});
 
   final int player;
   final bool faceUp;
 
-  /// Whether a wild token lies there with it, which it makes room for.
-  final bool withWild;
+  @override
+  List<Object?> get parts => [player, faceUp];
+}
+
+/// Held up over the table, face up: number [index] of the [count] reserved
+/// cards that the player to move is looking at.
+class OnShow extends Place {
+  const OnShow(this.index, this.count);
+
+  final int index;
+  final int count;
 
   @override
-  List<Object?> get parts => [player, faceUp, withWild];
+  List<Object?> get parts => [index, count];
 }
 
 /// A patron tile on the table, in the line of patrons.
@@ -95,22 +104,28 @@ class InPile extends Place {
   List<Object?> get parts => [kind, level];
 }
 
-/// A token in the staging area of [player]: number [index] of its kind
-/// there. Where it lies depends on the others staged with it, so they are
-/// part of the place: when a token joins or leaves, the others move to make
-/// room.
+/// A token in the staging area of [player], in one of the places there are
+/// for the tokens a player takes. Each is a place of its own: a token goes
+/// straight to it, and does not move when others come and go.
 class AmongStaged extends Place {
-  const AmongStaged(this.player, this.kind, this.index, {required this.all});
+  const AmongStaged(this.player, this.index);
 
   final int player;
-  final int kind;
   final int index;
 
-  /// All the tokens in the staging area.
-  final Tokens all;
+  @override
+  List<Object?> get parts => [player, index];
+}
+
+/// The wild token that comes with the card in the staging area of [player]
+/// when it is reserved, next to that card.
+class WithStaged extends Place {
+  const WithStaged(this.player);
+
+  final int player;
 
   @override
-  List<Object?> get parts => [player, kind, index, all];
+  List<Object?> get parts => [player];
 }
 
 /// A place in a player's hand. Hands are drawn as symbols and numbers, so a
@@ -179,30 +194,33 @@ class Midway extends Place {
 ///
 /// Staging moves pieces without changing the game. Only what is being
 /// acquired is staged: tokens picked from the supply, or a card. With a card
-/// that can only be reserved lies the wild token that comes with it, if any
-/// is left. What a card costs stays in the hand until it is bought.
+/// that is about to be reserved lies the wild token that comes with it, if
+/// any is left. What a card costs stays in the hand until it is bought.
+///
+/// The player to move may also have their reserved cards out, to look at.
 class Arrangement {
   Arrangement({
     required this.data,
     required this.state,
     this.stagedCard,
     this.stagedFaceUp = true,
-    this.staged = Tokens.none,
+    this.stagedTokens = const [],
+    this.stagesWild = false,
+    this.shown = const [],
   });
 
   factory Arrangement.of(GameController game) {
-    final card = game.stagedCard;
     return Arrangement(
       data: game.rules.data,
       state: game.state,
       stagedCard: game.stagedCardId,
-      // The top of a deck is unseen, and so is a reserved card that cannot
-      // be bought after all: staging it must not show it to everyone for
-      // nothing.
-      stagedFaceUp:
-          card is StagedFromMarket ||
-          (card is StagedFromReserve && game.buyMove != null),
-      staged: Tokens(game.picked, game.stagesWild ? 1 : 0),
+      // The top of a deck is unseen, and stays so.
+      stagedFaceUp: game.stagedCard is! StagedFromDeck,
+      stagedTokens: game.stagedTokens,
+      stagesWild: game.stagesWild,
+      shown: [
+        for (final index in game.shownReserved) game.player.reserved[index],
+      ],
     );
   }
 
@@ -213,19 +231,38 @@ class Arrangement {
   final int? stagedCard;
   final bool stagedFaceUp;
 
-  /// The tokens in the staging area. They have left the supply for it.
-  final Tokens staged;
+  /// The coloured tokens in the staging area, by their places, and null
+  /// where there is none; and whether a wild one lies there with the card.
+  final List<Resource?> stagedTokens;
+  final bool stagesWild;
+
+  /// The reserved cards that the player to move is looking at.
+  final List<int> shown;
+
+  /// All the tokens in the staging area. They have left the supply for it.
+  Tokens get staged => Tokens(
+    Counts([
+      for (final r in Resource.values)
+        stagedTokens.where((token) => token == r).length,
+    ]),
+    stagesWild ? 1 : 0,
+  );
 
   /// The tokens lying in the supply piles.
   Tokens get supply => state.supply - staged;
 
   /// Where the staged card is: with the player to move.
-  Place get _onStage =>
-      OnStage(state.current, faceUp: stagedFaceUp, withWild: staged.wild > 0);
+  Place get _onStage => OnStage(state.current, faceUp: stagedFaceUp);
 
-  /// Where staged token number [index] of its [kind] is.
-  Place stagedPlace(int kind, int index) =>
-      AmongStaged(state.current, kind, index, all: staged);
+  /// Where the staged tokens of one [kind] are.
+  List<Place> stagedPlaces(int kind) => [
+    if (kind == wildKind) ...[
+      if (stagesWild) WithStaged(state.current),
+    ] else
+      for (var index = 0; index < stagedTokens.length; index++)
+        if (stagedTokens[index]?.index == kind)
+          AmongStaged(state.current, index),
+  ];
 
   /// How many cards lie in the deck of [tier].
   int deckHeight(int tier) {
@@ -234,8 +271,8 @@ class Arrangement {
     return deck.length - (topIsStaged ? 1 : 0);
   }
 
-  /// The cards that lie loose on the table, in the market or the staging
-  /// area, and where.
+  /// The cards that are loose, and where: in the market, in the staging area
+  /// or out of a hand to be looked at.
   Map<int, Place> get looseCards {
     final cards = <int, Place>{};
     for (var tier = 1; tier <= state.market.length; tier++) {
@@ -247,12 +284,18 @@ class Arrangement {
     }
     final staged = stagedCard;
     if (staged != null) cards[staged] = _onStage;
+    for (var index = 0; index < shown.length; index++) {
+      cards[shown[index]] = OnShow(index, shown.length);
+    }
     return cards;
   }
 
   /// Where a card is. A card inside a deck counts as on top of it.
   Place? placeOf(int card) {
     if (card == stagedCard) return _onStage;
+    if (shown.contains(card)) {
+      return OnShow(shown.indexOf(card), shown.length);
+    }
     for (var tier = 1; tier <= state.market.length; tier++) {
       final slot = state.market[tier - 1].indexOf(card);
       if (slot >= 0) return InMarket(tier, slot);

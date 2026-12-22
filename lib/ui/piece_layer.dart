@@ -142,21 +142,22 @@ enum PieceGroup {
   onTable,
 
   /// Those lying still off it, in the staging area.
-  offTable,
+  staged,
+
+  /// The reserved cards their holder is looking at, held up over the table.
+  onShow,
 
   /// Those on their way.
   moving,
 }
 
-/// Draws some of the loose pieces: those lying still on the table, those
-/// lying still off it, or those on their way.
+/// Draws some of the loose pieces: one [PieceGroup] of them.
 ///
 /// They are separate layers because they are redrawn at different times and
 /// lie at different heights. The pieces lying still change only when one
-/// sets off or arrives. What is staged lies over whatever the staging area
-/// is drawn on, which may be over the table. Those on their way are redrawn
-/// at every tick of the clock, and always on top: whatever is in the air
-/// passes over what lies still.
+/// sets off or arrives. The cards on show lie over the table once it has
+/// been dimmed. Those on their way are redrawn at every tick of the clock,
+/// and always on top: whatever is in the air passes over what lies still.
 class PieceLayer extends StatelessWidget {
   const PieceLayer({
     super.key,
@@ -191,8 +192,12 @@ class PieceLayer extends StatelessWidget {
 
   bool _draws(Sprite sprite, Duration now) {
     if (sprite.isTravelling(now)) return _moving;
-    final offTable = sprite.to is OnStage || sprite.to is AmongStaged;
-    return group == (offTable ? PieceGroup.offTable : PieceGroup.onTable);
+    return group ==
+        switch (sprite.to) {
+          OnStage() || AmongStaged() || WithStaged() => PieceGroup.staged,
+          OnShow() => PieceGroup.onShow,
+          _ => PieceGroup.onTable,
+        };
   }
 
   Widget _pieces() {

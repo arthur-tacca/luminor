@@ -17,6 +17,9 @@ const int tokenLimit = 10;
 /// The most cards a player may have reserved.
 const int reserveLimit = 3;
 
+/// The most coloured tokens a player takes in one turn.
+const int takeLimit = 3;
+
 /// Two tokens of one resource may be taken only from a pile of at least this
 /// many.
 const int takeTwoMinimumPile = 4;
@@ -116,14 +119,14 @@ class Rules {
     if (picked.any((r) => tokens[r] != 1)) return false;
     // One each of three resources, or of every resource left if fewer than
     // three remain.
-    return picked.length == min(3, pile.present.length);
+    return picked.length == min(takeLimit, pile.present.length);
   }
 
   /// Every way the current player may take coloured tokens.
   List<Counts> tokenChoices(GameState state) {
     final pile = state.supply.colours;
     final available = pile.present;
-    final size = min(3, available.length);
+    final size = min(takeLimit, available.length);
     return [
       if (size > 0)
         for (final group in _groups(available, size))

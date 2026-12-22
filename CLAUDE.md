@@ -51,31 +51,49 @@ These were decided together. Ask before changing any of them.
   them changes.
 - Reserved cards are the one secret. All of them lie face down, whether they
   came from the market or unseen from a deck. The player whose turn it is
-  presses and holds their own panel to turn theirs face up where they lie,
-  for as long as they hold. There is no popup for this.
+  taps theirs to look at them: a tap, not a long press. All of them are then
+  shown face up over the middle of the table, at the size of the cards on it,
+  with the table dimmed and the hands not. Tapping one stages it, and the
+  others go back. Tapping the table puts them all back. Nobody can get out
+  another player's.
 - A move is put together in the staging area. Tapping tokens in the supply,
-  a card in the market, a deck or one of the player's own reserved cards
-  moves it there: beside the hand of the player to move, between it and the
-  table, at the size it has on the table and in the middle of the room there
-  is. Nothing marks the place, and nothing is written there. There are no
-  popups for making a move. Once made, it can only be taken back from the
-  menu.
+  a card in the market or a deck, or picking one of the player's own reserved
+  cards, moves it there: beside the hand of the player to move, between it
+  and the table, at the size it has on the table and in the middle of the
+  room there is. Nothing marks the place, and nothing is written there. There
+  are no popups for making a move. Once made, it can only be taken back from
+  the menu.
+- Nothing that is staged moves because something else is. Each token goes
+  straight to a place of its own, of which there are three, and stays there.
+- Tapping a pile in the supply only ever takes a token from it. When the
+  player can take no more of that kind, or no more at all, it does nothing.
+  A staged token is put back by tapping it.
 - The buttons that make the move are under the table, in the same places
   whoever is to move and whatever is staged. The first is the thing to do:
-  "Take", "Buy", or "Reserve" for a card that cannot be bought. For a card
-  that can be bought, "Reserve" is to the right of "Buy". The cross, which
-  puts everything back, is at the right end. When what is staged can come to
-  nothing, the first button is there but cannot be pressed.
+  "Take", "Buy", or "Reserve" for a card that cannot be bought. The cross,
+  which puts everything back, is at the right end. When what is staged can
+  come to nothing, the first button is there but cannot be pressed.
+- A card that can be bought and could be reserved as well has "Buy" as its
+  first button and "Reserve" to the right of it. The one on the right makes
+  no move: it changes what is about to be done, and the two buttons change
+  places. The move is made only by the first button, "Reserve" as it then is,
+  and "Buy" on the right changes it back.
 - The staging area shows only what is being acquired, never what is paid for
-  it. A card that can only be reserved has the wild token that comes with it
-  lying next to it, if there is one left. Where the card could be bought as
-  well, that token is on the button for reserving instead: "+1", or a faint
-  "+0" when there are none left.
+  it. A card that is about to be reserved has the wild token that comes with
+  it lying next to it, if there is one left. While it is about to be bought
+  the token is not there, and no button shows it.
+- A move that would leave the player with more than ten tokens is not made
+  until they have chosen which to give back. They do that in a small panel
+  over the middle of the dimmed table, which has a "Cancel" beside "Give
+  back". Cancelling makes no move: everything is staged as it was, nothing is
+  saved, and the last turn that can be taken back is still the one before.
 - A player who can do nothing at all has the button "Skip turn" in the place
   of the first. It is not explained, and nothing is laid over the game for
   it, so that the menu can still be reached to take the last move back.
-- Nothing marks which cards a player can afford, and nothing records what a
-  player did on their last turn.
+- Nothing marks which cards on the table a player can afford. A player's own
+  reserved cards are drawn slightly larger in their hand while it is their
+  turn and they can afford them. Nothing records what a player did on their
+  last turn.
 - Paying for a card is automatic: coloured tokens first, wild tokens only for
   what is still missing.
 - The menu has "Undo last move". It takes the last turn back, whoever's
@@ -183,6 +201,8 @@ None of this is settled the way the list above is.
 - Pieces travel when they change place, and turn over in the air when they
   have to. A piece that goes into a hand shrinks into the symbol it joins,
   and the number there changes when it lands. A new game has its market dealt.
+- Tokens that are given back out of those just taken go from the staging area
+  back to the supply, and never reach the hand.
 - What a card costs goes straight from the hand to the supply when it is
   bought. The wild token that comes with reserving goes from the staging area
   to the hand, or straight from the supply if it was not staged.
@@ -198,12 +218,19 @@ None of this is settled the way the list above is.
   is the one place that decides whether a move is allowed. New rules go there,
   each with a test.
 - `lib/ui/` draws a `GameState`. `GameController` holds the state and what
-  belongs to the turn in progress: whatever is in the staging area, and whether
-  the player is holding their reserved cards face up. It works out which
-  moves the buttons there would make (`takeMove`, `buyMove`, `reserveMove`,
-  each null while the rules do not allow it), and clears all of it when a
-  move is made. It also holds how the game stood when the last turn began,
-  for as long as that turn can be taken back (`undo`).
+  belongs to the turn in progress: whatever is in the staging area, whether a
+  card there is to be reserved although it could be bought (`reserving`), and
+  whether the player has their reserved cards out (`showingReserved`). It
+  works out which moves the buttons there would make (`takeMove`, `buyMove`,
+  `reserveMove`, each null while the rules do not allow it), and clears all of
+  it when a move is made. It also holds how the game stood when the last turn
+  began, for as long as that turn can be taken back (`undo`).
+- To the rules, handing tokens back is a move of its own, with a state
+  between the two (`Phase.returnTokens`). The controller does not let that
+  state out: `play` keeps it aside (`handingBack`) while `state` stays as it
+  was, and makes both moves at once when the second is played.
+  `cancelHandBack` drops it. A game kept by an earlier version may still be
+  in that state, and is then gone on with from there, without a "Cancel".
 - `app.dart` says which screen is on show. There are no routes. `OneTab`
   shows the app in the tab that has the game, and `_Flow` inside it moves
   between the set-up screen and the game. A screen is handed what to call
@@ -254,17 +281,24 @@ None of this is settled the way the list above is.
   there, and one on its way between the two is drawn part one way and part
   the other.
 - What is staged belongs to a player: `BoardLayout.stages` has the spots for
-  each (`StageSpots`), and the places `OnStage` and `AmongStaged` name the
-  player. Where a piece lies depends on what is staged with it, so that the
-  middle of it all is by the middle of the hand: the places say that too. The
-  buttons are the same for everyone (`BoardLayout.buttons`).
+  each (`StageSpots`), and the places `OnStage` (the card), `WithStaged` (the
+  wild token next to it) and `AmongStaged` (one of the three tokens) name the
+  player. The spots are fixed: a card by itself, or three tokens together,
+  has its middle by the middle of the hand. The buttons are the same for
+  everyone (`BoardLayout.buttons`).
+- `OverTable` is what the player to move has in front of them over the
+  table: their reserved cards, or the choice of tokens to give back
+  (`HandBack`). It lies over the table and the staging area and under the
+  hands, which is why the hands are not dimmed. The reserved cards that are
+  out are pieces like all others, in the places `OnShow`; `OverTable` has
+  only the dimness and the places to tap.
 - What can be tapped, and what is spoken, follows the game at once and does
   not wait for the pieces. The places to tap are see-through and lie under the
   pieces, which let taps through. The exceptions are the three things that
   wait for a move to be carried out: the mark of the player to move, the
   button to skip a turn, and sheets.
-- The sheets that come up over the game are in `sheets.dart`: what interrupts
-  a turn, the result, and the menu. Each is laid out in the one `Sheet`.
+- The sheets that come up over the game are in `sheets.dart`: the choice of a
+  patron, the result, and the menu. Each is laid out in the one `Sheet`.
 - Everything that can be tapped is a `Tappable` with a spoken label. The widget
   tests and `tool/browser_check.js` find things by those labels, so keep them
   meaningful, and change the tests when a label changes.
@@ -385,10 +419,13 @@ None of this is settled the way the list above is.
 - On a phone, Flutter takes a tap on the exact centre of the page for a screen
   reader switching on, and swallows it. Automated taps have to land off centre.
 - Do not count on hearing the end of a press. A widget that stops listening
-  during a press (a player's panel does, when the turn passes while it is held)
-  is never told that the finger was lifted. Whatever a press switches on must
-  also be switched off by the move that ends its purpose, as
-  `GameController.play` does for reserved cards held face up.
+  during a press is never told that the finger was lifted. Nothing in the game
+  is held down now; should something be again, whatever the press switches on
+  must also be switched off by the move that ends its purpose.
+- A place for a reserved card in a hand (`PanelLayout.reserved`) is smaller
+  than the room there is for it (`reservedRoom`), so that a card that can be
+  afforded can be drawn larger without touching the next. The whole room is
+  what can be tapped.
 - Pieces fly to where the layout says a symbol is, so nothing may shift what
   is inside a hand's panel. A `Container` with a border pushes its child in by
   the width of the border; the panels use a `DecoratedBox`, which does not.

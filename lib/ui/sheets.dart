@@ -9,8 +9,7 @@ import 'pieces.dart';
 /// Tapping outside it calls [onDismiss], when there is one.
 ///
 /// Moves are not made in sheets: those go through the staging area. Sheets are
-/// for what interrupts a turn (too many tokens, a choice of patrons, nothing
-/// to do), for the result and for the menu.
+/// for a choice of patrons, for the result and for the menu.
 class Sheet extends StatelessWidget {
   const Sheet({
     super.key,
@@ -36,7 +35,7 @@ class Sheet extends StatelessWidget {
           Tappable(
             label: onDismiss == null ? 'Dimmed board' : 'Close dialog',
             onTap: onDismiss,
-            child: const ColoredBox(color: Color(0xC0000000)),
+            child: const ColoredBox(color: dimmingColour),
           ),
           Center(
             child: FractionallySizedBox(
@@ -89,122 +88,6 @@ class _Buttons extends StatelessWidget {
           ],
         ],
       ),
-    );
-  }
-}
-
-/// Shown when the current player holds too many tokens: they choose which to
-/// give back.
-class ReturnTokensSheet extends StatefulWidget {
-  const ReturnTokensSheet({
-    super.key,
-    required this.player,
-    required this.count,
-    required this.onConfirm,
-  });
-
-  final PlayerState player;
-
-  /// How many tokens must be given back.
-  final int count;
-  final void Function(Tokens tokens) onConfirm;
-
-  @override
-  State<ReturnTokensSheet> createState() => _ReturnTokensSheetState();
-}
-
-class _ReturnTokensSheetState extends State<ReturnTokensSheet> {
-  Tokens _back = Tokens.none;
-
-  /// Moves one token of a kind between the two rows. A null [resource] is a
-  /// wild token.
-  void _move(Resource? resource, int amount) {
-    final one = resource == null
-        ? Tokens(Counts.zero, amount)
-        : Tokens(Counts.of(resource, amount));
-    final next = _back + one;
-    final kept = widget.player.tokens - next;
-    final valid =
-        next.total <= widget.count &&
-        next.wild >= 0 &&
-        kept.wild >= 0 &&
-        Resource.values.every(
-          (r) => next.colours[r] >= 0 && kept.colours[r] >= 0,
-        );
-    if (valid) setState(() => _back = next);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final kept = widget.player.tokens - _back;
-    final left = widget.count - _back.total;
-    return Sheet(
-      builder: (context, unit) {
-        Widget row(String title, Tokens tokens, int amount) => Row(
-          children: [
-            SizedBox(
-              width: unit * 34,
-              child: FitText(
-                title,
-                size: unit * 6,
-                colour: dimTextColour,
-                alignment: Alignment.centerLeft,
-              ),
-            ),
-            for (final kind in <Resource?>[...Resource.values, null])
-              Expanded(
-                child: Center(
-                  child: Builder(
-                    builder: (context) {
-                      final n = kind == null
-                          ? tokens.wild
-                          : tokens.colours[kind];
-                      return Tappable(
-                        label: '$title: $n ${kind?.name ?? 'wild'}',
-                        onTap: n > 0 ? () => _move(kind, amount) : null,
-                        child: TokenDot.of(
-                          kind,
-                          size: unit * 17,
-                          text: '$n',
-                          faded: n == 0,
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ),
-          ],
-        );
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(
-              height: unit * 9,
-              child: FitText(
-                '${widget.player.name}: over $tokenLimit tokens, '
-                'tap ${widget.count == 1 ? 'one' : '${widget.count}'} to give back',
-                size: unit * 6.5,
-                bold: true,
-                alignment: Alignment.centerLeft,
-              ),
-            ),
-            const Spacer(),
-            row('Keeping', kept, 1),
-            const Spacer(),
-            row('Giving back', _back, -1),
-            const Spacer(),
-            _Buttons(unit, [
-              BoardButton(
-                label: 'Give back',
-                text: left == 0 ? 'Give back' : 'Give back ($left more)',
-                strong: true,
-                onTap: left == 0 ? () => widget.onConfirm(_back) : null,
-              ),
-            ]),
-          ],
-        );
-      },
     );
   }
 }

@@ -170,6 +170,14 @@ Future<void> tapLabel(WidgetTester tester, Pattern label) async {
   await tester.pumpAndSettle();
 }
 
+/// Taps the last card of the near row of the market where it is seen,
+/// whatever may be over it.
+Future<void> tapTable(WidgetTester tester) async {
+  final market = labelled(RegExp(r'^Market: tier 1 ')).last;
+  await tester.tapAt(tester.getCenter(market));
+  await tester.pumpAndSettle();
+}
+
 /// What is labelled [label] on whatever is laid over the screen: a sheet
 /// over the game, or the invitation to full screen. The screen under it may
 /// have something of the same label, which [labelled] can find as well.
@@ -1041,24 +1049,19 @@ void main() {
     expect(labelled('Skip turn'), findsNothing);
     expect(find.textContaining('Tap'), findsNothing);
 
-    // It lies beside her hand, level with the middle of it.
+    // It lies beside her hand, in the first of three places that are level
+    // with the middle of it together.
     final hers = panelOf(tester, 0);
+    Rect staged(String name) => tester.getRect(labelled('Staged: $name token'));
     await tapLabel(tester, RegExp(r'^Supply: 4 red'));
-    final red = tester.getRect(labelled('Staged: red token'));
-    expect(red.left, greaterThan(hers.right));
-    expect(red.center.dy, closeTo(hers.center.dy, 0.01));
-    // Another makes room for itself, and the two are level with it together.
+    final first = staged('red');
+    expect(first.left, greaterThan(hers.right));
+    // Another goes to the next place, and the first does not move.
     await tapLabel(tester, RegExp(r'^Supply: 4 green'));
-    expect(
-      tester
-          .getRect(labelled('Staged: red token'))
-          .expandToInclude(tester.getRect(labelled('Staged: green token')))
-          .center
-          .dy,
-      closeTo(hers.center.dy, 0.01),
-    );
-    expect(labelled('Staged: red token'), findsOneWidget);
-    expect(labelled('Staged: green token'), findsOneWidget);
+    final second = staged('green');
+    expect(staged('red'), first);
+    expect(second.center.dy, closeTo(hers.center.dy, 0.01));
+    expect(second.top, greaterThan(first.bottom));
     expect(labelled('Supply: 4 red, 1 picked'), findsOneWidget);
     // Two different is not a complete move while three resources are left.
     expect(canTap(tester, 'Take'), isFalse);
@@ -1066,21 +1069,33 @@ void main() {
     expect(labelled('Buy'), findsNothing);
     expect(labelled('Reserve'), findsNothing);
     // A pair cannot be made once another resource is staged: tapping the
-    // pile again puts the token back instead.
+    // pile again does nothing.
+    expect(canTap(tester, 'Supply: 4 red, 1 picked'), isFalse);
     await tapLabel(tester, RegExp(r'^Supply: 4 red'));
-    expect(labelled('Staged: red token'), findsNothing);
-    await tapLabel(tester, RegExp(r'^Supply: 4 red'));
+    expect(labelled('Staged: red token'), findsOneWidget);
     await tapLabel(tester, RegExp(r'^Supply: 4 purple'));
-    // A fourth resource is ignored.
-    await tapLabel(tester, RegExp(r'^Supply: 4 blue'));
-    expect(labelled('Staged: blue token'), findsNothing);
+    final third = staged('purple');
+    expect(staged('red'), first);
+    expect(staged('green'), second);
     expect(canTap(tester, 'Take'), isTrue);
+    // With three staged, tapping any pile does nothing.
+    for (final r in Resource.values) {
+      await tapLabel(tester, RegExp('^Supply: 4 ${r.name}'));
+    }
+    expect(labelled(RegExp(r'^Staged: ')), findsNWidgets(3));
+    expect(labelled('Staged: blue token'), findsNothing);
+    expect(labelled('Staged: orange token'), findsNothing);
 
-    // A staged token goes back when it is tapped.
-    await tapLabel(tester, 'Staged: purple token');
-    expect(labelled('Staged: purple token'), findsNothing);
-    expect(labelled('Supply: 4 purple'), findsOneWidget);
+    // A staged token goes back when it is tapped. The others stay where
+    // they are, and the next one takes the place that is free.
+    await tapLabel(tester, 'Staged: green token');
+    expect(labelled('Staged: green token'), findsNothing);
+    expect(labelled('Supply: 4 green'), findsOneWidget);
     expect(canTap(tester, 'Take'), isFalse);
+    expect(staged('red'), first);
+    expect(staged('purple'), third);
+    await tapLabel(tester, RegExp(r'^Supply: 4 blue'));
+    expect(staged('blue'), second);
 
     // The cross puts everything back.
     await tapLabel(tester, 'Cancel move');
@@ -1095,6 +1110,11 @@ void main() {
     await tapLabel(tester, RegExp(r'^Supply: 4 orange'));
     await tapLabel(tester, RegExp(r'^Supply: 4 orange'));
     expect(labelled('Staged: orange token'), findsNWidgets(2));
+    // A third tap does nothing, nor does one on another pile.
+    await tapLabel(tester, RegExp(r'^Supply: 4 orange'));
+    await tapLabel(tester, RegExp(r'^Supply: 4 red'));
+    expect(labelled('Staged: orange token'), findsNWidgets(2));
+    expect(labelled(RegExp(r'^Staged: ')), findsNWidgets(2));
     await tapLabel(tester, 'Take');
 
     expect(labelled(RegExp(r'^Ann: 0 points, 2 tokens')), findsOneWidget);
@@ -1137,12 +1157,9 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('$held/10'), findsOneWidget);
-    // It can be bought, and it can be reserved: the two are separate. The
-    // wild token that would come with reserving it is not staged, but shown
-    // on the button for that.
+    // It can be bought, or be reserved instead.
     expect(canTap(tester, 'Buy'), isTrue);
-    expect(canTap(tester, 'Reserve, for 1 wild'), isTrue);
-    expect(find.text('+1'), findsOneWidget);
+    expect(canTap(tester, 'Reserve instead'), isTrue);
     expect(labelled('Take'), findsNothing);
 
     // Tapping the staged card, or the cross, puts it back.
@@ -1184,14 +1201,48 @@ void main() {
     await tester.pumpAndSettle();
 
     await tapLabel(tester, 'Market: ${describeCard(card)}');
+    final staged = 'Staged: ${describeCard(card)}';
+    final lies = tester.getRect(labelled(staged));
+    final first = tester.getRect(labelled('Buy'));
+    final second = tester.getRect(labelled('Reserve instead'));
+
+    // The button to reserve it only says that this is what will be done. It
+    // is then the main button that does it, and buying is the other. The
+    // wild token that comes with it joins the card, which does not move.
+    await tapLabel(tester, 'Reserve instead');
+    expect(labelled(RegExp(r'^Ann, to play:')), findsOneWidget);
+    expect(tester.getRect(labelled('Reserve')), first);
+    expect(tester.getRect(labelled('Buy instead')), second);
+    expect(find.text('Reserve'), findsOneWidget);
+    expect(find.text('Buy'), findsOneWidget);
+    expect(labelled('Buy'), findsNothing);
+    expect(labelled('Reserve instead'), findsNothing);
+    expect(labelled('Staged: wild token'), findsOneWidget);
+    expect(labelled('Supply: 5 wild, 1 picked'), findsOneWidget);
+    expect(tester.getRect(labelled(staged)), lies);
+
+    // The other button goes back to buying it.
+    await tapLabel(tester, 'Buy instead');
+    expect(tester.getRect(labelled('Buy')), first);
+    expect(tester.getRect(labelled('Reserve instead')), second);
+    expect(labelled('Staged: wild token'), findsNothing);
+    expect(labelled('Supply: 5 wild'), findsOneWidget);
+    expect(tester.getRect(labelled(staged)), lies);
+    // Put back and staged again, the card is one to buy once more.
+    await tapLabel(tester, 'Reserve instead');
+    await tapLabel(tester, 'Cancel move');
+    await tapLabel(tester, 'Market: ${describeCard(card)}');
     expect(canTap(tester, 'Buy'), isTrue);
-    await tapLabel(tester, 'Reserve, for 1 wild');
+
+    await tapLabel(tester, 'Reserve instead');
+    await tapLabel(tester, 'Reserve');
 
     // She keeps her tokens, and has the card face down and a wild token.
     expect(
       labelled(RegExp('^Ann: 0 points, ${held + 1} tokens, 0 cards')),
       findsOneWidget,
     );
+    // It is not her turn any more, so nothing says that she can afford it.
     expect(labelled('Ann: reserved card 1, face down'), findsOneWidget);
     expect(labelled('Ann: 1 wild tokens'), findsOneWidget);
     expect(labelled(RegExp(r'^Bob, to play:')), findsOneWidget);
@@ -1258,12 +1309,13 @@ void main() {
     await pumpApp(tester, savedGame: start);
     await tester.pumpAndSettle();
 
-    // A card that can be bought: the button for reserving it says so.
+    // A card that can be bought lies there by itself even when it is to be
+    // reserved instead.
     await tapLabel(tester, 'Market: ${describeCard(cheap)}');
-    expect(canTap(tester, 'Buy'), isTrue);
-    expect(canTap(tester, 'Reserve, for 0 wild'), isTrue);
-    expect(find.text('+0'), findsOneWidget);
-    // One that can only be reserved lies there by itself.
+    await tapLabel(tester, 'Reserve instead');
+    expect(canTap(tester, 'Reserve'), isTrue);
+    expect(labelled(RegExp(r'^Staged: ')), findsOneWidget);
+    // So does one that can only be reserved.
     await tapLabel(tester, 'Market: ${describeCard(dear)}');
     expect(labelled(RegExp(r'^Staged: ')), findsOneWidget);
     await tapLabel(tester, 'Reserve');
@@ -1287,7 +1339,7 @@ void main() {
 
     await tapLabel(tester, 'Market: ${describeCard(card)}');
     final first = at('Buy');
-    final second = at('Reserve, for 1 wild');
+    final second = at('Reserve instead');
     final cross = at('Cancel move');
     expect(first.top, greaterThan(deck.bottom));
     expect(second.left, greaterThan(first.right));
@@ -1381,192 +1433,254 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('reserved cards lie face down, and their holder turns them up '
-      'in place by holding', (tester) async {
-    final handle = tester.ensureSemantics();
-    // Ann holds one card taken from the market and one taken from a deck.
-    // Bob holds one too.
+  /// A game in which Ann, whose turn it is, has reserved the top three
+  /// cards of tier 2 and Bob the next one. She holds exactly what the first
+  /// of hers costs, and can afford no other. The supply is full all the same.
+  (GameState, List<GameCard>, GameCard) withReserved() {
     late List<GameCard> anns;
     late GameCard bobs;
     final start = game(['Ann', 'Bob'], (state) {
       final deck = [...state.decks[1]];
-      anns = [rules.data.card(deck[0]), rules.data.card(deck[1])];
-      bobs = rules.data.card(deck[2]);
-      return state.copyWith(
-        decks: [state.decks[0], deck.sublist(3), state.decks[2]],
+      anns = [for (final id in deck.take(3)) rules.data.card(id)];
+      bobs = rules.data.card(deck[3]);
+      final dealt = state.copyWith(
+        decks: [state.decks[0], deck.sublist(4), state.decks[2]],
+      );
+      final price = Tokens(anns[0].cost);
+      return dealt.copyWith(
         players: [
-          state.players[0].copyWith(reserved: [anns[0].id, anns[1].id]),
-          state.players[1].copyWith(reserved: [bobs.id]),
+          dealt.players[0].copyWith(
+            tokens: price,
+            reserved: [for (final card in anns) card.id],
+          ),
+          dealt.players[1].copyWith(tokens: price, reserved: [bobs.id]),
         ],
       );
     });
+    for (final card in anns.skip(1)) {
+      expect(rules.payment(start.players[0], card), isNull);
+    }
+    return (start, anns, bobs);
+  }
+
+  testWidgets('reserved cards lie face down, and their holder gets them out '
+      'to look at by tapping them', (tester) async {
+    final handle = tester.ensureSemantics();
+    final (start, anns, bobs) = withReserved();
     await pumpApp(tester, savedGame: start);
     await tester.pumpAndSettle();
 
     // Everything reserved is face down, whoever holds it.
     final cardsShown = find.byType(CardFace).evaluate().length;
-    expect(labelled('Ann: reserved card 1, face down'), findsOneWidget);
-    expect(labelled('Ann: reserved card 2, face down'), findsOneWidget);
+    expect(
+      labelled(RegExp(r'^Ann: reserved card \d, face down')),
+      findsNWidgets(3),
+    );
     expect(labelled('Bob: reserved card 1, face down'), findsOneWidget);
     for (final card in [...anns, bobs]) {
       expect(labelled(RegExp(describeCard(card))), findsNothing);
     }
 
-    // Ann holds her panel: her cards turn face up where they lie. Bob's do
-    // not, and nothing else opens.
-    var press = await hold(tester, RegExp(r'^Ann, to play:'));
+    // Ann taps one of hers: all of them are held up over the table, side by
+    // side, face up and as large as the cards on it.
+    await tapLabel(tester, 'Ann: reserved card 2, face down');
+    expect(find.byType(CardFace), findsNWidgets(cardsShown + 3));
+    final out = [
+      for (final card in anns)
+        tester.getRect(labelled('Reserved: ${describeCard(card)}')),
+    ];
+    final panel = panelOf(tester, 0);
+    for (var i = 0; i < 3; i++) {
+      expect(out[i].left, greaterThan(i == 0 ? panel.right : out[i - 1].right));
+      expect(out[i].top, out[0].top);
+      expect(
+        out[i].width,
+        greaterThan(
+          tester.getRect(labelled('Bob: reserved card 1, face down')).width,
+        ),
+      );
+    }
     expect(
-      labelled('Ann: reserved card 1, ${describeCard(anns[0])}'),
-      findsOneWidget,
+      labelled(RegExp(r'^Ann: reserved card \d, out to look at$')),
+      findsNWidgets(3),
     );
-    expect(
-      labelled('Ann: reserved card 2, ${describeCard(anns[1])}'),
-      findsOneWidget,
-    );
-    expect(find.byType(CardFace), findsNWidgets(cardsShown + 2));
     expect(labelled('Bob: reserved card 1, face down'), findsOneWidget);
     expect(labelled(RegExp(r'^Staged: ')), findsNothing);
+    // The table is dimmed, and nothing on it is read out. The hands are not.
+    final read = spoken(tester);
+    expect(read, contains('Reserved: ${describeCard(anns[0])}'));
+    expect(read.where((label) => label.startsWith('Market: ')), isEmpty);
+    expect(read.where((label) => label.startsWith('Menu')), isEmpty);
+    expect(
+      read.where((label) => label.startsWith('Bob: 0 points')),
+      isNotEmpty,
+    );
 
-    // Letting go turns them down again.
-    await press.up();
-    await tester.pumpAndSettle();
+    // Tapping the table anywhere else puts them back, and does nothing more,
+    // even on a card of the market.
+    await tapTable(tester);
     expect(find.byType(CardFace), findsNWidgets(cardsShown));
-    expect(labelled('Ann: reserved card 1, face down'), findsOneWidget);
-
-    // Holding on one of the cards themselves does the same.
-    press = await hold(tester, 'Ann: reserved card 2, face down');
-    expect(find.byType(CardFace), findsNWidgets(cardsShown + 2));
-    await press.up();
-    await tester.pumpAndSettle();
-    expect(find.byType(CardFace), findsNWidgets(cardsShown));
+    expect(
+      labelled(RegExp(r'^Ann: reserved card \d, face down')),
+      findsNWidgets(3),
+    );
+    expect(labelled(RegExp(r'^Reserved: ')), findsNothing);
     expect(labelled(RegExp(r'^Staged: ')), findsNothing);
+    expect(
+      spoken(tester).where((label) => label.startsWith('Market: ')),
+      isNotEmpty,
+    );
 
-    // Nobody can turn up another player's cards: holding Bob's panel while
-    // it is Ann's turn shows nothing.
-    press = await hold(tester, RegExp(r'^Bob: 0 points'));
+    // So does tapping the places they came from.
+    await tapLabel(tester, 'Ann: reserved card 3, face down');
+    expect(find.byType(CardFace), findsNWidgets(cardsShown + 3));
+    await tapLabel(tester, 'Ann: reserved card 3, out to look at');
     expect(find.byType(CardFace), findsNWidgets(cardsShown));
-    await press.up();
-    await tester.pumpAndSettle();
-    press = await hold(tester, 'Bob: reserved card 1, face down');
-    expect(find.byType(CardFace), findsNWidgets(cardsShown));
-    await press.up();
-    await tester.pumpAndSettle();
-    expect(labelled(RegExp(r'^Staged: ')), findsNothing);
+
+    // Holding a finger on the panel does nothing, and nobody can get
+    // another player's cards out.
+    for (final label in [
+      RegExp(r'^Ann, to play:'),
+      RegExp(r'^Bob: 0 points'),
+      'Bob: reserved card 1, face down',
+    ]) {
+      final press = await hold(tester, label);
+      expect(find.byType(CardFace), findsNWidgets(cardsShown));
+      await press.up();
+      await tester.pumpAndSettle();
+      expect(find.byType(CardFace), findsNWidgets(cardsShown));
+    }
     handle.dispose();
   });
 
-  testWidgets('cards held face up do not stay up into the next turn', (
+  testWidgets('a reserved card is a little larger while its holder is to '
+      'move and can afford it', (tester) async {
+    final handle = tester.ensureSemantics();
+    final (start, anns, _) = withReserved();
+    await pumpApp(tester, savedGame: start);
+    await tester.pumpAndSettle();
+    Size drawn(String label) => tester
+        .getRect(
+          find.descendant(of: labelled(label), matching: find.byType(CardBack)),
+        )
+        .size;
+
+    final affordable = drawn('Ann: reserved card 1, face down, can be bought');
+    final other = drawn('Ann: reserved card 2, face down');
+    void expectSame(String label) {
+      expect(drawn(label).width, closeTo(other.width, 0.001));
+      expect(drawn(label).height, closeTo(other.height, 0.001));
+    }
+
+    expect(affordable.width, greaterThan(other.width * 1.1));
+    expect(affordable.width, lessThan(other.width * 1.3));
+    expectSame('Ann: reserved card 3, face down');
+    // Bob holds as much, but it is not his turn.
+    expectSame('Bob: reserved card 1, face down');
+
+    // Once she has moved, none of hers is.
+    await tapLabel(tester, 'Supply: 4 red');
+    await tapLabel(tester, 'Supply: 4 red, 1 picked');
+    await tapLabel(tester, 'Take');
+    expect(labelled(RegExp(r'^Bob, to play:')), findsOneWidget);
+    expectSame('Ann: reserved card 1, face down');
+    expect(rules.payment(start.players[0], anns[0]), isNotNull);
+    handle.dispose();
+  });
+
+  testWidgets('a reserved card the player can afford is picked and bought', (
     tester,
   ) async {
     final handle = tester.ensureSemantics();
-    final start = game(['Ann', 'Bob'], (state) {
-      final deck = [...state.decks[1]];
-      return state.copyWith(
-        decks: [state.decks[0], deck.sublist(2), state.decks[2]],
-        players: [
-          state.players[0].copyWith(reserved: [deck[0]]),
-          state.players[1].copyWith(reserved: [deck[1]]),
-        ],
-      );
-    });
+    final (start, anns, _) = withReserved();
     await pumpApp(tester, savedGame: start);
     await tester.pumpAndSettle();
     final cardsShown = find.byType(CardFace).evaluate().length;
+    final first = 'Reserved: ${describeCard(anns[0])}';
 
-    // Ann keeps holding with one finger and makes her move with another.
-    final press = await hold(tester, RegExp(r'^Ann, to play:'));
-    expect(find.byType(CardFace), findsNWidgets(cardsShown + 1));
-    for (final name in ['red', 'green', 'blue']) {
-      await tapLabel(tester, RegExp('^Supply: 4 $name'));
-    }
-    await tapLabel(tester, 'Take');
-
-    // It is Bob's turn now. Neither her card nor his is face up.
-    expect(labelled(RegExp(r'^Bob, to play:')), findsOneWidget);
-    expect(find.byType(CardFace), findsNWidgets(cardsShown));
-    expect(labelled('Ann: reserved card 1, face down'), findsOneWidget);
-    expect(labelled('Bob: reserved card 1, face down'), findsOneWidget);
-    await press.up();
-    await tester.pumpAndSettle();
-    expect(find.byType(CardFace), findsNWidgets(cardsShown));
-
-    // Nor does her card turn up by itself when her turn comes round again.
-    for (final name in ['orange', 'green', 'purple']) {
-      await tapLabel(tester, RegExp('^Supply: \\d $name'));
-    }
-    await tapLabel(tester, 'Take');
-    expect(labelled(RegExp(r'^Ann, to play:')), findsOneWidget);
-    expect(find.byType(CardFace), findsNWidgets(cardsShown));
-    expect(labelled('Ann: reserved card 1, face down'), findsOneWidget);
-    handle.dispose();
-  });
-
-  testWidgets('a reserved card the player can afford is staged and bought', (
-    tester,
-  ) async {
-    final handle = tester.ensureSemantics();
-    late GameCard card;
-    final start = game(['Ann', 'Bob'], (state) {
-      card = rules.data.card(state.decks[0].last);
-      final deck = [...state.decks[0]]..removeLast();
-      final dealt = state.copyWith(
-        decks: [deck, state.decks[1], state.decks[2]],
-      );
-      return withTokens(dealt, Tokens(card.cost)).withCurrentPlayer(
-        dealt.currentPlayer.copyWith(
-          tokens: Tokens(card.cost),
-          reserved: [card.id],
-        ),
-      );
-    });
-    await pumpApp(tester, savedGame: start);
-    await tester.pumpAndSettle();
-
-    // Staged, the card is shown: its buyer has to see what they are buying.
-    await tapLabel(tester, 'Ann: reserved card 1, face down');
-    expect(labelled('Staged: ${describeCard(card)}'), findsOneWidget);
+    // Picking it stages it, and the others go back into her hand.
+    await tapLabel(tester, RegExp(r'^Ann: reserved card 1, face down'));
+    await tapLabel(tester, first);
+    expect(labelled('Staged: ${describeCard(anns[0])}'), findsOneWidget);
     expect(labelled('Ann: reserved card 1, staged'), findsOneWidget);
+    expect(
+      labelled(RegExp(r'^Ann: reserved card [23], face down$')),
+      findsNWidgets(2),
+    );
+    expect(labelled(RegExp(r'^Reserved: ')), findsNothing);
+    expect(find.byType(CardFace), findsNWidgets(cardsShown + 1));
     // It is hers already: there is nothing to reserve.
+    expect(canTap(tester, 'Buy'), isTrue);
     expect(labelled(RegExp(r'^Reserve')), findsNothing);
     await tapLabel(tester, 'Cancel move');
-    expect(labelled('Ann: reserved card 1, face down'), findsOneWidget);
+    expect(
+      labelled(RegExp(r'^Ann: reserved card \d, face down')),
+      findsNWidgets(3),
+    );
 
-    await tapLabel(tester, 'Ann: reserved card 1, face down');
+    await tapLabel(tester, RegExp(r'^Ann: reserved card 1, face down'));
+    await tapLabel(tester, first);
     await tapLabel(tester, 'Buy');
     expect(
       labelled(RegExp(r'^Ann: \d+ points, 0 tokens, 1 cards')),
       findsOneWidget,
     );
-    expect(labelled('Ann: empty reserved slot'), findsNWidgets(3));
+    expect(labelled('Ann: empty reserved slot'), findsOneWidget);
     handle.dispose();
   });
 
-  testWidgets('a reserved card the player cannot afford stays face down when '
-      'staged', (tester) async {
+  testWidgets('a reserved card the player cannot afford is staged too, but '
+      'cannot be bought', (tester) async {
     final handle = tester.ensureSemantics();
-    late GameCard card;
-    final start = game(['Ann', 'Bob'], (state) {
-      card = rules.data.card(state.decks[2].last);
-      final deck = [...state.decks[2]]..removeLast();
-      return state
-          .copyWith(decks: [state.decks[0], state.decks[1], deck])
-          .withCurrentPlayer(state.currentPlayer.copyWith(reserved: [card.id]));
-    });
+    final (start, anns, _) = withReserved();
     await pumpApp(tester, savedGame: start);
     await tester.pumpAndSettle();
-    final cardsShown = find.byType(CardFace).evaluate().length;
 
-    await tapLabel(tester, 'Ann: reserved card 1, face down');
-    expect(labelled('Staged: unseen tier 3 card'), findsOneWidget);
+    await tapLabel(tester, 'Ann: reserved card 2, face down');
+    await tapLabel(tester, 'Reserved: ${describeCard(anns[1])}');
+    expect(labelled('Staged: ${describeCard(anns[1])}'), findsOneWidget);
     expect(labelled(RegExp(r'^Staged: ')), findsOneWidget);
-    expect(find.byType(CardFace), findsNWidgets(cardsShown));
     expect(canTap(tester, 'Buy'), isFalse);
     expect(labelled(RegExp(r'^Reserve')), findsNothing);
     expect(canTap(tester, 'Cancel move'), isTrue);
+
+    // The others can still be looked at, and picked in its place.
+    await tapLabel(tester, 'Ann: reserved card 2, staged');
+    expect(labelled(RegExp(r'^Reserved: ')), findsNWidgets(2));
+    expect(labelled('Staged: ${describeCard(anns[1])}'), findsOneWidget);
+    await tapLabel(tester, 'Reserved: ${describeCard(anns[0])}');
+    expect(labelled('Staged: ${describeCard(anns[0])}'), findsOneWidget);
+    expect(labelled(RegExp(r'^Staged: ')), findsOneWidget);
+    expect(canTap(tester, 'Buy'), isTrue);
     handle.dispose();
   });
 
-  testWidgets("another player's reserved cards cannot be staged", (
+  testWidgets('looking at reserved cards leaves what is staged as it is', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final (start, anns, _) = withReserved();
+    await pumpApp(tester, savedGame: start);
+    await tester.pumpAndSettle();
+    await tapLabel(tester, 'Supply: 4 red');
+    await tapLabel(tester, 'Supply: 4 blue');
+
+    await tapLabel(tester, 'Ann: reserved card 2, face down');
+    // The buttons are dimmed with the table, and cannot be pressed.
+    expect(spoken(tester), isNot(contains('Cancel move')));
+    await tapTable(tester);
+    expect(labelled('Staged: red token'), findsOneWidget);
+    expect(labelled('Staged: blue token'), findsOneWidget);
+    expect(spoken(tester), contains('Cancel move'));
+
+    // Picking a card puts the tokens back, as staging any other card does.
+    await tapLabel(tester, 'Ann: reserved card 2, face down');
+    await tapLabel(tester, 'Reserved: ${describeCard(anns[1])}');
+    expect(labelled(RegExp(r'^Staged: ')), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets("another player's reserved cards cannot be got out", (
     tester,
   ) async {
     final handle = tester.ensureSemantics();
@@ -1585,7 +1699,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(canTap(tester, 'Bob: reserved card 1, face down'), isFalse);
     await tapLabel(tester, 'Bob: reserved card 1, face down');
-    expect(labelled(RegExp(r'^Staged: ')), findsNothing);
+    expect(labelled(RegExp(r'^(Staged|Reserved): ')), findsNothing);
     handle.dispose();
   });
 
@@ -1606,17 +1720,29 @@ void main() {
     }
     await tapLabel(tester, 'Take');
 
-    // Twelve tokens: two must go, and it is still Ann's turn.
+    // Twelve tokens: two must go. The move is not made yet: it is still
+    // Ann's turn, and what she wants to take is still staged.
     expect(find.textContaining('tap 2 to give back'), findsOneWidget);
+    expect(labelled(RegExp(r'^Ann, to play: 0 points, 9 tokens')), findsOne);
+    expect(labelled(RegExp(r'^Staged: ')), findsNWidgets(3));
+    expect(labelled(RegExp(r'^Giving back: ')), findsNothing);
     expect(canTap(tester, 'Give back'), isFalse);
+    // Only the choice and the hands are read out.
+    final read = spoken(tester);
+    expect(read, contains('Keeping: 3 red'));
+    expect(read, isNot(contains('Cancel move')));
+    expect(read.where((label) => label.startsWith('Market: ')), isEmpty);
+    expect(read.where((label) => label.startsWith('Bob: ')), isNotEmpty);
     await tapLabel(tester, 'Keeping: 3 red');
     expect(labelled('Giving back: 1 red'), findsOneWidget);
     // Changing her mind.
     await tapLabel(tester, 'Giving back: 1 red');
     expect(labelled('Keeping: 3 red'), findsOneWidget);
+    expect(labelled(RegExp(r'^Giving back: ')), findsNothing);
     await tapLabel(tester, 'Keeping: 2 green');
     await tapLabel(tester, 'Keeping: 2 purple');
     // A third is not accepted.
+    expect(canTap(tester, 'Keeping: 3 orange'), isFalse);
     await tapLabel(tester, 'Keeping: 3 orange');
     expect(labelled('Keeping: 3 orange'), findsOneWidget);
     expect(canTap(tester, 'Give back'), isTrue);
@@ -1625,6 +1751,69 @@ void main() {
     expect(labelled(RegExp(r'^Ann: 0 points, 10 tokens')), findsOneWidget);
     expect(labelled(RegExp(r'^Bob, to play:')), findsOneWidget);
     expect(find.textContaining('to give back'), findsNothing);
+    handle.dispose();
+  });
+
+  testWidgets('a move that means giving tokens back can be given up, and is '
+      'then still staged', (tester) async {
+    final handle = tester.ensureSemantics();
+    // It is Ann's turn, after one of Cat's that can be taken back.
+    final cats = game([
+      'Ann',
+      'Bob',
+      'Cat',
+    ], (state) => withTokens(state, Tokens(Counts([2, 2, 2, 2, 2]))));
+    final before = cats.copyWith(current: 2);
+    final start = rules.apply(before, TakeTokens(Counts([1, 1, 1, 0, 0])));
+    expect(start.current, 0);
+    final storage = await pumpApp(tester, savedGame: start, before: before);
+    await tester.pumpAndSettle();
+    final kept = storage.entries['luminor.game'];
+
+    final card = rules.data.card(start.market[2][0]!);
+    await tapLabel(tester, 'Market: ${describeCard(card)}');
+    await tapLabel(tester, 'Reserve');
+    expect(find.textContaining('tap 1 to give back'), findsOneWidget);
+    await tapLabel(tester, 'Keeping: 1 wild');
+    await tapLabel(tester, 'Cancel');
+
+    // Everything is as it was before she pressed the button.
+    expect(find.textContaining('to give back'), findsNothing);
+    expect(labelled('Staged: ${describeCard(card)}'), findsOneWidget);
+    expect(labelled('Staged: wild token'), findsOneWidget);
+    expect(labelled(RegExp(r'^Ann, to play: 0 points, 10 tokens')), findsOne);
+    expect(canTap(tester, 'Reserve'), isTrue);
+    // No move was made: nothing new is kept, and the one that can be taken
+    // back is still Cat's.
+    expect(storage.entries['luminor.game'], kept);
+    await tapLabel(tester, 'Cancel move');
+    await tapLabel(tester, RegExp('^Menu'));
+    await tapOver(tester, 'Undo last move');
+    expect(labelled(RegExp(r'^Cat, to play: 0 points, 0 tokens')), findsOne);
+    handle.dispose();
+  });
+
+  testWidgets('a game left in the middle of giving tokens back, by an '
+      'earlier version, goes on from there', (tester) async {
+    final handle = tester.ensureSemantics();
+    final begun = rules.apply(
+      game([
+        'Ann',
+        'Bob',
+        'Cat',
+      ], (state) => withTokens(state, Tokens(Counts([2, 2, 2, 2, 1])))),
+      TakeTokens(Counts([1, 1, 0, 0, 1])),
+    );
+    expect(begun.phase, Phase.returnTokens);
+    await pumpApp(tester, savedGame: begun);
+    await tester.pumpAndSettle();
+    // The move has been made already, so it cannot be given up here.
+    expect(labelled('Cancel'), findsNothing);
+    await tapLabel(tester, 'Keeping: 3 red');
+    await tapLabel(tester, 'Keeping: 2 red');
+    await tapLabel(tester, 'Give back');
+    expect(labelled(RegExp(r'^Ann: 0 points, 10 tokens')), findsOneWidget);
+    expect(labelled(RegExp(r'^Bob, to play:')), findsOneWidget);
     handle.dispose();
   });
 
@@ -2419,8 +2608,9 @@ void main() {
       expect(labelled(RegExp(r'^Bob, to play')), findsOneWidget);
       // What is staged now lies beside the next player's hand.
       await tapLabel(tester, RegExp('^Supply: 4 orange'));
+      await tapLabel(tester, RegExp('^Supply: 4 purple'));
       expect(
-        tester.getRect(labelled('Staged: orange token')).center.dy,
+        tester.getRect(labelled('Staged: purple token')).center.dy,
         closeTo(panelOf(tester, 1).center.dy, 0.01),
       );
       handle.dispose();
@@ -2429,6 +2619,37 @@ void main() {
     testWidgets('a sheet waits until the move has been carried out', (
       tester,
     ) async {
+      final handle = tester.ensureSemantics();
+      // Ann has the bonuses for two patrons, whatever she does.
+      final [first, second] = [rules.data.patrons[0], rules.data.patrons[5]];
+      final start = game(['Ann', 'Bob'], (state) {
+        final cards = [
+          for (final r in Resource.values)
+            ...cardsOf(r, max(first.requirement[r], second.requirement[r])),
+        ];
+        return state
+            .copyWith(patrons: [first.id, second.id])
+            .withCurrentPlayer(state.currentPlayer.copyWith(cards: cards));
+      });
+      await pumpApp(tester, savedGame: start);
+      await tester.pumpAndSettle();
+      for (final name in ['red', 'orange', 'purple']) {
+        await tapLabel(tester, RegExp('^Supply: \\d+ $name'));
+      }
+
+      await tapOnly(tester, 'Take');
+      // She is to choose one, but not before the three tokens she took have
+      // reached her.
+      expect(labelled(RegExp('^Choose patron')), findsNothing);
+      await tester.pump(Motion.tokenFlight ~/ 2);
+      expect(labelled(RegExp('^Choose patron')), findsNothing);
+      await tester.pumpAndSettle();
+      expect(labelled(RegExp('^Choose patron')), findsNWidgets(2));
+      handle.dispose();
+    });
+
+    testWidgets('tokens to give back are asked for at once, before anything '
+        'moves', (tester) async {
       final handle = tester.ensureSemantics();
       final start = game([
         'Ann',
@@ -2439,15 +2660,14 @@ void main() {
       for (final name in ['red', 'orange', 'purple']) {
         await tapLabel(tester, RegExp('^Supply: \\d+ $name'));
       }
-
       await tapOnly(tester, 'Take');
-      // Eleven tokens: one must go back, but not before the three she took
-      // have reached her.
-      expect(find.textContaining('to give back'), findsNothing);
-      await tester.pump(Motion.tokenFlight ~/ 2);
-      expect(find.textContaining('to give back'), findsNothing);
+      expect(find.textContaining('tap 1 to give back'), findsOneWidget);
+      expect(find.text('8/10'), findsOneWidget);
+      await tapLabel(tester, 'Keeping: 3 orange');
+      await tapOnly(tester, 'Give back');
+      expect(find.text('8/10'), findsOneWidget);
       await tester.pumpAndSettle();
-      expect(find.textContaining('tap one to give back'), findsOneWidget);
+      expect(find.text('10/10'), findsOneWidget);
       handle.dispose();
     });
 
@@ -2866,17 +3086,17 @@ void main() {
             expect(tester.takeException(), isNull);
             await tapLabel(tester, 'Cancel move');
           }
-          for (var slot = 1; slot <= 3; slot++) {
-            await tapLabel(tester, RegExp(': reserved card $slot, face down'));
+          // And each reserved card, picked from all of them held up over
+          // the table.
+          for (var slot = 0; slot < 3; slot++) {
+            await tapLabel(tester, RegExp(': reserved card 1, face down'));
+            expect(tester.takeException(), isNull);
+            await tester.tap(labelled(RegExp(r'^Reserved: ')).at(slot));
+            await tester.pumpAndSettle();
+            expect(labelled(RegExp(r'^Staged: ')), findsOneWidget);
             expect(tester.takeException(), isNull);
             await tapLabel(tester, 'Cancel move');
           }
-
-          // Reserved cards turned face up in place.
-          final press = await hold(tester, RegExp(r', to play:'));
-          expect(tester.takeException(), isNull);
-          await press.up();
-          await tester.pump();
 
           // The menu and the set-up screen, with every name box showing.
           await tapLabel(tester, RegExp(r'^Menu'));

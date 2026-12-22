@@ -10,6 +10,7 @@ import 'board_layout.dart';
 import 'controls.dart';
 import 'game_controller.dart';
 import 'motion.dart';
+import 'over_table.dart';
 import 'palette.dart';
 import 'piece_layer.dart';
 import 'pieces.dart';
@@ -26,9 +27,11 @@ import 'table_surface.dart';
 /// On the table lie the decks, the market, the patrons and the supply of
 /// tokens, drawn as the things they are. The hands are panels of symbols and
 /// numbers. A move is made in two steps: tapping tokens in the supply, a
-/// card in the market, a deck or one of the player's own reserved cards
-/// moves it off the table to the staging area, beside the player's hand; a
-/// button under the table makes the move.
+/// card in the market or a deck moves it off the table to the staging area,
+/// beside the player's hand; a button under the table makes the move. Their
+/// own reserved cards the player gets out of their hand first, by tapping
+/// them there: they are then held up over the table, to look at and to
+/// choose from.
 ///
 /// Whenever the game or the staging area changes, [Motion] sends the pieces
 /// that have changed place on their way. What can be tapped, and what is
@@ -138,10 +141,12 @@ class _GameScreenState extends State<GameScreen>
               );
               // From the table upwards: the cloth, the places on it that
               // can be tapped, and the pieces that lie still there; then
-              // the staging area with what lies in it; then the pieces on
-              // their way, and over everything a sheet if there is one. The
-              // hands and the buttons are flat on the screen, beside the
-              // table.
+              // the staging area with what lies in it. All of that is
+              // dimmed while the player to move has something in front of
+              // them over the table, which comes next, but the hands are
+              // not. Then the pieces on their way, and over everything a
+              // sheet if there is one. The hands and the buttons are flat
+              // on the screen, beside the table.
               return Stack(
                 children: [
                   Positioned.fill(child: TableSurface(layout: layout)),
@@ -160,7 +165,6 @@ class _GameScreenState extends State<GameScreen>
                       ),
                     ),
                   ),
-                  ..._hands(state, layout, arrangement),
                   ..._cornerButtons(state, layout, constraints.biggest),
                   Positioned.fill(child: _decks(layout, arrangement)),
                   Positioned.fill(child: pieces(PieceGroup.onTable)),
@@ -172,7 +176,12 @@ class _GameScreenState extends State<GameScreen>
                       atRest: !_motion.isResolving,
                     ),
                   ),
-                  Positioned.fill(child: pieces(PieceGroup.offTable)),
+                  Positioned.fill(child: pieces(PieceGroup.staged)),
+                  Positioned.fill(
+                    child: OverTable(game: _game, layout: layout),
+                  ),
+                  ..._hands(state, layout, arrangement),
+                  Positioned.fill(child: pieces(PieceGroup.onShow)),
                   Positioned.fill(child: pieces(PieceGroup.moving)),
                   ?_sheet(state),
                 ],
@@ -200,7 +209,7 @@ class _GameScreenState extends State<GameScreen>
   ) {
     const nothing = SizedBox.expand();
     final data = _rules.data;
-    final acting = state.phase == Phase.action;
+    final acting = _game.canStage;
     final picked = _game.picked;
     final line = arrangement.patronLine;
     // A pile is tapped where it is seen, and a high one is seen some way
@@ -257,7 +266,9 @@ class _GameScreenState extends State<GameScreen>
             label:
                 'Supply: ${state.supply.colours[r]} ${r.name}'
                 '${picked[r] > 0 ? ', ${picked[r]} picked' : ''}',
-            onTap: acting ? () => _game.tapPile(r) : null,
+            // Nothing happens when no more can be picked from it. What has
+            // been picked is put back in the staging area, not here.
+            onTap: _game.canPick(r) ? () => _game.pick(r) : null,
             child: nothing,
           ),
         ),
@@ -416,14 +427,13 @@ class _GameScreenState extends State<GameScreen>
             index: i,
             layout: layout.hand,
             view: _handView(state, arrangement, i),
-            revealed: i == state.current && _game.revealing,
             stagedSlot: i == state.current && staged is StagedFromReserve
                 ? staged.index
                 : null,
-            onReservedTap: state.phase == Phase.action
-                ? (slot) => _game.stage(StagedFromReserve(slot))
+            showing: i == state.current && _game.showingReserved,
+            onReservedTap: _game.canStage
+                ? () => _game.showReserved(!_game.showingReserved)
                 : null,
-            onReveal: _game.reveal,
           ),
         ),
     ];
@@ -471,7 +481,7 @@ class _GameScreenState extends State<GameScreen>
       reserved: [
         for (var slot = 0; slot < reserveLimit; slot++)
           slot < hand.reserved.length &&
-                  hand.reserved[slot] != arrangement.stagedCard &&
+                  arrangement.placeOf(hand.reserved[slot]) is HeldReserved &&
                   _motion.arriving(HeldReserved(player, slot)) == 0
               ? hand.reserved[slot]
               : null,
@@ -554,14 +564,6 @@ class _GameScreenState extends State<GameScreen>
             onPlayAgain: widget.onPlayAgain,
             onLeave: widget.onLeave,
           );
-        case Phase.returnTokens:
-          return ReturnTokensSheet(
-            // A fresh sheet for each time tokens have to be handed back.
-            key: ValueKey('return-${state.current}-${player.tokens}'),
-            player: player,
-            count: _rules.excessTokens(state),
-            onConfirm: (tokens) => _game.play(ReturnTokens(tokens)),
-          );
         case Phase.choosePatron:
           return ChoosePatronSheet(
             player: player,
@@ -571,7 +573,7 @@ class _GameScreenState extends State<GameScreen>
             ],
             onConfirm: (id) => _game.play(ChoosePatron(id)),
           );
-        case Phase.action:
+        case Phase.action || Phase.returnTokens:
           break;
       }
     }

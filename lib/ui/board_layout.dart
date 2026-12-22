@@ -8,6 +8,10 @@ import 'camera.dart';
 /// The shape of a card: its width over its height.
 const double cardShape = 0.72;
 
+/// The shape of the panel in which a player chooses the tokens to hand back:
+/// its width over its height.
+const double handBackShape = 1.6;
+
 /// Where the light comes from: how far to the right and towards the viewer
 /// the shadow of a thing lies, for each unit of its height.
 const Offset lightSlant = Offset(0.3, 0.42);
@@ -88,24 +92,24 @@ class Pose {
 
 /// Where the pieces of one player's move in the making lie: beside their
 /// hand, between it and the table. It is on the screen, not on the table.
+///
+/// Each spot is always in the same place, whatever else is staged, so that
+/// nothing staged ever moves to make room for something else.
 class StageSpots {
   const StageSpots({
     required this.card,
-    required this.cardWithWild,
     required this.wild,
     required this.tokens,
   });
 
-  /// Where a staged card lies by itself, and where it lies with the wild
-  /// token that reserving it brings, which has a place next to it.
+  /// Where a staged card lies, and next to it the wild token that comes with
+  /// reserving it.
   final Rect card;
-  final Rect cardWithWild;
   final Rect wild;
 
-  /// Where staged tokens lie, in the order of their kinds: when there is one
-  /// of them, when there are two, and when there are three, which is the
-  /// most that are ever taken.
-  final List<List<Rect>> tokens;
+  /// Where staged tokens lie: a spot for each of the most that are ever
+  /// taken, in the order they are filled.
+  final List<Rect> tokens;
 }
 
 /// Where the buttons for a move are: in a row under the table. Each has one
@@ -290,6 +294,18 @@ class BoardLayout {
     _layTable(laid.fit, patronCount);
     _layStage(laid.lane);
     buttons = _layButtons(laid.bar);
+
+    // No larger than it takes to hit each kind of token.
+    final across = [
+      (min(w, h) * 0.88).clamp(300.0, 440.0),
+      view.width * 0.98,
+      view.height * 0.98 * handBackShape,
+    ].reduce(min).floorToDouble();
+    handBack = Rect.fromCenter(
+      center: view.center,
+      width: across,
+      height: across / handBackShape,
+    );
   }
 
   /// How far the cloth reaches past everything that lies on it, as a
@@ -323,8 +339,10 @@ class BoardLayout {
   static const double _suitedCell = 0.72;
 
   /// How far what is staged is from what is behind it, as a share of a
-  /// card's height: enough for it to throw a little shadow there.
+  /// card's height: enough for it to throw a little shadow there. And how
+  /// far reserved cards are above the table when their holder looks at them.
   static const double _stageClear = 0.05;
+  static const double _showClear = 0.12;
 
   // ---- On the screen
 
@@ -354,6 +372,10 @@ class BoardLayout {
 
   /// The buttons to make it with, under the table.
   late final MoveButtons buttons;
+
+  /// The panel in which a player chooses the tokens to hand back: over the
+  /// middle of the table.
+  late final Rect handBack;
 
   // ---- On the table, measured flat from its far left corner
 
@@ -583,44 +605,55 @@ class BoardLayout {
   /// and the table. It is as large as on the table, and in the middle both
   /// ways: level with the middle of their hand, as near as the lane lets it
   /// be, and half way between the hand and the cloth.
+  ///
+  /// It is a card by itself that is level with the middle of the hand, or
+  /// three tokens together. The wild token has its place beyond the card.
   void _layStage(Rect lane) {
-    final apart = (gap * 0.75).roundToDouble();
     stages = [
       for (final panel in panels)
         () {
-          final [alone] = _inLane(lane, panel, [card], apart);
-          final [withWild, wild] = _inLane(lane, panel, [
-            card,
+          final [card, wild] = _inLane(lane, panel, [
+            this.card,
             tokenSize,
-          ], apart);
+          ], level: 1);
           return StageSpots(
-            card: alone,
-            cardWithWild: withWild,
+            card: card,
             wild: wild,
-            tokens: [
-              for (var count = 1; count <= 3; count++)
-                _inLane(lane, panel, List.filled(count, tokenSize), apart),
-            ],
+            tokens: _inLane(
+              lane,
+              panel,
+              List.filled(takeLimit, tokenSize),
+              level: takeLimit,
+            ),
           );
         }(),
     ];
   }
 
   /// Where things of these [sizes] lie one after another along the [lane],
-  /// with the middle of them all by the middle of [panel].
-  List<Rect> _inLane(Rect lane, Rect panel, List<Size> sizes, double apart) {
+  /// with the middle of the first few of them, [level] in number, by the
+  /// middle of [panel].
+  List<Rect> _inLane(
+    Rect lane,
+    Rect panel,
+    List<Size> sizes, {
+    required int level,
+  }) {
+    final apart = (gap * 0.75).roundToDouble();
     double along(Size size) => handsBelow ? size.width : size.height;
-    final length =
+    double together(Iterable<Size> sizes) =>
         sizes.map(along).reduce((a, b) => a + b) + (sizes.length - 1) * apart;
+    final length = together(sizes);
+    final first = together(sizes.take(level));
     // Whatever would stick out at the end of the lane is moved back into it.
     double from(double middle, double start, double end) =>
-        max(start, min(middle - length / 2, end - length));
+        max(start, min(middle - first / 2, end - length));
     var at = handsBelow
         ? from(panel.center.dx, lane.left, lane.right)
         : from(panel.center.dy, lane.top, lane.bottom);
     final across = handsBelow
         ? lane.center.dy
-        : (panel.right + _clothEdgeAt(at + length / 2)) / 2;
+        : (panel.right + _clothEdgeAt(at + first / 2)) / 2;
     return [
       for (final size in sizes)
         () {
@@ -635,6 +668,20 @@ class BoardLayout {
           );
         }(),
     ];
+  }
+
+  /// Where a player's reserved cards are held up for them to look at: in the
+  /// middle of the view of the table, side by side, and as large as the
+  /// cards on it. This is number [index] of [count].
+  Rect shown(int index, int count) {
+    final apart = card.width * 0.22;
+    final across = count * card.width + (count - 1) * apart;
+    return Rect.fromLTWH(
+      view.center.dx - across / 2 + index * (card.width + apart),
+      view.center.dy - card.height / 2,
+      card.width,
+      card.height,
+    );
   }
 
   /// How far to the left the cloth is seen to reach at a height on the
@@ -684,23 +731,10 @@ class BoardLayout {
     );
   }
 
-  /// Where a token in the staging area is seen. The tokens staged lie in the
-  /// order of their kinds. A wild one is only ever there with a card.
-  Rect stagedToken(AmongStaged place) {
-    final spots = stages[place.player.clamp(0, stages.length - 1)];
-    if (place.kind == wildKind) return spots.wild;
-    var position = place.index;
-    for (var kind = 0; kind < place.kind; kind++) {
-      position += tokensOfKind(place.all, kind);
-    }
-    final row = spots.tokens[place.all.total.clamp(1, 3) - 1];
-    return row[position.clamp(0, row.length - 1)];
-  }
-
   /// Where a place is, for a piece of the given type.
   Pose poseOf(Place place, PieceType type) {
-    // What is off the table is on the screen: a symbol in a hand, or a spot
-    // in the staging area. A piece there is held up to face the viewer, at
+    // What is off the table is on the screen: a symbol in a hand, a spot in
+    // the staging area, or a card held up over the table. A piece there is held up to face the viewer, at
     // the point of the table that is seen behind the spot and at the size
     // of the spot. [clear] is how far it is from what its shadow falls on.
     Pose held(
@@ -730,6 +764,9 @@ class BoardLayout {
           opacity: 0,
         );
 
+    StageSpots spotsOf(int player) =>
+        stages[player.clamp(0, stages.length - 1)];
+
     switch (place) {
       case OnDeck(:final tier, :final height):
         final under = deckThickness(height - 1);
@@ -744,13 +781,18 @@ class BoardLayout {
           cards[tier - 1][slot].center,
           tilt: _tilt(tier * marketSize + slot),
         );
-      case OnStage(:final player, :final faceUp, :final withWild):
-        final spots = stages[player.clamp(0, stages.length - 1)];
+      case OnStage(:final player, :final faceUp):
         return held(
-          withWild ? spots.cardWithWild : spots.card,
+          spotsOf(player).card,
           card.width,
           turned: faceUp ? 0 : 1,
           clear: card.height * _stageClear,
+        );
+      case OnShow(:final index, :final count):
+        return held(
+          shown(index, count),
+          card.width,
+          clear: card.height * _showClear,
         );
       case InLine(:final index):
         return Pose(
@@ -760,9 +802,15 @@ class BoardLayout {
       case InPile(:final kind, :final level):
         final under = level * tokenThickness;
         return Pose(pileToken(kind, level).center, lift: under, ground: under);
-      case AmongStaged():
+      case AmongStaged(:final player, :final index):
         return held(
-          stagedToken(place),
+          spotsOf(player).tokens[index],
+          token,
+          clear: card.height * _stageClear,
+        );
+      case WithStaged(:final player):
+        return held(
+          spotsOf(player).wild,
           token,
           clear: card.height * _stageClear,
         );
@@ -802,7 +850,9 @@ class BoardLayout {
     InMarket() => 1,
     InPile(:final kind, :final level) => 100 + kind * 20 + level,
     OnStage() => 300,
-    AmongStaged(:final kind, :final index) => 310 + kind * 20 + index,
+    AmongStaged(:final index) => 310 + index,
+    WithStaged() => 320,
+    OnShow(:final index) => 400 + index,
     _ => 500,
   };
 
@@ -975,9 +1025,17 @@ class PanelLayout {
     final slotsW = 3 * slotW + 2 * between;
     final slotLeft = reservedBelow ? (w - slotsW) / 2 : w - pad - slotsW;
     final slotTop = reservedBelow ? dotTop + u * (_dot + _underRows) : chipTop;
-    reserved = [
+    reservedRoom = [
       for (var i = 0; i < reserveLimit; i++)
         Rect.fromLTWH(slotLeft + i * (slotW + between), slotTop, slotW, slotH),
+    ];
+    reserved = [
+      for (final room in reservedRoom)
+        Rect.fromCenter(
+          center: room.center,
+          width: room.width * _slotShare,
+          height: room.height * _slotShare,
+        ),
     ];
   }
 
@@ -1046,6 +1104,12 @@ class PanelLayout {
   static const double _symbols = _chip + _betweenRows + _dot;
   static const double _rows = _header + _underHeader + _symbols + 2 * _pad;
   static const double _slotGap = 0.14;
+
+  /// How much of its room a reserved card takes up as a rule, and how many
+  /// times larger it is when it is one to be noticed: a little more than its
+  /// room, which still keeps it clear of the next.
+  static const double _slotShare = 0.88;
+  static const double reservedGrowth = 1.18;
   static const double _beforeSlots = 0.3;
   static const double _underRows = 0.2;
 
@@ -1079,7 +1143,7 @@ class PanelLayout {
 
   /// How good a panel is to look at: the larger its symbols and its reserved
   /// cards the better.
-  double get merit => unit + 0.3 * reserved.first.height;
+  double get merit => unit + 0.3 * reservedRoom.first.height;
 
   /// The line across the top: who it is on the left, how much they hold and
   /// their points on the right.
@@ -1094,6 +1158,8 @@ class PanelLayout {
   /// The tokens held of each kind, the wild ones last.
   late final List<Rect> tokens;
 
-  /// The places for reserved cards.
+  /// The places for reserved cards, and the room each has around it to grow
+  /// a little and to be tapped in.
   late final List<Rect> reserved;
+  late final List<Rect> reservedRoom;
 }

@@ -42,8 +42,9 @@ class HandView {
 /// Every player's panel is always shown. The panel of the player to move
 /// stands out; none of them ever moves.
 ///
-/// Reserved cards lie face down. The player whose turn it is can press and
-/// hold their own panel to turn theirs face up for as long as they hold.
+/// Reserved cards lie face down. The player whose turn it is taps theirs to
+/// get them out and look at them. Those of them they can afford are drawn a
+/// little larger than the rest.
 class PlayerPanel extends StatelessWidget {
   const PlayerPanel({
     super.key,
@@ -52,10 +53,9 @@ class PlayerPanel extends StatelessWidget {
     required this.index,
     required this.layout,
     required this.view,
-    this.revealed = false,
     this.stagedSlot,
+    this.showing = false,
     this.onReservedTap,
-    this.onReveal,
   });
 
   final Rules rules;
@@ -64,35 +64,29 @@ class PlayerPanel extends StatelessWidget {
   final PanelLayout layout;
   final HandView view;
 
-  /// Whether this player's reserved cards are face up right now.
-  final bool revealed;
-
   /// The position of a reserved card that is in the staging area at the
   /// moment, and so is missing from its slot.
   final int? stagedSlot;
 
-  /// Called when the player whose turn it is taps one of their own reserved
-  /// cards.
-  final void Function(int slot)? onReservedTap;
+  /// Whether the other reserved cards are out for this player to look at,
+  /// and so are missing from theirs.
+  final bool showing;
 
-  /// Called with true when the player whose turn it is starts holding their
-  /// panel, and with false when they let go.
-  final void Function(bool holding)? onReveal;
+  /// Called when the player whose turn it is taps their own reserved cards,
+  /// or the places those have been taken from.
+  final VoidCallback? onReservedTap;
 
   @override
   Widget build(BuildContext context) {
     final player = state.players[index];
     final isTurn = index == state.current && !state.isOver;
     final bonuses = rules.bonuses(player);
-    final reveal = isTurn && player.reserved.isNotEmpty ? onReveal : null;
     final wild = layout.tokens[wildKind];
 
     return GestureDetector(
+      // Nothing under a panel can be tapped through it.
       behavior: HitTestBehavior.opaque,
       excludeFromSemantics: true,
-      onLongPressStart: reveal == null ? null : (_) => reveal(true),
-      onLongPressEnd: reveal == null ? null : (_) => reveal(false),
-      onLongPressCancel: reveal == null ? null : () => reveal(false),
       // The decoration must not move what is inside it: pieces fly to where
       // the layout says the symbols are.
       child: DecoratedBox(
@@ -156,7 +150,7 @@ class PlayerPanel extends StatelessWidget {
             ),
             for (var slot = 0; slot < reserveLimit; slot++)
               Positioned.fromRect(
-                rect: layout.reserved[slot],
+                rect: layout.reservedRoom[slot],
                 child: _reservedSlot(player, slot, isTurn),
               ),
           ],
@@ -245,67 +239,66 @@ class PlayerPanel extends StatelessWidget {
     );
   }
 
+  /// One of the places for reserved cards. It is tapped anywhere in the room
+  /// the card has, which is more than the card takes up.
   Widget _reservedSlot(PlayerState player, int slot, bool isTurn) {
-    final outline = DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(5),
-        border: Border.all(color: panelLineColour, width: 1),
+    Widget place(String what, {Widget? card, VoidCallback? onTap}) => Tappable(
+      label: '${player.name}: $what',
+      onTap: onTap,
+      child: Center(
+        child: SizedBox.fromSize(
+          size: layout.reserved[slot].size,
+          child: card ?? const _EmptyPlace(),
+        ),
       ),
     );
-    if (slot >= player.reserved.length) {
-      return Tappable(
-        label: '${player.name}: empty reserved slot',
-        child: outline,
-      );
-    }
+
+    if (slot >= player.reserved.length) return place('empty reserved slot');
+    final which = 'reserved card ${slot + 1}';
+    final tap = isTurn ? onReservedTap : null;
     if (isTurn && slot == stagedSlot) {
-      return Tappable(
-        label: '${player.name}: reserved card ${slot + 1}, staged',
-        child: outline,
+      // Tapping it gets the others out, if there are any.
+      return place(
+        '$which, staged',
+        onTap: player.reserved.length > 1 ? tap : null,
       );
     }
-    final card = rules.data.card(player.reserved[slot]);
-    final faceUp = isTurn && revealed;
-    final tap = onReservedTap;
-    // A card still on its way here is the player's already, and can be
-    // tapped, but its place stays empty until it lands.
-    final landed = view.reserved[slot] == card.id;
-    return Tappable(
-      label:
-          '${player.name}: reserved card ${slot + 1}, '
-          '${faceUp ? describeCard(card) : 'face down'}',
-      onTap: isTurn && tap != null ? () => tap(slot) : null,
-      child: landed ? _Turnable(card: card, faceUp: faceUp) : outline,
+    if (isTurn && showing) return place('$which, out to look at', onTap: tap);
+
+    // The player to move is shown which of their own they can afford, once
+    // the move before theirs has been carried out.
+    final affordable =
+        isTurn && view.marked && rules.whyNot(state, BuyReserved(slot)) == null;
+    final id = player.reserved[slot];
+    return place(
+      '$which, face down${affordable ? ', can be bought' : ''}',
+      onTap: tap,
+      // A card still on its way here is the player's already, and can be
+      // tapped, but its place stays empty until it lands.
+      card: view.reserved[slot] == id
+          ? AnimatedScale(
+              scale: affordable ? PanelLayout.reservedGrowth : 1,
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeInOut,
+              child: CardBack(tier: rules.data.card(id).tier),
+            )
+          : null,
     );
   }
 }
 
-/// A reserved card in its place, which turns over when [faceUp] changes.
-/// Its face is only drawn while it shows.
-class _Turnable extends StatelessWidget {
-  const _Turnable({required this.card, required this.faceUp});
-
-  final GameCard card;
-  final bool faceUp;
+/// The outline of a place for a reserved card, where none lies.
+class _EmptyPlace extends StatelessWidget {
+  const _EmptyPlace();
 
   @override
   Widget build(BuildContext context) {
-    return TweenAnimationBuilder<double>(
-      tween: Tween(end: faceUp ? 0 : 1),
-      duration: const Duration(milliseconds: 180),
-      curve: Curves.easeInOut,
-      builder: (context, turned, _) {
-        final up = turned < 0.5;
-        final side = up ? CardFace(card) : CardBack(tier: card.tier);
-        if (turned <= 0.001 || turned >= 0.999) return side;
-        return Transform(
-          alignment: Alignment.center,
-          transform: Matrix4.identity()
-            ..setEntry(3, 2, 0.002)
-            ..rotateY(pi * (up ? turned : turned - 1)),
-          child: side,
-        );
-      },
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(5),
+        border: Border.all(color: panelLineColour, width: 1),
+      ),
+      child: const SizedBox.expand(),
     );
   }
 }

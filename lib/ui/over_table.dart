@@ -1,0 +1,251 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../game/game.dart';
+import 'board_layout.dart';
+import 'controls.dart';
+import 'game_controller.dart';
+import 'palette.dart';
+import 'pieces.dart';
+
+/// What the player to move has in front of them over the middle of the
+/// table, if anything: their reserved cards, to look at, or the choice of
+/// the tokens to hand back.
+///
+/// The table is dimmed for that, with everything on it and what is staged,
+/// and none of it is read out or can be tapped. The hands lie on top of this
+/// and are not dimmed. It fills the whole screen.
+class OverTable extends StatelessWidget {
+  const OverTable({super.key, required this.game, required this.layout});
+
+  final GameController game;
+  final BoardLayout layout;
+
+  @override
+  Widget build(BuildContext context) {
+    final handingBack = game.handingBack;
+    final showing = game.showingReserved;
+    return BlockSemantics(
+      blocking: showing || handingBack != null,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          IgnorePointer(
+            child: AnimatedOpacity(
+              // What to keep depends on what there is to buy, so for that
+              // the cards on the table can still be read.
+              opacity: showing
+                  ? 1
+                  : handingBack != null
+                  ? 0.7
+                  : 0,
+              duration: const Duration(milliseconds: 200),
+              child: const ColoredBox(color: dimmingColour),
+            ),
+          ),
+          if (handingBack != null) ...[
+            // Taps beside the panel do nothing.
+            GestureDetector(
+              excludeFromSemantics: true,
+              behavior: HitTestBehavior.opaque,
+              onTap: () {},
+            ),
+            _handBack(handingBack),
+          ] else if (showing)
+            ..._reserved(),
+        ],
+      ),
+    );
+  }
+
+  /// The places to tap while the reserved cards are out. Tapping one of the
+  /// cards stages it, and the others go back to the hand; tapping anything
+  /// else puts them all back. The cards themselves are drawn with all the
+  /// other loose pieces, on top of this.
+  List<Widget> _reserved() {
+    final shown = game.shownReserved;
+    return [
+      Tappable(
+        label: 'Put the reserved cards back',
+        onTap: () => game.showReserved(false),
+        child: const SizedBox.expand(),
+      ),
+      for (var i = 0; i < shown.length; i++)
+        Positioned.fromRect(
+          rect: layout.shown(i, shown.length),
+          child: Tappable(
+            label:
+                'Reserved: '
+                '${describeCard(game.rules.data.card(game.player.reserved[shown[i]]))}',
+            onTap: () => game.stage(StagedFromReserve(shown[i])),
+            child: const SizedBox.expand(),
+          ),
+        ),
+    ];
+  }
+
+  Widget _handBack(GameState state) {
+    final player = state.currentPlayer;
+    return Positioned.fromRect(
+      rect: layout.handBack,
+      child: HandBack(
+        // A fresh one for each time tokens have to be handed back.
+        key: ValueKey('hand-back-${state.current}-${player.tokens}'),
+        held: player.tokens,
+        count: game.rules.excessTokens(state),
+        onConfirm: (tokens) => game.play(ReturnTokens(tokens)),
+        onCancel: game.canCancelHandBack ? game.cancelHandBack : null,
+      ),
+    );
+  }
+}
+
+/// A small panel in which a player who would hold too many tokens chooses
+/// which to give back.
+///
+/// It has a token of each kind, with how many of them the player keeps.
+/// Tapping one gives one of them back: it is then counted by a smaller token
+/// underneath, which is tapped to keep it after all.
+class HandBack extends StatefulWidget {
+  const HandBack({
+    super.key,
+    required this.held,
+    required this.count,
+    required this.onConfirm,
+    required this.onCancel,
+  });
+
+  // Sizes in units, of which the panel is [_across] wide: a unit is the room
+  // each kind of token has. The panel has the shape [handBackShape], which
+  // leaves a little space between one row and the next.
+  static const double _across = 6 + 2 * _pad;
+  static const double _pad = 0.3;
+  static const double _title = 0.5;
+  static const double _token = 0.88;
+  static const double _small = 0.62;
+  static const double _button = 0.95;
+
+  /// The tokens to choose from, those just taken among them.
+  final Tokens held;
+
+  /// How many must be given back.
+  final int count;
+  final void Function(Tokens tokens) onConfirm;
+
+  /// Gives up the move that led to this, or null if that cannot be done.
+  final VoidCallback? onCancel;
+
+  @override
+  State<HandBack> createState() => _HandBackState();
+}
+
+class _HandBackState extends State<HandBack> {
+  Tokens _back = Tokens.none;
+
+  /// Gives [amount] more of a kind back, or fewer if it is negative. A null
+  /// [resource] is a wild token.
+  void _give(Resource? resource, int amount) => setState(() {
+    _back += resource == null
+        ? Tokens(Counts.zero, amount)
+        : Tokens(Counts.of(resource, amount));
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final kept = widget.held - _back;
+    final left = widget.count - _back.total;
+    int of(Tokens tokens, Resource? kind) =>
+        kind == null ? tokens.wild : tokens.colours[kind];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final unit = constraints.maxWidth / HandBack._across;
+        Widget row(double size, Widget Function(Resource? kind) token) =>
+            SizedBox(
+              height: unit * size,
+              child: Row(
+                children: [
+                  for (final kind in <Resource?>[...Resource.values, null])
+                    Expanded(child: token(kind)),
+                ],
+              ),
+            );
+        return Container(
+          padding: EdgeInsets.all(unit * HandBack._pad),
+          foregroundDecoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(unit * 0.25),
+            border: Border.all(color: cardLineColour, width: 1.5),
+          ),
+          decoration: BoxDecoration(
+            color: panelColour,
+            borderRadius: BorderRadius.circular(unit * 0.25),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                height: unit * HandBack._title,
+                child: FitText(
+                  'Over $tokenLimit tokens: tap ${widget.count} to give back',
+                  size: unit * 0.4,
+                  bold: true,
+                ),
+              ),
+              row(HandBack._token, (kind) {
+                final n = of(kept, kind);
+                return Tappable(
+                  label: 'Keeping: $n ${kind?.name ?? 'wild'}',
+                  onTap: n > 0 && left > 0 ? () => _give(kind, 1) : null,
+                  child: Center(
+                    child: TokenDot.of(
+                      kind,
+                      size: unit * HandBack._token,
+                      text: '$n',
+                      faded: n == 0,
+                    ),
+                  ),
+                );
+              }),
+              row(HandBack._small, (kind) {
+                final n = of(_back, kind);
+                if (n == 0) return const SizedBox.expand();
+                return Tappable(
+                  label: 'Giving back: $n ${kind?.name ?? 'wild'}',
+                  onTap: () => _give(kind, -1),
+                  child: Center(
+                    child: TokenDot.of(
+                      kind,
+                      size: unit * HandBack._small,
+                      text: '-$n',
+                    ),
+                  ),
+                );
+              }),
+              SizedBox(
+                height: unit * HandBack._button,
+                child: Row(
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: BoardButton(
+                        label: 'Give back',
+                        strong: true,
+                        onTap: left == 0 ? () => widget.onConfirm(_back) : null,
+                      ),
+                    ),
+                    if (widget.onCancel case final cancel?) ...[
+                      SizedBox(width: unit * 0.2),
+                      Expanded(
+                        flex: 2,
+                        child: BoardButton(label: 'Cancel', onTap: cancel),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}

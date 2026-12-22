@@ -74,9 +74,6 @@ class Motion extends ChangeNotifier {
   static const Duration tokenStagger = Duration(milliseconds: 50);
   static const Duration cardFlight = Duration(milliseconds: 380);
 
-  /// Pieces in the staging area making room for one another.
-  static const Duration shuffle = Duration(milliseconds: 200);
-
   /// A new card is dealt once the card it replaces is on its way.
   static const Duration dealDelay = Duration(milliseconds: 280);
   static const Duration dealStagger = Duration(milliseconds: 80);
@@ -221,8 +218,8 @@ class Motion extends ChangeNotifier {
           _sprite(PieceType.token, kind, InPile(kind, i)),
       ];
       _staged[kind] = [
-        for (var i = 0; i < tokensOfKind(next.staged, kind); i++)
-          _sprite(PieceType.token, kind, _stagedPlace(next, kind, i)),
+        for (final place in next.stagedPlaces(kind))
+          _sprite(PieceType.token, kind, place),
       ];
     }
     next.looseCards.forEach((id, place) {
@@ -269,9 +266,6 @@ class Motion extends ChangeNotifier {
   Sprite _sprite(PieceType type, int id, Place place) =>
       Sprite._(_serial++, type, id, place);
 
-  Place _stagedPlace(Arrangement next, int kind, int index) =>
-      next.stagedPlace(kind, index);
-
   /// Sends a sprite from wherever it is now to [to].
   void _send(
     Sprite sprite,
@@ -289,7 +283,9 @@ class Motion extends ChangeNotifier {
 
   /// Tokens of one kind cannot be told apart, so it only matters how many
   /// each holder has. Whoever has fewer than before gives to whoever has
-  /// more. Returns [sent] plus the number of tokens sent off.
+  /// more. The staging area has a place for each of its tokens, and gives
+  /// the one whose place is to be empty. Returns [sent] plus the number of
+  /// tokens sent off.
   int _moveTokens(
     int kind,
     Arrangement last,
@@ -308,9 +304,9 @@ class Motion extends ChangeNotifier {
     }
 
     final inSupply = tokensOfKind(next.supply, kind);
-    final inStage = tokensOfKind(next.staged, kind);
+    final places = next.stagedPlaces(kind);
     tally(_supply, inSupply - pile.length);
-    tally(_stage, inStage - staged.length);
+    tally(_stage, places.length - staged.length);
     for (var player = 0; player < next.state.players.length; player++) {
       tally(
         player,
@@ -327,7 +323,11 @@ class Motion extends ChangeNotifier {
       if (giver == _supply) {
         token = pile.removeLast();
       } else if (giver == _stage) {
-        token = staged.removeLast();
+        token = staged.lastWhere(
+          (token) => !places.contains(token.to),
+          orElse: () => staged.last,
+        );
+        staged.remove(token);
       } else {
         token = _sprite(PieceType.token, kind, HeldTokens(giver, kind));
       }
@@ -358,13 +358,11 @@ class Motion extends ChangeNotifier {
     while (pile.length < inSupply) {
       pile.add(_sprite(PieceType.token, kind, InPile(kind, pile.length)));
     }
-    while (staged.length > inStage) {
+    while (staged.length > places.length) {
       staged.removeLast();
     }
-    while (staged.length < inStage) {
-      staged.add(
-        _sprite(PieceType.token, kind, _stagedPlace(next, kind, staged.length)),
-      );
+    while (staged.length < places.length) {
+      staged.add(_sprite(PieceType.token, kind, places[staged.length]));
     }
 
     void settle(Sprite token, Place place) {
@@ -374,7 +372,7 @@ class Motion extends ChangeNotifier {
         token,
         place,
         delay: delay ?? Duration.zero,
-        flight: delay == null ? shuffle : tokenFlight,
+        flight: tokenFlight,
         resolving: moved && delay != null,
       );
     }
@@ -382,8 +380,15 @@ class Motion extends ChangeNotifier {
     for (var level = 0; level < pile.length; level++) {
       settle(pile[level], InPile(kind, level));
     }
-    for (var index = 0; index < staged.length; index++) {
-      settle(staged[index], _stagedPlace(next, kind, index));
+    // Those that are in a place of the staging area stay there. The others
+    // go to the places that are left.
+    final free = [...places];
+    final coming = [
+      for (final token in staged)
+        if (!free.remove(token.to)) token,
+    ];
+    for (var i = 0; i < coming.length; i++) {
+      settle(coming[i], free[i]);
     }
     return sent;
   }
@@ -391,7 +396,7 @@ class Motion extends ChangeNotifier {
   void _moveCards(Arrangement last, Arrangement next, bool moved) {
     final loose = next.looseCards;
 
-    // Cards that have left the table go into a hand or back on their deck.
+    // Cards that are no longer loose go into a hand or back on their deck.
     for (final id in _cards.keys.toList()) {
       if (loose.containsKey(id)) continue;
       final card = _cards.remove(id)!;

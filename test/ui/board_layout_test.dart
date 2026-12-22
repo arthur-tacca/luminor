@@ -161,8 +161,13 @@ void main() {
             'bonus $i': hand.bonuses[i],
           for (var i = 0; i < hand.tokens.length; i++)
             'tokens $i': hand.tokens[i],
+          // Each has room to be drawn a little larger.
           for (var i = 0; i < hand.reserved.length; i++)
-            'reserved $i': hand.reserved[i],
+            'reserved $i': Rect.fromCenter(
+              center: hand.reserved[i].center,
+              width: hand.reserved[i].width * PanelLayout.reservedGrowth,
+              height: hand.reserved[i].height * PanelLayout.reservedGrowth,
+            ),
         };
         final names = parts.keys.toList();
         for (final name in names) {
@@ -203,14 +208,18 @@ void main() {
         for (var player = 0; player < players; player++) {
           final spots = layout.stages[player];
           final panel = layout.panels[player];
-          // Everything that can be staged at once.
+          expect(spots.tokens, hasLength(takeLimit));
+          // Everything that can be staged at once. It is the card alone, and
+          // the tokens together, that are by the middle of the hand.
           final groups = {
-            'a card': [spots.card],
-            'a card and a wild token': [spots.cardWithWild, spots.wild],
-            for (final row in spots.tokens) '${row.length} tokens': row,
+            'a card and a wild token': ([spots.card, spots.wild], spots.card),
+            'three tokens': (
+              spots.tokens,
+              spots.tokens.reduce((a, b) => a.expandToInclude(b)),
+            ),
           };
-          expect(groups, hasLength(5));
-          for (final MapEntry(key: what, value: pieces) in groups.entries) {
+          for (final MapEntry(key: what, value: (pieces, level))
+              in groups.entries) {
             final all = pieces.reduce((a, b) => a.expandToInclude(b));
             final reason = '$what of player $player at $all';
             expect(within(all, Offset.zero & size), isTrue, reason: reason);
@@ -239,26 +248,25 @@ void main() {
               // take it past the side of the screen.
               expect(all.bottom, lessThanOrEqualTo(panel.top));
               expect(all.top, greaterThan(layout.view.bottom));
-              final least = all.width / 2;
               final wanted = panel.center.dx.clamp(
-                layout.panels.first.left + least,
-                layout.panels.last.right - least,
+                layout.panels.first.left + level.width / 2,
+                layout.panels.last.right - all.width + level.width / 2,
               );
-              expect(all.center.dx, closeTo(wanted, 0.01), reason: reason);
+              expect(level.center.dx, closeTo(wanted, 0.01), reason: reason);
             } else {
               // Level with the middle of the hand unless that would take
               // it past the top or bottom of the screen, and half way
               // between the hand and the cloth.
-              final least = all.height / 2;
               final top = layout.panels.first.top;
+              final highest = top + level.height / 2;
               final wanted = panel.center.dy.clamp(
-                top + least,
-                max(top + least, size.height - top - least),
+                highest,
+                max(highest, size.height - top - all.height + level.height / 2),
               );
-              expect(all.center.dy, closeTo(wanted, 0.01), reason: reason);
+              expect(level.center.dy, closeTo(wanted, 0.01), reason: reason);
               expect(
-                all.left - panel.right,
-                closeTo(clothEdge(all.center.dy) - all.right, 0.01),
+                level.left - panel.right,
+                closeTo(clothEdge(level.center.dy) - level.right, 0.01),
                 reason: reason,
               );
               expect(all.left, greaterThan(panel.right), reason: reason);
@@ -273,45 +281,43 @@ void main() {
             }
           }
           // As large as on the table.
-          for (final card in [spots.card, spots.cardWithWild]) {
-            expect(card.width, closeTo(layout.card.width, 0.001));
-            expect(card.height, closeTo(layout.card.height, 0.001));
-          }
-          for (final token in [
-            spots.wild,
-            ...spots.tokens.expand((row) => row),
-          ]) {
+          expect(spots.card.width, closeTo(layout.card.width, 0.001));
+          expect(spots.card.height, closeTo(layout.card.height, 0.001));
+          for (final token in [spots.wild, ...spots.tokens]) {
             expect(token.width, closeTo(layout.token, 0.001));
             expect(token.height, closeTo(layout.token, 0.001));
           }
+        }
+      });
 
-          // Tokens lie in the order of their kinds.
-          for (final tokens in [
-            Tokens(Counts([0, 0, 0, 1, 0])),
-            Tokens(Counts([0, 2, 0, 0, 0])),
-            Tokens(Counts([1, 0, 1, 0, 1])),
-          ]) {
-            var position = 0;
-            for (var kind = 0; kind < tokenKinds; kind++) {
-              for (var i = 0; i < tokensOfKind(tokens, kind); i++) {
-                expect(
-                  layout.stagedToken(AmongStaged(player, kind, i, all: tokens)),
-                  spots.tokens[tokens.total - 1][position++],
-                );
-              }
-            }
+      test('the panel for handing tokens back is over the table, and small, '
+          'on $name', () {
+        final layout = layoutFor(size, players);
+        final panel = layout.handBack;
+        expect(within(panel, layout.view), isTrue);
+        expect(panel.center.dx, closeTo(layout.view.center.dx, 0.001));
+        expect(panel.width, lessThanOrEqualTo(440));
+        // There is room to hit each of six kinds of token.
+        expect(panel.width / 6.6, greaterThan(36));
+        expect(panel.width / panel.height, closeTo(handBackShape, 0.001));
+      });
+
+      test('the reserved cards a player looks at are side by side in the '
+          'middle of the table, as large as the cards on it, on $name', () {
+        final layout = layoutFor(size, players);
+        for (var count = 1; count <= reserveLimit; count++) {
+          final cards = [
+            for (var i = 0; i < count; i++) layout.shown(i, count),
+          ];
+          for (var i = 0; i < count; i++) {
+            expect(cards[i].width, closeTo(layout.card.width, 0.001));
+            expect(cards[i].height, closeTo(layout.card.height, 0.001));
+            expect(within(cards[i], layout.view), isTrue);
+            if (i > 0) expect(cards[i].left, greaterThan(cards[i - 1].right));
           }
-          expect(
-            layout.stagedToken(
-              AmongStaged(
-                player,
-                wildKind,
-                0,
-                all: const Tokens(Counts.zero, 1),
-              ),
-            ),
-            spots.wild,
-          );
+          final all = cards.reduce((a, b) => a.expandToInclude(b));
+          expect(all.center.dx, closeTo(layout.view.center.dx, 0.001));
+          expect(all.center.dy, closeTo(layout.view.center.dy, 0.001));
         }
       });
 
@@ -577,16 +583,15 @@ void main() {
       (const OnDeck(1, 41), PieceType.card),
       (const InMarket(3, 3), PieceType.card),
       (const OnStage(1, faceUp: true), PieceType.card),
+      (const OnShow(2, 3), PieceType.card),
       (const HeldCards(3, Resource.purple), PieceType.card),
       (const HeldReserved(2, 2), PieceType.card),
       (const InLine(4), PieceType.patron),
       (const HeldPatrons(1), PieceType.patron),
       (const InPile(wildKind, 4), PieceType.token),
       (const HeldTokens(0, wildKind), PieceType.token),
-      (
-        AmongStaged(2, 0, 0, all: Tokens(Counts([1, 1, 1, 0, 0]))),
-        PieceType.token,
-      ),
+      (const AmongStaged(2, 0), PieceType.token),
+      (const WithStaged(2), PieceType.token),
     ];
     for (final (place, type) in places) {
       final pose = layout.poseOf(place, type);
@@ -597,7 +602,11 @@ void main() {
       expect(pose.opacity, place is InHand ? 0 : 1, reason: '$place');
       // What is off the table is held up to face the viewer.
       final offTable =
-          place is InHand || place is OnStage || place is AmongStaged;
+          place is InHand ||
+          place is OnStage ||
+          place is OnShow ||
+          place is AmongStaged ||
+          place is WithStaged;
       expect(pose.facing, offTable ? 1 : 0, reason: '$place');
     }
     // Cards lie face down on a deck and in a hand's reserve.
@@ -615,28 +624,49 @@ void main() {
       landed.scale * layout.token * layout.camera.scaleAt(landed.centre),
       closeTo(dot.width, 0.001),
     );
-    // The same goes for the staging area: a staged card is seen where the
-    // layout says it lies for the player staging it, and as large, face up
-    // or down as it was staged.
-    for (var player = 0; player < 4; player++) {
-      for (final withWild in [false, true]) {
-        final spots = layout.stages[player];
-        final spot = withWild ? spots.cardWithWild : spots.card;
-        final staged = layout.poseOf(
-          OnStage(player, faceUp: true, withWild: withWild),
+    // The same goes for what is staged, for each player, and for the cards a
+    // player looks at: they are seen where the layout says they are, and as
+    // large.
+    for (final (place, type, width, spot) in [
+      for (var player = 0; player < 4; player++) ...[
+        (
+          OnStage(player, faceUp: true),
           PieceType.card,
-        );
-        final lies = layout.camera.project(staged.centre);
-        expect(lies.dx, closeTo(spot.center.dx, 0.001));
-        expect(lies.dy, closeTo(spot.center.dy, 0.001));
-        expect(
-          staged.scale *
-              layout.card.width *
-              layout.camera.scaleAt(staged.centre),
-          closeTo(spot.width, 0.001),
-        );
-        expect(staged.facing, 1);
-      }
+          layout.card.width,
+          layout.stages[player].card,
+        ),
+        (
+          WithStaged(player),
+          PieceType.token,
+          layout.token,
+          layout.stages[player].wild,
+        ),
+        for (var i = 0; i < takeLimit; i++)
+          (
+            AmongStaged(player, i),
+            PieceType.token,
+            layout.token,
+            layout.stages[player].tokens[i],
+          ),
+      ],
+      (
+        const OnShow(0, 2),
+        PieceType.card,
+        layout.card.width,
+        layout.shown(0, 2),
+      ),
+    ]) {
+      final pose = layout.poseOf(place, type);
+      final lies = layout.camera.project(pose.centre);
+      expect(lies.dx, closeTo(spot.center.dx, 0.001), reason: '$place');
+      expect(lies.dy, closeTo(spot.center.dy, 0.001), reason: '$place');
+      expect(
+        pose.scale * width * layout.camera.scaleAt(pose.centre),
+        closeTo(spot.width, 0.001),
+        reason: '$place',
+      );
+      expect(pose.facing, 1, reason: '$place');
+      expect(pose.turned, 0, reason: '$place');
     }
     final staged = layout.poseOf(
       const OnStage(0, faceUp: false),
