@@ -787,6 +787,104 @@ void main() {
       handle.dispose();
     });
 
+    Iterable<AvatarDisc> discs(WidgetTester tester) => tester.widgetList(
+      find.descendant(
+        of: find.byType(PlayerPanel),
+        matching: find.byType(AvatarDisc),
+      ),
+    );
+
+    /// The avatars in the hands, in the order of the players.
+    List<int> inHands(WidgetTester tester) => [
+      for (final disc in discs(tester)) disc.avatar,
+    ];
+
+    /// Which of them are drawn as that of the player to move.
+    List<int> marked(WidgetTester tester) => [
+      for (final (i, disc) in discs(tester).indexed)
+        if (disc.marked) i,
+    ];
+
+    testWidgets('they are in the hands, and that of the player to move is '
+        'marked', (tester) async {
+      final handle = tester.ensureSemantics();
+      final storage = await pumpApp(
+        tester,
+        names: ['Ann', 'Bob', 'Cat'],
+        avatars: [5, 3, 8],
+      );
+      await tapLabel(tester, 'Avatar for Player 3');
+      await tapLabel(tester, 'Avatar 11');
+      // Bob goes first, and still has the second hand and his own avatar.
+      await tapLabel(tester, RegExp('^Player 2 goes first'));
+      await tapLabel(tester, 'Start game');
+      expect(labelled(RegExp(r'^Bob, to play')), findsOneWidget);
+      expect(inHands(tester), [5, 3, 10]);
+      expect(marked(tester), [1]);
+
+      // It is at the left of the hand, large, with the name to the right.
+      for (final (i, name) in ['Ann', 'Bob', 'Cat'].indexed) {
+        final panel = panelOf(tester, i);
+        final at = tester.getRect(
+          find.descendant(
+            of: find.byType(PlayerPanel).at(i),
+            matching: find.byType(AvatarDisc),
+          ),
+        );
+        final written = tester.getRect(
+          find.descendant(
+            of: find.byType(PlayerPanel).at(i),
+            matching: find.text(name),
+          ),
+        );
+        expect(at.left - panel.left, lessThan(at.width * 0.2));
+        expect(at.height, greaterThan(panel.height * 0.4));
+        expect(at.right, lessThan(written.left));
+        expect(written.top, lessThan(at.center.dy));
+      }
+
+      // The mark goes on to the next player with the turn, and the names
+      // stay where they are.
+      final before = tester.getRect(find.text('Bob'));
+      for (final name in ['red', 'green', 'blue']) {
+        await tapLabel(tester, RegExp('^Supply: \\d+ $name'));
+      }
+      await tapLabel(tester, 'Take');
+      expect(inHands(tester), [5, 3, 10]);
+      expect(marked(tester), [2]);
+      expect(tester.getRect(find.text('Bob')), before);
+
+      // What was kept is what a page opened again has.
+      expect(jsonDecode(storage.entries['luminor.avatars']!), [5, 3, 10]);
+      handle.dispose();
+    });
+
+    testWidgets('a game that is come back to has them too', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpApp(tester, savedGame: game(['Ann', 'Bob']), avatars: [9, 4]);
+      expect(inHands(tester), [9, 4]);
+      // The set-up screen has the same ones after it.
+      await tapLabel(tester, RegExp('^Menu'));
+      await tapLabel(tester, 'New game');
+      await tapLabel(tester, 'Abandon game');
+      expect(shows(1, 9), findsOneWidget);
+      expect(shows(2, 4), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('a game with none kept beside it, or not enough of them, is '
+        'given some', (tester) async {
+      await pumpApp(tester, savedGame: game(['Ann', 'Bob', 'Cat', 'Dan']));
+      expect(inHands(tester), [0, 1, 2, 3]);
+      await tester.pumpWidget(const SizedBox());
+      await pumpApp(
+        tester,
+        savedGame: game(['Ann', 'Bob', 'Cat']),
+        avatars: [1, 99],
+      );
+      expect(inHands(tester), [1, 0, 2]);
+    });
+
     testWidgets('one that a player who is not playing has can be picked, and '
         'no two ever have the same', (tester) async {
       final handle = tester.ensureSemantics();
@@ -1925,7 +2023,10 @@ void main() {
     );
     expect(labelled(RegExp(r'^Bob: 0 points, 0 cards$')), findsOneWidget);
     // Nobody is marked as the player to move any more.
-    expect(find.byIcon(Icons.play_arrow), findsNothing);
+    expect(
+      find.byWidgetPredicate((w) => w is AvatarDisc && w.marked),
+      findsNothing,
+    );
 
     await tapLabel(tester, 'Play again');
     expect(find.text('Ann wins'), findsNothing);

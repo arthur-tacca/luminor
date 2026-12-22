@@ -6,6 +6,7 @@ import '../game/game.dart';
 import '../platform/game_lock.dart';
 import '../platform/immersive.dart';
 import '../platform/storage.dart';
+import 'avatars.dart';
 import 'game_controller.dart';
 import 'game_screen.dart';
 import 'kept.dart';
@@ -199,8 +200,11 @@ class _FlowState extends State<_Flow> {
   /// come back to may have a turn that can be taken back: it is how the
   /// game stood [before] that turn.
   void _enter(GameState state, {GameState? before}) {
-    // A game that is come back to brings its own players with it.
+    // A game that is come back to brings its own players with it. Their
+    // avatars are kept beside it, and should they be missing the players get
+    // the first there are.
     _names = [for (final player in state.players) player.name];
+    _avatars = distinctAvatars(_avatars, state.players.length);
     _game?.dispose();
     _game = GameController(_rules, state, before: before, onChange: _save);
     _save(state, before);
@@ -252,6 +256,7 @@ class _FlowState extends State<_Flow> {
       // A new game gets a new screen, with nothing left on the table.
       key: ObjectKey(_game),
       controller: _game!,
+      avatars: _avatars,
       immersive: _immersive,
       onPlayAgain: () => _start(_names),
       onLeave: _leave,

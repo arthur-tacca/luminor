@@ -155,6 +155,7 @@ void main() {
         final hand = layoutFor(size, players).hand;
         final panel = Offset.zero & hand.size;
         final parts = <String, Rect>{
+          'avatar': hand.avatar,
           'header': hand.header,
           'patrons': hand.patrons,
           for (var i = 0; i < hand.bonuses.length; i++)
@@ -388,7 +389,10 @@ void main() {
             expect(patron.bottom, lessThan(layout.cards[tierCount - 1][0].top));
             expect(patron.left, greaterThanOrEqualTo(layout.decks[0].left));
             expect(patron.right, lessThanOrEqualTo(layout.cards[0].last.right));
-            expect(patron.width, greaterThan(patron.height));
+            // On a very narrow screen a tile is higher than it is wide.
+            if (size.width >= 640) {
+              expect(patron.width, greaterThan(patron.height));
+            }
             if (i > 0) {
               expect(patron.top, patrons[0].top);
               expect(patron.left, greaterThan(patrons[i - 1].right));
@@ -429,22 +433,24 @@ void main() {
         final layout = layoutFor(size, players);
         final reason = '$size, $players players';
         if (layout.handsBelow) continue;
-        // A third of the width is as much as they take, and that only where
-        // four of them share the height of a phone.
+        // Little more than a third of the width is as much as they take, and
+        // that only where four of them share the height of a phone.
         expect(
           layout.panels[0].width,
-          lessThan(size.width * (players == 4 ? 0.37 : 0.31)),
+          lessThan(size.width * (players == 4 ? 0.385 : 0.31)),
           reason: reason,
         );
-        // Their symbols can still be read.
+        // Their symbols can still be read. In a window narrower than a phone
+        // on its side they are a little smaller.
+        final small = size.width < 700;
         expect(
           layout.hand.tokens[0].width,
-          greaterThanOrEqualTo(16.5),
+          greaterThanOrEqualTo(small ? 15 : 16.5),
           reason: reason,
         );
         expect(
           layout.hand.reserved[0].width,
-          greaterThanOrEqualTo(24),
+          greaterThanOrEqualTo(small ? 17 : 22),
           reason: reason,
         );
       }
@@ -508,6 +514,40 @@ void main() {
 
     final wide = layoutFor(const Size(1024, 400), 2);
     expect(wide.handsBelow, isFalse);
+  });
+
+  test('the avatar in a hand is large, whatever the shape of the hand', () {
+    final shapes = <HandShape>{};
+    for (final size in sizes) {
+      for (var players = 2; players <= 4; players++) {
+        final hand = layoutFor(size, players).hand;
+        final reason = '$size, $players players, ${hand.shape}';
+        shapes.add(hand.shape);
+        expect(hand.avatar.width, closeTo(hand.avatar.height, 0.01));
+        // More than twice as wide as the symbols are.
+        expect(
+          hand.avatar.width,
+          greaterThan(hand.tokens[0].width * 2.3),
+          reason: reason,
+        );
+        // The name is to the right of it, and the columns are either beside
+        // it too or under it.
+        expect(hand.header.left, greaterThan(hand.avatar.right));
+        if (hand.shape == HandShape.tall) {
+          expect(hand.bonuses[0].top, greaterThan(hand.avatar.bottom));
+        } else {
+          expect(hand.bonuses[0].left, greaterThan(hand.avatar.right));
+        }
+      }
+    }
+    expect(shapes, HandShape.values.toSet());
+
+    // On a phone on its side the shape goes by how many share the height.
+    HandShape onPhone(int players) =>
+        layoutFor(const Size(780, 360), players).hand.shape;
+    expect(onPhone(2), HandShape.tall);
+    expect(onPhone(3), HandShape.middling);
+    expect(onPhone(4), HandShape.low);
   });
 
   test('a hand is narrow when its panel is tall, with the reserved cards '

@@ -159,7 +159,7 @@ class BoardLayout {
     // The symbols in a hand are of a comfortable size on this screen, and
     // give way to the table down to the least that can still be read well.
     final largest = max((h * 0.062).clamp(22.0, 34.0), h * 0.045);
-    final least = max(18.5, largest * 0.82);
+    final least = max(18.4, largest * 0.74);
     final inner = Rect.fromLTRB(pad, pad, w - pad, h - pad);
     final between = (playerCount - 1) * gap;
 
@@ -974,39 +974,86 @@ class _Fit {
   }
 }
 
+/// The three ways to put a hand together, for panels from the lowest to the
+/// highest.
+enum HandShape {
+  /// Side by side: the avatar, the columns with the name over them, and the
+  /// reserved cards.
+  low,
+
+  /// The avatar and the columns with the name over them side by side, and
+  /// the reserved cards under both.
+  middling,
+
+  /// One above another: the avatar with the name beside it, the columns,
+  /// and the reserved cards.
+  tall,
+}
+
 /// Where things are inside the panel of one hand.
 ///
-/// A hand is shown in symbols: a column for each resource, with the cards
+/// A hand has the avatar of the player, large, and their name and points.
+/// The rest is shown in symbols: a column for each resource, with the cards
 /// owned above and the tokens held below; a sixth column for the patrons and
-/// the wild tokens; and three places for reserved cards, beside the columns
-/// in a low panel and under them in a tall one. Everything is a multiple of
-/// one unit, the width of a column. The columns stand close together, so
-/// that the panel is no wider than its symbols need.
+/// the wild tokens; and three places for reserved cards. Everything is a
+/// multiple of one unit, the width of a column. The columns stand close
+/// together, so that the panel is no wider than its symbols need.
 class PanelLayout {
-  PanelLayout._(this.size, this.unit, {required this.reservedBelow}) {
+  PanelLayout._(this.size, this.unit, this.shape) {
     final w = size.width;
     final h = size.height;
     final u = unit;
     final pad = u * _pad;
     final between = u * _slotGap;
 
-    // How tall everything is together, to put it in the middle.
-    final free = h - u * (_rows + _underRows);
+    // What height is left over goes to the avatar where it is over the
+    // columns, and otherwise to the line over them, which shares it with the
+    // reserved cards where those are underneath. They have all the rest.
+    final spare = max(0.0, h - u * _least(shape));
+    final tall = shape == HandShape.tall;
+    final grown = switch (shape) {
+      HandShape.low => min(spare, u * (_broadHeader - _header)),
+      HandShape.middling => min(spare / 2, u * (_broadHeader - _header)),
+      HandShape.tall => min(spare, u * (_broadAvatar - _leastAvatar)),
+    };
+    final disc = tall ? u * _leastAvatar + grown : u * _sideAvatar;
+    final line = u * _header + (tall ? 0 : grown);
+    final beside = line + u * (_underHeader + _symbols);
     final slotH = max(
       1.0,
-      (reservedBelow ? min(free, u * _broadSlot) : u * _symbols)
+      (shape == HandShape.low
+              ? u * _symbols
+              : min(u * _broadSlot, u * _leastSlot + spare - grown))
           .floorToDouble(),
     );
     final slotW = max(1.0, (slotH * cardShape).floorToDouble());
-    final contentH =
-        u * (_rows - 2 * _pad) + (reservedBelow ? u * _underRows + slotH : 0);
-    final top = max(pad, ((h - contentH) / 2).floorToDouble());
 
-    header = Rect.fromLTWH(pad, top, w - 2 * pad, u * _header);
-    final chipTop = header.bottom + u * _underHeader;
+    // How tall everything is together, to put it in the middle.
+    final top = switch (shape) {
+      HandShape.low => (h - beside) / 2,
+      HandShape.middling => (h - beside - u * _underRows - slotH) / 2,
+      HandShape.tall =>
+        (h - disc - u * (_underHeader + _symbols + _underRows) - slotH) / 2,
+    }.floorToDouble();
+
+    // The avatar is as far from the edge at the side as over it.
+    final columns = shape == HandShape.tall
+        ? pad
+        : pad + disc + u * _afterAvatar;
+    final double chipTop;
+    if (shape == HandShape.tall) {
+      avatar = Rect.fromLTWH(pad, top, disc, disc);
+      final left = avatar.right + u * _afterAvatar;
+      header = Rect.fromLTRB(left, top, w - pad, avatar.bottom);
+      chipTop = avatar.bottom + u * _underHeader;
+    } else {
+      avatar = Rect.fromLTWH(pad, top + (beside - disc) / 2, disc, disc);
+      header = Rect.fromLTRB(columns, top, w - pad, top + line);
+      chipTop = header.bottom + u * _underHeader;
+    }
     Rect inColumn(int column, double top, double width, double height) =>
         Rect.fromLTWH(
-          pad + column * u + u * (1 - width) / 2,
+          columns + column * u + u * (1 - width) / 2,
           top,
           u * width,
           u * height,
@@ -1040,94 +1087,133 @@ class PanelLayout {
   }
 
   /// The panels there could be of this [height], each as wide as what is in
-  /// it: with the reserved cards beside the columns and with them
-  /// underneath, for units from the [largest] down to the [least].
+  /// it: of every shape, for units from the [largest] down to the [least].
   ///
-  /// However little room there is, there is one with them beside the
-  /// columns: that is the lower of the two.
+  /// Where there is so little room that no shape has a unit as large as
+  /// that, there is one panel: of the shape that comes nearest.
   static List<PanelLayout> choices(
     double height, {
     required double largest,
     required double least,
     required double widest,
   }) {
-    double most(double width, double needed) =>
-        max(1.0, [largest, height / needed, widest / width].reduce(min));
-    final beside = most(_besideWidth, _rows);
-    final below = most(_belowWidth, _rows + _underRows + _leastSlot);
-    PanelLayout panel(double unit, {required bool under}) => PanelLayout._(
-      Size(
-        (unit * (under ? _belowWidth : _besideWidth)).ceilToDouble(),
-        height,
-      ),
+    double most(HandShape shape) => max(
+      1.0,
+      [largest, height / _least(shape), widest / _across(shape)].reduce(min),
+    );
+    PanelLayout panel(HandShape shape, double unit) => PanelLayout._(
+      Size((unit * _across(shape)).ceilToDouble(), height),
       unit,
-      reservedBelow: under,
+      shape,
+    );
+    final nearest = HandShape.values.reduce(
+      (a, b) => most(b) > most(a) ? b : a,
     );
     return [
-      panel(beside, under: false),
-      for (var unit = beside - 1; unit >= least; unit--)
-        panel(unit, under: false),
-      for (var unit = below; unit >= least; unit--) panel(unit, under: true),
+      if (most(nearest) < least) panel(nearest, most(nearest)),
+      for (final shape in HandShape.values)
+        for (var unit = most(shape); unit >= least; unit--) panel(shape, unit),
     ];
   }
 
-  /// The panel of this [width] for hands in a row: as low as it can be, and
+  /// The panel of this [width] for hands in a row: of the lowest shape in
+  /// which the symbols can be read comfortably, as low as that can be, and
   /// no higher than [highest].
   static PanelLayout inRow(
     double width, {
     required double largest,
     required double highest,
   }) {
-    final beside = min(width / _besideWidth, largest);
-    final below = beside < _fairUnit;
-    final needed = below ? _rows + _underRows + _fairSlot : _rows;
-    final unit = max(
-      1.0,
-      min(below ? min(width / _belowWidth, largest) : beside, highest / needed),
+    double widest(HandShape shape) => min(width / _across(shape), largest);
+    final shape = HandShape.values.firstWhere(
+      (shape) => widest(shape) >= _fairUnit,
+      orElse: () => HandShape.tall,
     );
+    final needed = switch (shape) {
+      HandShape.low => _least(shape),
+      HandShape.middling => _least(shape) + _fairSlot - _leastSlot,
+      HandShape.tall =>
+        _least(shape) + _fairSlot - _leastSlot + _broadAvatar - _leastAvatar,
+    };
+    final unit = max(1.0, min(widest(shape), highest / needed));
     return PanelLayout._(
       Size(width, (unit * needed).ceilToDouble()),
       unit,
-      reservedBelow: below,
+      shape,
     );
   }
 
-  // Sizes in units. The symbols of a column, the cards owned over the
-  // tokens held, are as high together as a reserved card beside them.
+  /// How high a panel is at the least, in units, and how wide it is.
+  static double _least(HandShape shape) =>
+      2 * _pad +
+      switch (shape) {
+        HandShape.low => _beside,
+        HandShape.middling => _beside + _underRows + _leastSlot,
+        HandShape.tall =>
+          _leastAvatar + _underHeader + _symbols + _underRows + _leastSlot,
+      };
+
+  static double _across(HandShape shape) =>
+      2 * _pad +
+      tokenKinds +
+      switch (shape) {
+        HandShape.low =>
+          _sideAvatar +
+              _afterAvatar +
+              _beforeSlots +
+              3 * _symbols * cardShape +
+              2 * _slotGap,
+        HandShape.middling => _sideAvatar + _afterAvatar,
+        HandShape.tall => 0,
+      };
+
+  // Sizes in units.
   static const double _pad = 0.2;
   static const double _header = 0.88;
+  static const double _broadHeader = 1.25;
   static const double _underHeader = 0.16;
   static const double _chip = 1.12;
   static const double _chipWidth = 0.9;
   static const double _betweenRows = 0.12;
   static const double _dot = 0.92;
+
+  /// The symbols of a column, the cards owned over the tokens held, and with
+  /// them the line over the columns: all that an avatar is beside.
   static const double _symbols = _chip + _betweenRows + _dot;
-  static const double _rows = _header + _underHeader + _symbols + 2 * _pad;
-  static const double _slotGap = 0.14;
+  static const double _beside = _header + _underHeader + _symbols;
+
+  /// How wide the avatar is: beside the columns, and over them the least
+  /// that will do and the most.
+  static const double _sideAvatar = 2.8;
+  static const double _leastAvatar = 2.2;
+  static const double _broadAvatar = 2.7;
+  static const double _afterAvatar = 0.2;
 
   /// How much of its room a reserved card takes up as a rule, and how many
   /// times larger it is when it is one to be noticed: a little more than its
   /// room, which still keeps it clear of the next.
   static const double _slotShare = 0.88;
   static const double reservedGrowth = 1.18;
+  static const double _slotGap = 0.14;
   static const double _beforeSlots = 0.3;
   static const double _underRows = 0.2;
 
-  /// The height of a reserved card under the columns: the least that will
-  /// do, what it is given in a row, and the most, where three of them are as
-  /// wide as the columns.
+  /// The height of the room for a reserved card. Beside the columns it is
+  /// as high as they are. Under them, this is the least that will do, what
+  /// it is given in a row, and the most, where three of them are as wide as
+  /// the columns.
   static const double _leastSlot = 1.7;
   static const double _fairSlot = 2.1;
   static const double _broadSlot = (6 - 2 * _slotGap) / 3 / cardShape;
 
-  /// How wide a panel is with the reserved cards beside the columns, and
-  /// with them underneath.
-  static const double _besideWidth =
-      2 * _pad + 6 + _beforeSlots + 3 * _symbols * cardShape + 2 * _slotGap;
-  static const double _belowWidth = 2 * _pad + 6;
-
   /// The height of the tallest panel that is of any use.
-  static const double tallest = _rows + _underRows + _broadSlot;
+  static const double tallest =
+      2 * _pad +
+      _broadAvatar +
+      _underHeader +
+      _symbols +
+      _underRows +
+      _broadSlot;
 
   /// Below this, the symbols are too small to read comfortably.
   static const double _fairUnit = 21;
@@ -1137,16 +1223,23 @@ class PanelLayout {
   /// The width of a column.
   final double unit;
 
+  final HandShape shape;
+
   /// Whether the reserved cards lie under the columns rather than beside
   /// them.
-  final bool reservedBelow;
+  bool get reservedBelow => shape != HandShape.low;
 
-  /// How good a panel is to look at: the larger its symbols and its reserved
-  /// cards the better.
-  double get merit => unit + 0.3 * reservedRoom.first.height;
+  /// How good a panel is to look at: the larger its symbols, its reserved
+  /// cards and its avatar the better.
+  double get merit =>
+      unit + 0.3 * reservedRoom.first.height + 0.3 * avatar.width;
 
-  /// The line across the top: who it is on the left, how much they hold and
-  /// their points on the right.
+  /// The avatar of whose hand it is.
+  late final Rect avatar;
+
+  /// Beside it: their name, how much they hold and their points. These are
+  /// in one line over the columns, or in two where the avatar is over the
+  /// columns itself.
   late final Rect header;
 
   /// The cards owned that give each resource.

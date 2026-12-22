@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../game/game.dart';
 import 'arrangement.dart';
+import 'avatars.dart';
 import 'board_layout.dart';
 import 'controls.dart';
 import 'palette.dart';
@@ -40,7 +41,7 @@ class HandView {
 /// held of each resource, patrons, and the reserved cards.
 ///
 /// Every player's panel is always shown. The panel of the player to move
-/// stands out; none of them ever moves.
+/// stands out, and their avatar with it; none of them ever moves.
 ///
 /// Reserved cards lie face down. The player whose turn it is taps theirs to
 /// get them out and look at them. Those of them they can afford are drawn a
@@ -51,6 +52,7 @@ class PlayerPanel extends StatelessWidget {
     required this.rules,
     required this.state,
     required this.index,
+    required this.avatar,
     required this.layout,
     required this.view,
     this.stagedSlot,
@@ -61,6 +63,9 @@ class PlayerPanel extends StatelessWidget {
   final Rules rules;
   final GameState state;
   final int index;
+
+  /// Which of [avatars] this player goes by.
+  final int avatar;
   final PanelLayout layout;
   final HandView view;
 
@@ -100,6 +105,16 @@ class PlayerPanel extends StatelessWidget {
         ),
         child: Stack(
           children: [
+            Positioned.fromRect(
+              rect: layout.avatar,
+              child: ExcludeSemantics(
+                child: AvatarDisc(
+                  avatar: avatar,
+                  marked: view.marked,
+                  fill: 0.72,
+                ),
+              ),
+            ),
             Positioned.fromRect(rect: layout.header, child: _header(player)),
             // A column per resource: cards owned above, tokens held below.
             for (final r in Resource.values) ...[
@@ -159,10 +174,47 @@ class PlayerPanel extends StatelessWidget {
     );
   }
 
-  /// Who it is on the left; how much they hold and their points on the
-  /// right. Both halves shrink to fit rather than push the other out.
+  /// Beside the avatar: whose hand it is, how much they hold and their
+  /// points. In a tall panel the name has a line to itself, and otherwise
+  /// all of it is in one, the name on the left and the rest on the right.
+  /// Each part shrinks to fit rather than push another out.
   Widget _header(PlayerState player) {
-    final fontSize = layout.unit * 0.53;
+    final tall = layout.shape == HandShape.tall;
+    final fontSize = tall ? layout.unit * 0.62 : layout.header.height * 0.6;
+    Widget part(Alignment alignment, List<Widget> children) => FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: alignment,
+      child: Row(children: children),
+    );
+    final name = part(Alignment.centerLeft, [
+      Text(
+        player.name,
+        style: TextStyle(
+          fontSize: fontSize,
+          height: 1.1,
+          fontWeight: FontWeight.w700,
+          color: textColour,
+        ),
+      ),
+      if (index == state.firstPlayer)
+        Text(
+          ' 1st',
+          style: TextStyle(fontSize: fontSize * 0.7, color: dimTextColour),
+        ),
+    ]);
+    final held = Text(
+      '${view.tokens.total}/$tokenLimit',
+      style: TextStyle(fontSize: fontSize * 0.78, color: dimTextColour),
+    );
+    final points = Text(
+      '${view.points} pts',
+      style: TextStyle(
+        fontSize: fontSize * 1.08,
+        height: 1.1,
+        fontWeight: FontWeight.w800,
+        color: textColour,
+      ),
+    );
     return Semantics(
       container: true,
       label:
@@ -170,72 +222,38 @@ class PlayerPanel extends StatelessWidget {
           '${rules.points(player)} points, ${player.tokens.total} tokens, '
           '${player.cards.length} cards, ${player.patrons.length} patrons',
       excludeSemantics: true,
-      child: Row(
-        children: [
-          Expanded(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Row(
-                children: [
-                  if (view.marked)
-                    Icon(
-                      Icons.play_arrow,
-                      size: fontSize * 1.2,
-                      color: accentColour,
-                    ),
-                  Text(
-                    player.name,
-                    style: TextStyle(
-                      fontSize: fontSize,
-                      height: 1.1,
-                      fontWeight: FontWeight.w700,
-                      color: textColour,
-                    ),
+      child: tall
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: name),
+                Expanded(
+                  child: Row(
+                    children: [
+                      Expanded(child: part(Alignment.centerLeft, [points])),
+                      SizedBox(width: layout.unit * 0.15),
+                      Flexible(child: part(Alignment.centerRight, [held])),
+                    ],
                   ),
-                  if (index == state.firstPlayer)
-                    Text(
-                      ' 1st',
-                      style: TextStyle(
-                        fontSize: fontSize * 0.7,
-                        color: dimTextColour,
-                      ),
-                    ),
-                ],
-              ),
+                ),
+              ],
+            )
+          : Row(
+              children: [
+                Expanded(child: name),
+                SizedBox(width: layout.unit * 0.15),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: layout.header.width * 0.46,
+                  ),
+                  child: part(Alignment.centerRight, [
+                    held,
+                    SizedBox(width: fontSize * 0.5),
+                    points,
+                  ]),
+                ),
+              ],
             ),
-          ),
-          SizedBox(width: layout.unit * 0.15),
-          ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: layout.header.width * 0.46),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerRight,
-              child: Row(
-                children: [
-                  Text(
-                    '${view.tokens.total}/$tokenLimit',
-                    style: TextStyle(
-                      fontSize: fontSize * 0.78,
-                      color: dimTextColour,
-                    ),
-                  ),
-                  SizedBox(width: fontSize * 0.5),
-                  Text(
-                    '${view.points} pts',
-                    style: TextStyle(
-                      fontSize: fontSize * 1.08,
-                      height: 1.1,
-                      fontWeight: FontWeight.w800,
-                      color: textColour,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 

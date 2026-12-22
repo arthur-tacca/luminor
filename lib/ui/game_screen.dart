@@ -41,6 +41,7 @@ class GameScreen extends StatefulWidget {
   const GameScreen({
     super.key,
     required this.controller,
+    required this.avatars,
     required this.immersive,
     required this.onPlayAgain,
     required this.onLeave,
@@ -49,6 +50,9 @@ class GameScreen extends StatefulWidget {
   /// The game to show. A new game needs a new screen: give it a key that
   /// tells the games apart.
   final GameController controller;
+
+  /// Which of the avatars each player goes by, in the order of the players.
+  final List<int> avatars;
   final Immersive immersive;
 
   /// Starts another game with the same players.
@@ -425,6 +429,7 @@ class _GameScreenState extends State<GameScreen>
             rules: _rules,
             state: state,
             index: i,
+            avatar: widget.avatars[i],
             layout: layout.hand,
             view: _handView(state, arrangement, i),
             stagedSlot: i == state.current && staged is StagedFromReserve

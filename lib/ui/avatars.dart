@@ -53,13 +53,21 @@ List<int> distinctAvatars(List<int> given, int slots) {
 
 /// An avatar on a round disc, as large as the space it is given allows.
 class AvatarDisc extends StatelessWidget {
-  const AvatarDisc({super.key, required this.avatar, this.marked = false});
+  const AvatarDisc({
+    super.key,
+    required this.avatar,
+    this.marked = false,
+    this.fill = 0.62,
+  });
 
   /// Which of [avatars].
   final int avatar;
 
-  /// Drawn in white, as the one that is chosen.
+  /// Drawn in white, as the one that is chosen or whose turn it is.
   final bool marked;
+
+  /// How large the picture is on the disc, as a share of its width.
+  final double fill;
 
   @override
   Widget build(BuildContext context) {
@@ -81,7 +89,7 @@ class AvatarDisc extends StatelessWidget {
             ),
             child: Icon(
               avatars[avatar],
-              size: across * 0.62,
+              size: across * fill,
               color: marked ? inkColour : textColour,
             ),
           ),

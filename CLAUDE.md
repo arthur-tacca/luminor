@@ -155,8 +155,10 @@ These were decided together. Ask before changing any of them.
 - Each player has an avatar, to the left of their name. Tapping it brings up
   a screen of its own with all the avatars in a grid, where the ones the
   other players have cannot be picked. The avatars are stand-ins until the
-  game is given its look. They are kept between visits with the names, and
-  are not shown in the game yet.
+  game is given its look. They are kept between visits with the names.
+- In the game, a player's avatar is at the left of their hand, and large: it
+  is the first thing seen of whose hand it is. It is drawn in white for the
+  player to move, like the frame of their hand.
 - A player who types no name is called "Player 2" in the game, and has an
   empty box again the next time. Nobody types that as a name, so a name like
   it is never taken for one that was typed.
@@ -184,9 +186,16 @@ None of this is settled the way the list above is.
   hand stand close together, and of all the panels that are large enough to
   read the layout takes the one that is the best balance between its own size
   and that of the cards on the table, which counts for more
-  (`PanelLayout.choices`). With four players on a phone the reserved cards
-  are beside the columns. Otherwise they are under them, which makes the
-  panel about half as wide.
+  (`PanelLayout.choices`).
+- A hand is put together in one of three ways, by how high its panel is
+  (`HandShape`). With four players on a phone the avatar, the columns with
+  the name over them, and the reserved cards are side by side. With three
+  the reserved cards are under the other two. Where a panel can be higher
+  still, mostly with two players or on a large screen, the avatar is over the
+  columns with the name beside it, which makes the narrowest panel. An avatar
+  beside the columns costs the cards on the table about a pixel of their
+  width for every eight of its own, unless the screen is so wide that there
+  is room to spare.
 - A lane is kept clear for the staging area between the hands and the table,
   as wide as a card, and a row under the table for the buttons. Where the
   hands lie along the bottom the lane is above them, and the buttons are
@@ -322,6 +331,10 @@ None of this is settled the way the list above is.
   and a game saved before there was undo is read as one with no turn to
   take back. Should it not fit the game, it is dropped and the game is read
   all the same.
+- The avatars are not part of the game or of what is kept of it. They are
+  kept beside it when a game starts, in the order of its players, so those
+  that are there always belong to the game that is there. Where any are
+  missing, the players are given the first that are free (`distinctAvatars`).
 - Every one of those names begins with `luminor.`. A browser keeps such
   things for a whole site, not for one page of it, and every project on
   `arthur-tacca.github.io` is the same site. What lies under any other name
