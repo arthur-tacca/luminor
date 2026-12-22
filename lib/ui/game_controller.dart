@@ -284,6 +284,10 @@ class GameController extends ChangeNotifier {
   /// Whether there is a turn to take back.
   bool get canUndo => _before != null;
 
+  /// Whether it was the last turn that began the final round.
+  bool get lastTurnBeganFinalRound =>
+      _state.finalRound && _before?.finalRound == false;
+
   /// Makes a move. The move must be legal.
   ///
   /// One after which tokens have to be handed back is only begun by this. It

@@ -483,6 +483,11 @@ None of this is settled the way the list above is.
   is not playing has a name box too, faint like the rest of that row, which
   cannot be typed in and is not read out. A test that counts the boxes has
   to ask for those that can be hit.
+- What is on the game screen is one long list, and how many things are in it
+  changes: a pile that is empty has no number, and the corner has two buttons
+  or three. Flutter tells the things in it apart by their place in the list,
+  so one further on that remembers something (`FinalRoundNotice`, the choice
+  in `OverTable`) begins afresh when that changes, unless it has a key.
 - Never rely on text being narrow. Build rows from parts that shrink (`FitText`,
   `FittedBox`, `Expanded`). The widget tests use a font much wider than the real
   one and fail on any overflow, at every screen size and number of players.

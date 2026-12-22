@@ -1972,6 +1972,34 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('the tokens chosen to give back stay chosen when full screen '
+      'is left', (tester) async {
+    final handle = tester.ensureSemantics();
+    final screen = FakeHandheld();
+    await pumpApp(
+      tester,
+      immersive: screen,
+      savedGame: game([
+        'Ann',
+        'Bob',
+        'Cat',
+      ], (state) => withTokens(state, Tokens(Counts([2, 2, 2, 2, 1])))),
+    );
+    await tester.pumpAndSettle();
+    await tapOver(tester, 'Continue');
+    await tapLabel(tester, 'Full screen');
+    for (final name in ['red', 'orange', 'purple']) {
+      await tapLabel(tester, RegExp('^Supply: \\d+ $name'));
+    }
+    await tapLabel(tester, 'Take');
+    await tapLabel(tester, 'Keeping: 3 red');
+    expect(labelled('Giving back: 1 red'), findsOneWidget);
+    screen.leave();
+    await tester.pumpAndSettle();
+    expect(labelled('Giving back: 1 red'), findsOneWidget);
+    handle.dispose();
+  });
+
   testWidgets('going over ten tokens means choosing which to give back', (
     tester,
   ) async {
@@ -2793,8 +2821,12 @@ void main() {
 
     /// Buys a card that takes the player past the target, and goes on for as
     /// long as that move is being carried out.
-    Future<void> reachTheTarget(WidgetTester tester, String next) async {
-      await tapLabel(tester, RegExp(r'^Market: tier 3 '));
+    Future<void> reachTheTarget(
+      WidgetTester tester,
+      String next, {
+      Pattern? card,
+    }) async {
+      await tapLabel(tester, card ?? RegExp(r'^Market: tier 3 '));
       await tester.tap(labelled('Buy'));
       await tester.pump();
       for (var i = 0; i < 100; i++) {
@@ -2843,6 +2875,102 @@ void main() {
       expect(spoken(tester), isNot(contains(news)));
       expect(finished(tester), [0]);
       expect(tester.takeException(), isNull);
+      handle.dispose();
+    });
+
+    testWidgets('is announced when the card that began it is paid for with '
+        'tokens, whatever piles they go back to', (tester) async {
+      final handle = tester.ensureSemantics();
+      // Bob has fourteen points on cards that pay for nothing in one colour.
+      // Every token of that colour is in somebody's hand, so that what he
+      // pays goes back to a pile that was not there.
+      final start = game(['Ann', 'Bob', 'Cat']);
+      final wanted = rules.data.card(
+        start.market[2].nonNulls.firstWhere(
+          (id) => rules.data.card(id).cost.present.length > 1,
+        ),
+      );
+      final colour = wanted.cost.present.first;
+      final cards = <int>[];
+      var points = 0;
+      for (final id in start.decks.reversed.expand((deck) => deck)) {
+        final card = rules.data.card(id);
+        if (card.points == 0 || card.bonus == colour) continue;
+        if (points + card.points > 14) continue;
+        cards.add(id);
+        points += card.points;
+      }
+      expect(points, 14);
+      final paid = Tokens(
+        Counts([
+          for (final r in Resource.values)
+            max(
+              0,
+              wanted.cost[r] -
+                  cards.where((id) => rules.data.card(id).bonus == r).length,
+            ),
+        ]),
+      );
+      final rest = Tokens(
+        Counts([
+          for (final r in Resource.values)
+            r == colour ? start.supply.colours[r] - paid.colours[r] : 0,
+        ]),
+      );
+      await pumpApp(
+        tester,
+        savedGame: start.copyWith(
+          current: 1,
+          supply: start.supply - paid - rest,
+          players: [
+            start.players[0],
+            start.players[1].copyWith(cards: cards, tokens: paid),
+            start.players[2].copyWith(tokens: rest),
+          ],
+          decks: [
+            for (final deck in start.decks)
+              [
+                for (final id in deck)
+                  if (!cards.contains(id)) id,
+              ],
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(labelled('Supply: 0 ${colour.name}'), findsOneWidget);
+      // Ann has had her last turn too, once Bob's has begun the final round.
+      // Her hand does not say so before the card is his.
+      await reachTheTarget(
+        tester,
+        'Cat',
+        card: 'Market: ${describeCard(wanted)}',
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text(news), findsOneWidget);
+      expect(finished(tester), [0, 1]);
+      handle.dispose();
+    });
+
+    testWidgets('stays announced when full screen is gone to meanwhile', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpApp(
+        tester,
+        immersive: FakeHandheld(),
+        savedGame: nearTheEnd(['Ann', 'Bob', 'Cat']),
+      );
+      await tester.pumpAndSettle();
+      await tapOver(tester, 'Continue');
+      await reachTheTarget(tester, 'Bob');
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text(news), findsOneWidget);
+      await tester.tap(labelled('Full screen'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(labelled('Full screen'), findsNothing);
+      expect(find.text(news), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.text(news), findsNothing);
       handle.dispose();
     });
 

@@ -188,7 +188,12 @@ class _GameScreenState extends State<GameScreen>
                     ),
                   ),
                   Positioned.fill(child: pieces(PieceGroup.staged)),
+                  // These two remember something from one moment to the next.
+                  // How many things come before them changes, with the piles
+                  // and the buttons in the corner, and without a key of
+                  // their own they would begin afresh whenever it does.
                   Positioned.fromRect(
+                    key: const ValueKey('final round'),
                     rect: layout.view,
                     child: FinalRoundNotice(
                       state: state,
@@ -196,6 +201,7 @@ class _GameScreenState extends State<GameScreen>
                     ),
                   ),
                   Positioned.fill(
+                    key: const ValueKey('over the table'),
                     child: OverTable(game: _game, layout: layout),
                   ),
                   ..._hands(state, layout, arrangement),
@@ -459,7 +465,13 @@ class _GameScreenState extends State<GameScreen>
     }
     return HandView(
       marked: player == _mover(state),
-      finished: player != _mover(state) && state.hasFinished(player),
+      // The move that begins the final round is the last of everyone before
+      // the player who makes it too. Nothing is said of that until it has
+      // been carried out.
+      finished:
+          player != _mover(state) &&
+          state.hasFinished(player) &&
+          !(_motion.isResolving && _game.lastTurnBeganFinalRound),
       place: state.isOver && !_motion.isResolving
           ? _rules.places(state)[player]
           : null,
