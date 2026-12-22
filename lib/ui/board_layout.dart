@@ -1090,6 +1090,14 @@ class PanelLayout {
           height: room.height * _slotShare,
         ),
     ];
+    reservedArea = reservedBelow
+        ? Rect.fromLTRB(0, (tokens.first.bottom + slotTop) / 2, w, h)
+        : Rect.fromLTRB(
+            (columns + tokenKinds * u + slotLeft) / 2,
+            header.bottom,
+            w,
+            h,
+          );
   }
 
   /// The panels there could be of this [height], each as wide as what is in
@@ -1265,7 +1273,12 @@ class PanelLayout {
   late final List<Rect> tokens;
 
   /// The places for reserved cards, and the room each has around it to grow
-  /// a little and to be tapped in.
+  /// a little.
   late final List<Rect> reserved;
   late final List<Rect> reservedRoom;
+
+  /// The part of the panel that is for them: all three places, what is
+  /// between them, and what is around them as far as the edges of the panel.
+  /// Tapping it anywhere gets the cards out.
+  late final Rect reservedArea;
 }

@@ -181,6 +181,20 @@ void main() {
             reason: '$name $rect is outside the panel $panel',
           );
         }
+        // What is tapped to get the reserved cards out is all around them,
+        // and over nothing else.
+        expect(within(hand.reservedArea, panel), isTrue);
+        for (final room in hand.reservedRoom) {
+          expect(within(room, hand.reservedArea), isTrue);
+        }
+        for (final name in names.where((name) => !name.startsWith('res'))) {
+          final overlap = parts[name]!.intersect(hand.reservedArea);
+          expect(
+            overlap.width <= 0.01 || overlap.height <= 0.01,
+            isTrue,
+            reason: '$name is where the reserved cards are tapped',
+          );
+        }
         // That a player has finished is said over the foot of the avatar,
         // where it hides nothing else.
         expect(within(hand.finished, hand.avatar), isTrue);

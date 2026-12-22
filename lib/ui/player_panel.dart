@@ -84,8 +84,8 @@ class PlayerPanel extends StatelessWidget {
   /// and so are missing from theirs.
   final bool showing;
 
-  /// Called when the player whose turn it is taps their own reserved cards,
-  /// or the places those have been taken from.
+  /// Called when the player whose turn it is taps where their own reserved
+  /// cards are: a card, an empty place, or anywhere around them.
   final VoidCallback? onReservedTap;
 
   /// Called when the panel is tapped anywhere else, whoever's it is, or null
@@ -180,11 +180,27 @@ class PlayerPanel extends StatelessWidget {
                 ),
               ),
             ),
-            for (var slot = 0; slot < reserveLimit; slot++)
-              Positioned.fromRect(
-                rect: layout.reservedRoom[slot],
-                child: _reservedSlot(player, slot, isTurn),
+            Positioned.fromRect(
+              rect: layout.reservedArea,
+              child: GestureDetector(
+                // A tap that misses the cards counts as one on them. A screen
+                // reader has the cards to go by, and is not told of this.
+                behavior: HitTestBehavior.opaque,
+                excludeFromSemantics: true,
+                onTap: isTurn ? onReservedTap : null,
+                child: Stack(
+                  children: [
+                    for (var slot = 0; slot < reserveLimit; slot++)
+                      Positioned.fromRect(
+                        rect: layout.reservedRoom[slot].shift(
+                          -layout.reservedArea.topLeft,
+                        ),
+                        child: _reservedSlot(player, slot, isTurn),
+                      ),
+                  ],
+                ),
               ),
+            ),
           ],
         ),
       ),
@@ -279,8 +295,7 @@ class PlayerPanel extends StatelessWidget {
     );
   }
 
-  /// One of the places for reserved cards. It is tapped anywhere in the room
-  /// the card has, which is more than the card takes up.
+  /// One of the places for reserved cards.
   Widget _reservedSlot(PlayerState player, int slot, bool isTurn) {
     Widget place(String what, {Widget? card, VoidCallback? onTap}) => Tappable(
       label: '${player.name}: $what',

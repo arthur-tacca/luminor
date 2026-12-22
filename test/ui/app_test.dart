@@ -1748,7 +1748,7 @@ void main() {
     }
 
     // With nothing out, a tap beside the cards does nothing.
-    for (final name in ['her name', 'an empty place', "Bob's reserved card"]) {
+    for (final name in ['her name', 'her tokens', "Bob's reserved card"]) {
       await tester.tapAt(places[name]!);
       await tester.pumpAndSettle();
       expect(out, findsNothing, reason: name);
@@ -1757,6 +1757,105 @@ void main() {
     expect(tester.takeException(), isNull);
     handle.dispose();
   });
+
+  // The number of players decides how a hand is put together.
+  for (final names in [
+    ['Ann', 'Bob'],
+    ['Ann', 'Bob', 'Cat'],
+    ['Ann', 'Bob', 'Cat', 'Dan'],
+  ]) {
+    testWidgets('one reserved card is got out by a tap on any of the places, '
+        'or between them, with ${names.length} players', (tester) async {
+      final handle = tester.ensureSemantics();
+      final start = game(names, (state) {
+        final deck = [...state.decks[0]];
+        return state.copyWith(
+          players: [
+            for (final (i, player) in state.players.indexed)
+              i < 2 ? player.copyWith(reserved: [deck.removeLast()]) : player,
+          ],
+          decks: [deck, state.decks[1], state.decks[2]],
+        );
+      });
+      await pumpApp(tester, size: const Size(780, 360), savedGame: start);
+      await tester.pumpAndSettle();
+      final out = labelled(RegExp(r'^Reserved: '));
+      final hand = tester
+          .widget<PlayerPanel>(find.byType(PlayerPanel).first)
+          .layout;
+      final anns = panelOf(tester, 0).topLeft;
+      final bobs = panelOf(tester, 1).topLeft;
+      final rooms = hand.reservedRoom;
+      final area = hand.reservedArea.deflate(1);
+      final places = {
+        for (final (i, room) in rooms.indexed) 'place ${i + 1}': room.center,
+        for (var i = 1; i < rooms.length; i++)
+          'between places $i and ${i + 1}': Offset.lerp(
+            rooms[i - 1].centerRight,
+            rooms[i].centerLeft,
+            0.5,
+          )!,
+        'the top left': area.topLeft,
+        'the top right': area.topRight,
+        'the bottom left': area.bottomLeft,
+        'the bottom right': area.bottomRight,
+      };
+      for (final MapEntry(key: name, value: place) in places.entries) {
+        await tester.tapAt(anns + place);
+        await tester.pumpAndSettle();
+        expect(out, findsOneWidget, reason: name);
+        await tester.tapAt(anns + place);
+        await tester.pumpAndSettle();
+        expect(out, findsNothing, reason: '$name, again');
+        // Bob is not to move, and his stay where they are.
+        await tester.tapAt(bobs + place);
+        await tester.pumpAndSettle();
+        expect(out, findsNothing, reason: "$name in Bob's hand");
+      }
+
+      // The rest of her hand gets nothing out.
+      for (final part in [
+        hand.avatar,
+        hand.header,
+        ...hand.bonuses,
+        ...hand.tokens,
+        hand.patrons,
+      ]) {
+        await tester.tapAt(anns + part.center);
+        await tester.pumpAndSettle();
+        expect(out, findsNothing, reason: '$part');
+      }
+
+      // With her only card staged there is none to get out.
+      await tester.tapAt(anns + rooms[2].center);
+      await tester.pumpAndSettle();
+      await tapLabel(tester, RegExp(r'^Reserved: '));
+      for (final MapEntry(key: name, value: place) in places.entries) {
+        await tester.tapAt(anns + place);
+        await tester.pumpAndSettle();
+        expect(out, findsNothing, reason: '$name, with the card staged');
+        expect(labelled(RegExp(r'^Staged: ')), findsOneWidget, reason: name);
+      }
+      expect(tester.takeException(), isNull);
+      handle.dispose();
+    });
+  }
+
+  testWidgets(
+    'with nothing reserved, a tap on the places for it does nothing',
+    (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpApp(tester, savedGame: game(['Ann', 'Bob']));
+      await tester.pumpAndSettle();
+      final before = spoken(tester);
+      for (var slot = 0; slot < reserveLimit; slot++) {
+        await tester.tap(labelled('Ann: empty reserved slot').at(slot));
+        await tester.pumpAndSettle();
+        expect(spoken(tester), before);
+      }
+      handle.dispose();
+    },
+  );
 
   testWidgets('a reserved card the player can afford is picked and bought', (
     tester,

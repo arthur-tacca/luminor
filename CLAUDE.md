@@ -51,7 +51,8 @@ These were decided together. Ask before changing any of them.
   them changes.
 - Reserved cards are the one secret. All of them lie face down, whether they
   came from the market or unseen from a deck. The player whose turn it is
-  taps theirs to look at them: a tap, not a long press. All of them are then
+  taps theirs to look at them: a tap, not a long press, on any of the three
+  places for them or around those, an empty place too. All of them are then
   shown face up over the middle of the table, at the size of the cards on it,
   with the table dimmed and the hands not. Tapping one stages it, and the
   others go back. Tapping the table puts them all back, and so does tapping
@@ -448,8 +449,9 @@ None of this is settled the way the list above is.
   must also be switched off by the move that ends its purpose.
 - A place for a reserved card in a hand (`PanelLayout.reserved`) is smaller
   than the room there is for it (`reservedRoom`), so that a card that can be
-  afforded can be drawn larger without touching the next. The whole room is
-  what can be tapped.
+  afforded can be drawn larger without touching the next. What can be
+  tapped is larger than both: all of the panel that is around the three
+  places (`reservedArea`).
 - Pieces fly to where the layout says a symbol is, so nothing may shift what
   is inside a hand's panel. A `Container` with a border pushes its child in by
   the width of the border; the panels use a `DecoratedBox`, which does not.
