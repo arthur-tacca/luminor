@@ -8,6 +8,7 @@ import '../platform/immersive.dart';
 import 'arrangement.dart';
 import 'board_layout.dart';
 import 'controls.dart';
+import 'final_round.dart';
 import 'game_controller.dart';
 import 'motion.dart';
 import 'over_table.dart';
@@ -145,7 +146,8 @@ class _GameScreenState extends State<GameScreen>
               );
               // From the table upwards: the cloth, the places on it that
               // can be tapped, and the pieces that lie still there; then
-              // the staging area with what lies in it. All of that is
+              // the staging area with what lies in it, and for a moment the
+              // news that the final round has begun. All of that is
               // dimmed while the player to move has something in front of
               // them over the table, which comes next, but the hands are
               // not. Then the pieces on their way, and over everything a
@@ -169,7 +171,7 @@ class _GameScreenState extends State<GameScreen>
                       ),
                     ),
                   ),
-                  ..._cornerButtons(state, layout, constraints.biggest),
+                  ..._cornerButtons(layout, constraints.biggest),
                   Positioned.fill(child: _decks(layout, arrangement)),
                   Positioned.fill(child: pieces(PieceGroup.onTable)),
                   ..._counts(layout),
@@ -181,6 +183,13 @@ class _GameScreenState extends State<GameScreen>
                     ),
                   ),
                   Positioned.fill(child: pieces(PieceGroup.staged)),
+                  Positioned.fromRect(
+                    rect: layout.view,
+                    child: FinalRoundNotice(
+                      state: state,
+                      atRest: !_motion.isResolving,
+                    ),
+                  ),
                   Positioned.fill(
                     child: OverTable(game: _game, layout: layout),
                   ),
@@ -295,11 +304,7 @@ class _GameScreenState extends State<GameScreen>
   ///
   /// Each can be hit anywhere from where it is drawn out to the edge of the
   /// screen.
-  List<Widget> _cornerButtons(
-    GameState state,
-    BoardLayout layout,
-    Size screen,
-  ) {
+  List<Widget> _cornerButtons(BoardLayout layout, Size screen) {
     final corner = layout.menu;
     final shared = widget.immersive.offersFullScreen;
     final half = max(0.0, (corner.width - layout.gap) / 2);
@@ -316,7 +321,7 @@ class _GameScreenState extends State<GameScreen>
     final between = corner.center.dx;
     return [
       _cornerButton(
-        label: state.finalRound ? 'Menu. Final round' : 'Menu',
+        label: 'Menu',
         drawn: menu,
         hit: Rect.fromLTRB(
           menu.left,
@@ -324,21 +329,17 @@ class _GameScreenState extends State<GameScreen>
           shared ? between : screen.width,
           menu.bottom,
         ),
-        line: state.finalRound ? accentColour : cardLineColour,
         onTap: () => setState(() {
           _menuOpen = true;
           _game.clearStage();
         }),
-        child: state.finalRound
-            ? _finalRound(stacked: shared)
-            : _cornerIcon(Icons.settings),
+        child: _cornerIcon(Icons.settings),
       ),
       if (shared)
         _cornerButton(
           label: 'Full screen',
           drawn: fullScreen,
           hit: Rect.fromLTRB(between, 0, screen.width, fullScreen.bottom),
-          line: cardLineColour,
           onTap: widget.immersive.enter,
           child: _cornerIcon(Icons.fullscreen),
         ),
@@ -351,7 +352,6 @@ class _GameScreenState extends State<GameScreen>
     required String label,
     required Rect drawn,
     required Rect hit,
-    required Color line,
     required VoidCallback onTap,
     required Widget child,
   }) {
@@ -373,7 +373,7 @@ class _GameScreenState extends State<GameScreen>
             decoration: BoxDecoration(
               color: tableShadeColour,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: line, width: 1.5),
+              border: Border.all(color: cardLineColour, width: 1.5),
             ),
             child: child,
           ),
@@ -390,30 +390,6 @@ class _GameScreenState extends State<GameScreen>
       color: dimTextColour,
     ),
   );
-
-  /// What the menu button says in the final round, in place of its cog. With
-  /// the button for full screen beside it there is only room for the two
-  /// words [stacked], one over the other.
-  Widget _finalRound({required bool stacked}) => stacked
-      ? const FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            'Final\nround',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 13,
-              height: 1.1,
-              color: accentColour,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        )
-      : const FitText(
-          'Final round',
-          size: 13,
-          colour: accentColour,
-          bold: true,
-        );
 
   List<Widget> _hands(
     GameState state,
@@ -473,6 +449,7 @@ class _GameScreenState extends State<GameScreen>
     }
     return HandView(
       marked: player == _mover(state),
+      finished: player != _mover(state) && state.hasFinished(player),
       tokens: Tokens(
         Counts([for (final r in Resource.values) tokens(r.index)]),
         tokens(wildKind),

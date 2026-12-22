@@ -689,6 +689,27 @@ void main() {
       expect(rules.winners(state), [0]);
     });
 
+    test('in the final round, those who have had their last turn are known', () {
+      List<int> finished(GameState state) => [
+        for (var i = 0; i < state.players.length; i++)
+          if (state.hasFinished(i)) i,
+      ];
+      // Cat went first, so Ann is second and Bob last.
+      var state = nearTheEnd(current: 2, firstPlayer: 2);
+      final take = TakeTokens(amounts(1, 1, 1, 0, 0));
+      expect(finished(state), isEmpty);
+      state = rules.apply(state, take);
+      // Cat has had a turn in this round, but it was not known to be the last.
+      expect(finished(state), isEmpty);
+      state = rules.apply(state, const BuyFromMarket(3, 0));
+      expect(state.finalRound, isTrue);
+      expect(state.current, 1);
+      expect(finished(state), [0, 2]);
+      state = rules.apply(state, take);
+      expect(state.isOver, isTrue);
+      expect(finished(state), [0, 1, 2]);
+    });
+
     test(
       'ends at once when the last player in the round reaches the target',
       () {

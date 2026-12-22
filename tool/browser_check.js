@@ -482,11 +482,22 @@ async function main() {
     };
     let turns = 0;
     let finished = null;
-    const seen = { buys: 0, buysFromReserve: 0, reserves: 0, reservedThoughAffordable: 0, handBacks: 0, patronChoices: 0, skips: 0 };
+    const seen = { buys: 0, buysFromReserve: 0, reserves: 0, reservedThoughAffordable: 0, handBacks: 0, patronChoices: 0, skips: 0, finalRound: false };
     for (let step = 0; step < 2500 && !finished; step++) {
       const all = await labels();
       finished = all.find((label) => /( wins| share the win)$/.test(label)) || null;
       if (finished) break;
+      if (!seen.finalRound && all.some((label) => /, finished: /.test(label))) {
+        // Whoever reached the target was not the last in the turn order.
+        seen.finalRound = true;
+        let said = all.includes('Final round');
+        for (let waited = 0; waited < 1000 && !said; waited += 50) {
+          await sleep(50);
+          said = (await labels()).includes('Final round');
+        }
+        expect(said, 'when the final round begins, it is announced over the table');
+        await shot('12-final-round');
+      }
       if (all.includes('Skip turn')) { await confirm(/^Skip turn$/); seen.skips++; continue; }
       if (all.some((label) => /^Keeping: /.test(label))) {
         if (seen.handBacks++ === 0) {

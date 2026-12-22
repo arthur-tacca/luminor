@@ -18,6 +18,7 @@ import 'pieces.dart';
 class HandView {
   const HandView({
     required this.marked,
+    required this.finished,
     required this.tokens,
     required this.bonuses,
     required this.points,
@@ -27,6 +28,10 @@ class HandView {
 
   /// Whether this is the player marked as the one to move.
   final bool marked;
+
+  /// Whether this player has had their last turn. Like the mark, it waits
+  /// until that turn has been carried out on the table.
+  final bool finished;
   final Tokens tokens;
   final Counts bonuses;
   final int points;
@@ -41,7 +46,8 @@ class HandView {
 /// held of each resource, patrons, and the reserved cards.
 ///
 /// Every player's panel is always shown. The panel of the player to move
-/// stands out, and their avatar with it; none of them ever moves.
+/// stands out, and their avatar with it; none of them ever moves. In the
+/// final round the avatar of a player who has had their last turn says so.
 ///
 /// Reserved cards lie face down. The player whose turn it is taps theirs to
 /// get them out and look at them. Those of them they can afford are drawn a
@@ -115,6 +121,11 @@ class PlayerPanel extends StatelessWidget {
                 ),
               ),
             ),
+            if (view.finished)
+              Positioned.fromRect(
+                rect: layout.finished,
+                child: const ExcludeSemantics(child: _FinishedSign()),
+              ),
             Positioned.fromRect(rect: layout.header, child: _header(player)),
             // A column per resource: cards owned above, tokens held below.
             for (final r in Resource.values) ...[
@@ -218,7 +229,12 @@ class PlayerPanel extends StatelessWidget {
     return Semantics(
       container: true,
       label:
-          '${player.name}${view.marked ? ', to play' : ''}: '
+          '${player.name}'
+          '${view.marked
+              ? ', to play'
+              : view.finished
+              ? ', finished'
+              : ''}: '
           '${rules.points(player)} points, ${player.tokens.total} tokens, '
           '${player.cards.length} cards, ${player.patrons.length} patrons',
       excludeSemantics: true,
@@ -317,6 +333,31 @@ class _EmptyPlace extends StatelessWidget {
         border: Border.all(color: panelLineColour, width: 1),
       ),
       child: const SizedBox.expand(),
+    );
+  }
+}
+
+/// Says over the foot of an avatar that the player has had their last turn.
+class _FinishedSign extends StatelessWidget {
+  const _FinishedSign();
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final height = constraints.maxHeight;
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            color: tableShadeColour,
+            borderRadius: BorderRadius.circular(height * 0.3),
+            border: Border.all(color: cardLineColour),
+          ),
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: height * 0.2),
+            child: FitText('Finished', size: height * 0.76, bold: true),
+          ),
+        );
+      },
     );
   }
 }

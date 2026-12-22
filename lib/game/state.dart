@@ -151,6 +151,13 @@ class GameState {
 
   bool get isOver => phase == Phase.gameOver;
 
+  /// Whether [player] has had their last turn: the final round has been
+  /// played as far as them, and past them.
+  bool hasFinished(int player) {
+    int place(int index) => (index - firstPlayer) % players.length;
+    return finalRound && (isOver || place(player) < place(current));
+  }
+
   GameState copyWith({
     List<PlayerState>? players,
     int? current,

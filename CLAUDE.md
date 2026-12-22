@@ -94,6 +94,13 @@ These were decided together. Ask before changing any of them.
   reserved cards are drawn slightly larger in their hand while it is their
   turn and they can afford them. Nothing records what a player did on their
   last turn.
+- When a player reaches the target and others still have a turn, "Final
+  round" is said over the middle of the table: large, for about two seconds,
+  and then it fades. It is said once, there is nothing to press, and the next
+  player can go on through it. From then on the hand of each player who has
+  had their last turn says "Finished", over the foot of their avatar. The
+  menu keeps its cog. When the last player in the turn order reaches the
+  target the game ends at once, and none of this is seen.
 - Paying for a card is automatic: coloured tokens first, wild tokens only for
   what is still missing.
 - The menu has "Undo last move". It takes the last turn back, whoever's
@@ -215,8 +222,9 @@ None of this is settled the way the list above is.
 - What a card costs goes straight from the hand to the supply when it is
   bought. The wild token that comes with reserving goes from the staging area
   to the hand, or straight from the supply if it was not staged.
-- The mark of the player to move, the button to skip a turn and any sheet the
-  rules call for wait until the last move has been carried out on the table.
+- The mark of the player to move, the button to skip a turn, the news of the
+  final round, the sign of a player who has finished and any sheet the rules
+  call for wait until the last move has been carried out on the table.
 - The hands are down the left side on a wide screen. On an upright one, where
   that leaves the cards more room, they are in a row along the bottom.
 
@@ -259,8 +267,10 @@ None of this is settled the way the list above is.
   (`onFullScreen`), or nothing while that is not on offer, so that they know
   nothing of the platform. The game has `Immersive` itself, and gives the
   button half of the room the layout keeps for the menu (`_cornerButtons`).
-  In the final round the menu button says so in words, which are set one
-  over the other where it has only half the corner.
+- `FinalRoundNotice` announces the final round. It goes by the game changing
+  while it is on show, so a game that is come back to does not announce it
+  again, though the hands still say who has finished. That is a rule
+  (`GameState.hasFinished`), and needs nothing kept.
 - The screens with only a few words on them are in `notices.dart`, both in
   the one frame: the invitation, and what a second tab says. Their buttons
   are the `BoardButton` of every other screen.
@@ -303,9 +313,9 @@ None of this is settled the way the list above is.
   only the dimness and the places to tap.
 - What can be tapped, and what is spoken, follows the game at once and does
   not wait for the pieces. The places to tap are see-through and lie under the
-  pieces, which let taps through. The exceptions are the three things that
-  wait for a move to be carried out: the mark of the player to move, the
-  button to skip a turn, and sheets.
+  pieces, which let taps through. The exceptions are the things that wait
+  for a move to be carried out: the mark of the player to move, the button
+  to skip a turn, what is said of the final round, and sheets.
 - The sheets that come up over the game are in `sheets.dart`: the choice of a
   patron, the result, and the menu. Each is laid out in the one `Sheet`.
 - Everything that can be tapped is a `Tappable` with a spoken label. The widget

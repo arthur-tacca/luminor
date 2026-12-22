@@ -1051,6 +1051,12 @@ class PanelLayout {
       header = Rect.fromLTRB(columns, top, w - pad, top + line);
       chipTop = header.bottom + u * _underHeader;
     }
+    finished = Rect.fromLTRB(
+      avatar.left,
+      avatar.bottom - disc * _signShare,
+      avatar.right,
+      avatar.bottom,
+    );
     Rect inColumn(int column, double top, double width, double height) =>
         Rect.fromLTWH(
           columns + column * u + u * (1 - width) / 2,
@@ -1189,6 +1195,9 @@ class PanelLayout {
   static const double _broadAvatar = 2.7;
   static const double _afterAvatar = 0.2;
 
+  /// How much of the height of the avatar the sign over its foot takes up.
+  static const double _signShare = 0.28;
+
   /// How much of its room a reserved card takes up as a rule, and how many
   /// times larger it is when it is one to be noticed: a little more than its
   /// room, which still keeps it clear of the next.
@@ -1236,6 +1245,10 @@ class PanelLayout {
 
   /// The avatar of whose hand it is.
   late final Rect avatar;
+
+  /// Over the foot of the avatar, and as wide: where it says that the player
+  /// has had their last turn.
+  late final Rect finished;
 
   /// Beside it: their name, how much they hold and their points. These are
   /// in one line over the columns, or in two where the avatar is over the

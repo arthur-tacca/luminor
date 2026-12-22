@@ -181,6 +181,10 @@ void main() {
             reason: '$name $rect is outside the panel $panel',
           );
         }
+        // That a player has finished is said over the foot of the avatar,
+        // where it hides nothing else.
+        expect(within(hand.finished, hand.avatar), isTrue);
+        expect(hand.finished.height, lessThan(hand.avatar.height / 3));
         for (var a = 0; a < names.length; a++) {
           for (var b = a + 1; b < names.length; b++) {
             final overlap = parts[names[a]]!.intersect(parts[names[b]]!);
