@@ -2752,6 +2752,35 @@ void main() {
       });
     }
 
+    testWidgets('three reserved cards are read out in their order, though the '
+        'middle one is the highest', (tester) async {
+      final handle = tester.ensureSemantics();
+      final dealt = game(['Ann', 'Bob']);
+      final held = dealt.decks[1].take(3).toList();
+      await pumpApp(
+        tester,
+        savedGame: dealt.copyWith(
+          finalRound: true,
+          phase: Phase.gameOver,
+          decks: [dealt.decks[0], dealt.decks[1].sublist(3), dealt.decks[2]],
+          players: [
+            dealt.players[0].copyWith(reserved: held),
+            dealt.players[1],
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tapLabel(tester, 'Back to game');
+      expect(
+        [
+          for (final node in tester.semantics.simulatedAccessibilityTraversal())
+            if (node.label.startsWith('Ann: reserved')) node.label,
+        ],
+        [for (var i = 1; i <= 3; i++) 'Ann: reserved card $i, face down'],
+      );
+      handle.dispose();
+    });
+
     testWidgets('what is hidden is hidden again when the last move is taken '
         'back', (tester) async {
       final handle = tester.ensureSemantics();

@@ -266,11 +266,17 @@ class PlayerPanel extends StatelessWidget {
   /// The cards that are drawn are those in the hand, which close up when one
   /// of them leaves. A screen reader is told of all that the player has
   /// reserved, wherever each is at the moment, from where it is when none is
-  /// missing.
+  /// missing. It takes the highest first, so there they are all equally high,
+  /// though in a fan of three the middle one is above the others.
   List<Widget> _reserved(PlayerState player, bool isTurn) {
     const slide = Duration(milliseconds: 200);
     final held = view.reserved;
     final count = player.reserved.length;
+    final spots = [
+      for (var i = 0; i < count; i++) layout.reserved(i, count).spot,
+    ];
+    final top = spots.fold(double.infinity, (y, spot) => min(y, spot.top));
+    final bottom = spots.fold(0.0, (y, spot) => max(y, spot.bottom));
     return [
       for (final (i, (:id, :landed)) in held.indexed)
         // A card still on its way here is the player's already, and can be
@@ -301,9 +307,9 @@ class PlayerPanel extends StatelessWidget {
               ),
             );
           }(),
-      for (var slot = 0; slot < count; slot++)
+      for (final (slot, spot) in spots.indexed)
         Positioned.fromRect(
-          rect: layout.reserved(slot, count).spot,
+          rect: Rect.fromLTRB(spot.left, top, spot.right, bottom),
           child: Tappable(
             label:
                 '${player.name}: reserved card ${slot + 1}, '
