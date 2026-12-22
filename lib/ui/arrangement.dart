@@ -62,13 +62,16 @@ class InMarket extends Place {
 
 /// The card in the staging area of [player], the player to move.
 class OnStage extends Place {
-  const OnStage(this.player, {required this.faceUp});
+  const OnStage(this.player, {required this.faceUp, this.withWild = false});
 
   final int player;
   final bool faceUp;
 
+  /// Whether a wild token lies there with it, which it makes room for.
+  final bool withWild;
+
   @override
-  List<Object?> get parts => [player, faceUp];
+  List<Object?> get parts => [player, faceUp, withWild];
 }
 
 /// A patron tile on the table, in the line of patrons.
@@ -175,8 +178,9 @@ class Midway extends Place {
 /// player to move has put in the staging area.
 ///
 /// Staging moves pieces without changing the game. Only what is being
-/// acquired is staged: tokens picked from the supply, or a card. What a card
-/// costs stays in the hand until it is bought.
+/// acquired is staged: tokens picked from the supply, or a card. With a card
+/// that can only be reserved lies the wild token that comes with it, if any
+/// is left. What a card costs stays in the hand until it is bought.
 class Arrangement {
   Arrangement({
     required this.data,
@@ -198,7 +202,7 @@ class Arrangement {
       stagedFaceUp:
           card is StagedFromMarket ||
           (card is StagedFromReserve && game.buyMove != null),
-      staged: Tokens(game.picked),
+      staged: Tokens(game.picked, game.stagesWild ? 1 : 0),
     );
   }
 
@@ -216,7 +220,8 @@ class Arrangement {
   Tokens get supply => state.supply - staged;
 
   /// Where the staged card is: with the player to move.
-  Place get _onStage => OnStage(state.current, faceUp: stagedFaceUp);
+  Place get _onStage =>
+      OnStage(state.current, faceUp: stagedFaceUp, withWild: staged.wild > 0);
 
   /// Where staged token number [index] of its [kind] is.
   Place stagedPlace(int kind, int index) =>

@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../game/game.dart';
-import 'board_layout.dart';
 import 'controls.dart';
 import 'palette.dart';
 import 'pieces.dart';
@@ -279,37 +278,6 @@ class _ChoosePatronSheetState extends State<ChoosePatronSheet> {
   }
 }
 
-/// A message with a single button.
-class MessageSheet extends StatelessWidget {
-  const MessageSheet({
-    super.key,
-    required this.message,
-    required this.action,
-    required this.onAction,
-  });
-
-  final String message;
-  final String action;
-  final VoidCallback onAction;
-
-  @override
-  Widget build(BuildContext context) {
-    return Sheet(
-      width: 0.6,
-      height: 0.5,
-      builder: (context, unit) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(child: FitText(message, size: unit * 12, bold: true)),
-          _Buttons(unit * 1.6, [
-            BoardButton(label: action, strong: true, onTap: onAction),
-          ]),
-        ],
-      ),
-    );
-  }
-}
-
 /// The final standings.
 class GameOverSheet extends StatelessWidget {
   const GameOverSheet({
@@ -429,13 +397,10 @@ class GameOverSheet extends StatelessWidget {
   }
 }
 
-/// The menu: taking the last move back, leaving the game, and for now the
-/// choice between the ways of staging a move that are being tried out.
+/// The menu: taking the last move back, and leaving the game.
 class MenuSheet extends StatefulWidget {
   const MenuSheet({
     super.key,
-    required this.staging,
-    required this.onStaging,
     required this.onUndo,
     required this.onLeave,
     required this.onClose,
@@ -443,11 +408,6 @@ class MenuSheet extends StatefulWidget {
 
   /// Takes the last move back, or null while there is none to take back.
   final VoidCallback? onUndo;
-
-  /// Where a move is put together now, and what to call to change that.
-  /// Without the second there is no choice to offer.
-  final StagingStyle staging;
-  final void Function(StagingStyle style)? onStaging;
   final VoidCallback onLeave;
   final VoidCallback onClose;
 
@@ -460,15 +420,14 @@ class _MenuSheetState extends State<MenuSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final choose = widget.onStaging;
     return Sheet(
       onDismiss: widget.onClose,
       width: 0.62,
-      height: 0.9,
+      height: 0.68,
       builder: (context, unit) {
         Widget button(Widget child) => Padding(
-          padding: EdgeInsets.only(bottom: unit * 3.5),
-          child: SizedBox(height: unit * 15, child: child),
+          padding: EdgeInsets.symmetric(vertical: unit * 2.5),
+          child: SizedBox(height: unit * 21, child: child),
         );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -476,10 +435,10 @@ class _MenuSheetState extends State<MenuSheet> {
           children: _leaving
               ? [
                   SizedBox(
-                    height: unit * 14,
+                    height: unit * 18,
                     child: FitText(
                       'Abandon this game?',
-                      size: unit * 8,
+                      size: unit * 10,
                       bold: true,
                     ),
                   ),
@@ -515,36 +474,6 @@ class _MenuSheetState extends State<MenuSheet> {
                       onTap: () => setState(() => _leaving = true),
                     ),
                   ),
-                  if (choose != null) ...[
-                    SizedBox(
-                      height: unit * 7,
-                      child: FitText(
-                        'Where a move is staged (trying out)',
-                        size: unit * 4.6,
-                        colour: dimTextColour,
-                      ),
-                    ),
-                    SizedBox(
-                      height: unit * 13,
-                      child: Row(
-                        children: [
-                          for (final style in StagingStyle.values) ...[
-                            if (style.index > 0) SizedBox(width: unit * 2.5),
-                            Expanded(
-                              child: BoardButton(
-                                label:
-                                    'Staging: ${style.title}'
-                                    '${style == widget.staging ? ', chosen' : ''}',
-                                text: style.title,
-                                strong: style == widget.staging,
-                                onTap: () => choose(style),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ],
                 ],
         );
       },

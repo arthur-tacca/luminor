@@ -36,7 +36,7 @@ class _SurfacePainter extends CustomPainter {
 
     // The cloth, a little larger than what lies on it, lit from above the
     // middle.
-    final cloth = layout.table.inflate(layout.gap * 1.5);
+    final cloth = layout.cloth;
     final edge = RRect.fromRectAndRadius(
       cloth,
       Radius.circular(layout.gap * 3),

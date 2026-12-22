@@ -6,7 +6,6 @@ import '../game/game.dart';
 import '../platform/game_lock.dart';
 import '../platform/immersive.dart';
 import '../platform/storage.dart';
-import 'board_layout.dart';
 import 'game_controller.dart';
 import 'game_screen.dart';
 import 'kept.dart';
@@ -113,8 +112,7 @@ class LuminorApp extends StatelessWidget {
 
   final Rules rules;
 
-  /// Where the names, the avatars, the game and the way of staging a move
-  /// are kept between visits.
+  /// Where the names, the avatars and the game are kept between visits.
   final Kept kept;
   final Immersive immersive;
 
@@ -145,7 +143,6 @@ class _FlowState extends State<_Flow> {
   late final Random _random = widget.app.random ?? Random();
   late List<String> _names = widget.app.last.names;
   late List<int> _avatars = widget.app.last.avatars;
-  late StagingStyle _staging = widget.app.last.staging;
   GameController? _game;
 
   late _Stage _stage;
@@ -221,11 +218,6 @@ class _FlowState extends State<_Flow> {
     setState(() => _stage = _Stage.setup);
   }
 
-  void _stageBy(StagingStyle style) {
-    _kept.keepStaging(style);
-    setState(() => _staging = style);
-  }
-
   /// The invitation to full screen, when there is one to make. It is laid
   /// over the screen that is on show.
   ///
@@ -263,8 +255,6 @@ class _FlowState extends State<_Flow> {
       immersive: _immersive,
       onPlayAgain: () => _start(_names),
       onLeave: _leave,
-      staging: _staging,
-      onStaging: _stageBy,
     ),
   };
 

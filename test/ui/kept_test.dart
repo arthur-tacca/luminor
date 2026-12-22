@@ -4,7 +4,6 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:luminor/game/game.dart';
 import 'package:luminor/platform/storage.dart';
-import 'package:luminor/ui/board_layout.dart';
 import 'package:luminor/ui/kept.dart';
 
 import '../game/data_test.dart' show shippedData;
@@ -23,7 +22,6 @@ void main() {
     expect(last.names, isEmpty);
     expect(last.avatars, isEmpty);
     expect(last.game, isNull);
-    expect(last.staging, StagingStyle.beside);
   });
 
   test('what one visit keeps, the next reads back', () async {
@@ -32,13 +30,11 @@ void main() {
     await kept.keepNames(['Ann', 'Bob']);
     await kept.keepAvatars([4, 0]);
     await kept.keepGame(left());
-    await kept.keepStaging(StagingStyle.tray);
 
     final last = await Kept(storage, rules).read();
     expect(last.names, ['Ann', 'Bob']);
     expect(last.avatars, [4, 0]);
     expect(jsonEncode(last.game!.state.toJson()), jsonEncode(left().toJson()));
-    expect(last.staging, StagingStyle.tray);
   });
 
   test('each is kept under a name of its own, which begins with the name of '
@@ -50,12 +46,10 @@ void main() {
     await kept.keepNames(['Ann', 'Bob']);
     await kept.keepAvatars([4, 0]);
     await kept.keepGame(left());
-    await kept.keepStaging(StagingStyle.over);
     expect(storage.entries, {
       'luminor.names': '["Ann","Bob"]',
       'luminor.avatars': '[4,0]',
       'luminor.game': saveGame(rules, left()),
-      'luminor.staging': 'over',
     });
   });
 
@@ -98,13 +92,11 @@ void main() {
       'luminor.names': '["Ann","Bob"]',
       'luminor.avatars': 'not a list',
       'luminor.game': 'not a game',
-      'luminor.staging': 'elsewhere',
     });
     final last = await Kept(storage, rules).read();
     expect(last.names, ['Ann', 'Bob']);
     expect(last.avatars, isEmpty);
     expect(last.game, isNull);
-    expect(last.staging, StagingStyle.beside);
 
     storage.entries['luminor.names'] = '{"not": "a list"}';
     expect((await Kept(storage, rules).read()).names, isEmpty);
@@ -118,7 +110,6 @@ void main() {
       'names': '["Ann","Bob"]',
       'avatars': '[4,0]',
       'game': saveGame(rules, left()),
-      'staging': 'tray',
     };
     final storage = MemoryStorage({...theirs});
     final kept = Kept(storage, rules);
@@ -126,12 +117,10 @@ void main() {
     expect(last.names, isEmpty);
     expect(last.avatars, isEmpty);
     expect(last.game, isNull);
-    expect(last.staging, StagingStyle.beside);
 
     await kept.keepNames(['Cy', 'Dee']);
     await kept.keepAvatars([1, 2]);
     await kept.keepGame(left());
-    await kept.keepStaging(StagingStyle.over);
     await kept.forgetGame();
     for (final MapEntry(:key, :value) in theirs.entries) {
       expect(storage.entries[key], value);

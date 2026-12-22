@@ -1,238 +1,147 @@
-import 'dart:math';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../game/game.dart';
 import 'board_layout.dart';
 import 'controls.dart';
 import 'game_controller.dart';
-import 'palette.dart';
 import 'pieces.dart';
 
-/// The staging area: where a move is put together before it is made. It is
-/// off the table, and the layout says where: beside the hand of the player
-/// to move, or on a tray of its own (see [StagingStyle]).
+/// The staging area: where a move is put together before it is made.
 ///
 /// Tokens tapped in the supply, or a card tapped in the market, on a deck or
-/// among the player's own reserved cards, come to lie there. Only what is
-/// being acquired is staged: what a card costs is not. With the pieces are
-/// the buttons that make the move. Tokens are taken; a card is bought or
-/// reserved, and each of the two is there to be pressed when the rules allow
-/// it. The cross puts everything back, and so does tapping what is staged.
+/// among the player's own reserved cards, come to lie beside the hand of the
+/// player to move. Nothing marks the place. Only what is being acquired is
+/// staged: what a card costs is not. Tapping what is staged puts it back.
 ///
-/// This draws what is behind the pieces, what is written there, the buttons
-/// and the places to tap. The pieces themselves are drawn with all the other
-/// loose pieces. It fills the whole screen and puts its parts where the
-/// layout says they go.
+/// The buttons that make the move are under the table, each always in the
+/// same place whoever is to move. First comes the one thing there is to do:
+/// taking tokens, buying a card, or reserving one that cannot be bought. A
+/// card that can be bought may be reserved instead with the second button,
+/// to the right of the first. The cross at the right end puts everything
+/// back. A player who can do nothing at all has a button to skip the turn.
+///
+/// This draws the buttons, and the places to tap on what is staged. The
+/// pieces themselves are drawn with all the other loose pieces. It fills the
+/// whole screen and puts its parts where the layout says they go.
 class StagingArea extends StatelessWidget {
   const StagingArea({
     super.key,
     required this.game,
     required this.layout,
-    required this.mover,
     required this.atRest,
   });
 
   final GameController game;
   final BoardLayout layout;
 
-  /// The player marked as the one to move, if anyone is: the staging area
-  /// is theirs until the mark passes on.
-  final int? mover;
-
-  /// Whether every piece is lying still. While some are on their way, the
-  /// staging area says nothing and does not ask for more.
+  /// Whether the last move has been carried out on the table. Until then
+  /// nobody is offered to skip their turn.
   final bool atRest;
 
   @override
   Widget build(BuildContext context) {
-    final state = game.state;
-    final gap = layout.gap;
-    final tray = layout.tray;
-    // What is staged is the current player's. An empty staging area invites
-    // the player who is marked, once the table has come to rest.
-    final spots = layout.stages[state.current];
-    final invited = game.isStageEmpty && atRest && state.phase == Phase.action
-        ? mover
-        : null;
-    final take = game.takeMove;
+    final buttons = layout.buttons;
+    if (game.isStageEmpty) {
+      return Stack(
+        children: [
+          if (atRest && game.mustPass)
+            Positioned.fromRect(
+              rect: buttons.first,
+              child: _make(const Pass(), 'Skip turn'),
+            ),
+        ],
+      );
+    }
     final buy = game.buyMove;
     final reserve = game.reserveMove;
-    void Function()? making(Move? move) =>
-        move == null ? null : () => game.play(move);
-
     return Stack(
       children: [
-        if (tray != null)
+        ..._staged(),
+        Positioned.fromRect(
+          rect: buttons.first,
+          child: switch (game.stagedCard) {
+            null => _make(game.takeMove, 'Take'),
+            // A card that is reserved already can only be bought. Any other
+            // that cannot be bought can only be reserved. Where that is not
+            // possible either, the button is there and cannot be pressed.
+            StagedFromReserve() => _make(buy, 'Buy'),
+            _ when buy != null => _make(buy, 'Buy'),
+            _ => _make(reserve, 'Reserve'),
+          },
+        ),
+        if (buy != null && reserve != null)
           Positioned.fromRect(
-            rect: tray,
-            child: CustomPaint(painter: _TrayPainter(gap)),
+            rect: buttons.second,
+            child: _reserveInstead(reserve),
           ),
-        if (invited != null)
-          ..._invitation(state.players[invited].name, invited),
-        if (!game.isStageEmpty) ...[
-          if (layout.stagesOverTable)
-            // Over the table, what is staged has a plate behind it: it
-            // hides what lies underneath, and takes the taps meant for it.
-            Positioned.fromRect(
-              rect: spots.bounds,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                excludeFromSemantics: true,
-                onTap: () {},
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: backgroundColour.withValues(alpha: 0.95),
-                    borderRadius: BorderRadius.circular(gap * 2),
-                    border: Border.all(color: panelLineColour, width: 1.5),
-                    boxShadow: const [
-                      BoxShadow(color: Color(0xA0000000), blurRadius: 8),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ..._staged(spots),
-          Positioned.fromRect(
-            rect: spots.cancel,
-            child: BoardButton(
-              label: 'Cancel move',
-              icon: Icons.close,
-              onTap: game.clearStage,
-            ),
+        Positioned.fromRect(
+          rect: buttons.cancel,
+          child: BoardButton(
+            label: 'Cancel move',
+            icon: Icons.close,
+            onTap: game.clearStage,
           ),
-          if (game.stagedCard == null)
-            Positioned.fromRect(
-              rect: spots.take,
-              child: BoardButton(
-                label: 'Take',
-                strong: true,
-                onTap: making(take),
-              ),
-            )
-          else if (game.stagedProblem case final problem?)
-            // Nothing can be done with the card: in place of the buttons
-            // is the reason, and only the cross is left.
-            Positioned.fromRect(
-              rect: spots.take,
-              child: Center(
-                child: Text(
-                  problem,
-                  textAlign: TextAlign.center,
-                  maxLines: 3,
-                  overflow: TextOverflow.fade,
-                  style: TextStyle(
-                    fontSize: min(
-                      spots.take.height * 0.26,
-                      spots.take.width * 0.15,
-                    ).clamp(9, 20),
-                    height: 1.2,
-                    color: dimTextColour,
-                  ),
-                ),
-              ),
-            )
-          else ...[
-            // Whichever can be done is there to press. Buying is the one
-            // marked out when both can.
-            Positioned.fromRect(
-              rect: spots.reserve,
-              child: BoardButton(
-                label: 'Reserve',
-                strong: buy == null,
-                onTap: making(reserve),
-              ),
-            ),
-            Positioned.fromRect(
-              rect: spots.buy,
-              child: BoardButton(
-                label: 'Buy',
-                strong: true,
-                onTap: making(buy),
-              ),
-            ),
-          ],
-        ],
+        ),
       ],
     );
   }
 
-  /// What an empty staging area shows to the [player] invited to fill it.
-  List<Widget> _invitation(String name, int player) {
-    const hint = 'Tap tokens or a card';
-    final tray = layout.tray;
-    if (tray != null) {
-      // A tray says whose it is and what to do.
-      final inside = tray.deflate(layout.gap);
-      return [
-        Positioned.fromRect(
-          rect: Rect.fromLTWH(
-            inside.left + layout.gap,
-            inside.top,
-            inside.width * 0.28,
-            inside.height,
-          ),
-          child: FitText(
-            name,
-            size: inside.height * 0.3,
-            bold: true,
-            alignment: Alignment.centerLeft,
-          ),
-        ),
-        Positioned.fromRect(
-          rect: Rect.fromCenter(
-            center: inside.center,
-            width: inside.width * 0.4,
-            height: inside.height,
-          ),
-          child: FitText(
-            hint,
-            size: inside.height * 0.26,
-            colour: dimTextColour,
-          ),
-        ),
-      ];
-    }
-    // Over the table there is nowhere to write anything.
-    if (layout.stagesOverTable) return const [];
-    // Beside a hand, the place where a card will lie is marked out, with
-    // what to do written in it. Whose it is shows from where it is.
-    final spot = layout.stages[player].card;
-    return [
-      Positioned.fromRect(
-        rect: spot,
-        child: CustomPaint(
-          painter: _SpotPainter(spot.width * 0.08),
-          child: Center(
-            child: Padding(
-              padding: EdgeInsets.all(spot.width * 0.1),
-              child: Text(
-                hint,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: max(9, spot.width * 0.15),
-                  height: 1.2,
-                  color: dimTextColour,
-                ),
+  /// The button that makes [move], filled in as the one to press. Without a
+  /// move it cannot be pressed.
+  Widget _make(Move? move, String label) => BoardButton(
+    label: label,
+    strong: true,
+    onTap: move == null ? null : () => game.play(move),
+  );
+
+  /// The button to reserve a card that could be bought. The wild token that
+  /// would come with it is drawn on the button, faint and saying 0 when
+  /// there are none left, as it would be in a hand.
+  Widget _reserveInstead(Move move) {
+    final brings = game.reservingBringsWild;
+    return BoardButton(
+      label: 'Reserve, for ${brings ? 1 : 0} wild',
+      onTap: () => game.play(move),
+      content: (ink, height) => FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Reserve',
+              style: TextStyle(
+                fontSize: height * 0.42,
+                height: 1.1,
+                color: ink,
+                fontWeight: FontWeight.w700,
               ),
             ),
-          ),
+            SizedBox(width: height * 0.18),
+            TokenDot.of(
+              null,
+              size: height * 0.62,
+              text: brings ? '+1' : '+0',
+              faded: !brings,
+            ),
+          ],
         ),
       ),
-    ];
+    );
   }
 
   /// The places to tap on what is staged. Tapping any of it puts it back.
-  List<Widget> _staged(StageSpots spots) {
+  List<Widget> _staged() {
     const nothing = SizedBox.expand();
+    final spots = layout.stages[game.state.current];
     final id = game.stagedCardId;
     if (id == null) {
+      final row = spots.tokens[game.picked.total - 1];
       var position = 0;
       return [
         for (final r in Resource.values)
           for (var i = 0; i < game.picked[r]; i++)
             Positioned.fromRect(
-              rect: spots.tokens[min(position++, spots.tokens.length - 1)],
+              rect: row[position++],
               child: Tappable(
                 label: 'Staged: ${r.name} token',
                 onTap: () => game.putBack(r),
@@ -250,7 +159,7 @@ class StagingArea extends StatelessWidget {
         (game.stagedCard is StagedFromReserve && game.buyMove == null);
     return [
       Positioned.fromRect(
-        rect: spots.card,
+        rect: game.stagesWild ? spots.cardWithWild : spots.card,
         child: Tappable(
           label: unseen
               ? 'Staged: unseen tier ${card.tier} card'
@@ -259,67 +168,15 @@ class StagingArea extends StatelessWidget {
           child: nothing,
         ),
       ),
+      if (game.stagesWild)
+        Positioned.fromRect(
+          rect: spots.wild,
+          child: Tappable(
+            label: 'Staged: wild token',
+            onTap: game.clearStage,
+            child: nothing,
+          ),
+        ),
     ];
   }
-}
-
-/// Strokes [path] as a row of short dashes, like stitching.
-void _stitch(Canvas canvas, Path path, Color colour) {
-  const dash = 4.0;
-  const space = 3.0;
-  final paint = Paint()
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = 1
-    ..color = colour;
-  for (final metric in path.computeMetrics()) {
-    for (var at = 0.0; at < metric.length; at += dash + space) {
-      canvas.drawPath(metric.extractPath(at, at + dash), paint);
-    }
-  }
-}
-
-/// A tray: a little lighter than the table it lies in front of, with a
-/// stitched border.
-class _TrayPainter extends CustomPainter {
-  _TrayPainter(this.gap);
-
-  final double gap;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final tray = RRect.fromRectAndRadius(
-      Offset.zero & size,
-      Radius.circular(gap * 2),
-    );
-    canvas.drawRRect(
-      tray.shift(lightSlant * 4),
-      Paint()
-        ..color = const Color(0x80000000)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
-    );
-    canvas.drawRRect(tray, Paint()..color = trayColour);
-    _stitch(canvas, Path()..addRRect(tray.deflate(gap * 0.55)), trayLineColour);
-  }
-
-  @override
-  bool shouldRepaint(_TrayPainter old) => old.gap != gap;
-}
-
-/// The outline of the place where a card will lie.
-class _SpotPainter extends CustomPainter {
-  _SpotPainter(this.radius);
-
-  final double radius;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final spot = RRect.fromRectAndRadius(
-      (Offset.zero & size).deflate(0.5),
-      Radius.circular(radius),
-    );
-    _stitch(canvas, Path()..addRRect(spot), trayLineColour);
-  }
-
-  @override
-  bool shouldRepaint(_SpotPainter old) => old.radius != radius;
 }

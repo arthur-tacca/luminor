@@ -9,7 +9,6 @@
 //   node tool/browser_check.js --size 1280x800      another screen size
 //   node tool/browser_check.js --players 2          another number of players
 //   node tool/browser_check.js --game               also play a whole game to the end
-//   node tool/browser_check.js --staging over       stage moves another way: beside, over or tray
 //   node tool/browser_check.js --js                 load the JavaScript build, as Firefox and Safari do
 //   node tool/browser_check.js --shots <folder>     save a screenshot of each step there, and
 //                                                   film some moves: eight frames to a sheet
@@ -31,8 +30,7 @@ const option = (name, fallback) => {
 const [width, height] = option('--size', '780x360').split('x').map(Number);
 const players = Number(option('--players', '4'));
 const shots = option('--shots', null);
-const staging = { beside: 'Beside the hand', over: 'Over the table', tray: 'Tray below' }[option('--staging', 'beside')];
-const tag = `${option('--staging', 'beside')}-${width}x${height}-${players}p`;
+const tag = `${width}x${height}-${players}p`;
 const forceJs = args.includes('--js');
 const wholeGame = args.includes('--game');
 const deployed = option('--url', null);
@@ -159,7 +157,7 @@ async function main() {
   // tell whose turn it is and what the game is waiting for.
   const lost = async (pattern) => new Error(
     'nothing on screen is labelled ' + pattern + '\n  On screen: ' + (await labels()).filter((label) =>
-      /, to play:|^Staged: |^(Take|Buy|Reserve|Give back|Take patron|Skip turn|Play again)$|possible move|^Keeping|^Choose patron|Cannot|No room/
+      /, to play:|^Staged: |^(Take|Buy|Reserve.*|Give back|Take patron|Skip turn|Play again)$|^Keeping|^Choose patron/
         .test(label)).join(' | '));
   const tap = async (pattern) => {
     const target = await find(pattern);
@@ -229,7 +227,7 @@ async function main() {
   // is for.
   const whoseMove = (all) => {
     for (const label of all) {
-      const found = label.match(/^(.*), to play:/) || label.match(/^(.*) has no possible move\.$/)
+      const found = label.match(/^(.*), to play:/)
         || label.match(/^(.*): over \d+ tokens, /) || label.match(/^(.*): choose one patron$/);
       if (found) return found[1];
     }
@@ -247,7 +245,7 @@ async function main() {
     if (filmed && shots) await film(filmed, click); else await click();
     // A button on a sheet takes its sheet with it: that one has to go
     // before another sheet for the same player counts.
-    let closing = /^(Give back|Take patron|Skip turn)$/.test(target.label);
+    let closing = /^(Give back|Take patron)$/.test(target.label);
     for (let waited = 0; waited < 5000; waited += 50) {
       await sleep(50);
       const all = await labels();
@@ -256,7 +254,7 @@ async function main() {
       if (now && now !== mover) break;
       if (closing && all.includes(target.label)) continue;
       closing = false;
-      if (all.some((label) => /^(Give back|Take patron|Skip turn)$/.test(label))) break;
+      if (all.some((label) => /^(Give back|Take patron)$/.test(label))) break;
     }
     await sleep(150);
     return target.label;
@@ -359,12 +357,6 @@ async function main() {
   expect((await labels()).filter((label) => /: 0 points, 0 tokens/.test(label)).length === players
       && (await labels()).some((label) => /^Zo(,| 1st|:)/.test(label)),
     `a game for ${players} players starts, the last of them with the name that was typed`);
-  // The way of staging a move is chosen in the menu, and kept.
-  if (!staging) throw new Error('--staging takes beside, over or tray');
-  await tap(/^Menu/);
-  await tap(new RegExp('^Staging: ' + escape(staging)));
-  expect((await labels()).includes(`Staging: ${staging}, chosen`), `moves are staged the chosen way: ${staging}`);
-  await tap(/^Back to game$/);
   await shot('2-game');
 
   // ---- a tour of the staging area and everything else on the board
@@ -373,7 +365,8 @@ async function main() {
   const three = (await pilesLeft()).slice(0, 3);
   for (const pile of three) await tap(exactly(pile));
   await shot('3-tokens-staged');
-  expect((await staged()).length === 3 && (await find(/^Take$/)).tappable,
+  const take = await find(/^Take$/);
+  expect((await staged()).length === 3 && take.tappable,
     'three tapped tokens wait in the staging area, ready to take');
   expect((await labels()).some((label) => label.startsWith(`${first}, to play: 0 points, 0 tokens`)),
     'nothing is taken before the move is confirmed');
@@ -393,9 +386,11 @@ async function main() {
   const third = (await toPlay()).split(',')[0];
   const dear = await tap(/^Market: tier 3 /);
   await shot('4-card-staged');
-  expect((await staged()).length === 1 && (await find(/^Reserve$/)).tappable && !(await find(/^Buy$/)).tappable
-      && !(await labels()).includes(dear),
-    'a card the player cannot afford moves to the staging area, where it can be reserved but not bought');
+  const reserveIt = await find(/^Reserve$/);
+  expect((await staged()).length === 2 && (await staged()).includes('Staged: wild token')
+      && reserveIt.tappable && !(await find(/^Buy$/)) && !(await labels()).includes(dear),
+    'a card the player cannot afford moves to the staging area with a wild token, to be reserved but not bought');
+  expect(reserveIt.x === take.x && reserveIt.y === take.y, 'with the button in the place the one for tokens had');
   await confirm(/^Reserve$/, '4-reserving');
   expect((await labels()).includes(`${third}: reserved card 1, face down`),
     'a reserved card lies face down, even one taken from the market');
@@ -404,7 +399,7 @@ async function main() {
   const unreserved = await position();
   await tap(/^Tier 1 deck/);
   await shot('5-deck-staged');
-  expect((await staged()).join() === 'Staged: unseen tier 1 card', 'the top of a deck is staged unseen');
+  expect((await staged()).includes('Staged: unseen tier 1 card'), 'the top of a deck is staged unseen');
   await confirm(/^Reserve$/);
   expect((await labels()).includes(`${fourth}: reserved card 1, face down`),
     'reserving from a deck puts the card face down with its holder');
@@ -431,7 +426,7 @@ async function main() {
   expect((await labels()).includes(`${third}: reserved card 1, face down`), 'letting go turns them face down again');
   await tap(exactly(`${third}: reserved card 1, face down`));
   await shot('7-own-card-staged');
-  expect((await labels()).includes('Cannot afford') && !(await find(/^Buy$/)) && !(await find(/^Reserve$/))
+  expect(!(await find(/^Buy$/)).tappable && !(await find(/^Reserve/))
       && (await staged()).join() === 'Staged: unseen tier 3 card',
     'a reserved card the player cannot afford stays face down when staged, and nothing can be done with it');
   await tap(/^Cancel move$/);
@@ -515,21 +510,21 @@ async function main() {
       if (inMarket) {
         const unbought = await position();
         await tap(exactly(inMarket));
-        const reserve = await find(/^Reserve$/);
+        const reserve = await find(/^Reserve, for [01] wild$/);
         if (seen.buys === 0) {
           await shot('12-buy-staged');
           const room = mine.length < 3;
-          expect((await find(/^Buy$/)).tappable && reserve.tappable === room,
+          expect((await find(/^Buy$/)).tappable && Boolean(reserve) === room,
             `a card the player can afford can be bought, and reserved instead ${room ? 'too' : 'only with room for it'}`);
         }
         // Now and then a card that could be bought is reserved instead.
-        if (turns % 11 === 5 && reserve.tappable) {
-          await confirm(/^Reserve$/);
+        if (turns % 11 === 5 && reserve) {
+          await confirm(/^Reserve, for [01] wild$/);
           seen.reservedThoughAffordable++;
           continue;
         }
         await confirm(/^Buy$/, seen.buys === 0 ? '12-buying' : null);
-        const sheet = (await labels()).some((label) => /^(Give back|Take patron|Skip turn|Play again)$/.test(label));
+        const sheet = (await labels()).some((label) => /^(Give back|Take patron|Play again)$/.test(label));
         if (seen.buys === 0 && !sheet) {
           // The first card bought is taken back, and bought again.
           await undo('12-undoing-the-buy');

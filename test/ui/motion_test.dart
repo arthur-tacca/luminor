@@ -305,29 +305,80 @@ void main() {
     table.expectAtRest();
   });
 
-  test('a reserved card goes to the hand, and a wild token with it, straight '
-      'from the supply', () {
+  test('a card that can only be reserved is staged with the wild token that '
+      'comes with it, and both go to the hand', () {
     final start = newGame(2);
     final id = start.market[2][1]!;
     final table = Table(start);
     final motion = table.motion;
 
-    // The wild token is not staged with the card: it is not known yet that
-    // the card will be reserved.
+    const oneWild = Tokens(Counts.zero, 1);
+    const besideCard = AmongStaged(0, wildKind, 0, all: oneWild);
+    Sprite travelling() =>
+        table.tokens(wildKind).singleWhere((s) => s.from != s.to);
     table.game.stage(const StagedFromMarket(3, 1));
-    expect(table.tokens(wildKind).every((s) => s.from == s.to), isTrue);
-    expect(table.arrangement.staged, Tokens.none);
+    expect(table.game.stagesWild, isTrue);
+    expect(table.arrangement.staged, oneWild);
+    expect(travelling().from, const InPile(wildKind, 4));
+    expect(travelling().to, besideCard);
+    // The card makes room for it.
+    expect(table.card(id).to, const OnStage(0, faceUp: true, withWild: true));
+    table.settle();
+    table.expectAtRest();
+
+    // Staging is not a move of the game: the token is still in the supply,
+    // and goes back there with the card.
+    expect(table.game.state.supply.wild, 5);
+    table.game.clearStage();
+    expect(travelling().to, const InPile(wildKind, 4));
+    table.settle();
+    table.expectAtRest();
+    table.game.stage(const StagedFromMarket(3, 1));
     table.settle();
 
     table.reserve();
     expect(table.game.state.players[0].reserved, [id]);
     expect(motion.arriving(const HeldReserved(0, 0)), 1);
     expect(motion.arriving(const HeldTokens(0, wildKind)), 1);
-    final wild = table.tokens(wildKind).singleWhere((s) => s.from != s.to);
-    expect(wild.from, const InPile(wildKind, 4));
-    expect(wild.to, const HeldTokens(0, wildKind));
+    expect(travelling().from, besideCard);
+    expect(travelling().to, const HeldTokens(0, wildKind));
     table.settle();
     table.expectAtRest();
+  });
+
+  test('a card is staged without a wild token when none will come of it', () {
+    // None are left: the other player has them all.
+    final dealt = newGame(2);
+    final none = Table(
+      dealt.copyWith(
+        supply: Tokens(dealt.supply.colours),
+        players: [
+          dealt.players[0],
+          dealt.players[1].copyWith(
+            tokens: Tokens(Counts.zero, dealt.supply.wild),
+          ),
+        ],
+      ),
+    );
+    none.game.stage(const StagedFromMarket(3, 1));
+    expect(none.game.reserveMove, isNotNull);
+    expect(none.arrangement.staged, Tokens.none);
+
+    // Three cards are reserved already: this one cannot be.
+    final deck = dealt.decks[2];
+    final full = Table(
+      dealt
+          .copyWith(decks: [dealt.decks[0], dealt.decks[1], deck.sublist(3)])
+          .withCurrentPlayer(
+            dealt.currentPlayer.copyWith(reserved: deck.take(3).toList()),
+          ),
+    );
+    full.game.stage(const StagedFromMarket(3, 1));
+    expect(full.game.reserveMove, isNull);
+    expect(full.arrangement.staged, Tokens.none);
+    // Nor does one that is reserved already bring another.
+    full.game.stage(const StagedFromReserve(0));
+    expect(full.arrangement.staged, Tokens.none);
   });
 
   test('a card the player can afford may be bought or reserved, whichever '
@@ -345,7 +396,10 @@ void main() {
     expect(game.buyMove, const TypeMatcher<BuyFromMarket>());
     expect(game.reserveMove, const TypeMatcher<ReserveFromMarket>());
     expect(game.takeMove, isNull);
-    expect(game.stagedProblem, isNull);
+    // Reserving it is only one of two things that may happen, so the wild
+    // token that would come of it is not staged.
+    expect(game.stagesWild, isFalse);
+    expect(table.arrangement.staged, Tokens.none);
     table.settle();
 
     table.reserve();
@@ -396,7 +450,7 @@ void main() {
 
     table.game.stage(const StagedFromDeck(2));
     expect(table.card(top).from, OnDeck(2, start.decks[1].length));
-    expect(table.card(top).to, const OnStage(0, faceUp: false));
+    expect(table.card(top).to, const OnStage(0, faceUp: false, withWild: true));
     table.wait(Motion.cardFlight ~/ 2);
 
     table.game.clearStage();

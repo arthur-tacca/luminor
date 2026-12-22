@@ -109,18 +109,19 @@ class GameController extends ChangeNotifier {
   Move? _ifAllowed(Move? move) =>
       move != null && rules.whyNot(_state, move) == null ? move : null;
 
-  /// Why nothing can be done with the staged card, for telling the player.
-  /// Null when there is no such problem.
-  String? get stagedProblem {
-    final card = _card;
-    if (card == null || buyMove != null || reserveMove != null) return null;
-    return switch (card) {
-      // Too dear to buy, and three cards are already reserved.
-      StagedFromMarket() => 'Cannot buy or reserve',
-      StagedFromDeck() => 'No room to reserve',
-      StagedFromReserve() => 'Cannot afford',
-    };
-  }
+  /// Whether reserving a card now brings a wild token with it. It does for
+  /// as long as any are left.
+  bool get reservingBringsWild => _state.supply.wild > 0;
+
+  /// Whether that token is staged together with the card. It is when
+  /// reserving is all that can be done with the card, and so what is about
+  /// to happen. A card that can be bought as well lies there by itself.
+  bool get stagesWild =>
+      buyMove == null && reserveMove != null && reservingBringsWild;
+
+  /// Whether the current player can do nothing on this turn but pass.
+  bool get mustPass =>
+      _state.phase == Phase.action && !rules.hasAnyAction(_state);
 
   /// Picks a token from a pile, or puts it back if it was already picked.
   ///

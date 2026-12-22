@@ -21,14 +21,14 @@ import 'table_surface.dart';
 
 /// The game itself, on one screen that never scrolls: the table, seen from
 /// above and a little to the front, every player's hand, and the staging
-/// area.
+/// area with its buttons.
 ///
 /// On the table lie the decks, the market, the patrons and the supply of
 /// tokens, drawn as the things they are. The hands are panels of symbols and
 /// numbers. A move is made in two steps: tapping tokens in the supply, a
 /// card in the market, a deck or one of the player's own reserved cards
-/// moves it off the table to the staging area; a button there makes the
-/// move.
+/// moves it off the table to the staging area, beside the player's hand; a
+/// button under the table makes the move.
 ///
 /// Whenever the game or the staging area changes, [Motion] sends the pieces
 /// that have changed place on their way. What can be tapped, and what is
@@ -41,8 +41,6 @@ class GameScreen extends StatefulWidget {
     required this.immersive,
     required this.onPlayAgain,
     required this.onLeave,
-    this.staging = StagingStyle.beside,
-    this.onStaging,
   });
 
   /// The game to show. A new game needs a new screen: give it a key that
@@ -55,11 +53,6 @@ class GameScreen extends StatefulWidget {
 
   /// Goes back to the set-up screen, abandoning the game.
   final VoidCallback onLeave;
-
-  /// Where a move is put together, and what to call when the players choose
-  /// another way from the menu. More than one is being tried out.
-  final StagingStyle staging;
-  final void Function(StagingStyle style)? onStaging;
 
   @override
   State<GameScreen> createState() => _GameScreenState();
@@ -78,7 +71,6 @@ class _GameScreenState extends State<GameScreen>
 
   BoardLayout? _layout;
   Size? _laidOutFor;
-  StagingStyle? _laidOutAs;
 
   GameController get _game => widget.controller;
   Rules get _rules => _game.rules;
@@ -117,16 +109,12 @@ class _GameScreenState extends State<GameScreen>
 
   BoardLayout _layoutFor(Size size, GameState state) {
     final layout = _layout;
-    if (layout != null && _laidOutFor == size && _laidOutAs == widget.staging) {
-      return layout;
-    }
+    if (layout != null && _laidOutFor == size) return layout;
     _laidOutFor = size;
-    _laidOutAs = widget.staging;
     return _layout = BoardLayout(
       size,
       playerCount: state.players.length,
       patronCount: _rules.data.setupFor(state.players.length).patrons,
-      staging: widget.staging,
     );
   }
 
@@ -150,10 +138,10 @@ class _GameScreenState extends State<GameScreen>
               );
               // From the table upwards: the cloth, the places on it that
               // can be tapped, and the pieces that lie still there; then
-              // the staging area with what lies in it, which may be held
-              // over the edge of the table; then the pieces on their way,
-              // and over everything a sheet if there is one. The hands and
-              // the menu button are flat on the screen, beside the table.
+              // the staging area with what lies in it; then the pieces on
+              // their way, and over everything a sheet if there is one. The
+              // hands and the buttons are flat on the screen, beside the
+              // table.
               return Stack(
                 children: [
                   Positioned.fill(child: TableSurface(layout: layout)),
@@ -181,8 +169,7 @@ class _GameScreenState extends State<GameScreen>
                     child: StagingArea(
                       game: _game,
                       layout: layout,
-                      mover: _mover(state),
-                      atRest: !_motion.isMoving,
+                      atRest: !_motion.isResolving,
                     ),
                   ),
                   Positioned.fill(child: pieces(PieceGroup.offTable)),
@@ -277,7 +264,9 @@ class _GameScreenState extends State<GameScreen>
       Positioned.fromRect(
         rect: pile(wildKind),
         child: Tappable(
-          label: 'Supply: ${state.supply.wild} wild',
+          label:
+              'Supply: ${state.supply.wild} wild'
+              '${_game.stagesWild ? ', 1 picked' : ''}',
           child: nothing,
         ),
       ),
@@ -583,20 +572,12 @@ class _GameScreenState extends State<GameScreen>
             onConfirm: (id) => _game.play(ChoosePatron(id)),
           );
         case Phase.action:
-          if (!_rules.hasAnyAction(state)) {
-            return MessageSheet(
-              message: '${player.name} has no possible move.',
-              action: 'Skip turn',
-              onAction: () => _game.play(const Pass()),
-            );
-          }
+          break;
       }
     }
     if (!_menuOpen) return null;
     void close() => setState(() => _menuOpen = false);
     return MenuSheet(
-      staging: widget.staging,
-      onStaging: widget.onStaging,
       // The menu goes, so that the pieces can be seen going back.
       onUndo: _game.canUndo
           ? () {

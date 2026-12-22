@@ -32,10 +32,6 @@ const Color tableEdgeColour = Color(0xFF1F2127);
 const Color tableShadeColour = Color(0xFF111215);
 const Color markColour = Color(0x1FFFFFFF);
 
-/// The tray that the staging area is, and its stitching.
-const Color trayColour = Color(0xFF30343D);
-const Color trayLineColour = Color(0xFF545A66);
-
 /// The sides of things: card, the cards of a deck, and a patron tile.
 const Color cardSideColour = Color(0xFFA4A9B5);
 const Color deckLineColour = Color(0xFF6F7480);

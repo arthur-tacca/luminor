@@ -2,16 +2,10 @@ import 'dart:convert';
 
 import '../game/game.dart';
 import '../platform/storage.dart';
-import 'board_layout.dart';
 
 /// What the last visit left behind.
 class LastVisit {
-  const LastVisit({
-    this.names = const [],
-    this.avatars = const [],
-    this.game,
-    this.staging = StagingStyle.beside,
-  });
+  const LastVisit({this.names = const [], this.avatars = const [], this.game});
 
   /// The names used last time, in turn order, and the avatars those players
   /// had.
@@ -21,15 +15,11 @@ class LastVisit {
   /// The game as it was left, if there was one: unfinished, or over. With
   /// it is how it stood before its last turn, if that can be taken back.
   final SavedGame? game;
-
-  /// Where a move is put together: the way chosen last time, of those being
-  /// tried out.
-  final StagingStyle staging;
 }
 
-/// What is kept between visits: the players' names and avatars, the game
-/// being played, and the way of staging a move that was chosen. This is the
-/// one place that says what each is kept under and how it is written down.
+/// What is kept between visits: the players' names and avatars, and the game
+/// being played. This is the one place that says what each is kept under and
+/// how it is written down.
 ///
 /// None of it is precious. Whatever cannot be read is forgotten, and nobody
 /// waits to hear that something was kept.
@@ -48,7 +38,6 @@ class Kept {
   static const String _namesKey = 'luminor.names';
   static const String _avatarsKey = 'luminor.avatars';
   static const String _gameKey = 'luminor.game';
-  static const String _stagingKey = 'luminor.staging';
 
   /// Reads all of it. Each thing is read by itself: one that cannot be read
   /// is forgotten, and the others are read all the same.
@@ -58,12 +47,10 @@ class Kept {
       _avatarsKey,
       (avatar) => (avatar as num).toInt(),
     );
-    final staging = await _storage.read(_stagingKey);
     return LastVisit(
       names: names,
       avatars: avatars,
       game: restoreGame(_rules, await _storage.read(_gameKey)),
-      staging: StagingStyle.values.asNameMap()[staging] ?? StagingStyle.beside,
     );
   }
 
@@ -97,8 +84,4 @@ class Kept {
 
   /// Keeps no game any more.
   Future<void> forgetGame() => _storage.write(_gameKey, null);
-
-  /// Keeps the way of staging a move that was chosen.
-  Future<void> keepStaging(StagingStyle style) =>
-      _storage.write(_stagingKey, style.name);
 }

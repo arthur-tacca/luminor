@@ -53,18 +53,27 @@ These were decided together. Ask before changing any of them.
   came from the market or unseen from a deck. The player whose turn it is
   presses and holds their own panel to turn theirs face up where they lie,
   for as long as they hold. There is no popup for this.
-- A move is put together in the staging area and made with a button there.
-  The staging area is off the table. Where exactly is being tried out (see
-  "The table"): the wish is for it to be near the player to move, to take
-  little room, and to show a staged card at about the size it has on the
-  table. Tapping tokens in the supply, a card in the market, a deck or one of
-  the player's own reserved cards moves it there. There are no popups for
-  making a move. Once made, it can only be taken back from the menu.
-- The staging area shows only what is being acquired: never what is paid for
-  it, nor the wild token that comes with reserving.
-- Buying and reserving are separate buttons. Each can be pressed when the
-  rules allow it, so a card that can be afforded may be reserved instead.
-  Staged tokens have one button, to take them.
+- A move is put together in the staging area. Tapping tokens in the supply,
+  a card in the market, a deck or one of the player's own reserved cards
+  moves it there: beside the hand of the player to move, between it and the
+  table, at the size it has on the table and in the middle of the room there
+  is. Nothing marks the place, and nothing is written there. There are no
+  popups for making a move. Once made, it can only be taken back from the
+  menu.
+- The buttons that make the move are under the table, in the same places
+  whoever is to move and whatever is staged. The first is the thing to do:
+  "Take", "Buy", or "Reserve" for a card that cannot be bought. For a card
+  that can be bought, "Reserve" is to the right of "Buy". The cross, which
+  puts everything back, is at the right end. When what is staged can come to
+  nothing, the first button is there but cannot be pressed.
+- The staging area shows only what is being acquired, never what is paid for
+  it. A card that can only be reserved has the wild token that comes with it
+  lying next to it, if there is one left. Where the card could be bought as
+  well, that token is on the button for reserving instead: "+1", or a faint
+  "+0" when there are none left.
+- A player who can do nothing at all has the button "Skip turn" in the place
+  of the first. It is not explained, and nothing is laid over the game for
+  it, so that the menu can still be reached to take the last move back.
 - Nothing marks which cards a player can afford, and nothing records what a
   player did on their last turn.
 - Paying for a card is automatic: coloured tokens first, wild tokens only for
@@ -153,39 +162,33 @@ None of this is settled the way the list above is.
 - The hands, the staging area, the menu button and the sheets are not on the
   table. They are flat on the screen. A piece that leaves the table is turned
   up to face the viewer on its way.
-- Three places for the staging area are in, to be chosen between
-  (`StagingStyle`). The players pick one in the menu, and it is kept between
-  visits. When one is settled on, the other two are to be taken out.
-  - Beside: beside the hand of the player to move, in a lane kept clear
-    between the hands and the table. What is staged is as large as on the
-    table. An empty one is marked out, with what to do written in it.
-  - Over: in the same place, but held over the edge of the table with
-    nothing kept clear for it. The table is larger for that, and what is
-    staged hides the decks under it for as long as it is there.
-  - Tray: on a tray under the table, the same for every player. What is
-    staged is smaller than on the table. Empty and at rest, the tray names
-    the player to move.
-- Where the hands lie along the bottom, beside and over are the same: a lane
-  above the hands. Held over the table there, what is staged would hide the
-  nearest row of the market.
+- The hands leave as much room to the table as they can. The columns of a
+  hand stand close together, and of all the panels that are large enough to
+  read the layout takes the one that is the best balance between its own size
+  and that of the cards on the table, which counts for more
+  (`PanelLayout.choices`). With four players on a phone the reserved cards
+  are beside the columns. Otherwise they are under them, which makes the
+  panel about half as wide.
+- A lane is kept clear for the staging area between the hands and the table,
+  as wide as a card, and a row under the table for the buttons. Where the
+  hands lie along the bottom the lane is above them, and the buttons are
+  between it and the table.
 - On the table, the market is a deck and four cards for each tier, and the
   supply is at the right edge: in single file, or two piles abreast where the
   table is wide enough for that to cost the cards nothing. The patrons lie in
   a row along the far edge, or one behind another beside the market,
-  whichever leaves the cards larger. A lane takes width, so with one they
-  are along the far edge; a tray takes depth, so with one they are beside
-  the market.
+  whichever leaves the cards larger.
 - A deck is a pile as high as the cards in it, and shows no number. A pile of
   tokens is a stack of chips with a small label saying how many.
 - Pieces travel when they change place, and turn over in the air when they
   have to. A piece that goes into a hand shrinks into the symbol it joins,
   and the number there changes when it lands. A new game has its market dealt.
 - What a card costs goes straight from the hand to the supply when it is
-  bought, and the wild token that comes with reserving goes straight from the
-  supply to the hand.
-- The mark of the player to move, and any sheet the rules call for, wait until
-  the last move has been carried out on the table.
-- The hands are down the left side on a wide screen. On a squarer one, where
+  bought. The wild token that comes with reserving goes from the staging area
+  to the hand, or straight from the supply if it was not staged.
+- The mark of the player to move, the button to skip a turn and any sheet the
+  rules call for wait until the last move has been carried out on the table.
+- The hands are down the left side on a wide screen. On an upright one, where
   that leaves the cards more room, they are in a row along the bottom.
 
 ## Code
@@ -250,15 +253,16 @@ None of this is settled the way the list above is.
   seen behind it, with `facing` 1: the piece is drawn flat on the screen
   there, and one on its way between the two is drawn part one way and part
   the other.
-- The staging area belongs to a player: `BoardLayout.stages` has the spots
-  for each (`StageSpots`: the card, the tokens, the buttons), and the places
-  `OnStage` and `AmongStaged` name the player. What lies there is drawn
-  after the staging area itself, which is drawn after everything on the
-  table, since it may be held over the table.
+- What is staged belongs to a player: `BoardLayout.stages` has the spots for
+  each (`StageSpots`), and the places `OnStage` and `AmongStaged` name the
+  player. Where a piece lies depends on what is staged with it, so that the
+  middle of it all is by the middle of the hand: the places say that too. The
+  buttons are the same for everyone (`BoardLayout.buttons`).
 - What can be tapped, and what is spoken, follows the game at once and does
   not wait for the pieces. The places to tap are see-through and lie under the
-  pieces, which let taps through. The exceptions are the two things that wait
-  for a move to be carried out: the mark of the player to move, and sheets.
+  pieces, which let taps through. The exceptions are the three things that
+  wait for a move to be carried out: the mark of the player to move, the
+  button to skip a turn, and sheets.
 - The sheets that come up over the game are in `sheets.dart`: what interrupts
   a turn, the result, and the menu. Each is laid out in the one `Sheet`.
 - Everything that can be tapped is a `Tappable` with a spoken label. The widget
@@ -275,9 +279,9 @@ None of this is settled the way the list above is.
 - The platform only keeps pieces of text, each under a name (`Storage`).
   `Kept`, in `lib/ui/kept.dart`, is the one place that says which names
   there are and how each thing is written down: the players' names and
-  avatars, the game, and the way of staging a move. Something new to keep is
-  added there. Its tests spell the names and the forms out, because players
-  already have things kept under them.
+  avatars, and the game. Something new to keep is added there. Its tests
+  spell the names and the forms out, because players already have things kept
+  under them.
 - The game is kept with how it stood when its last turn began
   (`SavedGame`, in `lib/game/save.dart`), the two under the one name, so
   that neither is ever kept without the other. That part may be missing,
@@ -302,10 +306,9 @@ None of this is settled the way the list above is.
   run `node tool/browser_check.js --shots <folder>`, then look at the
   screenshots. Some moves are filmed as well, eight frames to a sheet: that is
   the way to see pieces on their way, which a screenshot is too slow to catch.
-  Add `--game` to play a whole game, `--js` for the build that browsers
-  other than Chromium get, and `--staging beside`, `over` or `tray` for each
-  way of staging a move. The tightest screen is 780x360 with four players,
-  and 1024x768 with two or three has the hands along the bottom.
+  Add `--game` to play a whole game, and `--js` for the build that browsers
+  other than Chromium get. The tightest screen is 780x360 with four players,
+  and an upright one such as 412x915 has the hands along the bottom.
 - Full screen, the landscape lock and the on-screen keyboard cannot be tried
   on a real phone from the cloud environment. Say so when they are touched,
   so that they get tried by hand. A keyboard can be imitated: in a widget
