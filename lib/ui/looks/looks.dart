@@ -1,3 +1,5 @@
+import 'afterglow.dart';
+import 'bramble.dart';
 import 'homespun.dart';
 import 'look.dart';
 import 'prototype.dart';
@@ -11,6 +13,8 @@ final List<Look> looks = [
   Ultraviolet(_starlight),
   _starlight,
   Homespun(),
+  Afterglow(),
+  Bramble(),
   Prototype(),
 ];
 

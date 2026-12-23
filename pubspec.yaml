@@ -25,10 +25,19 @@ flutter:
   uses-material-design: true
   assets:
     - assets/data/
+    - assets/looks/afterglow/
+    - assets/looks/bramble/
     - assets/looks/starlight/
     - assets/looks/ultraviolet/
     - assets/looks/homespun/
   fonts:
+    - family: Chakra Petch
+      fonts:
+        - asset: assets/looks/afterglow/ChakraPetch-Bold.ttf
+          weight: 700
+    - family: Bree Serif
+      fonts:
+        - asset: assets/looks/bramble/BreeSerif-Regular.ttf
     - family: Exo 2
       fonts:
         - asset: assets/looks/starlight/exo2-extrabold.ttf

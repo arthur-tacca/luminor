@@ -10,7 +10,10 @@ import 'package:luminor/game/game.dart';
 import 'package:luminor/ui/arrangement.dart' show wildKind;
 import 'package:luminor/ui/avatars.dart';
 import 'package:luminor/ui/board_layout.dart';
+import 'package:luminor/ui/looks/afterglow.dart';
+import 'package:luminor/ui/looks/bramble.dart';
 import 'package:luminor/ui/looks/homespun.dart';
+import 'package:luminor/ui/looks/illustrated.dart';
 import 'package:luminor/ui/looks/look.dart';
 import 'package:luminor/ui/looks/looks.dart';
 import 'package:luminor/ui/looks/prototype.dart';
@@ -36,6 +39,8 @@ final Map<String, Look Function()> fresh = {
   'ultraviolet': () => Ultraviolet(Starlight()),
   'starlight': Starlight.new,
   'homespun': Homespun.new,
+  'afterglow': Afterglow.new,
+  'bramble': Bramble.new,
   'prototype': Prototype.new,
 };
 
@@ -96,6 +101,36 @@ Future<List<int>> seen(WidgetTester tester, Look look, Widget child) async {
 
 void main() {
   final data = shippedData();
+
+  for (final look in <IllustratedLook>[Afterglow(), Bramble()]) {
+    testWidgets(
+      '${look.name} loads each sheet and keeps the title accessible',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        for (final loaded in [false, true]) {
+          if (loaded) await tester.runAsync(() => look.ready);
+          await tester.pumpWidget(
+            LookScope(
+              look: look,
+              child: Directionality(
+                textDirection: TextDirection.ltr,
+                child: Center(child: look.title(48)),
+              ),
+            ),
+          );
+          expect(find.bySemanticsLabel('Luminor'), findsOneWidget);
+          expect(find.byType(RawImage), loaded ? findsOneWidget : findsNothing);
+        }
+        handle.dispose();
+
+        // A missing or undecodable asset is otherwise silently replaced by
+        // its fallback, even after the look has finished loading.
+        for (final name in look.pictureNames) {
+          expect(look.pictures[name], isNotNull, reason: name);
+        }
+      },
+    );
+  }
 
   test('the looks there are, and what the choice of each is kept under', () {
     // Players have these ids on their devices. A change to one loses the
