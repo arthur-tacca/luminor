@@ -42,6 +42,7 @@ class FitText extends StatelessWidget {
     this.size = 14,
     this.colour = textColour,
     this.bold = false,
+    this.figures = false,
     this.alignment = Alignment.center,
   });
 
@@ -49,6 +50,10 @@ class FitText extends StatelessWidget {
   final double size;
   final Color colour;
   final bool bold;
+
+  /// Whether it is only figures. Those have nothing below the line, and no
+  /// room is kept for it, so that they can be larger in the same height.
+  final bool figures;
   final Alignment alignment;
 
   @override
@@ -61,7 +66,8 @@ class FitText extends StatelessWidget {
         maxLines: 1,
         style: TextStyle(
           fontSize: size,
-          height: 1.1,
+          height: figures ? 0.76 : 1.1,
+          leadingDistribution: figures ? TextLeadingDistribution.even : null,
           color: colour,
           fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
         ),

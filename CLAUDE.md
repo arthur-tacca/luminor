@@ -267,6 +267,14 @@ None of this is settled the way the list above is.
   them all, and more between the market, the supply and the patrons. That was
   chosen over the largest cards there could be. How much space each gets is in
   one place in `BoardLayout`, as shares of a card's width.
+- What is printed on the cards and the patron tiles keeps to the edges, so
+  that there is room for a picture. The cost of a card goes up its left side,
+  from the bottom to the strip along the top, and so do the bonuses that a
+  patron requires, with the points in the bottom right corner of the tile. A
+  few cards cost four kinds of token: the fourth is beside the lowest, as all
+  of them would have to be smaller to go one above another. The numbers fill
+  the tokens and bonuses they are on, so that they are hardly smaller than
+  when those were larger.
 - A deck is a pile as high as the cards in it, and shows no number. A pile of
   tokens is a stack of chips with a small label saying how many.
 - Pieces travel when they change place, and turn over in the air when they

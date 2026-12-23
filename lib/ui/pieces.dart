@@ -14,6 +14,7 @@ class TokenDot extends StatelessWidget {
     required this.size,
     this.text = '',
     this.faded = false,
+    this.filled = false,
   });
 
   /// A token of [resource], or a wild token when it is null.
@@ -23,6 +24,7 @@ class TokenDot extends StatelessWidget {
     required this.size,
     this.text = '',
     this.faded = false,
+    this.filled = false,
   }) : colour = resource == null ? wildColour : colourOf(resource);
 
   final Color colour;
@@ -31,6 +33,10 @@ class TokenDot extends StatelessWidget {
 
   /// Drawn dimly, for an amount of zero.
   final bool faded;
+
+  /// With a number as large as there is room for, so that it can be read on a
+  /// small one.
+  final bool filled;
 
   @override
   Widget build(BuildContext context) {
@@ -47,9 +53,10 @@ class TokenDot extends StatelessWidget {
                 padding: EdgeInsets.all(size * 0.1),
                 child: FitText(
                   text,
-                  size: size * 0.64,
+                  size: size * (filled ? 0.88 : 0.64),
                   colour: inkColour,
                   bold: true,
+                  figures: filled,
                 ),
               ),
       ),
@@ -101,12 +108,17 @@ class BonusChip extends StatelessWidget {
     required this.count,
     required this.width,
     required this.height,
+    this.filled = false,
   });
 
   final Resource resource;
   final int count;
   final double width;
   final double height;
+
+  /// With a number as large as there is room for, so that it can be read on a
+  /// low one.
+  final bool filled;
 
   @override
   Widget build(BuildContext context) {
@@ -123,9 +135,12 @@ class BonusChip extends StatelessWidget {
         ),
         child: FitText(
           '$count',
-          size: min(height * 0.7, width * 0.8),
+          size: filled
+              ? min(height * 1.12, width)
+              : min(height * 0.7, width * 0.8),
           colour: inkColour,
           bold: true,
+          figures: filled,
         ),
       ),
     );
@@ -134,10 +149,21 @@ class BonusChip extends StatelessWidget {
 
 /// The face of a card: its points, the resource it gives a bonus of, and what
 /// it costs.
+///
+/// The first two are in a strip along the top. The cost goes up the left
+/// side, and the rest is kept clear for a picture.
 class CardFace extends StatelessWidget {
   const CardFace(this.card, {super.key});
 
   final GameCard card;
+
+  /// How large each token of the cost is, the space between two and how far
+  /// they are from the edges, as shares of the width of the card. Three go
+  /// one above another under the strip.
+  static const double _cost = 0.28;
+  static const double _costGap = 0.03;
+  static const double _costEdge = 0.05;
+  static const int _costsUp = 3;
 
   @override
   Widget build(BuildContext context) {
@@ -153,19 +179,13 @@ class CardFace extends StatelessWidget {
           for (final r in Resource.values)
             if (card.cost[r] > 0) r,
         ];
-        // Costs sit two to a row at the bottom, the fuller row lowest, and
-        // are drawn as large as two rows allow.
-        final upper = costs.length > 2 ? costs.length - 2 : 0;
-        final dot = min(w * 0.4, (h - band - w * 0.12) / 2.2);
-        Widget row(Iterable<Resource> resources) => Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final r in resources)
-              Padding(
-                padding: EdgeInsets.only(right: dot * 0.08, top: dot * 0.08),
-                child: TokenDot.of(r, size: dot, text: '${card.cost[r]}'),
-              ),
-          ],
+        // Few cards cost four kinds. The last is beside the lowest of the
+        // others, so that none has to be smaller for it.
+        Widget cost(Resource r) => TokenDot.of(
+          r,
+          size: w * _cost,
+          text: '${card.cost[r]}',
+          filled: true,
         );
 
         return Container(
@@ -211,14 +231,18 @@ class CardFace extends StatelessWidget {
                 ),
               ),
               Positioned(
-                left: w * 0.07,
-                bottom: w * 0.06,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                left: w * _costEdge,
+                bottom: w * _costEdge,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  spacing: w * _costGap,
                   children: [
-                    if (upper > 0) row(costs.take(upper)),
-                    row(costs.skip(upper)),
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: w * _costGap,
+                      children: [for (final r in costs.take(_costsUp)) cost(r)],
+                    ),
+                    for (final r in costs.skip(_costsUp)) cost(r),
                   ],
                 ),
               ),
@@ -325,11 +349,11 @@ class HeldCardBack extends StatelessWidget {
   }
 }
 
-/// A patron: its points, and to the right of them the bonuses it requires.
+/// A patron: the bonuses it requires, up the left side, and its points in the
+/// bottom right corner. The rest is kept clear for a picture.
 ///
 /// The tile is square wherever it is shown, and what is on it is always in
-/// the same places. Everything is as large as it is because the most that a
-/// patron requires is four kinds of bonus, two in each of two rows.
+/// the same places.
 class PatronTile extends StatelessWidget {
   const PatronTile(this.patron, {super.key, this.chosen = false});
 
@@ -338,11 +362,13 @@ class PatronTile extends StatelessWidget {
   /// Drawn with a bright outline, as the one picked.
   final bool chosen;
 
-  /// How many bonuses there are in a row, and how large each is, as a share
-  /// of the width of the tile.
-  static const int _perRow = 2;
-  static const double _chipWidth = 0.26;
-  static const double _chipHeight = 0.33;
+  /// How large each of the bonuses is, the space between two and how far they
+  /// are from the edges, as shares of the width of the tile. Four kinds are
+  /// the most that a patron requires, and those are lower.
+  static const double _chipWidth = 0.27;
+  static const double _chipHeight = 0.27;
+  static const double _chipGap = 0.03;
+  static const double _edge = 0.05;
 
   @override
   Widget build(BuildContext context) {
@@ -353,51 +379,51 @@ class PatronTile extends StatelessWidget {
           builder: (context, constraints) {
             final side = constraints.maxWidth;
             final needs = patron.requirement.present;
-            // Two are one above the other, so that there are always two rows.
-            final perRow = needs.length <= _perRow ? 1 : _perRow;
+            final line = chosen ? max(2.5, side * 0.03) : max(1.0, side * 0.02);
+            final gap = side * _chipGap;
+            final room = side - 2 * line - 2 * side * _edge;
+            final high = min(
+              side * _chipHeight,
+              (room - (needs.length - 1) * gap) / needs.length,
+            );
             return Container(
               decoration: BoxDecoration(
                 color: cardColour,
                 borderRadius: BorderRadius.circular(side * 0.12),
                 border: Border.all(
                   color: chosen ? accentColour : cardLineColour,
-                  width: chosen ? max(2.5, side * 0.03) : max(1, side * 0.02),
+                  width: line,
                 ),
               ),
-              alignment: Alignment.center,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
+              child: Stack(
                 children: [
-                  SizedBox(
-                    width: side * 0.26,
+                  Positioned(
+                    left: side * _edge,
+                    bottom: side * _edge,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: gap,
+                      children: [
+                        for (final r in needs)
+                          BonusChip(
+                            resource: r,
+                            count: patron.requirement[r],
+                            width: side * _chipWidth,
+                            height: max(0, high),
+                            filled: true,
+                          ),
+                      ],
+                    ),
+                  ),
+                  Positioned(
+                    right: side * (_edge + 0.03),
+                    bottom: side * (_edge + 0.03),
                     child: FitText(
                       '${patron.points}',
                       size: side * 0.44,
                       bold: true,
+                      figures: true,
                     ),
-                  ),
-                  SizedBox(width: side * 0.04),
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      for (var i = 0; i < needs.length; i += perRow)
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            for (final r in needs.skip(i).take(perRow))
-                              Padding(
-                                padding: EdgeInsets.all(side * 0.015),
-                                child: BonusChip(
-                                  resource: r,
-                                  count: patron.requirement[r],
-                                  width: side * _chipWidth,
-                                  height: side * _chipHeight,
-                                ),
-                              ),
-                          ],
-                        ),
-                    ],
                   ),
                 ],
               ),
