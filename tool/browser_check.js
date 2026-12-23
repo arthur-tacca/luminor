@@ -406,6 +406,24 @@ async function main() {
   expect(await page.evaluate(() => !document.getElementById('loading')), 'the sign that the page is loading is gone');
   console.log('Showing: ' + ((await labels()).find((label) => /^build /.test(label)) || 'no build id'));
 
+  // The icons are shown by the browser and the phone, and not in the page, so
+  // nobody would notice one that is missing.
+  const icons = await page.evaluate(async () => {
+    const manifest = document.querySelector('link[rel="manifest"]').href;
+    const named = [
+      ...[...document.querySelectorAll('link[rel$="icon"]')].map((link) => [link.href, link.sizes.value]),
+      ...(await (await fetch(manifest)).json()).icons.map((icon) => [new URL(icon.src, manifest).href, icon.sizes]),
+    ];
+    return Promise.all(named.map(async ([src, sizes]) => {
+      const image = new Image();
+      image.src = src;
+      await image.decode().catch(() => {});
+      return { src, right: `${image.naturalWidth}x${image.naturalHeight}` === sizes };
+    }));
+  });
+  const wrong = icons.filter((icon) => !icon.right).map((icon) => icon.src);
+  expect(icons.length && !wrong.length, 'the icons are all there, each as large as is said of it ' + wrong.join(' '));
+
   // Full screen is offered to phones and tablets, which are looked at
   // further down. A computer is offered none.
   expect(!(await labels()).includes('Full screen'), 'on a computer the set-up screen has no button for full screen');

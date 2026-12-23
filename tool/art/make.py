@@ -286,44 +286,62 @@ title.names = ['title']
 
 @makes
 def icons(name):
-    """The bulb, for the tab of the browser and the screen of a phone. It
-    leaves room round it, as a phone cuts an icon to a shape of its own."""
-    begin(160, (1024, 1024))
+    """The icon of the game, which goes into `web/icons`: the bulb in a cell of
+    the board that is lit."""
+    begin(160, (1536, 1536) if name == 'tab' else (1024, 1024))
     over_plate()
-    g = leds.bulb()
-    g.scale = (0.72,) * 3
+    # Its foot is lighter than on the token, or it would be lost when small.
+    g = leds.bulb(foot=paint('#e0ab52', rough=0.3, coat=1.0))
+    if name == 'phone':
+        panels.lit_cell(0.76)
+    large = {'phone': 0.62, 'tab': 0.87}[name]
+    g.scale, g.location = (large,) * 3, (-0.086 * large, 0, 0.1)
     camera((0, 0, 5), ortho=2.0)
-    shoot(raw('icon'))
-    a = finish.bloom(finish.load(raw('icon')), 0.8, 0.6)
+    shoot(raw(f'icon-{name}'))
+    a = finish.bloom(finish.load(raw(f'icon-{name}')), 0.8, 0.6)
+    folder = os.path.join(OUT, LOOK, 'icons') if DRAFT else os.path.join(ROOT, 'web', 'icons')
+    os.makedirs(folder, exist_ok=True)
+    {'phone': for_phone, 'tab': for_tab}[name](a, os.path.join(folder, 'Icon-'))
+
+
+def for_phone(a, path):
+    """For the screen of a phone, which cuts it to a shape of its own: the cell
+    keeps clear of the edges, and dark ones go on to them. One has its corners
+    rounded already, for wherever nothing is cut."""
+    size, r = a.shape[0], 0.2
+    x, y = grounds.field(size, size)
+    cx, cy = np.maximum(np.abs(x - 0.5) - (0.5 - r), 0), np.maximum(np.abs(y - 0.5) - (0.5 - r), 0)
+    clear = grounds.smooth(r, r - 2 / size, np.hypot(cx, cy))[..., None]
+    for s in (192, 512):
+        finish.save(a, f'{path}maskable-{s}.png', s)
+        finish.save(a * clear, f'{path}{s}.png', s)
+
+
+def for_tab(a, path):
+    """For the tab of a browser, where it is hardly larger than a letter: the
+    cell is by itself. Its upright sides are where one point ends and the next
+    begins, at 16 points across and so at 32 and 48, for them to be sharp."""
     size = a.shape[0]
     x, y = grounds.field(size, size)
-    d = np.hypot(x - 0.5, y - 0.46)
-    ground = grounds.mix(grounds.hexed('#6a3fc0')[None, None], grounds.hexed('#160f36')[None, None], grounds.smooth(0.0, 0.72, d))
-    def rings(pen, k):
-        for r, w in ((0.415, 0.012), (0.37, 0.004)):
-            pen.ellipse([(c + s * r) * size * k for s in (-1, 1) for c in (0.5, 0.5)], outline=255, width=round(w * size * k))
-    line = grounds.drawn(size, size, rings, 2)
-    ground = grounds.lighten(ground, (line * 0.8 + grounds.blurred(line, size / 60) * 0.9)[..., None] * grounds.hexed('#c08aff'))
-    ground = grounds.lighten(ground, np.exp(-(d / 0.24) ** 2)[..., None] * grounds.hexed('#ff9a2a') * 0.35)
-    picture = grounds.over(ground, a)
-    whole = np.dstack([picture, np.ones((size, size))])
-    # The plain one has its corners rounded, and the small one is closer to.
-    r = 0.2
-    cx, cy = np.maximum(np.abs(x - 0.5) - (0.5 - r), 0), np.maximum(np.abs(y - 0.5) - (0.5 - r), 0)
-    round_ = whole.copy()
-    clear = grounds.smooth(r, r - 2 / size, np.hypot(cx, cy))
-    round_[..., :3] *= clear[..., None]
-    round_[..., 3] = clear
-    web = os.path.join(OUT, LOOK) if DRAFT else os.path.join(ROOT, 'web')
-    os.makedirs(os.path.join(web, 'icons'), exist_ok=True)
-    for s in (192, 512):
-        finish.save(whole, os.path.join(web, 'icons', f'Icon-maskable-{s}.png'), s)
-        finish.save(round_, os.path.join(web, 'icons', f'Icon-{s}.png'), s)
-    edge = round(size * 0.13)
-    finish.save(whole[edge:-edge, edge:-edge], os.path.join(web, 'favicon.png'), 48)
+
+    def cell(half):
+        far = half / math.cos(math.radians(30))
+        turns = [math.radians(60 * i) for i in range(6)]
+        corners = [(0.5 + far * math.sin(t), 0.5 + far * math.cos(t)) for t in turns]
+        return grounds.drawn(size, size, lambda pen, k: pen.polygon([(u * size * k, v * size * k) for u, v in corners], fill=255), 2)[..., None]
+
+    whole, within = cell(7 / 16), cell(6 / 16)
+    middle = np.hypot(x - 0.52, y - 0.4)
+    ground = grounds.mix(grounds.hexed('#7a4be0')[None, None], grounds.hexed('#1c0f45')[None, None], grounds.smooth(0.0, 0.5, middle))
+    ground = grounds.lighten(ground, np.exp(-(middle / 0.26) ** 2)[..., None] * grounds.hexed('#ff9a2a') * 0.35)
+    line = grounds.mix(grounds.hexed('#b88fff')[None, None], grounds.hexed('#8f5bf5')[None, None], y)
+    picture = np.dstack([grounds.over(grounds.mix(line, ground, within), a) * whole, whole])
+    for s in (16, 32, 48):
+        k = size // s
+        finish.save(picture.reshape(s, k, s, k, 4).mean(axis=(1, 3)), f'{path}tab-{s}.png')
 
 
-icons.names = ['icon']
+icons.names = ['phone', 'tab']
 
 
 # ---- what is behind the table

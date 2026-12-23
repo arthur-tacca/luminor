@@ -67,6 +67,21 @@ def back(tier):
                 slab(_hexagon(CELL * 0.94, x, y), high, mat=body, round=0.018, segments=2)
 
 
+def lit_cell(r):
+    """One cell of the board from close to, [r] from its middle to a corner,
+    with a light round it, and some of the dark ones that it is among."""
+    body = paint('#4634a0', rough=0.34, metal=0.35, coat=0.5)
+    dark = paint('#160e38', rough=0.45, metal=0.2, coat=0.3)
+    slab(_rounded(3.0, 3.0, 0.1), 0.1, at=(0, 0, -0.1), mat=dark, round=0.01)
+    for row in range(-2, 3):
+        for col in range(-2, 3):
+            if (row, col) != (0, 0):
+                x, y = (col + (row % 2) / 2) * r * 1.86, row * r * 1.62
+                slab(_hexagon(r * 0.94, x, y), 0.14, mat=body, round=0.06, segments=5)
+    slab(_hexagon(r), 0.12, mat=glow('#9a62ff', 1.5), round=0.02, holes=[_hexagon(r * 0.88)[::-1]])
+    slab(_hexagon(r * 0.955), 0.15, mat=glow('#eee2ff', 1.6), round=0.01, holes=[_hexagon(r * 0.925)[::-1]])
+
+
 def stage():
     world('#7f8cc0', '#1a1e30', 0.5)
     # Low from the upper left, for every edge to be seen.

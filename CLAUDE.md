@@ -407,8 +407,11 @@ fun.
 - The resources are lights of the future, each in its shape and colour: white
   a stone cut in steps, blue a dome, green rows of small lights, and red a
   reflector with ribs. The black one goes down in steps instead, into the
-  dark. The wild token is something else altogether, an old light bulb, which
-  is also the icon of the game.
+  dark. The wild token is something else altogether, an old light bulb.
+- The icon of the game is that bulb in a cell of the board, which has the light
+  of the board round it. On the screen of a phone there are dark cells beyond
+  that one. In the tab of a browser it is by itself, and drawn to be sharp at
+  16 points across. It is the same whichever theme is chosen.
 - The black light shines black. That makes no sense, and is meant. Where
   another light would fall on what is round it, this one takes the light away,
   the more the nearer. It does so on its token and its cards, round its pile on
@@ -775,6 +778,9 @@ was, for looking at the game with nothing printed on it.
   in the first and JavaScript numbers in the second, so game logic must not
   rely on integer overflow, on values beyond 2^53, or on `is int` / `is double`
   checks.
+- A browser keeps the icon that it has for an address for a long time. When the
+  ones for its tab are changed, give them other names as well (`make.py` and
+  `web/index.html`), or whoever has been here before goes on seeing the old one.
 - Use only Latin text and icons from the bundled Material icon font. Any other
   symbol makes Flutter fetch a font from another site at run time;
   `tool/browser_check.js` reports such requests.

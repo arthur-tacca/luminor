@@ -19,9 +19,15 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="Luminor">
-  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <link rel="apple-touch-icon" sizes="192x192" href="icons/Icon-192.png">
 
-  <link rel="icon" type="image/png" href="favicon.png"/>
+  <!--
+    A browser remembers the picture at an address for a long time. One of
+    these that is changed needs another name, or many will not see it.
+  -->
+  <link rel="icon" type="image/png" sizes="16x16" href="icons/Icon-tab-16.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/Icon-tab-32.png">
+  <link rel="icon" type="image/png" sizes="48x48" href="icons/Icon-tab-48.png">
 
   <title>Luminor</title>
   <link rel="manifest" href="manifest.json">

@@ -276,10 +276,10 @@ def led(kind, tilt=True, lit=1.0, rim=None):
     return group(parts, turn=(0, 0, -TILT[kind] if tilt else 0))
 
 
-def bulb(tilt=True, lit=1.0):
-    """The bulb: an old one, with a wire in it and a screw at its foot. It
-    lies on its back, its foot towards the viewer, and its middle is at the
-    middle of the picture."""
+def bulb(tilt=True, lit=1.0, foot=None):
+    """The bulb: an old one, with a wire in it and a screw at its foot, which
+    is of brass if nothing else is given. It lies on its back, its foot towards
+    the viewer, and its middle is at the middle of the picture."""
     parts = []
     glass_line = [(0.0, 1.0), (0.1, 0.995), (0.2, 0.975), (0.32, 0.93), (0.42, 0.86), (0.5, 0.77), (0.555, 0.65),
                   (0.575, 0.53), (0.56, 0.4), (0.515, 0.27), (0.445, 0.14), (0.37, 0.01), (0.31, -0.12), (0.285, -0.24)]
@@ -290,13 +290,12 @@ def bulb(tilt=True, lit=1.0):
     at.inputs['Location'].default_value = (0, 0, -0.52 * 1.3)
     parts.append(lathe(glass_line, mat=warm))
     # The screw, and the foot it stands on.
-    brass = metal('#c79a4a', 0.24)
     line = [(0.27, -0.2)]
     for i in range(4):
         z = -0.235 - i * 0.105
         line += [(0.3, z), (0.31, z - 0.025), (0.3, z - 0.05), (0.262, z - 0.075), (0.262, z - 0.09)]
     line += [(0.26, -0.66), (0.16, -0.74), (0.0, -0.74)]
-    parts.append(lathe(line, mat=brass))
+    parts.append(lathe(line, mat=foot or metal('#c79a4a', 0.24)))
     parts.append(lathe([(0.0, -0.735), (0.15, -0.735), (0.12, -0.8), (0.0, -0.82)], mat=paint('#20222c', rough=0.3)))
     # The wire stands before the glass, or it could not be seen in its light.
     wire = glow('#ffffff', 3.0 * lit)
