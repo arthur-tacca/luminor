@@ -21,6 +21,7 @@ class Tones:
             'green': ('#2c8a4c', '#aef0bc', '#0b3a1e', '#68b483', '#6dff8e', '#22753f', '#0c3f20'),
             'red': ('#bb3a3e', '#ffbfb0', '#4c0e15', '#d57d78', '#ff6a50', '#9a2a30', '#4f1118'),
             'black': ('#6b7389', '#cbd2e2', '#262a35', '#949db3', '#e9efff', '#424859', '#15171f'),
+            'purple': ('#7038b8', '#d2b2ff', '#2c1056', '#a084d2', '#b46cff', '#57239c', '#270f52'),
         }[kind]
 
     def main(self, rough=0.35): return paint(self.body, rough=rough, coat=0.5)

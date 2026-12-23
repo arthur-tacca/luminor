@@ -5,11 +5,12 @@ import math
 import bpy
 from kit import *
 
+# There is a purple one as well, which Ultraviolet has in the place of the black.
 KINDS = ['white', 'blue', 'green', 'red', 'black']
 
 # How far each is turned clockwise on what it is printed on (tiltOf in
 # lib/ui/shapes.dart).
-TILT = {'white': 14, 'blue': -22, 'green': 16, 'red': -13, 'black': -18, 'wild': 12}
+TILT = {'white': 14, 'blue': -22, 'green': 16, 'red': -13, 'black': -18, 'purple': -18, 'wild': 12}
 
 # The colour of a light: its deepest, its own, and where it is hottest.
 SHADES = {
@@ -18,6 +19,7 @@ SHADES = {
     'green': ('#02461d', '#14b84a', '#d6ffd0'),
     'red': ('#5a0410', '#f0202c', '#ffd9b8'),
     'black': ('#050609', '#0c0e14', '#dfe6ff'),
+    'purple': ('#2a0660', '#7a1fdc', '#f0d8ff'),
     'wild': ('#a34e00', '#ffb41e', '#fff6cf'),
 }
 
@@ -58,6 +60,7 @@ def outline(kind, inset=0.0):
         'green': _corners(0.88, 0.62, 0.26),
         'red': _corners(0.78, 0.78, 0.3),
         'black': _corners(0.84, 0.54),
+        'purple': _corners(0.84, 0.54),
     }[kind]
     if not inset:
         return points
@@ -227,7 +230,7 @@ def led(kind, tilt=True, lit=1.0, rim=None):
     # The setting it is held in.
     if kind == 'black':
         return group(_dark_light(), turn=(0, 0, -TILT[kind] if tilt else 0))
-    frame = rim or (metal('#aab4cc', 0.22) if kind == 'white' else metal('#39415a', 0.25))
+    frame = rim or metal({'white': '#aab4cc', 'purple': '#8c78cc'}.get(kind, '#39415a'), 0.22 if kind == 'white' else 0.25)
     parts.append(slab(outline(kind), 0.3, mat=frame, round=0.05, holes=[outline(kind, 0.12)[::-1]]))
     parts.append(slab(outline(kind, 0.08), 0.08, mat=paint('#05060a', rough=0.4), round=0.01))
 
@@ -253,6 +256,17 @@ def led(kind, tilt=True, lit=1.0, rim=None):
                 if abs(x) > 0.5 and abs(y) > 0.3:
                     continue
                 parts.append(box((0.27, 0.24, 0.12), at=(x, y, 0.2), mat=cell, round=0.045))
+    elif kind == 'purple':
+        # Two tubes in a shallow case, like the lamps that are there to make
+        # other things shine in the dark.
+        pane = fading([(0, '#8426ea'), (0.55, '#7620de'), (1.0, '#6818ca')], power=1.0 * lit, stretch=(1 / 0.76, 1 / 0.46), name='pane')
+        parts.append(slab(inner, 0.08, at=(0, 0, 0.08), mat=pane, round=0.01))
+        thick = 0.085
+        gas = fading([(0, '#f8eaff'), (0.3, '#d79bff'), (0.68, '#a64cfa'), (1.0, '#741cdc')], power=1.15 * lit, stretch=(0.9, 1 / thick), name='gas')
+        for y in (-0.19, 0.19):
+            parts.append(box((1.16, 2 * thick, 0.14), at=(0, y, 0.2), mat=gas, round=thick * 0.9))
+            for s in (-1, 1):
+                parts.append(box((0.07, 2.3 * thick, 0.17), at=(s * 0.6, y, 0.2), mat=metal('#8f86b8', 0.3), round=0.02))
     else:
         # A deep reflector with ribs, like the lamp of a train.
         mat = fading([(0, '#fff6e0'), (0.16, '#ffc48a'), (0.32, '#ff4a34'), (0.62, '#e8101f'), (1.0, '#7d0612')],

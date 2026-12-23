@@ -8,13 +8,16 @@ from kit import *
 
 HIGH = 2 * 1.39
 
-# The plate, what is let into it, its metal, and its lamp. None of them is the
-# colour of a resource.
+# The plate, what is let into it, and its metal. None of them is the colour of
+# a resource.
 PLATES = {
-    1: ('#1d5f63', '#0c2c33', '#7fc4c0', '#6ff5e2'),
-    2: ('#8a4c33', '#371a14', '#dca07e', '#ffb48a'),
-    3: ('#4d3a86', '#1c1440', '#a996e0', '#c9a8ff'),
+    1: ('#1d5f63', '#0c2c33', '#7fc4c0'),
+    2: ('#8a4c33', '#371a14', '#dca07e'),
+    3: ('#4d3a86', '#1c1440', '#a996e0'),
 }
+
+# What there is in the place of any where one of the resources is purple.
+NOT_PURPLE = {3: ('#716a60', '#211e1b', '#e0d8c8')}
 
 
 def _hexagon(r, x=0.0, y=0.0):
@@ -37,7 +40,7 @@ ACROSS, DOWN = CELL * 1.86, CELL * 1.62
 
 
 def back(tier):
-    plate, deep, bare, lamp = PLATES[tier]
+    plate, deep, bare = PLATES[tier]
     body = paint(plate, rough=0.34, metal=0.35, coat=0.5)
     dark = paint(deep, rough=0.45, metal=0.2, coat=0.3)
     steel = metal(bare, 0.3)

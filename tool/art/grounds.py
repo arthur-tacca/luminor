@@ -76,6 +76,9 @@ GROUNDS = {
     'hoot': (280, 0.03, 0.4), 'pup': (42, 0.075, 0.36), 'regina': (112, 0.065, 0.38), 'octo': (72, 0.08, 0.38),
 }
 
+# What there is in the place of any where one of the resources is purple.
+NOT_PURPLE = {'telly': (250, 0.03, 0.46), 'kit': (20, 0.05, 0.42)}
+
 
 def behind(name, size, middle=(0.5, 0.45), seed=0):
     """The ground a robot is on: brightest behind its head, with a few rings

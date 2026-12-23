@@ -1,13 +1,17 @@
-"""Makes the pictures of the Starlight look, from the models in this folder.
+"""Makes the pictures of Starlight and of Ultraviolet, from the models in this
+folder.
 
     pip install bpy numpy pillow
-    python tool/art/make.py [--draft] <what> [<which> ...]
+    python tool/art/make.py [--draft] [--look ultraviolet] <what> [<which> ...]
 
 <what> is one of the functions below that are marked with @makes, and <which>
 picks some of what it makes by name. A picture is first taken as it is
-(`build/art`, which is not kept), then finished and put into
-`assets/looks/starlight`. With --draft it is taken small and fast, and only the
-first is done.
+(`build/art`, which is not kept), then finished and put into the folder of the
+look in `assets/looks`, which is Starlight if none is named. With --draft it is
+taken small and fast, and stays in `build/art/draft-out`.
+
+The avatars and the patrons are made out of the robots, and the cards out of
+the scenes, so those are to be made first.
 """
 import os
 import sys
@@ -17,7 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 ROOT = os.path.dirname(os.path.dirname(HERE))
 RAW = os.path.join(ROOT, 'build', 'art')
-OUT = os.path.join(ROOT, 'assets', 'looks', 'starlight')
+OUT = os.path.join(ROOT, 'assets', 'looks')
 
 import numpy as np  # noqa: E402
 
@@ -32,6 +36,7 @@ import space as beyond  # noqa: E402
 from kit import *  # noqa: E402,F403
 
 DRAFT = False
+LOOK = 'starlight'
 MADE = {}
 
 
@@ -46,8 +51,13 @@ def raw(name):
 
 
 def out(name):
-    os.makedirs(OUT, exist_ok=True)
-    return os.path.join(OUT, name + '.webp')
+    os.makedirs(os.path.join(OUT, LOOK), exist_ok=True)
+    return os.path.join(OUT, LOOK, name + '.webp')
+
+
+def shown(kind):
+    """The colour that a resource has in this look."""
+    return 'purple' if LOOK == 'ultraviolet' and kind == 'black' else kind
 
 
 def take(name, kind):
@@ -77,8 +87,8 @@ def begin(samples, size):
 
 # ---- the tokens
 
-RIM = {'white': '#ffffff', 'blue': '#1c4fd0', 'green': '#128a3a', 'red': '#c8202a', 'black': '#14161e', 'wild': '#f7b733'}
-SHINE = {'white': '#7f8cb4', 'blue': '#9fd2ff', 'green': '#a6ffb0', 'red': '#ffb0a0', 'black': '#aeb8d8', 'wild': '#fff0b0'}
+RIM = {'white': '#ffffff', 'blue': '#1c4fd0', 'green': '#128a3a', 'red': '#c8202a', 'black': '#14161e', 'purple': '#661cb8', 'wild': '#f7b733'}
+SHINE = {'white': '#7f8cb4', 'blue': '#9fd2ff', 'green': '#a6ffb0', 'red': '#ffb0a0', 'black': '#aeb8d8', 'purple': '#dcb4ff', 'wild': '#fff0b0'}
 
 
 def over_plate():
@@ -92,17 +102,18 @@ def over_plate():
 def tokens(kind):
     begin(160, (576, 576))
     over_plate()
-    leds.plate(kind, RIM[kind], SHINE[kind])
+    own = shown(kind)
+    leds.plate(own, RIM[own], SHINE[own])
     if kind == 'wild':
         g = leds.bulb()
         g.scale, g.location = (0.82,) * 3, (0, 0, 0.03)
     else:
-        g = leds.led(kind)
+        g = leds.led(own)
         g.scale, g.location = (0.64,) * 3, (0, 0, 0.06)
     # The token fills the picture from edge to edge.
     camera((0, 0, 5), ortho=2.0)
-    take(f'token-{kind}', kind)
-    a = lit(f'token-{kind}', kind, {'white': 0.32, 'wild': 0.6}.get(kind, 0.7), 0.62, within=True)
+    take(f'token-{own}', own)
+    a = lit(f'token-{own}', own, {'white': 0.32, 'wild': 0.6}.get(own, 0.7), 0.62, within=True)
     finish.save(a, out(f'token-{kind}'), 288, 90)
 
 
@@ -118,11 +129,12 @@ def lights(kind):
     """A light by itself, as a card shows what it gives."""
     begin(160, (576, 576))
     over_plate()
-    g = leds.led(kind)
+    own = shown(kind)
+    g = leds.led(own)
     g.scale = (LIT,) * 3
     camera((0, 0, 5), ortho=2.0)
-    take(f'light-{kind}', kind)
-    a = lit(f'light-{kind}', kind, 0.5 if kind == 'white' else 0.8, 0.6, spread=(0.02, 0.04, 0.075))
+    take(f'light-{own}', own)
+    a = lit(f'light-{own}', own, 0.5 if own == 'white' else 0.8, 0.6, spread=(0.02, 0.04, 0.075))
     finish.save(a, out(f'light-{kind}'), 224, 90)
 
 
@@ -199,11 +211,12 @@ patrons.names = [str(n) for n in VISITORS]
 def scenes(name):
     """One picture in one colour, as rocket-blue."""
     scene, kind = name.split('-')
+    own = shown(kind)
     begin(80, (576, 576))
-    tones = pictures.Tones(kind)
+    tones = pictures.Tones(own)
     pictures.stage(scene, tones)
     getattr(pictures, scene)(tones)
-    take(f'scene-{name}', kind)
+    take(f'scene-{scene}-{own}', own)
 
 
 # A card is this much higher than it is wide.
@@ -215,16 +228,17 @@ def cards(name):
     """A picture on the ground of its card. The left side is where the cost
     goes, and the top is under the strip, so it keeps to the rest."""
     scene, kind = name.split('-')
-    tones = pictures.Tones(kind)
+    own = shown(kind)
+    tones = pictures.Tones(own)
     w, h = 360, round(360 * HIGH)
     x, y = grounds.field(w, h)
     top, foot, lamp = (grounds.hexed(c) for c in (tones.ground, tones.foot, tones.lamp))
     ground = grounds.mix(top[None, None], foot[None, None], grounds.smooth(0.1, HIGH * 1.02, y))
-    ground = grounds.lighten(ground, grounds.traces(w, h, CARDS.index(name))[..., None] * lamp * (0.1 if kind == 'white' else 0.16))
+    ground = grounds.lighten(ground, grounds.traces(w, h, CARDS.index(name))[..., None] * lamp * (0.1 if own == 'white' else 0.16))
     middle, across = (0.65, 0.85), 1.01
     glow = np.exp(-((x - middle[0]) ** 2 + (y - middle[1]) ** 2) / 0.09)
-    ground = grounds.lighten(ground, glow[..., None] * lamp * (0.3 if kind == 'black' else 0.24))
-    a = lit(f'scene-{name}', kind, 0.7, 0.62, amount=4.0, spread=(0.015, 0.04, 0.08))
+    ground = grounds.lighten(ground, glow[..., None] * lamp * (0.3 if own == 'black' else 0.24))
+    a = lit(f'scene-{scene}-{own}', own, 0.7, 0.62, amount=4.0, spread=(0.015, 0.04, 0.08))
     size = round(across * w)
     picture = grounds.over(ground, grounds.placed(a, (w, h), size, (round(middle[0] * w - size / 2), round(middle[1] * w - size / 2))))
     # Held back, so that what the card costs and gives comes first.
@@ -300,7 +314,7 @@ def icons(name):
     clear = grounds.smooth(r, r - 2 / size, np.hypot(cx, cy))
     round_[..., :3] *= clear[..., None]
     round_[..., 3] = clear
-    web = OUT if DRAFT else os.path.join(ROOT, 'web')
+    web = os.path.join(OUT, LOOK) if DRAFT else os.path.join(ROOT, 'web')
     os.makedirs(os.path.join(web, 'icons'), exist_ok=True)
     for s in (192, 512):
         finish.save(whole, os.path.join(web, 'icons', f'Icon-maskable-{s}.png'), s)
@@ -321,7 +335,8 @@ def space(name):
         finish.save(np.dstack([a, np.ones(a.shape[:2])]), out('sky'), None, 90)
     else:
         w = 900 if DRAFT else 2000
-        finish.save(beyond.planet(w, round(w * 0.42)), out('planet'), None, 90)
+        own = (beyond.PURPLE, beyond.AQUA) if LOOK == 'ultraviolet' else ()
+        finish.save(beyond.planet(w, round(w * 0.42), *own), out('planet'), None, 90)
 
 
 space.names = ['sky', 'planet']
@@ -354,16 +369,45 @@ def table(name):
 table.names = ['table']
 
 
+# ---- Ultraviolet
+
+# It is Starlight with a purple light in the place of the black one, and has
+# pictures of its own only where that makes a difference: of what has that
+# light in it, and of what else was so near to purple that it could be taken
+# for it. Each has the name of the one that it is in the place of.
+ULTRAVIOLET = {
+    'tokens': ['black'],
+    'lights': ['black'],
+    'scenes': [name for name in scenes.names if name.endswith('-black')],
+    'cards': [name for name in cards.names if name.endswith('-black')],
+    'backs': [str(tier) for tier in panels.NOT_PURPLE],
+    'avatars': list(grounds.NOT_PURPLE),
+    'patrons': [str(number) for number, name in VISITORS.items() if name in grounds.NOT_PURPLE],
+    'space': ['planet'],
+}
+
+
 if __name__ == '__main__':
     args = sys.argv[1:]
     if '--draft' in args:
         args.remove('--draft')
         DRAFT = True
         RAW, OUT = os.path.join(RAW, 'draft'), os.path.join(RAW, 'draft-out')
-    if not args or args[0] not in MADE:
-        sys.exit(f'What to make: {", ".join(MADE)}')
+    if '--look' in args:
+        at = args.index('--look')
+        LOOK = ''.join(args[at + 1:at + 2])
+        del args[at:at + 2]
+    if LOOK not in ('starlight', 'ultraviolet'):
+        sys.exit('The looks with pictures are starlight and ultraviolet')
+    names = {what: make.names for what, make in MADE.items()}
+    if LOOK == 'ultraviolet':
+        names = ULTRAVIOLET
+        panels.PLATES.update(panels.NOT_PURPLE)
+        grounds.GROUNDS.update(grounds.NOT_PURPLE)
+    if not args or args[0] not in names:
+        sys.exit(f'What to make: {", ".join(names)}')
     make = MADE[args[0]]
-    for name in args[1:] or make.names:
+    for name in args[1:] or names[args[0]]:
         started = time.time()
         make(name)
         print(args[0], name, round(time.time() - started, 1), 's', flush=True)

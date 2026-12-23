@@ -72,6 +72,13 @@ TOWNS = [('#a9b6ee', '#e9eeff', '#ffffff'), ('#1747ff', '#3d84ff', '#b4dcff'), (
          ('#f0152a', '#ff4340', '#ffc9b4'), ('#ff8710', '#ffb52e', '#fff0c4')]
 BLACK = len(TOWNS)
 
+# What there is in the place of the black ones where that resource is purple.
+PURPLE = ('#5a0fe0', '#a24aff', '#f2dcff')
+
+# The air along the edge of the planet: far from the sun and near it, and there
+# also what is seen of it beyond the edge.
+VIOLET, AQUA = ('#6a4be0', '#e6a8ff', '#c98aff'), ('#1a86b4', '#b4fff4', '#5ce6e0')
+
 # How wide the planet is, how far under the top of the picture its edge is, and
 # how far it is turned towards us, for what is seen not to be the pole.
 RADIUS, TOP, TURN = 0.98, 0.085, math.radians(38)
@@ -191,9 +198,10 @@ def _spread(a, radius):
     return np.fft.irfft2(np.fft.rfft2(a) * np.exp(-2 * (math.pi * radius) ** 2 * (fx ** 2 + fy ** 2)), s=(h, w)).astype(np.float32)
 
 
-def planet(w, h, seed=9):
+def planet(w, h, instead=None, air=VIOLET, seed=9):
     """The top of a planet that is far wider than the picture, clear above it.
-    Its colours are dimmed by how clear it is."""
+    Its colours are dimmed by how clear it is. The black towns have the lights
+    that are given [instead], if any are."""
     y, x = np.mgrid[0:h, 0:w].astype(np.float32)
     x, y = (x + 0.5) / w - 0.5, (y + 0.5) / w
     dx, dy = x / RADIUS, (y - TOP - RADIUS) / RADIUS
@@ -213,24 +221,26 @@ def planet(w, h, seed=9):
     body = lighten(body, (smooth(0.52, 0.75, cloud) * 0.15)[..., None] * hexed('#8f8fe0'))
 
     layers = _lamps(w, h, seed, lambda p: soil_at(p[:, 0], p[:, 1], p[:, 2])[0])
-    for lamps, (thrown, own, hot) in zip(layers, TOWNS):
+    for lamps, (thrown, own, hot) in zip(layers, TOWNS + [instead] if instead else TOWNS):
         halo = _spread(lamps, w / 800) * 0.8 + _spread(lamps, w / 240) * 1.4 + _spread(lamps, w / 75) * 1.7
         body = lighten(body, (1 - np.exp(-halo))[..., None] * hexed(thrown) * 0.95)
         tone = mix(hexed(own)[None, None], hexed(hot)[None, None], smooth(0.7, 1.7, lamps))
         body = lighten(body, np.clip(lamps, 0, 1)[..., None] * tone)
-    # A black town is like the sun when the moon is before it: its dark has a
-    # pale light all round.
-    dark = np.clip(layers[BLACK], 0, 1.2)
-    body = lighten(body, (1 - np.exp(-_spread(dark, w / 50) * 7.0))[..., None] * hexed('#a19ef0') * 0.8)
-    gloom = _spread(dark, w / 800) * 1.2 + _spread(dark, w / 240) * 3.0 + _spread(dark, w / 105) * 3.6
-    body = body * np.exp(-gloom)[..., None] * (1 - np.clip(dark * 1.2, 0, 1))[..., None]
+    if not instead:
+        # A black town is like the sun when the moon is before it: its dark has
+        # a pale light all round.
+        dark = np.clip(layers[BLACK], 0, 1.2)
+        body = lighten(body, (1 - np.exp(-_spread(dark, w / 50) * 7.0))[..., None] * hexed('#a19ef0') * 0.8)
+        gloom = _spread(dark, w / 800) * 1.2 + _spread(dark, w / 240) * 3.0 + _spread(dark, w / 105) * 3.6
+        body = body * np.exp(-gloom)[..., None] * (1 - np.clip(dark * 1.2, 0, 1))[..., None]
 
     # The air is lit along the edge, by a sun that is about to rise.
     sun = 0.42 + 0.58 * np.exp(-((x - 0.24) / 0.3) ** 2)
-    air = np.exp(-np.clip(1 - d, 0, 1) / 0.026) * 0.85 + np.exp(-np.clip(1 - d, 0, 1) / 0.0045) * 0.7
-    body = lighten(body, (np.clip(air * sun, 0, 1))[..., None] * mix(hexed('#6a4be0')[None, None], hexed('#e6a8ff')[None, None], np.exp(-((x - 0.24) / 0.2) ** 2)))
+    far, near, beyond = (hexed(c)[None, None] for c in air)
+    edge = np.exp(-np.clip(1 - d, 0, 1) / 0.026) * 0.85 + np.exp(-np.clip(1 - d, 0, 1) / 0.0045) * 0.7
+    body = lighten(body, (np.clip(edge * sun, 0, 1))[..., None] * mix(far, near, np.exp(-((x - 0.24) / 0.2) ** 2)))
     out = np.exp(-np.clip(d - 1, 0, 9) / 0.0135) * 0.62 + np.exp(-np.clip(d - 1, 0, 9) / 0.045) * 0.26
-    out = (out * sun)[..., None] * mix(hexed('#6a4be0')[None, None], hexed('#c98aff')[None, None], np.exp(-((x - 0.24) / 0.22) ** 2))
+    out = (out * sun)[..., None] * mix(far, beyond, np.exp(-((x - 0.24) / 0.22) ** 2))
     # Nothing is left of it at the edges of the picture.
     out = out * (smooth(0.0, 0.05, y))[..., None]
     rgb = body * on[..., None] + out * (1 - on)[..., None]
