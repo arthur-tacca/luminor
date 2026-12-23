@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../game/game.dart';
 import 'controls.dart';
 import 'palette.dart';
+import 'shapes.dart';
 
 /// A round token of one colour with a number or letter on it.
 class TokenDot extends StatelessWidget {
@@ -159,7 +160,8 @@ class BonusChip extends StatelessWidget {
 /// The face of a card: its points, the resource it gives a bonus of, and what
 /// it costs.
 ///
-/// The first two are in a strip along the top. The cost goes up the left
+/// The whole card is tinged with the colour of that resource. The first two
+/// are in a strip along the top, the resource as its shape. The cost goes up the left
 /// side, and the rest is kept clear for a picture.
 class CardFace extends StatelessWidget {
   const CardFace(this.card, {super.key});
@@ -181,9 +183,6 @@ class CardFace extends StatelessWidget {
         final w = constraints.maxWidth;
         final h = constraints.maxHeight;
         final band = h * 0.25;
-        // A very small card has no room for a lettered dot, so its whole band
-        // takes the colour of its bonus instead.
-        final small = w < 45;
         final costs = [
           for (final r in Resource.values)
             if (card.cost[r] > 0) r,
@@ -199,7 +198,7 @@ class CardFace extends StatelessWidget {
 
         return Container(
           decoration: BoxDecoration(
-            color: cardColour,
+            color: cardFaceOf(card.bonus),
             borderRadius: BorderRadius.circular(w * 0.08),
             border: Border.all(color: cardLineColour, width: max(1, w * 0.015)),
           ),
@@ -212,8 +211,8 @@ class CardFace extends StatelessWidget {
                 right: 0,
                 height: band,
                 child: Container(
-                  color: small ? colourOf(card.bonus) : cardBandColour,
-                  padding: EdgeInsets.symmetric(horizontal: w * 0.08),
+                  color: cardStripOf(card.bonus),
+                  padding: EdgeInsets.symmetric(horizontal: w * 0.07),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -223,21 +222,14 @@ class CardFace extends StatelessWidget {
                             ? null
                             : FitText(
                                 '${card.points}',
-                                size: band * 0.82,
-                                colour: small ? figureColour : textColour,
-                                outline: small
-                                    ? figureLineOn(colourOf(card.bonus))
-                                    : null,
+                                size: band * 0.86,
+                                colour: cardPointsColour,
+                                outline: cardPointsLineColour,
                                 bold: true,
                                 alignment: Alignment.centerLeft,
                               ),
                       ),
-                      if (!small)
-                        TokenDot.of(
-                          card.bonus,
-                          size: band * 0.76,
-                          text: card.bonus.initial,
-                        ),
+                      ShapeSymbol(card.bonus, size: band * 0.86),
                     ],
                   ),
                 ),

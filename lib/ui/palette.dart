@@ -5,7 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../game/game.dart';
 
 // The look of things until the game is given its theme: each resource is a
-// plain colour, named by a letter. They are a little dark, so that white
+// plain colour, with a shape of its own (shapes.dart). They are a little dark, so that white
 // figures can be read on them.
 
 const Map<Resource, Color> _resourceColours = {
@@ -18,9 +18,8 @@ const Map<Resource, Color> _resourceColours = {
 
 Color colourOf(Resource resource) => _resourceColours[resource]!;
 
-/// Wild tokens are gold. Their letter is Y, since G is green.
+/// Wild tokens are gold.
 const Color wildColour = Color(0xFFDDAA1C);
-const String wildInitial = 'Y';
 
 const Color backgroundColour = Color(0xFF1B1D22);
 
@@ -55,7 +54,7 @@ const Color dimTextColour = Color(0xFFA9ADB8);
 /// Text and pictures drawn on top of white.
 const Color inkColour = Color(0xFF14161A);
 
-/// The figures and letters on tokens and bonuses, whatever their colour, and
+/// The figures on the symbols for tokens and bonuses, whatever their colour, and
 /// the number of tokens in a pile.
 const Color figureColour = Color(0xFFFFFFFF);
 
@@ -77,19 +76,40 @@ Border? rimOf(Color colour, double size) => _isDark(colour)
 
 const Color _darkRimColour = Color(0xFF8A8F9C);
 
-/// The side of a token of that colour, and the ring on its face. Both are
-/// darker than the token, or lighter where it could be no darker.
+/// The side of a token of that colour: darker than the token, or lighter
+/// where it could be no darker.
 Color tokenSideOf(Color colour) => _isDark(colour)
     ? const Color(0xFF50545F)
     : Color.lerp(colour, const Color(0xFF000000), 0.42)!;
-Color tokenRingOf(Color colour) => _isDark(colour)
+
+/// What the shape on a token lies on, the same for every kind, and the line
+/// round the shape and round that.
+const Color tokenFaceColour = Color(0xFFADB1BA);
+const Color shapeLineColour = Color(0xB3000000);
+
+/// The line round the shape of a resource on a card, which is dark: a lighter
+/// shade of its colour.
+Color shapeLineOnCardOf(Resource resource) => _isDark(colourOf(resource))
     ? _darkRimColour
-    : Color.lerp(colour, const Color(0xFF000000), 0.2)!;
+    : Color.lerp(colourOf(resource), const Color(0xFFFFFFFF), 0.4)!;
+
+/// The face of a card that gives a bonus of a resource, which has a little of
+/// its colour, and the strip along the top, which is lighter.
+Color cardFaceOf(Resource resource) => Color.lerp(
+  cardColour,
+  colourOf(resource),
+  resource == Resource.black ? 0.5 : 0.24,
+)!;
+Color cardStripOf(Resource resource) =>
+    Color.lerp(cardFaceOf(resource), const Color(0xFFFFFFFF), 0.13)!;
+
+/// The points on a card, and the line round them.
+const Color cardPointsColour = Color(0xFFFFF0A0);
+const Color cardPointsLineColour = Color(0xFF000000);
 
 /// Marks the player whose turn it is and the button to press.
 /// It is plain white: every strong colour already stands for a resource. The
-/// white resource is only ever a token or a chip with a letter or number on
-/// it, never a frame or a button.
+/// white resource is only ever a token, a chip, a shape or a tinge of a card, never a frame or a button.
 const Color accentColour = Color(0xFFFFFFFF);
 
 /// The panel of the player whose turn it is.

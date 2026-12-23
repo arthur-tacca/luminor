@@ -10,8 +10,8 @@ Players collect tokens of five resources, spend them on cards that make later
 cards cheaper, attract patrons, and race to 15 points. The game is fully
 playable. The table is drawn in perspective, with pieces that have some
 thickness and travel when they change place, but nothing is printed on them
-yet beyond the bare facts: the resources are plain colours named by a
-letter.
+yet beyond the bare facts: the resources are plain colours, each with
+a simple shape.
 
 ## Development
 

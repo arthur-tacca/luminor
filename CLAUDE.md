@@ -165,12 +165,24 @@ These were decided together. Ask before changing any of them.
   game as it was left, or on the set-up screen. Nothing of the sort is done
   where the game is not in a browser.
 - Nothing has a name yet. The resources are white, blue, green, red and
-  black, in that order, each shown by its initial, but black by K as B is
-  blue. The wild token is gold, a slightly dark yellow, and shown by Y as G is
-  green. Code and data use the colour names until the game is given its theme.
+  black, in that order. The wild token is gold, a slightly dark yellow. Each
+  has a shape as well: white a triangle standing on its point with the other
+  two corners cut off, a bit like a diamond, blue an ellipse, green a rectangle
+  and red a square with the corners cut off, black a rectangle and gold a
+  square with sharp corners. Code and data use the colour names until the game is given its theme.
   Everything that is not a resource is drawn without colour, and white still
   marks the player to move and the button to press: the white resource is
-  only ever a token or a chip, never a frame or a button.
+  only ever a token, a chip, a shape or a tinge of a card, never a frame or a
+  button.
+- The shapes are printed on what is drawn realistically, wherever that is: a
+  token has a border in its colour and within it its shape, in its colour, on a
+  grey that is the same for all. A card has the shape of what it gives in its
+  top right corner. The symbols that count tokens and cards, in the hands, in
+  what a card costs and in what a patron requires, have no shapes, only their
+  colour and a number.
+- A card is tinged all over with the colour it gives, a little lighter in the
+  strip along its top. Its points are in light yellow with a black line round
+  them.
 - A phone or tablet that is not full screen is invited to tap to go full
   screen and lock to landscape: when the page opens, and again whenever full
   screen is left, over whatever is on show then. Going full screen does not
@@ -279,13 +291,14 @@ None of this is settled the way the list above is.
   of them would have to be smaller to go one above another. The numbers fill
   the tokens and bonuses they are on, so that they are hardly smaller than
   when those were larger.
-- The figures and letters on tokens and bonuses are white on every colour, with
-  a black line round each on white and gold, where they could not be read
+- The figures on the symbols for tokens and bonuses are white on every colour,
+  with a black line round each on white and gold, where they could not be read
   without (`figureLineOn` in `palette.dart`). The other colours are a little
   dark, for the figures to stand out from them.
 - The table, the cards and the hands are all dark, so whatever is of the black
-  resource has a light line round it (`rimOf`). The side of a black token is lighter than its
-  face, where that of any other is darker.
+  resource has a light line round it (`rimOf`), but for a token on the table.
+  The side of a black token is lighter than its border, where that of any
+  other is darker.
 - A deck is a pile as high as the cards in it, and shows no number. A pile of
   tokens is a stack of chips with a small label saying how many.
 - Pieces travel when they change place, and turn over in the air when they
@@ -398,7 +411,7 @@ None of this is settled the way the list above is.
   top, moved up to its height first; `solids.dart` draws its sides by drawing
   its outline again lower down, and its shadow is a separate widget on
   whatever is under it. What is printed on the pieces comes from
-  `pieces.dart`.
+  `pieces.dart`, and the shapes from `shapes.dart`.
 - A place off the table (a symbol in a hand, a spot in the staging area) is a
   rectangle on the screen. Its `Pose` is still on the table, at the point
   seen behind it, with `facing` 1: the piece is drawn flat on the screen

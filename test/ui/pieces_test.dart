@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:luminor/ui/board_layout.dart';
 import 'package:luminor/ui/pieces.dart';
+import 'package:luminor/ui/shapes.dart';
+import 'package:luminor/game/game.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../game/data_test.dart' show shippedData;
@@ -54,6 +56,13 @@ void main() {
             if (place.center.dy > strip) place,
         ];
         expect(costs, hasLength(card.cost.present.length), reason: reason);
+        // The shape of what it gives is in the top right corner.
+        final shape = find.byType(ShapeSymbol);
+        expect(tester.widget<ShapeSymbol>(shape).resource, card.bonus);
+        final corner = tester.getRect(shape);
+        expect(corner.left, greaterThan(face.center.dx), reason: reason);
+        // The line round the card, 1 wide on a small one, moves the strip down.
+        expect(corner.bottom, lessThanOrEqualTo(strip + 1), reason: reason);
         // One above another from the bottom, and a fourth beside the lowest.
         for (final (i, place) in costs.indexed) {
           expect(place.top, greaterThan(strip), reason: reason);
@@ -73,6 +82,30 @@ void main() {
       }
     });
   }
+
+  test('every shape stays in its circle and is about as large as the others, '
+      'and square corners are cut only where they should be', () {
+    const box = Rect.fromLTWH(10, 20, 200, 200);
+    bool has(Resource? kind, double x, double y) =>
+        shapeOf(kind, box).contains(box.center + Offset(x, y) * 100);
+    for (final kind in <Resource?>[...Resource.values, null]) {
+      final bounds = shapeOf(kind, box).getBounds();
+      expect(box.expandToInclude(bounds), box, reason: '$kind');
+      expect(bounds.width, greaterThan(130), reason: '$kind');
+      expect(bounds.height, greaterThan(100), reason: '$kind');
+    }
+    // Just inside the corners of the box round each.
+    expect(has(null, 0.68, 0.68), isTrue);
+    expect(has(Resource.black, 0.82, 0.52), isTrue);
+    expect(has(Resource.red, 0.76, 0.76), isFalse);
+    expect(has(Resource.green, 0.86, 0.6), isFalse);
+    expect(has(Resource.blue, 0.94, 0.64), isFalse);
+    // White stands on its point.
+    expect(has(Resource.white, 0, 0.9), isTrue);
+    expect(has(Resource.white, 0.5, 0.9), isFalse);
+    expect(has(Resource.white, 0.5, -0.68), isTrue);
+    expect(has(Resource.white, 0.93, -0.68), isFalse);
+  });
 
   for (final side in [35.0, 48.0, 135.0]) {
     testWidgets('what a patron requires goes up the left side of the tile, '

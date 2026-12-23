@@ -7,6 +7,7 @@ import 'arrangement.dart';
 import 'controls.dart';
 import 'palette.dart';
 import 'pieces.dart';
+import 'shapes.dart';
 
 // The pieces as solid things on the table. Each is drawn as its top, the
 // way it looks from straight above, with its thickness going down from
@@ -166,14 +167,8 @@ class TilePiece extends StatelessWidget {
   }
 }
 
-/// The colour of a kind of token, and the letter that stands for it.
-Color tokenColour(int kind) =>
-    kind == wildKind ? wildColour : colourOf(Resource.values[kind]);
-
-String tokenInitial(int kind) =>
-    kind == wildKind ? wildInitial : Resource.values[kind].initial;
-
-/// A token: a round chip, [thickness] thick.
+/// A token: a round chip, [thickness] thick. Its side and the border of its
+/// face have its colour, and within that is its shape.
 class TokenPiece extends StatelessWidget {
   const TokenPiece({super.key, required this.kind, required this.thickness});
 
@@ -181,34 +176,31 @@ class TokenPiece extends StatelessWidget {
   final double thickness;
 
   @override
-  Widget build(BuildContext context) {
-    return CustomPaint(
-      painter: _TokenPainter(tokenColour(kind), thickness),
-      child: FractionallySizedBox(
-        widthFactor: 0.46,
-        heightFactor: 0.46,
-        child: LayoutBuilder(
-          builder: (context, constraints) => FitText(
-            tokenInitial(kind),
-            size: constraints.maxHeight * 0.9,
-            colour: figureColour,
-            outline: figureLineOn(tokenColour(kind)),
-            bold: true,
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => CustomPaint(
+    size: Size.infinite,
+    painter: _TokenPainter(
+      kind == wildKind ? null : Resource.values[kind],
+      thickness,
+    ),
+  );
 }
 
 class _TokenPainter extends CustomPainter {
-  _TokenPainter(this.colour, this.thickness);
+  _TokenPainter(this.resource, this.thickness);
 
-  final Color colour;
+  /// Null for a wild token.
+  final Resource? resource;
   final double thickness;
+
+  /// How wide the border is, and how much room the shape has, as shares of
+  /// the width of the token.
+  static const double _border = 0.13;
+  static const double _shape = 0.6;
 
   @override
   void paint(Canvas canvas, Size size) {
+    final resource = this.resource;
+    final colour = resource == null ? wildColour : colourOf(resource);
     final face = Offset.zero & size;
     _paintSides(
       canvas,
@@ -217,18 +209,30 @@ class _TokenPainter extends CustomPainter {
       drawOutline: (paint) => canvas.drawOval(face, paint),
     );
     canvas.drawOval(face, Paint()..color = colour);
+    final middle = face.deflate(size.width * _border);
+    canvas.drawOval(middle, Paint()..color = tokenFaceColour);
     canvas.drawOval(
-      face.deflate(size.width * 0.1),
+      middle,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = max(1, size.width * 0.035)
-        ..color = tokenRingOf(colour),
+        ..strokeWidth = max(0.75, size.width * 0.025)
+        ..color = shapeLineColour,
+    );
+    paintShape(
+      canvas,
+      resource,
+      Rect.fromCenter(
+        center: face.center,
+        width: size.width * _shape,
+        height: size.height * _shape,
+      ),
+      line: shapeLineColour,
     );
   }
 
   @override
   bool shouldRepaint(_TokenPainter old) =>
-      old.colour != colour || old.thickness != thickness;
+      old.resource != resource || old.thickness != thickness;
 }
 
 /// The shadow a piece throws on what is under it: its outline, darkened and
