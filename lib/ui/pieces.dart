@@ -4,35 +4,26 @@ import 'package:material_ui/material_ui.dart';
 
 import '../game/game.dart';
 import 'controls.dart';
-import 'palette.dart';
-import 'shapes.dart';
+import 'looks/look.dart';
 
-/// A round token of one colour with a number or letter on it.
+/// A token as a symbol: round, in the colour of what it is a token of, with a
+/// number on it.
 class TokenDot extends StatelessWidget {
-  const TokenDot({
+  const TokenDot(
+    this.resource, {
     super.key,
-    required this.colour,
     required this.size,
     this.text = '',
     this.faded = false,
     this.filled = false,
   });
 
-  /// A token of [resource], or a wild token when it is null.
-  TokenDot.of(
-    Resource? resource, {
-    super.key,
-    required this.size,
-    this.text = '',
-    this.faded = false,
-    this.filled = false,
-  }) : colour = resource == null ? wildColour : colourOf(resource);
-
-  final Color colour;
+  /// What it is a token of, or null for a wild one.
+  final Resource? resource;
   final double size;
   final String text;
 
-  /// Drawn dimly, for an amount of zero.
+  /// Drawn as one there are none of, for an amount of zero.
   final bool faded;
 
   /// With a number as large as there is room for, so that it can be read on a
@@ -41,30 +32,31 @@ class TokenDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final look = lookOf(context);
+    final ink = look.count(resource, lit: !faded);
     return Opacity(
-      opacity: faded ? 0.28 : 1,
-      child: Container(
-        width: size,
-        height: size,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(color: colour, shape: BoxShape.circle),
-        foregroundDecoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: rimOf(colour, size),
-        ),
-        child: text.isEmpty
-            ? null
-            : Padding(
-                padding: EdgeInsets.all(size * 0.1),
-                child: FitText(
-                  text,
-                  size: size * (filled ? 0.88 : 0.64),
-                  colour: figureColour,
-                  outline: figureLineOn(colour),
-                  bold: true,
-                  figures: filled,
+      opacity: faded ? look.unlit : 1,
+      child: SizedBox.square(
+        dimension: size,
+        child: Drawn(
+          (look, canvas, size) => look.dot(canvas, size, resource, lit: !faded),
+          of: (resource, faded),
+          child: text.isEmpty
+              ? null
+              : Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(size * 0.1),
+                    child: FitText(
+                      text,
+                      size: size * (filled ? 0.88 : 0.64),
+                      colour: ink.colour,
+                      outline: ink.line,
+                      bold: true,
+                      figures: filled,
+                    ),
+                  ),
                 ),
-              ),
+        ),
       ),
     );
   }
@@ -73,35 +65,16 @@ class TokenDot extends StatelessWidget {
 /// A few tokens one over another, of no colour. Stands for tokens of any
 /// kind.
 class TokenPile extends StatelessWidget {
-  const TokenPile({super.key, required this.size, required this.behind});
+  const TokenPile({super.key, required this.size});
 
   /// How high it is.
   final double size;
-
-  /// The colour of what is behind it, which shows between the tokens.
-  final Color behind;
 
   @override
   Widget build(BuildContext context) => SizedBox(
     width: size * 1.7,
     height: size,
-    child: Stack(
-      children: [
-        for (var i = 0; i < 3; i++)
-          Positioned(
-            left: size * 0.35 * i,
-            width: size,
-            height: size,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: dimTextColour,
-                shape: BoxShape.circle,
-                border: Border.all(color: behind, width: size * 0.09),
-              ),
-            ),
-          ),
-      ],
-    ),
+    child: Drawn((look, canvas, size) => look.anyTokens(canvas, size)),
   );
 }
 
@@ -128,29 +101,32 @@ class BonusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colour = colourOf(resource);
-    final corners = BorderRadius.circular(min(width, height) * 0.14);
+    final look = lookOf(context);
+    final lit = count > 0;
+    final ink = look.count(resource, lit: lit);
     return Opacity(
-      opacity: count == 0 ? 0.28 : 1,
-      child: Container(
+      opacity: lit ? 1 : look.unlit,
+      child: SizedBox(
         width: width,
         height: height,
-        alignment: Alignment.center,
-        padding: EdgeInsets.all(min(width, height) * 0.08),
-        decoration: BoxDecoration(color: colour, borderRadius: corners),
-        foregroundDecoration: BoxDecoration(
-          borderRadius: corners,
-          border: rimOf(colour, min(width, height)),
-        ),
-        child: FitText(
-          '$count',
-          size: filled
-              ? min(height * 1.12, width)
-              : min(height * 0.7, width * 0.8),
-          colour: figureColour,
-          outline: figureLineOn(colour),
-          bold: true,
-          figures: filled,
+        child: Drawn(
+          (look, canvas, size) => look.chip(canvas, size, resource, lit: lit),
+          of: (resource, lit),
+          child: Center(
+            child: Padding(
+              padding: EdgeInsets.all(min(width, height) * 0.08),
+              child: FitText(
+                '$count',
+                size: filled
+                    ? min(height * 1.12, width)
+                    : min(height * 0.7, width * 0.8),
+                colour: ink.colour,
+                outline: ink.line,
+                bold: true,
+                figures: filled,
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -160,9 +136,9 @@ class BonusChip extends StatelessWidget {
 /// The face of a card: its points, the resource it gives a bonus of, and what
 /// it costs.
 ///
-/// The whole card is tinged with the colour of that resource. The first two
-/// are in a strip along the top, the resource as its shape. The cost goes up the left
-/// side, and the rest is kept clear for a picture.
+/// The first two are in a strip along the top, the resource as its symbol. The
+/// cost goes up the left side, and the rest is kept clear for a picture. The
+/// look draws all that is under them.
 class CardFace extends StatelessWidget {
   const CardFace(this.card, {super.key});
 
@@ -178,6 +154,7 @@ class CardFace extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final points = lookOf(context).cardPoints;
     return LayoutBuilder(
       builder: (context, constraints) {
         final w = constraints.maxWidth;
@@ -189,68 +166,65 @@ class CardFace extends StatelessWidget {
         ];
         // Few cards cost four kinds. The last is beside the lowest of the
         // others, so that none has to be smaller for it.
-        Widget cost(Resource r) => TokenDot.of(
-          r,
-          size: w * _cost,
-          text: '${card.cost[r]}',
-          filled: true,
-        );
+        Widget cost(Resource r) =>
+            TokenDot(r, size: w * _cost, text: '${card.cost[r]}', filled: true);
 
-        return Container(
-          decoration: BoxDecoration(
-            color: cardFaceOf(card.bonus),
-            borderRadius: BorderRadius.circular(w * 0.08),
-            border: Border.all(color: cardLineColour, width: max(1, w * 0.015)),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Stack(
-            children: [
-              Positioned(
-                left: 0,
-                top: 0,
-                right: 0,
-                height: band,
-                child: Container(
-                  color: cardStripOf(card.bonus),
-                  padding: EdgeInsets.symmetric(horizontal: w * 0.07),
+        return Drawn(
+          (look, canvas, size) => look.cardFace(canvas, size, card, band),
+          of: (card, band),
+          child: Padding(
+            // Room for a line round the card.
+            padding: EdgeInsets.all(max(1, w * 0.015)),
+            child: Stack(
+              children: [
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  right: 0,
+                  height: band,
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: w * 0.07),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        SizedBox(
+                          width: w * 0.4,
+                          child: card.points == 0
+                              ? null
+                              : FitText(
+                                  '${card.points}',
+                                  size: band * 0.86,
+                                  colour: points.colour,
+                                  outline: points.line,
+                                  bold: true,
+                                  alignment: Alignment.centerLeft,
+                                ),
+                        ),
+                        Emblem(card.bonus, size: band * 0.86),
+                      ],
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: w * _costEdge,
+                  bottom: w * _costEdge,
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    spacing: w * _costGap,
                     children: [
-                      SizedBox(
-                        width: w * 0.4,
-                        child: card.points == 0
-                            ? null
-                            : FitText(
-                                '${card.points}',
-                                size: band * 0.86,
-                                colour: cardPointsColour,
-                                outline: cardPointsLineColour,
-                                bold: true,
-                                alignment: Alignment.centerLeft,
-                              ),
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: w * _costGap,
+                        children: [
+                          for (final r in costs.take(_costsUp)) cost(r),
+                        ],
                       ),
-                      ShapeSymbol(card.bonus, size: band * 0.86),
+                      for (final r in costs.skip(_costsUp)) cost(r),
                     ],
                   ),
                 ),
-              ),
-              Positioned(
-                left: w * _costEdge,
-                bottom: w * _costEdge,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  spacing: w * _costGap,
-                  children: [
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: w * _costGap,
-                      children: [for (final r in costs.take(_costsUp)) cost(r)],
-                    ),
-                    for (final r in costs.skip(_costsUp)) cost(r),
-                  ],
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },
@@ -258,102 +232,45 @@ class CardFace extends StatelessWidget {
   }
 }
 
-/// A row of small dots showing a tier: one dot for tier 1, three for tier 3.
-class TierPips extends StatelessWidget {
-  const TierPips(
-    this.tier, {
-    super.key,
-    required this.size,
-    this.direction = Axis.horizontal,
-    required this.colour,
-  });
+/// What stands on a card for the resource that it gives.
+class Emblem extends StatelessWidget {
+  const Emblem(this.resource, {super.key, required this.size});
 
-  final int tier;
+  final Resource resource;
   final double size;
-  final Axis direction;
-  final Color colour;
 
   @override
-  Widget build(BuildContext context) {
-    return Flex(
-      direction: direction,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (var i = 0; i < tier; i++)
-          Container(
-            width: size,
-            height: size,
-            margin: EdgeInsets.all(size * 0.15),
-            decoration: BoxDecoration(color: colour, shape: BoxShape.circle),
-          ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => Drawn(
+    (look, canvas, size) => look.emblem(canvas, size, resource),
+    of: resource,
+    size: Size.square(size),
+  );
 }
 
-/// The back of a card, showing only its tier, by its colour and by dots.
+/// The back of a card, showing only its tier.
 class CardBack extends StatelessWidget {
   const CardBack({super.key, required this.tier});
 
   final int tier;
 
   @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final w = constraints.maxWidth;
-        return Container(
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: cardBackOf(tier),
-            borderRadius: BorderRadius.circular(w * 0.08),
-            border: Border.all(
-              color: cardBackLineOf(tier),
-              width: max(1, w * 0.02),
-            ),
-          ),
-          padding: EdgeInsets.all(w * 0.08),
-          child: TierPips(tier, size: w * 0.16, colour: cardBackDotColour),
-        );
-      },
-    );
-  }
+  Widget build(BuildContext context) => Drawn(
+    (look, canvas, size) => look.cardBack(canvas, size, tier),
+    of: tier,
+  );
 }
 
-/// The back of a reserved card in a hand, showing its tier too. The dots are
-/// down the left edge, which is all that is seen of a card that has another
-/// over it in a fan.
+/// The back of a reserved card in a hand, showing its tier too.
 class HeldCardBack extends StatelessWidget {
   const HeldCardBack({super.key, required this.tier});
 
   final int tier;
 
   @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final w = constraints.maxWidth;
-        return Container(
-          alignment: Alignment.centerLeft,
-          decoration: BoxDecoration(
-            color: cardBackOf(tier),
-            borderRadius: BorderRadius.circular(w * 0.12),
-            border: Border.all(
-              color: heldCardLineColour,
-              width: max(1, w * 0.05),
-            ),
-          ),
-          padding: EdgeInsets.only(left: w * 0.1),
-          child: TierPips(
-            tier,
-            size: w * 0.2,
-            direction: Axis.vertical,
-            colour: cardBackDotColour,
-          ),
-        );
-      },
-    );
-  }
+  Widget build(BuildContext context) => Drawn(
+    (look, canvas, size) => look.heldCardBack(canvas, size, tier),
+    of: tier,
+  );
 }
 
 /// A patron: the bonuses it requires, up the left side, and its points in the
@@ -366,7 +283,7 @@ class PatronTile extends StatelessWidget {
 
   final Patron patron;
 
-  /// Drawn with a bright outline, as the one picked.
+  /// Drawn as the one picked out of several.
   final bool chosen;
 
   /// How large each of the bonuses is, the space between two and how far they
@@ -380,6 +297,7 @@ class PatronTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final points = lookOf(context).tilePoints;
     return Center(
       child: AspectRatio(
         aspectRatio: 1,
@@ -394,46 +312,47 @@ class PatronTile extends StatelessWidget {
               side * _chipHeight,
               (room - (needs.length - 1) * gap) / needs.length,
             );
-            return Container(
-              decoration: BoxDecoration(
-                color: cardColour,
-                borderRadius: BorderRadius.circular(side * 0.12),
-                border: Border.all(
-                  color: chosen ? accentColour : cardLineColour,
-                  width: line,
+            return Drawn(
+              (look, canvas, size) =>
+                  look.patronTile(canvas, size, patron, chosen: chosen),
+              of: (patron, chosen),
+              child: Padding(
+                // Room for a line round the tile.
+                padding: EdgeInsets.all(line),
+                child: Stack(
+                  children: [
+                    Positioned(
+                      left: side * _edge,
+                      bottom: side * _edge,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: gap,
+                        children: [
+                          for (final r in needs)
+                            BonusChip(
+                              resource: r,
+                              count: patron.requirement[r],
+                              width: side * _chipWidth,
+                              height: max(0, high),
+                              filled: true,
+                            ),
+                        ],
+                      ),
+                    ),
+                    Positioned(
+                      right: side * (_edge + 0.03),
+                      bottom: side * (_edge + 0.03),
+                      child: FitText(
+                        '${patron.points}',
+                        size: side * 0.44,
+                        colour: points.colour,
+                        outline: points.line,
+                        bold: true,
+                        figures: true,
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-              child: Stack(
-                children: [
-                  Positioned(
-                    left: side * _edge,
-                    bottom: side * _edge,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: gap,
-                      children: [
-                        for (final r in needs)
-                          BonusChip(
-                            resource: r,
-                            count: patron.requirement[r],
-                            width: side * _chipWidth,
-                            height: max(0, high),
-                            filled: true,
-                          ),
-                      ],
-                    ),
-                  ),
-                  Positioned(
-                    right: side * (_edge + 0.03),
-                    bottom: side * (_edge + 0.03),
-                    child: FitText(
-                      '${patron.points}',
-                      size: side * 0.44,
-                      bold: true,
-                      figures: true,
-                    ),
-                  ),
-                ],
               ),
             );
           },

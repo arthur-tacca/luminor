@@ -3,24 +3,12 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import 'controls.dart';
-import 'palette.dart';
+import 'looks/look.dart';
 
-/// The pictures a player can go by. These are stand-ins, kept without colour
-/// like everything that is not a resource, until the game is given its look.
-const List<IconData> avatars = [
-  Icons.face,
-  Icons.face_2,
-  Icons.face_3,
-  Icons.face_4,
-  Icons.face_5,
-  Icons.face_6,
-  Icons.pets,
-  Icons.cruelty_free,
-  Icons.flutter_dash,
-  Icons.anchor,
-  Icons.castle,
-  Icons.local_florist,
-];
+/// How many avatars there are to choose from. Every look has a picture of its
+/// own for each. What a player has is a number, and that is what is kept
+/// between visits.
+const int avatarCount = 12;
 
 /// One avatar for each of [slots] players, no two the same: those [given],
 /// as far as they can be used, and for the rest the first that are free.
@@ -31,7 +19,7 @@ List<int> distinctAvatars(List<int> given, int slots) {
     for (var i = 0; i < slots; i++)
       i < given.length &&
               given[i] >= 0 &&
-              given[i] < avatars.length &&
+              given[i] < avatarCount &&
               used.add(given[i])
           ? given[i]
           : null,
@@ -60,37 +48,30 @@ class AvatarDisc extends StatelessWidget {
     this.fill = 0.62,
   });
 
-  /// Which of [avatars].
+  /// Which of them, counted from 0.
   final int avatar;
 
-  /// Drawn in white, as the one that is chosen or whose turn it is.
+  /// Drawn as the one that is chosen or whose turn it is.
   final bool marked;
 
-  /// How large the picture is on the disc, as a share of its width.
+  /// How large the picture is on the disc, as a share of its width, in a look
+  /// where it does not fill it.
   final double fill;
 
   @override
   Widget build(BuildContext context) {
+    final look = lookOf(context);
     return LayoutBuilder(
       builder: (context, constraints) {
         final across = constraints.biggest.shortestSide;
         return Center(
-          child: Container(
-            width: across,
-            height: across,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: marked ? accentColour : panelColour,
-              border: Border.all(
-                color: marked ? accentColour : cardLineColour,
-                width: 1.5,
-              ),
-            ),
-            child: Icon(
-              avatars[avatar],
-              size: across * fill,
-              color: marked ? inkColour : textColour,
+          child: SizedBox.square(
+            dimension: across,
+            child: look.avatar(
+              avatar,
+              across: across,
+              fill: fill,
+              marked: marked,
             ),
           ),
         );
@@ -196,8 +177,8 @@ class AvatarPicker extends StatelessWidget {
   Widget _grid(BuildContext context, BoxConstraints room) {
     var columns = 1;
     var cell = 0.0;
-    for (var across = 1; across <= avatars.length; across++) {
-      final down = (avatars.length / across).ceil();
+    for (var across = 1; across <= avatarCount; across++) {
+      final down = (avatarCount / across).ceil();
       final fits = min(room.maxWidth / across, room.maxHeight / down);
       if (fits > cell) {
         cell = fits;
@@ -209,7 +190,7 @@ class AvatarPicker extends StatelessWidget {
         width: cell * columns,
         child: Wrap(
           children: [
-            for (var avatar = 0; avatar < avatars.length; avatar++)
+            for (var avatar = 0; avatar < avatarCount; avatar++)
               SizedBox(
                 width: cell,
                 height: cell,

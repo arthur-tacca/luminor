@@ -10,6 +10,7 @@
 //   node tool/browser_check.js --players 2          another number of players
 //   node tool/browser_check.js --game               also play a whole game to the end
 //   node tool/browser_check.js --js                 load the JavaScript build, as Firefox and Safari do
+//   node tool/browser_check.js --look prototype     in the look with that id, as if it had been chosen before
 //   node tool/browser_check.js --shots <folder>     save a screenshot of each step there, and
 //                                                   film some moves: eight frames to a sheet
 //   node tool/browser_check.js --url <address>      check a deployed copy instead of build/web
@@ -33,13 +34,14 @@ const shots = option('--shots', null);
 const tag = `${width}x${height}-${players}p`;
 const forceJs = args.includes('--js');
 const wholeGame = args.includes('--game');
+const look = option('--look', null);
 const deployed = option('--url', null);
 const root = path.resolve(__dirname, '..', 'build', 'web');
 
 const types = {
   '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript',
   '.json': 'application/json', '.wasm': 'application/wasm', '.png': 'image/png',
-  '.ttf': 'font/ttf', '.otf': 'font/otf', '.csv': 'text/csv',
+  '.webp': 'image/webp', '.ttf': 'font/ttf', '.otf': 'font/otf', '.csv': 'text/csv',
 };
 const loaded = [];
 const server = http.createServer((request, response) => {
@@ -80,6 +82,10 @@ async function main() {
   const proxy = deployed && process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY } : undefined;
   const browser = await chromium.launch({ proxy });
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2 });
+  const chosenBefore = (id) => {
+    if (id && localStorage.getItem('luminor.look') === null) localStorage.setItem('luminor.look', JSON.stringify(id));
+  };
+  await context.addInitScript(chosenBefore, look);
   await context.addInitScript(() => {
     window.firstFrame = false;
     window.addEventListener('flutter-first-frame', () => { window.firstFrame = true; });
@@ -109,6 +115,10 @@ async function main() {
   const elsewhere = new Set();
   page.on('console', (message) => { if (message.type() === 'error') problems.push(message.text().slice(0, 300)); });
   page.on('pageerror', (error) => problems.push('page error: ' + error.message.slice(0, 300)));
+  // A picture that is missing is drawn without, so nobody would notice.
+  page.on('response', (response) => {
+    if (response.status() >= 400) problems.push(`${response.status()} for ${new URL(response.url()).pathname}`);
+  });
   page.on('request', (request) => {
     const origin = new URL(request.url()).origin;
     if (origin !== new URL(url).origin) elsewhere.add(origin);
@@ -377,9 +387,21 @@ async function main() {
     }
   };
 
+  // Holds the cog down for long enough to bring up the looks there are.
+  const holdCog = async () => {
+    const cog = await find(/^Menu/);
+    await page.mouse.move(cog.x, cog.y);
+    await page.mouse.down();
+    await sleep(800);
+    await page.mouse.up();
+    await sleep(400);
+  };
+  const keptLook = () => page.evaluate(() => JSON.parse(localStorage.getItem('luminor.look')));
+
   await page.goto(url);
   await open();
   await shot('1-setup');
+  expect(await page.evaluate(() => !document.getElementById('loading')), 'the sign that the page is loading is gone');
   console.log('Showing: ' + ((await labels()).find((label) => /^build /.test(label)) || 'no build id'));
 
   // Full screen is offered to phones and tablets, which are looked at
@@ -568,9 +590,25 @@ async function main() {
   await tap(/^Back to game$/);
 
   const before = await position();
+  const lookBefore = await keptLook();
+  await holdCog();
+  await shot('8-looks');
+  const offered = (await labels()).filter((label) => /^Theme: /.test(label));
+  const inUse = offered.find((label) => / chosen$/.test(label));
+  const another = offered.find((label) => !/ chosen$/.test(label));
+  expect(Boolean(inUse && another) && !(await labels()).includes('Undo last move') && lookBefore === look,
+    `holding the cog down brings up the looks there are, and not the menu: ${offered.join(' | ')}`);
+  await tap(exactly(another));
+  await tap(/^Back to game$/);
+  await shot('8-in-the-other-look');
+  expect((await position()) === before && ![null, lookBefore].includes(await keptLook()), 'another one changes nothing about the game');
   await page.reload();
   await open();
   await sleep(300);
+  await holdCog();
+  expect((await labels()).includes(`${another}, chosen`), 'and is still there after a reload');
+  await tap(exactly(inUse.replace(/, chosen$/, '')));
+  await tap(/^Back to game$/);
   expect(!(await labels()).includes('Start game') && (await labels()).some((label) => /, to play:/.test(label)),
     'after a reload the page opens in the game, with nothing to press first');
   expect((await position()) === before, 'and the game is exactly as it was left');
@@ -783,6 +821,7 @@ async function main() {
   // button for full screen in the top right corner of every screen
   {
     const phone = await browser.newContext({ ...devices['Pixel 7 landscape'] });
+    await phone.addInitScript(chosenBefore, look);
     await phone.addInitScript(() => {
       window.firstFrame = false;
       window.addEventListener('flutter-first-frame', () => { window.firstFrame = true; });
@@ -836,6 +875,15 @@ async function main() {
     expect((await labels(held)).includes('Back to game') && !(await labels(held)).includes('Full screen'),
       'the menu of the game does not offer full screen: the button beside the cog is the way to it');
     await snap('19-phone-menu');
+    await touch(/^Back to game$/);
+    const fingers = await phone.newCDPSession(held);
+    const at = await find(/^Menu/, held);
+    await fingers.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: at.x, y: at.y }] });
+    await sleep(900);
+    await fingers.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await sleep(500);
+    expect((await labels(held)).some((label) => /^Theme: .*, chosen$/.test(label)), 'a finger held on the cog brings up the looks there are');
+    await snap('20-phone-looks');
     await phone.close();
   }
 

@@ -17,6 +17,9 @@ import 'package:luminor/ui/controls.dart';
 import 'package:luminor/ui/deck_drag.dart';
 import 'package:luminor/ui/final_round.dart';
 import 'package:luminor/ui/kept.dart';
+import 'package:luminor/ui/looks/look.dart';
+import 'package:luminor/ui/looks/looks.dart';
+import 'package:luminor/ui/looks/prototype.dart';
 import 'package:luminor/ui/motion.dart';
 import 'package:luminor/ui/notices.dart';
 import 'package:luminor/ui/pieces.dart';
@@ -76,6 +79,25 @@ class HeldElsewhere implements GameLock {
   Future<void> take() => _turn.future;
 }
 
+/// A look whose pictures only come when [arrive] is completed. It takes down
+/// whether they were there each time it drew a hand.
+class LateLook extends Prototype {
+  final Completer<void> arrive = Completer<void>();
+  final List<bool> drewHandsWith = [];
+
+  @override
+  String get id => 'late';
+
+  @override
+  Future<void> load() => arrive.future;
+
+  @override
+  void panel(Canvas canvas, Size size, {required bool marked}) {
+    drewHandsWith.add(isReady);
+    super.panel(canvas, size, marked: marked);
+  }
+}
+
 /// Opens the page as a tab of a browser does: the app if this tab has the
 /// game, and what [storage] holds is only read once it has.
 Future<void> pumpTab(
@@ -111,6 +133,7 @@ Future<MemoryStorage> pumpApp(
   GameState? before,
   List<String> names = const [],
   List<int> avatars = const [],
+  String? look,
   MemoryStorage? storage,
 }) async {
   tester.view.physicalSize = size;
@@ -126,6 +149,7 @@ Future<MemoryStorage> pumpApp(
         names: names,
         avatars: avatars,
         game: savedGame == null ? null : SavedGame(savedGame, before: before),
+        look: look,
       ),
       random: Random(4),
     ),
@@ -147,6 +171,12 @@ Future<FakeHandheld> pumpPhone(
 }
 
 Finder labelled(Pattern label) => find.bySemanticsLabel(label);
+
+/// The name of the game at the head of a screen. It is a picture, with the
+/// name for those who are read to.
+final Finder title = find.byWidgetPredicate(
+  (widget) => widget is Semantics && widget.properties.label == 'Luminor',
+);
 
 /// Everything a screen reader is given at this moment, by its label and in
 /// order. Unlike [labelled], it leaves out what was read out before and has
@@ -244,6 +274,10 @@ GameState withTokens(GameState state, Tokens tokens) => state
     .withCurrentPlayer(state.currentPlayer.copyWith(tokens: tokens));
 
 void main() {
+  // The page shows nothing before its pictures are there, and nor do these.
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() => defaultLook.ready);
+
   testWidgets('setting up a game: player count, names, start', (tester) async {
     final handle = tester.ensureSemantics();
     final storage = await pumpApp(tester, names: ['Ann', 'Bob']);
@@ -349,7 +383,10 @@ void main() {
         style('Close that tab to play here').color,
         style(elsewhere).color,
       );
-      expect(size('Luminor'), greaterThan(size(elsewhere) * 2));
+      expect(
+        tester.getSize(title).height,
+        greaterThan(tester.getSize(find.text(elsewhere)).height * 2),
+      );
       expect(labelled('Start game'), findsNothing);
       expect(find.byType(TextField), findsNothing);
       expect(labelled(RegExp(r': \d+ points')), findsNothing);
@@ -681,13 +718,13 @@ void main() {
           '${size.width.round()}x${size.height.round()}', (tester) async {
         final handle = tester.ensureSemantics();
         await pumpApp(tester, size: size, names: ['Ann', 'Bob', 'Cy']);
-        final title = tester.getRect(find.text('Luminor'));
+        final name = tester.getRect(title);
         final start = tester.getRect(labelled('Start game').first);
-        expect(start.center.dy, closeTo(title.center.dy, 1));
-        expect(start.left, greaterThan(title.right));
+        expect(start.center.dy, closeTo(name.center.dy, 1));
+        expect(start.left, greaterThan(name.right));
         expect(start.bottom, lessThan(tester.getRect(box(0)).top));
         // It is as far from the right edge as the title is from the left.
-        expect(size.width - start.right, closeTo(title.left, 0.01));
+        expect(size.width - start.right, closeTo(name.left, 0.01));
 
         final left = count(tester, 2).left;
         final right = tester
@@ -731,7 +768,9 @@ void main() {
     Finder avatarOf(int player) => labelled('Avatar for Player $player').first;
     Finder shows(int player, int avatar) => find.descendant(
       of: avatarOf(player),
-      matching: find.byIcon(avatars[avatar]),
+      matching: find.byWidgetPredicate(
+        (widget) => widget is AvatarDisc && widget.avatar == avatar,
+      ),
     );
 
     testWidgets('each player has one, to the left of their name', (
@@ -762,7 +801,7 @@ void main() {
       expect(find.text('Avatar for Bob'), findsOneWidget);
       expect(find.byType(TextField), findsNothing);
       expect(labelled('Start game'), findsNothing);
-      expect(labelled(RegExp(r'^Avatar \d+')), findsNWidgets(avatars.length));
+      expect(labelled(RegExp(r'^Avatar \d+')), findsNWidgets(avatarCount));
       expect(labelled('Avatar 2, chosen'), findsOneWidget);
       // The one another player has cannot be picked.
       expect(canTap(tester, 'Avatar 1, taken by Ann'), isFalse);
@@ -947,7 +986,7 @@ void main() {
       await tapLabel(tester, '4 players');
       // Without a keyboard everything is in view, and nothing moves.
       expect(tester.getRect(box(3)).bottom, lessThan(size.height));
-      final title = tester.getTopLeft(find.text('Luminor'));
+      final before = tester.getTopLeft(title);
 
       await tester.tap(box(2));
       await keyboard(tester, size.height - strip);
@@ -956,7 +995,7 @@ void main() {
       expect(typingIn(tester, 2), isTrue);
       expect(tester.getRect(box(2)).top, greaterThanOrEqualTo(0));
       expect(tester.getRect(box(2)).bottom, lessThanOrEqualTo(strip));
-      expect(tester.getTopLeft(find.text('Luminor')).dy, lessThan(title.dy));
+      expect(tester.getTopLeft(title).dy, lessThan(before.dy));
 
       await tester.enterText(box(2), 'Cy');
       await tester.pumpAndSettle();
@@ -986,10 +1025,7 @@ void main() {
       // With the keyboard gone the whole screen is to be seen again, and
       // what was typed is there.
       await keyboard(tester, 0);
-      expect(
-        tester.getTopLeft(find.text('Luminor')).dy,
-        greaterThanOrEqualTo(0),
-      );
+      expect(tester.getTopLeft(title).dy, greaterThanOrEqualTo(0));
       expect(tester.getRect(box(3)).bottom, lessThan(size.height));
       expect(find.text('Cy'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -2238,7 +2274,7 @@ void main() {
       final face = find
           .descendant(
             of: find.byWidget(tile.widget),
-            matching: find.byType(Container),
+            matching: find.byType(Drawn),
           )
           .first;
       final size = tester.getSize(face);
@@ -3194,6 +3230,223 @@ void main() {
     handle.dispose();
   });
 
+  group('the looks', () {
+    /// The one that everything has now.
+    Look lookNow(WidgetTester tester) =>
+        lookOf(tester.element(find.byType(Scaffold)));
+
+    /// Holds the cog down for long enough.
+    Future<void> holdCog(WidgetTester tester) async {
+      await (await hold(tester, 'Menu')).up();
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('come up when the cog is held down, and the one that is '
+        'tapped is there at once and for the next visit', (tester) async {
+      final handle = tester.ensureSemantics();
+      final storage = await pumpApp(tester, savedGame: game(['Ann', 'Bob']));
+      await tester.pumpAndSettle();
+      expect(lookNow(tester).name, 'Starlight');
+      await tapLabel(tester, RegExp(r'^Supply: 4 white'));
+
+      await holdCog(tester);
+      // It is not the menu that comes up.
+      expect(labelled('Undo last move'), findsNothing);
+      expect(over('Theme: Starlight, chosen'), findsOneWidget);
+      expect(storage.entries.keys, isNot(contains('luminor.look')));
+
+      await tapOver(tester, 'Theme: Prototype');
+      expect(lookNow(tester).name, 'Prototype');
+      expect(storage.entries['luminor.look'], 'prototype');
+      // They stay, for trying one after another.
+      expect(over('Theme: Prototype, chosen'), findsOneWidget);
+      await tapOver(tester, 'Theme: Starlight');
+      expect(lookNow(tester).name, 'Starlight');
+      expect(storage.entries['luminor.look'], 'starlight');
+      await tapOver(tester, 'Theme: Prototype');
+
+      await tapOver(tester, 'Back to game');
+      expect(find.byType(LooksSheet), findsNothing);
+      expect(lookNow(tester).name, 'Prototype');
+      // Nothing has happened to the game.
+      expect(labelled(RegExp(r'^Ann, to play:')), findsOneWidget);
+      expect(labelled(RegExp(r'^Staged: ')), findsOneWidget);
+
+      // A tap on the cog leads to the menu, as ever.
+      await tapLabel(tester, 'Menu');
+      expect(over('Undo last move'), findsOneWidget);
+      expect(find.byType(LooksSheet), findsNothing);
+      handle.dispose();
+    });
+
+    testWidgets('are put away by a tap beside them', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpApp(tester, savedGame: game(['Ann', 'Bob']));
+      await tester.pumpAndSettle();
+      await holdCog(tester);
+      expect(find.byType(LooksSheet), findsOneWidget);
+      await tester.tapAt(const Offset(12, 200));
+      await tester.pumpAndSettle();
+      expect(find.byType(LooksSheet), findsNothing);
+      expect(lookNow(tester), defaultLook);
+      handle.dispose();
+    });
+
+    testWidgets('the page opens in the one that was chosen, once it may know '
+        'which that is', (tester) async {
+      final handle = tester.ensureSemantics();
+      final lock = HeldElsewhere();
+      await pumpTab(
+        tester,
+        lock: lock,
+        storage: MemoryStorage({'luminor.look': 'prototype'}),
+      );
+      expect(labelled('Start game'), findsNothing);
+      expect(lookNow(tester), defaultLook);
+      lock.handOver();
+      await tester.pumpAndSettle();
+      expect(labelled('Start game'), findsOneWidget);
+      expect(lookNow(tester).name, 'Prototype');
+      handle.dispose();
+    });
+
+    testWidgets('one that there is no longer is the default', (tester) async {
+      await pumpApp(tester, look: 'steampunk');
+      expect(lookNow(tester), defaultLook);
+    });
+
+    testWidgets('one whose pictures are late is drawn without them, and '
+        'again when they come', (tester) async {
+      final late_ = LateLook();
+      looks.add(late_);
+      addTearDown(() => looks.remove(late_));
+      await pumpApp(tester, look: 'late', savedGame: game(['Ann', 'Bob']));
+      await tester.pumpAndSettle();
+      expect(lookNow(tester), late_);
+      expect(late_.drewHandsWith, isNotEmpty);
+      expect(late_.drewHandsWith, everyElement(isFalse));
+
+      late_.drewHandsWith.clear();
+      late_.arrive.complete();
+      await tester.pumpAndSettle();
+      expect(late_.drewHandsWith, isNotEmpty);
+      expect(late_.drewHandsWith, everyElement(isTrue));
+    });
+
+    /// Where all the pieces, the symbols and what can be tapped are, each
+    /// with what it is.
+    List<String> laidOut(WidgetTester tester) {
+      const kinds = {
+        Tappable,
+        PlayerPanel,
+        AvatarDisc,
+        CardFace,
+        CardBack,
+        HeldCardBack,
+        PatronTile,
+        TokenPiece,
+        TokenDot,
+        TokenPile,
+        BonusChip,
+        Emblem,
+        TextField,
+      };
+      return [
+        for (final element
+            in find
+                .byWidgetPredicate((w) => kinds.contains(w.runtimeType))
+                .evaluate())
+          if (element.renderObject! as RenderBox case final box)
+            '${element.widget.runtimeType} '
+                '${MatrixUtils.transformRect(box.getTransformTo(null), Offset.zero & box.size)}',
+      ];
+    }
+
+    for (final size in const [
+      Size(780, 360),
+      Size(412, 915),
+      Size(1280, 800),
+    ]) {
+      testWidgets('everything is in the same place in all of them: '
+          '${size.width.round()}x${size.height.round()}', (tester) async {
+        final handle = tester.ensureSemantics();
+        // Reaching the end of the game brings up its notice, so that is a
+        // game of its own.
+        final playing = game(['Ann', 'Bob', 'Cy'], (state) {
+          final deck = [...state.decks[0]];
+          final player = state.currentPlayer.copyWith(
+            cards: [for (var i = 0; i < 6; i++) deck.removeLast()],
+            reserved: [deck.removeLast(), deck.removeLast()],
+          );
+          return withTokens(
+            state
+                .copyWith(decks: [deck, ...state.decks.skip(1)])
+                .withCurrentPlayer(player),
+            Tokens(Counts([2, 2, 2, 2, 1])),
+          );
+        });
+        Future<Map<String, List<String>>> screensOf(Look look) async {
+          final screens = <String, List<String>>{};
+          void take(String name) => screens[name] = laidOut(tester);
+
+          await tester.pumpWidget(const SizedBox());
+          await pumpApp(tester, size: size, look: look.id);
+          await tester.pumpAndSettle();
+          expect(lookNow(tester), look);
+          await tapLabel(tester, '4 players');
+          take('setting up');
+          await tapLabel(tester, 'Avatar for Player 2');
+          take('avatars');
+
+          await tester.pumpWidget(const SizedBox());
+          await pumpApp(tester, size: size, look: look.id, savedGame: playing);
+          await tester.pumpAndSettle();
+          take('the game');
+          await tapLabel(tester, RegExp(': reserved card 1, face down'));
+          take('reserved cards');
+          await tapLabel(tester, RegExp(r'^Reserved: '));
+          take('a card staged');
+          await tapLabel(tester, 'Cancel move');
+          await tapLabel(tester, 'Scores');
+          take('the scores');
+          await tapLabel(tester, 'Put the scores away');
+          for (final name in ['white', 'blue', 'green']) {
+            await tapLabel(tester, RegExp('^Supply: \\d+ $name'));
+          }
+          take('tokens staged');
+          await tapLabel(tester, 'Take');
+          take('giving back');
+          await tapLabel(tester, 'Cancel');
+          await tapLabel(tester, 'Menu');
+          take('the menu');
+
+          await tester.pumpWidget(const SizedBox());
+          await pumpApp(
+            tester,
+            size: size,
+            look: look.id,
+            savedGame: playing.copyWith(phase: Phase.gameOver),
+          );
+          await tester.pumpAndSettle();
+          take('the end');
+          return screens;
+        }
+
+        final as_ = await screensOf(looks.first);
+        for (final MapEntry(:key, :value) in as_.entries) {
+          expect(value, hasLength(greaterThan(3)), reason: key);
+        }
+        for (final look in looks.skip(1)) {
+          final screens = await screensOf(look);
+          for (final MapEntry(:key, :value) in as_.entries) {
+            expect(screens[key], value, reason: '$key, in ${look.name}');
+          }
+        }
+        handle.dispose();
+      });
+    }
+  });
+
   group('the final round', () {
     const news = 'Final round';
 
@@ -3645,7 +3898,7 @@ void main() {
     final handle = tester.ensureSemantics();
     final device = FakeHandheld();
     await pumpApp(tester, immersive: device);
-    expect(find.text('Luminor'), findsWidgets);
+    expect(title, findsWidgets);
     expect(labelled('Full screen'), findsOneWidget);
     expect(labelled('Continue'), findsOneWidget);
     // Nothing of the page behind it can be reached yet.
@@ -3867,7 +4120,7 @@ void main() {
     await pumpApp(tester, immersive: FakeHandheld()..isActive = true);
     expect(find.text('Full screen'), findsNothing);
     expect(find.text('Continue'), findsNothing);
-    expect(find.text('Luminor'), findsOneWidget);
+    expect(title, findsOneWidget);
   });
 
   testWidgets('a phone held upright is not asked to turn it: past the '
@@ -4230,7 +4483,7 @@ void main() {
   group('the button for full screen in the top right corner', () {
     /// Where the button with [icon] on it is drawn in the corner of the game.
     Rect drawn(WidgetTester tester, IconData icon) => tester.getRect(
-      find.ancestor(of: find.byIcon(icon), matching: find.byType(Container)),
+      find.ancestor(of: find.byIcon(icon), matching: find.byType(Drawn)).first,
     );
 
     testWidgets('is on the set-up screen of a phone, beyond the button that '
@@ -4481,7 +4734,7 @@ void main() {
         expect(tester.takeException(), isNull);
         await tapLabel(tester, 'Avatar for Player 4');
         expect(tester.takeException(), isNull);
-        await tapLabel(tester, 'Avatar ${avatars.length}');
+        await tapLabel(tester, 'Avatar $avatarCount');
         expect(tester.takeException(), isNull);
         handle.dispose();
       });
@@ -4604,6 +4857,14 @@ void main() {
           expect(labelled(RegExp(r' scores: ')), findsWidgets);
           expect(tester.takeException(), isNull);
           await tapLabel(tester, 'Put the scores away');
+
+          // The looks there are. What comes after is in another one.
+          await (await hold(tester, RegExp(r'^Menu'))).up();
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          await tapOver(tester, 'Theme: ${looks.last.name}');
+          expect(tester.takeException(), isNull);
+          await tapOver(tester, 'Back to game');
 
           // The menu and the set-up screen, with every name box showing.
           await tapLabel(tester, RegExp(r'^Menu'));

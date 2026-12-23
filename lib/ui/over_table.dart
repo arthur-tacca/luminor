@@ -9,7 +9,7 @@ import 'board_layout.dart';
 import 'controls.dart';
 import 'deck_drag.dart';
 import 'game_controller.dart';
-import 'palette.dart';
+import 'looks/look.dart';
 import 'pieces.dart';
 
 /// What there is to look at over the table, if anything: what everyone's
@@ -45,7 +45,7 @@ class OverTable extends StatelessWidget {
                   ? 0.7
                   : 0,
               duration: const Duration(milliseconds: 200),
-              child: const ColoredBox(color: dimmingColour),
+              child: ColoredBox(color: lookOf(context).dimming),
             ),
           ),
           if (handingBack != null) ...[
@@ -57,7 +57,7 @@ class OverTable extends StatelessWidget {
             ),
             _handBack(handingBack),
           ] else if (game.showingScores)
-            ..._scores()
+            ..._scores(lookOf(context))
           else if (game.showingDeck case final tier?)
             _deck(tier)
           else if (showing)
@@ -152,7 +152,7 @@ class OverTable extends StatelessWidget {
   /// What everyone has that scores, each next to their own hand. There is
   /// only one thing to do here: a tap anywhere puts it all away. Its pieces
   /// are drawn with all the other loose ones, on top of this.
-  List<Widget> _scores() {
+  List<Widget> _scores(Look look) {
     final arrangement = Arrangement.of(game);
     final data = game.rules.data;
     final players = game.state.players;
@@ -193,7 +193,7 @@ class OverTable extends StatelessWidget {
                 child: FitText(
                   'No points',
                   size: layout.hand.unit * 0.8,
-                  colour: dimTextColour,
+                  colour: look.lesserWords,
                   alignment: layout.handsBelow
                       ? Alignment.bottomCenter
                       : Alignment.centerLeft,
@@ -294,81 +294,79 @@ class _HandBackState extends State<HandBack> {
                 ],
               ),
             );
-        return Container(
-          padding: EdgeInsets.all(unit * HandBack._pad),
-          foregroundDecoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(unit * 0.25),
-            border: Border.all(color: cardLineColour, width: 1.5),
-          ),
-          decoration: BoxDecoration(
-            color: panelColour,
-            borderRadius: BorderRadius.circular(unit * 0.25),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(
-                height: unit * HandBack._title,
-                child: FitText(
-                  'Over $tokenLimit tokens: tap ${widget.count} to give back',
-                  size: unit * 0.4,
-                  bold: true,
+        return Drawn(
+          (look, canvas, size) => look.sheet(canvas, size, corner: unit * 0.25),
+          of: unit,
+          child: Padding(
+            padding: EdgeInsets.all(unit * HandBack._pad),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  height: unit * HandBack._title,
+                  child: FitText(
+                    'Over $tokenLimit tokens: tap ${widget.count} to give back',
+                    size: unit * 0.4,
+                    bold: true,
+                  ),
                 ),
-              ),
-              row(HandBack._token, (kind) {
-                final n = of(kept, kind);
-                return Tappable(
-                  label: 'Keeping: $n ${kind?.name ?? 'wild'}',
-                  onTap: n > 0 && left > 0 ? () => _give(kind, 1) : null,
-                  child: Center(
-                    child: TokenDot.of(
-                      kind,
-                      size: unit * HandBack._token,
-                      text: '$n',
-                      faded: n == 0,
-                    ),
-                  ),
-                );
-              }),
-              row(HandBack._small, (kind) {
-                final n = of(_back, kind);
-                if (n == 0) return const SizedBox.expand();
-                return Tappable(
-                  label: 'Giving back: $n ${kind?.name ?? 'wild'}',
-                  onTap: () => _give(kind, -1),
-                  child: Center(
-                    child: TokenDot.of(
-                      kind,
-                      size: unit * HandBack._small,
-                      text: '-$n',
-                    ),
-                  ),
-                );
-              }),
-              SizedBox(
-                height: unit * HandBack._button,
-                child: Row(
-                  children: [
-                    Expanded(
-                      flex: 3,
-                      child: BoardButton(
-                        label: 'Give back',
-                        strong: true,
-                        onTap: left == 0 ? () => widget.onConfirm(_back) : null,
+                row(HandBack._token, (kind) {
+                  final n = of(kept, kind);
+                  return Tappable(
+                    label: 'Keeping: $n ${kind?.name ?? 'wild'}',
+                    onTap: n > 0 && left > 0 ? () => _give(kind, 1) : null,
+                    child: Center(
+                      child: TokenDot(
+                        kind,
+                        size: unit * HandBack._token,
+                        text: '$n',
+                        faded: n == 0,
                       ),
                     ),
-                    if (widget.onCancel case final cancel?) ...[
-                      SizedBox(width: unit * 0.2),
+                  );
+                }),
+                row(HandBack._small, (kind) {
+                  final n = of(_back, kind);
+                  if (n == 0) return const SizedBox.expand();
+                  return Tappable(
+                    label: 'Giving back: $n ${kind?.name ?? 'wild'}',
+                    onTap: () => _give(kind, -1),
+                    child: Center(
+                      child: TokenDot(
+                        kind,
+                        size: unit * HandBack._small,
+                        text: '-$n',
+                      ),
+                    ),
+                  );
+                }),
+                SizedBox(
+                  height: unit * HandBack._button,
+                  child: Row(
+                    children: [
                       Expanded(
-                        flex: 2,
-                        child: BoardButton(label: 'Cancel', onTap: cancel),
+                        flex: 3,
+                        child: BoardButton(
+                          label: 'Give back',
+                          strong: true,
+                          onTap: left == 0
+                              ? () => widget.onConfirm(_back)
+                              : null,
+                        ),
                       ),
+                      if (widget.onCancel case final cancel?) ...[
+                        SizedBox(width: unit * 0.2),
+                        Expanded(
+                          flex: 2,
+                          child: BoardButton(label: 'Cancel', onTap: cancel),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },

@@ -25,3 +25,9 @@ flutter:
   uses-material-design: true
   assets:
     - assets/data/
+    - assets/looks/starlight/
+  fonts:
+    - family: Exo 2
+      fonts:
+        - asset: assets/looks/starlight/exo2-extrabold.ttf
+          weight: 800

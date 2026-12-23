@@ -2,7 +2,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
-import 'palette.dart';
+import 'looks/look.dart';
 
 /// Something on the screen that can be tapped. It is announced to screen
 /// readers, and to tests, by its [label]. Without [onTap] it is only
@@ -13,11 +13,16 @@ class Tappable extends StatelessWidget {
     required this.label,
     required this.child,
     this.onTap,
+    this.onLongPress,
   });
 
   final String label;
   final Widget child;
   final VoidCallback? onTap;
+
+  /// Something else that it does when it is held down. Nobody is told of
+  /// that.
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -30,10 +35,31 @@ class Tappable extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
+        onLongPress: onLongPress,
         child: child,
       ),
     );
   }
+}
+
+/// What is behind everything on a screen, with [child] in front of it.
+class Backdrop extends StatelessWidget {
+  const Backdrop({super.key, this.inGame = false, required this.child});
+
+  final bool inGame;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      Still(
+        (look, canvas, size) => look.backdrop(canvas, size, inGame: inGame),
+        of: inGame,
+      ),
+      child,
+    ],
+  );
 }
 
 /// Text that shrinks to fit the space it is given instead of overflowing.
@@ -42,7 +68,7 @@ class FitText extends StatelessWidget {
     this.text, {
     super.key,
     this.size = 14,
-    this.colour = textColour,
+    this.colour,
     this.outline,
     this.bold = false,
     this.figures = false,
@@ -51,7 +77,9 @@ class FitText extends StatelessWidget {
 
   final String text;
   final double size;
-  final Color colour;
+
+  /// That of all other words, if it has none of its own.
+  final Color? colour;
 
   /// The colour of a line round each letter, or null for none.
   final Color? outline;
@@ -71,6 +99,7 @@ class FitText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final look = lookOf(context);
     final outline = this.outline;
     return FittedBox(
       fit: BoxFit.scaleDown,
@@ -80,9 +109,9 @@ class FitText extends StatelessWidget {
         maxLines: 1,
         style: TextStyle(
           fontSize: size,
-          height: figures ? 0.76 : 1.1,
+          height: figures ? look.figureHeight : 1.1,
           leadingDistribution: figures ? TextLeadingDistribution.even : null,
-          color: colour,
+          color: colour ?? look.words,
           shadows: outline == null
               ? null
               : [
@@ -102,7 +131,7 @@ class FitText extends StatelessWidget {
   }
 }
 
-/// A plain rectangular button drawn to whatever size it is given.
+/// A rectangular button drawn to whatever size it is given.
 class BoardButton extends StatelessWidget {
   const BoardButton({
     super.key,
@@ -126,14 +155,17 @@ class BoardButton extends StatelessWidget {
   /// do: in the colour [ink], on a button [height] high.
   final Widget Function(Color ink, double height)? content;
 
-  /// Drawn filled in, as the thing to press next.
+  /// Drawn to stand out, as the thing to press next.
   final bool strong;
+
+  /// Room for a line round the button.
+  static const double _line = 1.5;
 
   @override
   Widget build(BuildContext context) {
     final enabled = onTap != null;
-    final fill = strong && enabled ? accentColour : backgroundColour;
-    final ink = strong && enabled ? inkColour : textColour;
+    final strong = this.strong && enabled;
+    final ink = lookOf(context).buttonInk(strong: strong);
     return Tappable(
       label: label,
       onTap: onTap,
@@ -142,34 +174,31 @@ class BoardButton extends StatelessWidget {
           final h = constraints.maxHeight;
           return Opacity(
             opacity: enabled ? 1 : 0.4,
-            child: Container(
-              alignment: Alignment.center,
-              padding: EdgeInsets.symmetric(
-                horizontal: h * 0.2,
-                vertical: h * 0.12,
-              ),
-              decoration: BoxDecoration(
-                color: fill,
-                borderRadius: BorderRadius.circular(h * 0.2),
-                border: Border.all(
-                  color: strong && enabled ? accentColour : cardLineColour,
-                  width: 1.5,
+            child: Drawn(
+              (look, canvas, size) => look.button(canvas, size, strong: strong),
+              of: strong,
+              child: Center(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: h * 0.2 + _line,
+                    vertical: h * 0.12 + _line,
+                  ),
+                  child: content != null
+                      ? content!(ink, h)
+                      : icon != null
+                      // Shrunk to fit where the button is narrow, as text is.
+                      ? FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Icon(icon, size: h * 0.6, color: ink),
+                        )
+                      : FitText(
+                          text ?? label,
+                          size: h * 0.42,
+                          colour: ink,
+                          bold: true,
+                        ),
                 ),
               ),
-              child: content != null
-                  ? content!(ink, h)
-                  : icon != null
-                  // Shrunk to fit where the button is narrow, as text is.
-                  ? FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Icon(icon, size: h * 0.6, color: ink),
-                    )
-                  : FitText(
-                      text ?? label,
-                      size: h * 0.42,
-                      colour: ink,
-                      bold: true,
-                    ),
             ),
           );
         },

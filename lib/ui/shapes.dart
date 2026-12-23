@@ -3,10 +3,9 @@ import 'dart:math';
 import 'package:flutter/widgets.dart';
 
 import '../game/game.dart';
-import 'palette.dart';
 
 // Each resource has a shape as well as a colour, and so has the wild token.
-// They are what is printed on the tokens and the cards on the table. The
+// They are for a look to print on the tokens and the cards on the table. The
 // symbols that count things, in a hand or a cost, do not show them.
 
 /// How far each shape is turned clockwise, in degrees, so that none of them
@@ -43,15 +42,26 @@ Path shapeOf(Resource? resource, Rect box) {
     (-x, -y + cut),
   ]);
 
+  /// A triangle that stands on one of its sides, its corners a little rounded.
+  Path triangle() {
+    final path = Path();
+    for (final corner in const [-90, 30, 150]) {
+      path.arcTo(
+        Rect.fromCircle(
+          center:
+              centre + Offset.fromDirection(corner * pi / 180, radius * 0.85),
+          radius: radius * 0.14,
+        ),
+        (corner - 60) * pi / 180,
+        120 * pi / 180,
+        false,
+      );
+    }
+    return path..close();
+  }
+
   final upright = switch (resource) {
-    // A triangle standing on its point, with the other two corners cut off.
-    Resource.white => corners(const [
-      (-0.52, -0.7),
-      (0.52, -0.7),
-      (0.95, -0.27),
-      (0, 0.95),
-      (-0.95, -0.27),
-    ]),
+    Resource.white => triangle(),
     Resource.blue =>
       Path()..addOval(
         Rect.fromCenter(
@@ -65,61 +75,14 @@ Path shapeOf(Resource? resource, Rect box) {
     Resource.black => rectangle(0.84, 0.54),
     null => rectangle(0.7, 0.7),
   };
-  return upright.transform(
-    (Matrix4.translationValues(centre.dx, centre.dy, 0)
-          ..rotateZ(tiltOf(resource) * pi / 180)
-          ..multiply(Matrix4.translationValues(-centre.dx, -centre.dy, 0)))
-        .storage,
-  );
+  return tilted(upright, resource, centre);
 }
 
-/// Draws that shape in its colour, with a thin line round it.
-void paintShape(
-  Canvas canvas,
-  Resource? resource,
-  Rect box, {
-  required Color line,
-}) {
-  final shape = shapeOf(resource, box);
-  canvas.drawPath(
-    shape,
-    Paint()..color = resource == null ? wildColour : colourOf(resource),
-  );
-  canvas.drawPath(
-    shape,
-    Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeJoin = StrokeJoin.miter
-      ..strokeWidth = max(0.75, box.shortestSide * 0.05)
-      ..color = line,
-  );
-}
-
-/// The shape of a resource in its colour, as it is on a card.
-class ShapeSymbol extends StatelessWidget {
-  const ShapeSymbol(this.resource, {super.key, required this.size});
-
-  final Resource resource;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) =>
-      CustomPaint(size: Size.square(size), painter: _ShapePainter(resource));
-}
-
-class _ShapePainter extends CustomPainter {
-  _ShapePainter(this.resource);
-
-  final Resource resource;
-
-  @override
-  void paint(Canvas canvas, Size size) => paintShape(
-    canvas,
-    resource,
-    Offset.zero & size,
-    line: shapeLineOnCardOf(resource),
-  );
-
-  @override
-  bool shouldRepaint(_ShapePainter old) => old.resource != resource;
-}
+/// The [upright] shape of [resource] at its tilt, turned about [centre].
+Path tilted(Path upright, Resource? resource, Offset centre) =>
+    upright.transform(
+      (Matrix4.translationValues(centre.dx, centre.dy, 0)
+            ..rotateZ(tiltOf(resource) * pi / 180)
+            ..multiply(Matrix4.translationValues(-centre.dx, -centre.dy, 0)))
+          .storage,
+    );

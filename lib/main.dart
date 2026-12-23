@@ -6,7 +6,7 @@ import 'platform/game_lock.dart';
 import 'platform/immersive.dart';
 import 'platform/storage.dart';
 import 'ui/app.dart';
-import 'ui/palette.dart';
+import 'ui/looks/looks.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -25,18 +25,22 @@ Future<void> main() async {
   // The game is open in one tab at a time. What is kept is only read once
   // this tab is the one, since until then another may still be changing it.
   final lock = GameLock();
-  Future<Widget> open() => openApp(
-    rules: Rules(data),
-    storage: DeviceStorage(),
-    immersive: Immersive(),
-  );
-  runApp(
-    OneTab(
-      lock: lock,
-      open: open,
-      app: await lock.takeIfFree() ? await open() : null,
-    ),
-  );
+  Future<Widget> open() async {
+    final app = await openApp(
+      rules: Rules(data),
+      storage: DeviceStorage(),
+      immersive: Immersive(),
+    );
+    // Nothing is shown before there are pictures to show it with.
+    await app.look.readyOrLate;
+    return app;
+  }
+
+  final app = await lock.takeIfFree() ? await open() : null;
+  // A tab that waits for the game says so in the look of a first visit: which
+  // one was chosen is among what it may not read yet.
+  if (app == null) await defaultLook.readyOrLate;
+  runApp(OneTab(lock: lock, open: open, app: app));
 }
 
 class _Broken extends StatelessWidget {
@@ -49,13 +53,13 @@ class _Broken extends StatelessWidget {
     return Directionality(
       textDirection: TextDirection.ltr,
       child: ColoredBox(
-        color: backgroundColour,
+        color: defaultLook.ground,
         child: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Text(
               'Luminor could not start.\n\n$problem',
-              style: const TextStyle(fontSize: 16, color: textColour),
+              style: TextStyle(fontSize: 16, color: defaultLook.words),
             ),
           ),
         ),

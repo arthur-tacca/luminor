@@ -12,9 +12,9 @@ The design has three parts, and each has a section of its own below:
 - "The table" is how the table and the hands are laid out on the screen, and how
   the players use them. It is settled too.
 - "The visual design" is how everything looks, within that layout and those
-  ways of using it. It is not settled, and has hardly been started. What is on
-  the screen now is a dummy style. It has been brought as close as it could be
-  to what is wanted, to prepare for the next step, which makes the real design.
+  ways of using it. It comes in themes: Starlight, which is the design of the
+  game, and Prototype, the dummy style that it took the place of. There may be
+  more of them later, all with the same layout.
 
 ## Working agreement
 
@@ -84,7 +84,7 @@ to the visual design.
   drawn realistically, as things lying on a table, and the staging area fairly
   so. The players' hands are the opposite: compact, and shown in symbols.
 - The table is drawn in real perspective, as seen by an eye above it and a
-  little in front (`Camera`). Far things are smaller, the edges of the cloth
+  little in front (`Camera`). Far things are smaller, the edges of the table
   draw together into the distance, and whatever stands up from the table
   leans outward from the middle of the view. How far the eye is tilted and
   how much smaller the far edge is are two numbers in `camera.dart`.
@@ -351,68 +351,124 @@ to the visual design.
   screen is offered where the invitation to it is made, and nowhere else. The
   menu of the game does not offer it: the button beside the cog is the way to
   it.
+- Holding the cog down, instead of tapping it, brings up the themes there are.
+  That is a back door, and nothing in the game says that it is there. Each
+  theme is shown by a few pieces that are drawn in it, and has its name under
+  them. A tap on one gives everything that look at once, and they stay up, so
+  that one can be tried after another, until "Back to game" or a tap beside
+  them. What is staged stays staged. The choice is kept for the next visit.
 
 ## The visual design
 
-How everything looks, within the layout and the ways of using it above. This is
-not settled, and has hardly been started. It takes in, among other things:
+How everything looks, within the layout and the ways of using it above. It
+comes in themes. A theme says what is printed on the pieces, how the table and
+what is behind it look, what the avatars are, which letters are used, and how
+the hands, the buttons and the other controls look, outside the game itself as
+well. It does not say where any of that is.
 
-- how the cards, the patron tiles and the tokens look: what is printed on them,
-  though not where on the cards and the tiles;
-- the colours and shapes of the resources;
-- the colour and texture, if any, of the table, and of what is behind it;
-- what the avatars look like;
-- the colours and the look of everything the players use: the parts of the
-  hands, the buttons and the other controls, outside the game itself as well.
+### What every theme keeps to
 
-What it should come to is a real board game: cards, round tokens a bit like
-poker chips, and a slight depth to everything.
+- It is a real board game: cards, round tokens a bit like poker chips, and a
+  slight depth to everything.
+- The resources are white, blue, green, red and black, in that order, and the
+  wild token is gold, a slightly dark yellow. Each resource has a shape as
+  well: white a triangle standing on one of its sides, blue an ellipse, green
+  a rectangle and red a square with the corners cut off, and black a rectangle
+  (`shapeOf`). The gold one can have any shape that suits the theme. Code and
+  data use the names of the colours.
+- Each shape is a little tilted, always by the same angle wherever it is
+  (`tiltOf`), as they look wrong square to what they are on.
+- The symbols that count tokens and cards, in the hands, in what a card costs
+  and in what a patron requires, have no shapes, only their colour and a
+  number. The numbers fill them, so that they can be small and still be read.
+- What marks the player to move and the button to press can never be taken for
+  one of the resources.
+- The backs of the cards have a colour for each tier, and dots that count it.
+  They have nothing to do with the resources, and are not to be taken for them.
+  The fronts are to stand out more than the backs.
+- What a card costs and what it gives are what it is for. A picture on it is
+  quiet, and leaves the left edge and the strip along the top to them.
+- The table, the cards and the hands are all dark, so whatever is of the black
+  resource has a light line round it.
+- The number of tokens under the table looks different with something staged,
+  and again when it is over ten.
 
-### The dummy style
+### Starlight
 
-This is what there is now, until there is a real design. It was tried out
-together, so keep to it in the meantime, but none of it binds the real design.
+The design of the game, and what a first visit gets. It is made of lights,
+space, the future and robots, after the name of the game, and is meant to be
+fun.
 
-- Nothing has a name yet. The resources are white, blue, green, red and black,
-  in that order. The wild token is gold, a slightly dark yellow. Each has a
-  shape as well: white a triangle standing on its point with the other two
-  corners cut off, a bit like a diamond, blue an ellipse, green a rectangle and
-  red a square with the corners cut off, black a rectangle and gold a square
-  with sharp corners. Code and data use the colour names until the game is
-  given its theme.
-- Everything else, but for the backs of the cards and the points on them, is
-  drawn without colour. White marks the player to move, by the frame of their
-  hand and their avatar, and the button to press: the white resource is only
-  ever a token, a chip, a shape or a tinge of a card, never a frame or a
+- The resources are lights of the future, each in its shape and colour: white
+  a stone cut in steps, blue a dome, green rows of small lights, and red a
+  reflector with ribs. The black one goes down in steps instead, into the
+  dark. The wild token is something else altogether, an old light bulb, which
+  is also the icon of the game.
+- The black light shines black. That makes no sense, and is meant. Where
+  another light would fall on what is round it, this one takes the light away,
+  the more the nearer. It does so on its token and its cards, round its pile on
+  the table and in its towns on the planet. On its cards whatever else shines
+  is black as well: flames, sparks, eyes and windows. None of that can be seen
+  unless there is some light to take. So the plate of its token is bright, its
+  cards are not as dark as they could be, and the strip along the top of them
+  is lighter than the rest, where that of the others is darker.
+- A token is a chip with the light set into it. It has small lamps round its
+  rim, which go on down its side like the stripes of a poker chip.
+- The fronts of the cards tell what becomes of the lights. In the first tier
+  they are being made (set down by a claw, welded, poured, cut from a plate),
+  in the second they are a part of something (a hand, an engine, a circuit
+  board, an eye), and in the third of something whole (a robot, a rocket, a
+  rover, a space station). There is a picture of each in the colour of every
+  resource, with the light of that resource in it. A card has the one that its
+  id gives it (`Starlight._pictureOf`).
+- The backs are plain: a panel of six-sided cells, teal for the first tier,
+  copper for the second and violet for the third. The dots are as many of the
+  cells with a lamp in them, in the middle.
+- The avatars are twelve robots, each on a dark ground of its own that is none
+  of the colours of the resources. The patrons are ten of the same robots, seen
+  closer. Which one is on which tile is fixed (`VISITORS` in
+  `tool/art/make.py`) and means nothing: a player gains nothing by getting the
+  tile with their own.
+- The table is a board of dark metal with a strip of light round it, high over
+  a planet at night. There is a bay in it for each card and patron tile, and a
+  ring of light in its own colour for each pile of tokens.
+- The planet is covered with towns, with roads from one to the next. Each has
+  the lights of one resource, or of the wild token, and no neighbours have the
+  same.
+- Violet is the light of the board itself, and what marks the player to move,
+  the button to press and whatever is chosen. What the players use is dark
+  glass with a pale line round it.
+- A symbol that counts something is a lamp. It is off when there is none.
+- Points are pale yellow. In a hand they are behind black glass.
+- Everything is written in one heavy weight of Exo 2. Its file has only Latin
+  letters. Any others that are in a name come from Roboto, which Flutter
+  brings with it.
+
+### Prototype
+
+The dummy style that there was while the game was being made. It is kept as it
+was, for looking at the game with nothing printed on it.
+
+- Everything but the resources, the backs of the cards and the points on them
+  is drawn without colour. White marks the player to move, by the frame of
+  their hand and their avatar, and the button to press: the white resource is
+  only ever a token, a chip, a shape or a tinge of a card, never a frame or a
   button.
-- The shapes are printed on what is drawn realistically, wherever that is: a
-  token has a border in its colour and within it its shape, in its colour, on a
-  grey that is the same for all. A card shows what it gives by its shape. Each shape is a little tilted, always by the same angle
-  wherever it is (`tiltOf`), as they look wrong square to what they are on. The
-  symbols that count tokens and cards, in the hands, in what a card costs and
-  in what a patron requires, have no shapes, only their colour and a number.
+- A token has a border in its colour and within it its shape, in its colour, on
+  a grey that is the same for all. The gold one is a square, and the white one
+  has the shape that white had at first: a triangle standing on its point,
+  with the other two corners cut off. The side of a black token is lighter
+  than its border, where that of any other is darker.
 - A card is tinged all over with the colour it gives, a little lighter in the
   strip along its top. Its points are in light yellow with a black line round
   them.
-- The backs of the cards have a colour for each tier, with white dots: green for
-  the first, yellow for the second and blue for the third. They have nothing to
-  do with the resources, and so are duller than those colours and each is a
-  little off: the green towards yellow, the yellow towards orange and the blue
-  towards green. A reserved card in a hand has the same back. The backs are
-  darker than the fronts, which are to stand out more.
-- The numbers fill the tokens and bonuses they are on, on the cards and the
-  patron tiles, so that those can be small and still be read.
+- The backs of the cards are green for the first tier, yellow for the second
+  and blue for the third, with white dots. They are duller than the colours of
+  the resources, and each is a little off: the green towards yellow, the yellow
+  towards orange and the blue towards green.
 - The figures on the symbols for tokens and bonuses are white on every colour,
   with a black line round each on white and gold, where they could not be read
-  without (`figureLineOn` in `palette.dart`). The other colours are a little
-  dark, for the figures to stand out from them.
-- The table, the cards and the hands are all dark, so whatever is of the black
-  resource has a light line round it (`rimOf`), but for a token on the table.
-  The side of a black token is lighter than its border, where that of any other
-  is darker.
-- The points in a hand are on a dark tile, for the player to move as well. The
-  number of tokens under the table is beside a small pile without colour. It is
-  brighter with something staged, and bold over ten.
+  without.
 - The avatars are stand-ins.
 
 ## Code
@@ -468,6 +524,34 @@ together, so keep to it in the meantime, but none of it binds the real design.
 - The screens with only a few words on them are in `notices.dart`, both in
   the one frame: the invitation, and what a second tab says. Their buttons
   are the `BoardButton` of every other screen.
+- A theme is a `Look` in the code (`lib/ui/looks/`), as Flutter has a `Theme`
+  of its own. The widgets say where everything is, how large it is and what it
+  does. The look draws what is under the words and figures, each thing in the
+  room it is given, and says which colour to write in. No widget has a colour
+  of its own, but for the black of the shadows. `lookOf(context)` is the look
+  that everything there has.
+- To add a theme, write another subclass of `Look` and put it in the list in
+  `looks.dart`. It is then among those that the cog brings up, and the choice
+  of it is kept, under its `id`, which is never to change after that. The first
+  in the list is what a first visit gets. Any pictures and letters of its own
+  go into a folder under `assets/looks`, which has to be named in
+  `pubspec.yaml`. `looks_test.dart` has a list of the looks too. Another test
+  goes through the screens in each of them, and fails if anything is in another
+  place than in the others (`the looks` in `app_test.dart`).
+- `Drawn` is a widget that is drawn by the look. Whatever the drawing depends
+  on besides the look and its size has to be given as `of`: it is only drawn
+  again when that changes. `Still` is the same for what is behind everything
+  that moves, the backdrop and the table: it is drawn once, into a picture.
+- A look draws with pictures (`Pictures`), and has to do without any of them.
+  `main` waits for them before it shows anything, but not for ever
+  (`Look.readyOrLate`). A network may lose one, and those of a look that has
+  just been chosen are still on their way. Everything is drawn again when they
+  come. The tests of the whole app have them there from the start, and those of
+  single pieces go without.
+- The pictures of Starlight are made by the scripts in `tool/art`, out of
+  models that are written down in Python and rendered with Blender. The
+  pictures themselves are in the repository, so that is only needed for
+  changing one. `make.py` says at its top how it is run.
 - The pieces on the table are drawn in three steps, each knowing nothing of
   the next. `Arrangement` says where every piece is, in terms of the game: in
   a pile, in a market slot, in a hand. `Motion` is shown each new arrangement
@@ -481,13 +565,13 @@ together, so keep to it in the meantime, but none of it binds the real design.
   line, and `Motion` has a few lines for each.
 - `BoardLayout` lays the table out flat, as on a plan, in the table's own
   measure. `Camera` is what puts the table on the screen: a matrix that takes
-  a point of the table, and its height above it, to where it is seen. Things
-  that lie flat on the table (the cloth and the places to tap) are ordinary
-  widgets inside one `Transform` with that matrix. A piece is drawn by its
-  top, moved up to its height first; `solids.dart` draws its sides by drawing
-  its outline again lower down, and its shadow is a separate widget on
-  whatever is under it. What is printed on the pieces comes from
-  `pieces.dart`, and the shapes from `shapes.dart`.
+  a point of the table, and its height above it, to where it is seen. The
+  look draws the table itself through that matrix (`Look.table`), and the
+  places to tap on it are ordinary widgets inside one `Transform` with it. A
+  piece is drawn by its top, moved up to its height first; `solids.dart` draws
+  its sides by drawing its outline again lower down, and its shadow is a
+  separate widget on whatever is under it. What is printed on the pieces comes
+  from `pieces.dart`, and the shapes from `shapes.dart`.
 - A place off the table (a symbol in a hand, a spot in the staging area) is a
   rectangle on the screen. Its `Pose` is still on the table, at the point
   seen behind it, with `facing` 1: the piece is drawn flat on the screen
@@ -528,13 +612,15 @@ together, so keep to it in the meantime, but none of it binds the real design.
   are counted under the table, the button to skip a turn, what is said of the
   final round, and sheets.
 - The sheets that come up over the game are in `sheets.dart`: the choice of a
-  patron, the end of the game, and the menu. Each is laid out in the one
-  `Sheet`, which fills its share of the screen or keeps a shape of its own.
+  patron, the end of the game, the menu and the choice of a theme. Each is
+  laid out in the one `Sheet`, which fills its share of the screen or keeps a
+  shape of its own.
 - Everything that can be tapped is a `Tappable` with a spoken label. The widget
   tests and `tool/browser_check.js` find things by those labels, so keep them
   meaningful, and change the tests when a label changes.
-- What every screen uses is in `controls.dart`: `Tappable`, text that shrinks
-  to fit (`FitText`) and the button (`BoardButton`). `pieces.dart` has only
+- What every screen uses is in `controls.dart`: `Tappable`, what is behind
+  everything (`Backdrop`), text that shrinks to fit (`FitText`) and the button
+  (`BoardButton`). `pieces.dart` has only
   what belongs to the game: the faces of the cards, the tokens and the patron
   tiles, and each of them put into words for a screen reader.
 - `lib/platform/` holds what depends on the browser or device: full screen,
@@ -544,7 +630,8 @@ together, so keep to it in the meantime, but none of it binds the real design.
 - The platform only keeps pieces of text, each under a name (`Storage`).
   `Kept`, in `lib/ui/kept.dart`, is the one place that says which names
   there are and how each thing is written down: the players' names and
-  avatars, and the game. Something new to keep is added there. Its tests
+  avatars, the game, and which look was chosen. Something new to keep is added
+  there. Its tests
   spell the names and the forms out, because players already have things kept
   under them.
 - The game is kept with how it stood when its last turn began
@@ -578,6 +665,11 @@ together, so keep to it in the meantime, but none of it binds the real design.
   Add `--game` to play a whole game, and `--js` for the build that browsers
   other than Chromium get. The tightest screen is 780x360 with four players,
   and an upright one such as 412x915 has the hands along the bottom.
+- A change to what a look is asked to draw, or to a widget that it draws for,
+  shows in every one of them. Look at Prototype as well then: with `--look` and
+  the id of a look, the browser check does its whole tour in that one.
+- Look at anything new in Starlight as small as it is on a phone, and as sharp:
+  three pixels to a point. That is where a picture turns out to be too busy.
 - Full screen, the landscape lock and the on-screen keyboard cannot be tried
   on a real phone from the cloud environment. Say so when they are touched,
   so that they get tried by hand. A keyboard can be imitated: in a widget
@@ -653,14 +745,23 @@ together, so keep to it in the meantime, but none of it binds the real design.
 - Use only Latin text and icons from the bundled Material icon font. Any other
   symbol makes Flutter fetch a font from another site at run time;
   `tool/browser_check.js` reports such requests.
+- In a browser the whole screen is drawn again for every frame in which
+  anything moves, and on a phone that is most of the work there is. So what
+  never moves is a `Still`, and a look blurs nothing that is on show during a
+  game: `Starlight` draws its light as triangles whose colours fade (`_glow`),
+  and any other blur is already in its pictures.
+- To have a picture on something, draw the shape of that with the picture as
+  its paint (`Pictures.on`). Cut out with a clip instead, it has rough edges
+  wherever it is seen at an angle, and costs more.
 - A `GestureDetector` that is only there to swallow taps needs
   `excludeFromSemantics: true`. Without it, everything inside becomes one
   spoken button.
 - On a phone, Flutter takes a tap on the exact centre of the page for a screen
   reader switching on, and swallows it. Automated taps have to land off centre.
 - Do not count on hearing the end of a press. A widget that stops listening
-  during a press is never told that the finger was lifted. Nothing in the game
-  is held down now; should something be again, whatever the press switches on
+  during a press is never told that the finger was lifted. The cog is all that
+  is ever held down now, and it does what it does as soon as it has been held
+  for long enough. Should something else be, whatever the press switches on
   must also be switched off by the move that ends its purpose.
 - Where a reserved card is in a hand depends on how many are there
   (`PanelLayout.reserved`), and so its place says that too (`HeldReserved`).

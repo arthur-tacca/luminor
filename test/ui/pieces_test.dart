@@ -59,8 +59,8 @@ void main() {
         ];
         expect(costs, hasLength(card.cost.present.length), reason: reason);
         // The shape of what it gives is in the top right corner.
-        final shape = find.byType(ShapeSymbol);
-        expect(tester.widget<ShapeSymbol>(shape).resource, card.bonus);
+        final shape = find.byType(Emblem);
+        expect(tester.widget<Emblem>(shape).resource, card.bonus);
         final corner = tester.getRect(shape);
         expect(corner.left, greaterThan(face.center.dx), reason: reason);
         // The line round the card, 1 wide on a small one, moves the strip down.
@@ -122,11 +122,13 @@ void main() {
     expect(has(Resource.red, 0.76, 0.76), isFalse);
     expect(has(Resource.green, 0.86, 0.6), isFalse);
     expect(has(Resource.blue, 0.94, 0.64), isFalse);
-    // White stands on its point.
-    expect(has(Resource.white, 0, 0.9), isTrue);
-    expect(has(Resource.white, 0.5, 0.9), isFalse);
-    expect(has(Resource.white, 0.5, -0.68), isTrue);
-    expect(has(Resource.white, 0.93, -0.68), isFalse);
+    // White is a triangle that stands on one of its sides.
+    expect(has(Resource.white, 0, -0.9), isTrue);
+    expect(has(Resource.white, 0.5, -0.7), isFalse);
+    expect(has(Resource.white, -0.5, -0.7), isFalse);
+    expect(has(Resource.white, 0.75, 0.5), isTrue);
+    expect(has(Resource.white, -0.75, 0.5), isTrue);
+    expect(has(Resource.white, 0, 0.6), isFalse);
   });
 
   for (final side in [35.0, 48.0, 135.0]) {

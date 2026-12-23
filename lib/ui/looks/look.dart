@@ -1,0 +1,356 @@
+import 'dart:ui' as ui;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../game/game.dart';
+import '../board_layout.dart';
+import 'looks.dart';
+
+/// How letters and figures are drawn: their colour, and the colour of a line
+/// round each, or null for none.
+typedef Lettering = ({Color colour, Color? line});
+
+/// A theme: how everything looks. (It has another name here because Flutter
+/// has a [Theme] of its own.)
+///
+/// Where things are, how large they are and what can be done with them is the
+/// same whatever the theme, and is none of its business: the widgets see to
+/// that. They ask the look to draw whatever is under the words and figures,
+/// each thing in the space it has been given, and what colour to write in.
+///
+/// To add a theme, write another of these and put it in the list in
+/// looks.dart. That is all there is to it: it can then be chosen, and the
+/// choice of it is kept.
+abstract class Look {
+  /// What the choice of this look is kept under between visits, so it is
+  /// never to change.
+  String get id;
+
+  /// What it is called where it is chosen.
+  String get name;
+
+  // ---- getting ready
+
+  Future<void>? _loading;
+  bool _ready = false;
+
+  /// Whether everything it draws with is there.
+  bool get isReady => _ready;
+
+  /// Fetches whatever it draws with, once however often it is asked for.
+  Future<void> get ready => _loading ??= load().then((_) => _ready = true);
+
+  /// Waits for all that, but not for ever: a network that is stuck is not to
+  /// keep anyone from playing.
+  Future<void> get readyOrLate =>
+      ready.timeout(const Duration(seconds: 8), onTimeout: () {});
+
+  /// Fetches the pictures it draws with. It must be able to do without them:
+  /// it may be asked to draw before they are there, and any of them may
+  /// never come.
+  @protected
+  Future<void> load() async {}
+
+  // ---- words
+
+  /// The family of letters that everything is written in. Roboto comes with
+  /// Flutter; any other has to be named in pubspec.yaml.
+  String get font => 'Roboto';
+
+  /// How high a line of figures alone is, as a share of the size of the
+  /// letters: as high as the figures and a little more.
+  double get figureHeight => 0.76;
+
+  /// The colour of words, and of the pictures on buttons.
+  Color get words;
+
+  /// Of words that matter less.
+  Color get lesserWords;
+
+  /// Of a number that is higher than it may stay.
+  Color get tooHigh => words;
+
+  /// Of the caret in the box for a name.
+  Color get caret;
+
+  /// What the parts that come with Flutter take their colours from.
+  Color get seed;
+
+  // ---- what is behind everything
+
+  /// The plain colour nearest to what is behind everything.
+  Color get ground;
+
+  /// Laid over what cannot be used while something else is in front of it.
+  Color get dimming;
+
+  /// What is behind everything, over the whole screen: in the game, where it
+  /// is what is seen beyond the table, or on the other screens.
+  void backdrop(Canvas canvas, Size size, {required bool inGame});
+
+  /// The table with nothing on it, and the marks where things go. The camera
+  /// of the [layout] says how it is seen.
+  void table(Canvas canvas, BoardLayout layout);
+
+  // ---- the pieces, each seen from straight above
+
+  /// The face of a card, but for its points, the symbol of what it gives and
+  /// what it costs. A strip along the top [strip] high has the first two.
+  void cardFace(Canvas canvas, Size size, GameCard card, double strip);
+
+  /// The back of a card, with the dots of its tier.
+  void cardBack(Canvas canvas, Size size, int tier);
+
+  /// The back of a card in a hand. The dots are down its left edge, as the
+  /// rest of it may be under another card.
+  void heldCardBack(Canvas canvas, Size size, int tier);
+
+  /// A patron's tile, but for what the patron asks for, up the left side,
+  /// and the points in the bottom right corner. It is [chosen] when it has
+  /// been picked out of several.
+  void patronTile(
+    Canvas canvas,
+    Size size,
+    Patron patron, {
+    required bool chosen,
+  });
+
+  /// The face of a token, or of a wild one where there is no [resource].
+  void token(Canvas canvas, Size size, Resource? resource);
+
+  /// The sides of a card, and of every other card in a deck.
+  Color get cardSide;
+  Color get deckLine;
+  Color get tileSide;
+
+  /// The side of a token whose face is [face].
+  Paint tokenSide(Resource? resource, Rect face);
+
+  /// The points on a card and on a patron's tile.
+  Lettering get cardPoints;
+  Lettering get tilePoints;
+
+  // ---- the symbols
+
+  /// What stands on a card for the resource that it gives.
+  void emblem(Canvas canvas, Size size, Resource resource);
+
+  /// What stands for tokens of a kind where they are counted, wild ones where
+  /// there is no [resource], and for bonuses. It is not [lit] when there are
+  /// none.
+  void dot(Canvas canvas, Size size, Resource? resource, {required bool lit});
+  void chip(Canvas canvas, Size size, Resource resource, {required bool lit});
+
+  /// The number on either of those.
+  Lettering count(Resource? resource, {required bool lit});
+
+  /// How strongly one of those is seen, number and all, when it is not lit.
+  double get unlit => 1;
+
+  /// A few tokens one over another, of no kind in particular.
+  void anyTokens(Canvas canvas, Size size);
+
+  /// The label on a pile of tokens, with their number.
+  void label(Canvas canvas, Size size);
+  Lettering get labelInk;
+
+  // ---- the hands
+
+  /// The panel a hand is in. It is [marked] for the player to move.
+  void panel(Canvas canvas, Size size, {required bool marked});
+
+  /// What the points in a hand are on, with corners that round.
+  void points(
+    Canvas canvas,
+    Size size, {
+    required double corner,
+    required bool marked,
+  });
+  Lettering get handPoints;
+
+  /// What a word or two over an avatar is on: "1st", or "Finished".
+  void sign(Canvas canvas, Size size);
+
+  /// One of the avatars, [across] wide, on a disc. It is [marked] when it is
+  /// the one chosen, or is that of the player to move. How much of the disc a
+  /// picture that does not fill it should take is [fill].
+  Widget avatar(
+    int avatar, {
+    required double across,
+    required double fill,
+    required bool marked,
+  });
+
+  // ---- what the players use
+
+  /// A button. The one to press next is [strong].
+  void button(Canvas canvas, Size size, {required bool strong});
+
+  /// What is on it is written in this, and the plain colour nearest to what
+  /// it is written on.
+  Color buttonInk({required bool strong});
+  Color buttonGround({required bool strong});
+
+  /// One of the small buttons in the corner of the game.
+  void cornerButton(Canvas canvas, Size size);
+  Color get cornerInk;
+
+  /// What anything that comes up over the game is on, with corners that
+  /// round.
+  void sheet(Canvas canvas, Size size, {required double corner});
+
+  /// The box for a name.
+  InputDecoration nameBox(String label);
+
+  /// The name of the game, at the head of a screen, in letters [size] large.
+  /// It is made smaller where there is no room for it, at that side of the
+  /// room it is given.
+  Widget title(double size, {Alignment alignment = Alignment.center});
+}
+
+/// Says which look everything under it has.
+class LookScope extends InheritedWidget {
+  LookScope({
+    super.key,
+    required this.look,
+    this.onChoose,
+    required super.child,
+  }) : _isReady = look.isReady;
+
+  final Look look;
+
+  /// Gives everything another look, from now on.
+  final ValueChanged<Look>? onChoose;
+
+  /// Whether the look had all it draws with when this was built. Everything
+  /// is drawn again when that comes.
+  final bool _isReady;
+
+  static LookScope? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<LookScope>();
+
+  @override
+  bool updateShouldNotify(LookScope old) =>
+      old.look != look || old._isReady != _isReady;
+}
+
+/// The look that things here have.
+Look lookOf(BuildContext context) =>
+    LookScope.maybeOf(context)?.look ?? defaultLook;
+
+/// Something that the look draws, with [child] on top of it. It takes the
+/// size it is given, or [size] where it is given a choice.
+class Drawn extends StatelessWidget {
+  const Drawn(
+    this.draw, {
+    super.key,
+    this.of,
+    this.size = Size.zero,
+    this.child,
+  });
+
+  final void Function(Look look, Canvas canvas, Size size) draw;
+
+  /// All that the drawing depends on, besides the look and its size: it is
+  /// only done again when this is no longer the same.
+  final Object? of;
+
+  final Size size;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    final look = lookOf(context);
+    return CustomPaint(
+      painter: _Drawing(look, look.isReady, draw, of),
+      size: size,
+      child: child,
+    );
+  }
+}
+
+class _Drawing extends CustomPainter {
+  _Drawing(this.look, this.isReady, this.draw, this.of);
+
+  final Look look;
+  final bool isReady;
+  final void Function(Look look, Canvas canvas, Size size) draw;
+  final Object? of;
+
+  @override
+  void paint(Canvas canvas, Size size) => draw(look, canvas, size);
+
+  @override
+  bool shouldRepaint(_Drawing old) =>
+      old.look != look || old.isReady != isReady || old.of != of;
+}
+
+/// Something that the look draws and that then stays as it is, however much
+/// moves in front of it. It fills the room it is given.
+///
+/// In a browser everything on the screen is drawn again for every frame in
+/// which anything moves. So this is made into a picture the first time, as
+/// large as it is on the screen, and that is all there is to draw from then
+/// on.
+class Still extends StatefulWidget {
+  const Still(this.draw, {super.key, this.of});
+
+  final void Function(Look look, Canvas canvas, Size size) draw;
+
+  /// All that the drawing depends on, besides the look and its size.
+  final Object? of;
+
+  @override
+  State<Still> createState() => _StillState();
+}
+
+class _StillState extends State<Still> {
+  ui.Image? _picture;
+  Object? _isOf;
+
+  @override
+  void dispose() {
+    _picture?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final look = lookOf(context);
+    final sharpness = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1;
+    return RepaintBoundary(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final size = constraints.biggest;
+          final of = (look, look.isReady, widget.of, size, sharpness);
+          if (_isOf != of) {
+            _picture?.dispose();
+            _picture = _drawn(look, size, sharpness);
+            _isOf = of;
+          }
+          return RawImage(
+            image: _picture,
+            width: size.width,
+            height: size.height,
+            fit: BoxFit.fill,
+            filterQuality: FilterQuality.none,
+          );
+        },
+      ),
+    );
+  }
+
+  ui.Image? _drawn(Look look, Size size, double sharpness) {
+    if (size.isEmpty) return null;
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder)..scale(sharpness);
+    widget.draw(look, canvas, size);
+    final drawing = recorder.endRecording();
+    final picture = drawing.toImageSync(
+      (size.width * sharpness).round(),
+      (size.height * sharpness).round(),
+    );
+    drawing.dispose();
+    return picture;
+  }
+}

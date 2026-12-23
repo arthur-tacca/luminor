@@ -1,0 +1,1042 @@
+import 'dart:math';
+import 'dart:ui' as ui;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../game/game.dart';
+import '../arrangement.dart';
+import '../board_layout.dart';
+import '../controls.dart';
+import '../shapes.dart';
+import '../solids.dart';
+import 'look.dart';
+import 'pictures.dart';
+
+/// The look of the finished game: a board of lights, high over a planet at
+/// night.
+///
+/// The resources are lamps of the future, each its own shape and colour, and
+/// the wild token is a light bulb of the past. The black lamp shines black: it
+/// takes the light from what is round it. The cards show how the lamps are
+/// made, then what they are built into, and then whole robots and machines
+/// that run on them. The players are robots, and so are the patrons.
+///
+/// All the pictures are made by the scripts in tool/art. What is drawn here
+/// is what has to fit whatever size it gets: the board, the panels, the
+/// buttons and the symbols that count things.
+class Starlight extends Look {
+  @override
+  String get id => 'starlight';
+
+  @override
+  String get name => 'Starlight';
+
+  final Pictures _pictures = Pictures('assets/looks/starlight');
+
+  /// What is on the cards, by tier: the lamps being made, what they become a
+  /// part of, and what that becomes a part of. There is a picture of each in
+  /// the colour of every resource.
+  static const List<List<String>> _scenes = [
+    ['claw', 'weld', 'pour', 'wafer'],
+    ['hand', 'core', 'board', 'lens'],
+    ['walker', 'rocket', 'rover', 'station'],
+  ];
+
+  /// The cards that give the same bonus follow one another in each tier, so
+  /// this shares the pictures out evenly.
+  static String _pictureOf(GameCard card) {
+    final scenes = _scenes[card.tier - 1];
+    return 'card-${scenes[card.id % scenes.length]}-${card.bonus.name}';
+  }
+
+  /// The robots, each with the colour of the ground it is on. What a player
+  /// has is a place in this list, so new ones go to the end.
+  static const List<(String, Color)> _robots = [
+    ('pip', Color(0xFF0B4A4F)),
+    ('tin', Color(0xFF55213F)),
+    ('telly', Color(0xFF372A63)),
+    ('kit', Color(0xFF4B2458)),
+    ('cosmo', Color(0xFF17345C)),
+    ('brick', Color(0xFF24424A)),
+    ('lumi', Color(0xFF0F4259)),
+    ('buzz', Color(0xFF55202C)),
+    ('hoot', Color(0xFF38333F)),
+    ('pup', Color(0xFF55301A)),
+    ('regina', Color(0xFF3F431B)),
+    ('octo', Color(0xFF49371A)),
+  ];
+
+  @override
+  Future<void> load() => _pictures.fetch([
+    'sky',
+    'planet',
+    'table',
+    'title',
+    for (final (robot, _) in _robots) 'avatar-$robot',
+    for (final resource in Resource.values) ...[
+      'token-${resource.name}',
+      'light-${resource.name}',
+      for (final scene in _scenes.expand((tier) => tier))
+        'card-$scene-${resource.name}',
+    ],
+    'token-wild',
+    for (var tier = 1; tier <= tierCount; tier++) 'back-$tier',
+    for (var patron = 1; patron <= 10; patron++) 'patron-$patron',
+  ]);
+
+  // ---- colours
+
+  /// The darkest there is: the space between the stars. Lines round figures
+  /// and symbols are in it too.
+  static const Color _night = Color(0xFF070916);
+
+  static const Color _white = Color(0xFFFFFFFF);
+
+  /// The light of the board itself, which is none of the colours of the
+  /// resources. It marks the player to move and the button to press.
+  static const Color _glowing = Color(0xFFB48CFF);
+  static const Color _line = Color(0xFF8D93C9);
+
+  /// A lamp of each kind, or of a wild token: where it is brightest, where it
+  /// is darkest, and the rim round it.
+  static const Map<Resource, _Lamp> _lamps = {
+    Resource.white: (
+      bright: Color(0xFFF1F4FF),
+      deep: Color(0xFF9AA8CC),
+      rim: Color(0xFFFFFFFF),
+    ),
+    Resource.blue: (
+      bright: Color(0xFF2F74FF),
+      deep: Color(0xFF0D2F9E),
+      rim: Color(0xFF5C95FF),
+    ),
+    Resource.green: (
+      bright: Color(0xFF1FAE4C),
+      deep: Color(0xFF075A26),
+      rim: Color(0xFF45D272),
+    ),
+    Resource.red: (
+      bright: Color(0xFFE2303A),
+      deep: Color(0xFF7D0A16),
+      rim: Color(0xFFFF6467),
+    ),
+    Resource.black: (
+      bright: Color(0xFF1F2331),
+      deep: Color(0xFF05060B),
+      rim: Color(0xFF9AA4C4),
+    ),
+  };
+  static const _Lamp _bulb = (
+    bright: Color(0xFFFFB42B),
+    deep: Color(0xFFA85A04),
+    rim: Color(0xFFFFD27A),
+  );
+
+  static _Lamp _lampOf(Resource? resource) =>
+      resource == null ? _bulb : _lamps[resource]!;
+
+  /// The ground of the cards that give each resource.
+  static const Map<Resource, Color> _grounds = {
+    Resource.white: Color(0xFF7F8AAB),
+    Resource.blue: Color(0xFF1B47A8),
+    Resource.green: Color(0xFF156A33),
+    Resource.red: Color(0xFF9A2229),
+    Resource.black: Color(0xFF3A3F4F),
+  };
+
+  /// The backs of the cards of each tier, and the lamp on them. They have
+  /// nothing to do with the resources.
+  static const List<({Color light, Color dark, Color lamp})> _backs = [
+    (
+      light: Color(0xFF256A70),
+      dark: Color(0xFF0E3238),
+      lamp: Color(0xFF7DF5E4),
+    ),
+    (
+      light: Color(0xFF8A5140),
+      dark: Color(0xFF3F1F17),
+      lamp: Color(0xFFFFC49A),
+    ),
+    (
+      light: Color(0xFF5546A6),
+      dark: Color(0xFF261C5C),
+      lamp: Color(0xFFD9BBFF),
+    ),
+  ];
+
+  // ---- drawing
+
+  static RRect _rounded(Rect place, double corner) =>
+      RRect.fromRectAndRadius(place, Radius.circular(corner));
+
+  static Paint _stroke(double width, Color colour) => Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = width
+    ..color = colour;
+
+  /// From [top] at the top of a place to [foot] at its foot.
+  static Paint _down(Rect place, Color top, Color foot) => Paint()
+    ..shader = ui.Gradient.linear(place.topCenter, place.bottomCenter, [
+      top,
+      foot,
+    ]);
+
+  /// Light that spreads from the edge of a shape, and has gone [reach] away
+  /// from it. The shape itself is to be drawn over it.
+  static void _glow(
+    Canvas canvas,
+    RRect shape,
+    double reach,
+    Color colour, {
+    double strength = 0.5,
+  }) {
+    // Rings of points round the shape, each fainter than the one inside it,
+    // with the light going evenly from one to the next.
+    const rings = 5;
+    const turns = 6;
+    const around = 4 * (turns + 1);
+    // From a little inside, where the shape will cover it.
+    final corner = max(0.0, shape.blRadiusX - 1);
+    final middle = shape.outerRect.deflate(shape.blRadiusX);
+    final corners = [
+      middle.bottomRight,
+      middle.bottomLeft,
+      middle.topLeft,
+      middle.topRight,
+    ];
+    final points = <Offset>[];
+    final colours = <Color>[];
+    final triangles = <int>[];
+    for (var ring = 0; ring <= rings; ring++) {
+      final far = ring / rings;
+      final light = colour.withValues(alpha: strength * pow(1 - far, 2));
+      for (var i = 0; i < around; i++) {
+        final quarter = i ~/ (turns + 1);
+        final angle = (quarter + i % (turns + 1) / turns) * pi / 2;
+        points.add(
+          corners[quarter] + Offset.fromDirection(angle, corner + reach * far),
+        );
+        colours.add(light);
+        if (ring == rings) continue;
+        final a = ring * around + i;
+        final b = ring * around + (i + 1) % around;
+        triangles.addAll([a, b, a + around, b, a + around, b + around]);
+      }
+    }
+    canvas.drawVertices(
+      ui.Vertices(
+        VertexMode.triangles,
+        points,
+        colors: colours,
+        indices: triangles,
+      ),
+      BlendMode.dst,
+      Paint(),
+    );
+  }
+
+  /// A slab of dark glass with light along its upper edge, which is what
+  /// panels, buttons and sheets are made of.
+  static void _glass(
+    Canvas canvas,
+    RRect shape, {
+    Color top = const Color(0xF2242A52),
+    Color foot = const Color(0xF2131631),
+    Color line = const Color(0x8C8D93C9),
+    double width = 1.5,
+  }) {
+    final place = shape.outerRect;
+    canvas.drawRRect(shape, _down(place, top, foot));
+    canvas.drawRRect(
+      shape.deflate(width / 2),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = width
+        ..shader = ui.Gradient.linear(place.topCenter, place.bottomCenter, [
+          Color.lerp(line, const Color(0xFFFFFFFF), 0.3)!,
+          line,
+        ]),
+    );
+  }
+
+  // ---- words
+
+  @override
+  String get font => 'Exo 2';
+
+  @override
+  double get figureHeight => 0.76;
+
+  @override
+  Color get words => const Color(0xFFF1F2FF);
+
+  @override
+  Color get lesserWords => const Color(0xFFADB3DA);
+
+  @override
+  Color get tooHigh => const Color(0xFFFF9F80);
+
+  @override
+  Color get caret => _glowing;
+
+  @override
+  Color get seed => const Color(0xFF9B7BFF);
+
+  // ---- what is behind everything
+
+  @override
+  Color get ground => const Color(0xFF0D1026);
+
+  @override
+  Color get dimming => const Color(0xC4060814);
+
+  @override
+  void backdrop(Canvas canvas, Size size, {required bool inGame}) {
+    final place = Offset.zero & size;
+    // The sky is square, and fills the screen whichever way it is held.
+    final across = Rect.fromCenter(
+      center: place.center,
+      width: size.longestSide,
+      height: size.longestSide,
+    );
+    canvas.drawRect(
+      place,
+      _pictures.on('sky', across) ??
+          _down(place, _night, const Color(0xFF1D1440)),
+    );
+    if (_pictures['planet'] case final planet?) {
+      // It rises higher where there is more room for it.
+      final width = max(1.1 * size.width, size.height);
+      final seen =
+          0.17 * size.width +
+          0.05 * size.height +
+          0.16 * max(0, size.height - size.width);
+      final top = size.height - min(seen, 0.4 * size.height);
+      canvas.save();
+      canvas.clipRect(place);
+      canvas.drawImageRect(
+        planet,
+        Offset.zero & Size(planet.width.toDouble(), planet.height.toDouble()),
+        Rect.fromLTWH(
+          (size.width - width) / 2,
+          top,
+          width,
+          width * planet.height / planet.width,
+        ),
+        Paint()..filterQuality = FilterQuality.medium,
+      );
+      canvas.restore();
+    }
+    // In the game it is only there to be somewhere.
+    if (inGame) {
+      canvas.drawRect(place, Paint()..color = const Color(0x59060814));
+    }
+  }
+
+  @override
+  void table(Canvas canvas, BoardLayout layout) {
+    final unit = layout.card.width;
+    final board = _rounded(layout.table, unit * 0.3);
+    final camera = layout.camera.matrix;
+
+    // What is under the surface: the side of the board, as far as it is seen
+    // from here, with light round its foot.
+    final thick = unit * 0.09;
+    void below(double depth, void Function() draw) {
+      canvas.save();
+      canvas.transform(
+        camera.multiplied(Matrix4.translationValues(0, 0, -depth)).storage,
+      );
+      draw();
+      canvas.restore();
+    }
+
+    below(thick, () => _glow(canvas, board, unit * 0.22, _glowing));
+    const layers = 4;
+    for (var layer = layers; layer > 0; layer--) {
+      below(
+        thick * layer / layers,
+        () => canvas.drawRRect(
+          board,
+          Paint()
+            ..color = Color.lerp(
+              const Color(0xFF3B3470),
+              const Color(0xFF171433),
+              layer / layers,
+            )!,
+        ),
+      );
+    }
+
+    canvas.save();
+    canvas.transform(camera.storage);
+    canvas.drawRRect(
+      board,
+      Paint()
+        ..shader = const RadialGradient(
+          center: Alignment(0, -0.1),
+          radius: 0.8,
+          colors: [Color(0xFF262B58), Color(0xFF13152F)],
+        ).createShader(layout.table),
+    );
+    if (_pictures.repeated('table', layout.table.topLeft, unit * 0.8)
+        case final cells?) {
+      canvas.drawRRect(board, cells..color = const Color(0x66FFFFFF));
+    }
+    // A strip of light let into the edge.
+    canvas.drawRRect(
+      board.deflate(unit * 0.045),
+      _stroke(unit * 0.075, _glowing.withValues(alpha: 0.28)),
+    );
+    canvas.drawRRect(
+      board.deflate(unit * 0.045),
+      _stroke(max(1, unit * 0.022), const Color(0xFFD9C2FF)),
+    );
+
+    // A line from each deck to the cards that come off it.
+    for (var tier = 0; tier < tierCount; tier++) {
+      final deck = layout.decks[tier];
+      final last = layout.cards[tier].last;
+      final lamp = _backs[tier].lamp;
+      for (final (width, alpha) in [
+        (0.09, 0.10),
+        (0.045, 0.16),
+        (0.014, 0.75),
+      ]) {
+        canvas.drawLine(
+          deck.center,
+          last.center,
+          _stroke(max(1, unit * width), lamp.withValues(alpha: alpha)),
+        );
+      }
+      _bay(canvas, deck, unit * CardPiece.roundness, unit, lamp);
+      for (final slot in layout.cards[tier]) {
+        _bay(canvas, slot, unit * CardPiece.roundness, unit, _line);
+      }
+    }
+    for (final patron in layout.patrons) {
+      _bay(
+        canvas,
+        patron,
+        patron.shortestSide * TilePiece.roundness,
+        unit,
+        _line,
+      );
+    }
+    for (var kind = 0; kind < tokenKinds; kind++) {
+      _dock(
+        canvas,
+        layout.piles[kind].center,
+        layout.token,
+        kind == wildKind ? null : Resource.values[kind],
+      );
+    }
+    canvas.restore();
+  }
+
+  /// Where a card or a tile goes: let into the board, a little larger than
+  /// what lies in it, with a thin line of light at the bottom.
+  static void _bay(
+    Canvas canvas,
+    Rect place,
+    double corner,
+    double unit,
+    Color lamp,
+  ) {
+    final room = unit * 0.045;
+    final bay = _rounded(place.inflate(room), corner + room);
+    // Light falls on the edge that is nearer, from beyond the far one.
+    canvas.drawRRect(
+      bay.shift(Offset(0, unit * 0.014)),
+      _stroke(unit * 0.03, const Color(0x2EFFFFFF)),
+    );
+    canvas.drawRRect(bay, Paint()..color = const Color(0xFF0B0D20));
+    canvas.drawRRect(
+      bay.deflate(unit * 0.02),
+      _stroke(max(0.75, unit * 0.014), lamp.withValues(alpha: 0.5)),
+    );
+  }
+
+  /// Where a pile of tokens goes: a ring of light in their colour, with their
+  /// shape in the middle for when there are none. The black ones lie in a pool
+  /// of the dark.
+  static void _dock(Canvas canvas, Offset at, double token, Resource? kind) {
+    final lamp = _lampOf(kind);
+    final black = kind == Resource.black;
+    final shining = black ? lamp.rim : lamp.bright;
+    final r = token / 2;
+    // Its light goes out from it. The dark of the black one goes further, and
+    // what light there was is all round that.
+    final reach = r * (black ? 2.1 : 1.55);
+    final (glow, stops) = black
+        ? (
+            [
+              const Color(0xFF000000),
+              const Color(0xFF000000),
+              const Color(0x8C000000),
+              shining.withValues(alpha: 0.3),
+              shining.withValues(alpha: 0),
+            ],
+            [0.0, 0.52, 0.66, 0.8, 1.0],
+          )
+        : (
+            [
+              shining.withValues(alpha: 0.42),
+              shining.withValues(alpha: 0.42),
+              shining.withValues(alpha: 0),
+            ],
+            [0.0, 0.64, 1.0],
+          );
+    canvas.drawCircle(
+      at,
+      reach,
+      Paint()..shader = ui.Gradient.radial(at, reach, glow, stops),
+    );
+    canvas.drawCircle(at, r * 1.06, Paint()..color = const Color(0xFF0B0D20));
+    canvas.drawCircle(
+      at,
+      r * 1.06,
+      _stroke(max(1, token * 0.03), Color.lerp(shining, _white, 0.25)!),
+    );
+    canvas.drawPath(
+      shapeOf(
+        kind,
+        Rect.fromCenter(center: at, width: token * 0.6, height: token * 0.6),
+      ),
+      _stroke(max(1, token * 0.025), shining.withValues(alpha: 0.45)),
+    );
+  }
+
+  // ---- the pieces
+
+  @override
+  void cardFace(Canvas canvas, Size size, GameCard card, double strip) {
+    final face = Offset.zero & size;
+    final shape = _rounded(face, size.width * CardPiece.roundness);
+    final ground = _grounds[card.bonus]!;
+    canvas.drawRRect(
+      shape,
+      _pictures.on(_pictureOf(card), face) ??
+          _down(face, ground, Color.lerp(ground, _night, 0.35)!),
+    );
+    // The strip is darker than the rest, for the lamp on it to shine. The black
+    // one gives off the dark, so its strip is lighter.
+    final veil = card.bonus == Resource.black
+        ? const Color(0x24FFFFFF)
+        : const Color(0x76050712);
+    final line = max(1.0, size.width * 0.015);
+    canvas.drawRRect(
+      RRect.fromRectAndCorners(
+        Rect.fromLTRB(0, 0, size.width, line + strip),
+        topLeft: shape.tlRadius,
+        topRight: shape.trRadius,
+      ),
+      Paint()..color = veil,
+    );
+    canvas.drawRect(
+      Rect.fromLTWH(0, line + strip, size.width, max(0.6, size.width * 0.009)),
+      Paint()..color = const Color(0x78FFFFFF),
+    );
+    canvas.drawRRect(
+      shape.deflate(line / 2),
+      _stroke(line, const Color(0x57FFFFFF)),
+    );
+  }
+
+  @override
+  void cardBack(Canvas canvas, Size size, int tier) {
+    final face = Offset.zero & size;
+    final shape = _rounded(face, size.width * CardPiece.roundness);
+    final back = _backs[tier - 1];
+    final picture = _pictures.on('back-$tier', face);
+    canvas.drawRRect(shape, picture ?? _down(face, back.light, back.dark));
+    final line = max(1.0, size.width * 0.015);
+    canvas.drawRRect(
+      shape.deflate(line / 2),
+      _stroke(line, back.lamp.withValues(alpha: 0.45)),
+    );
+    if (picture != null) return;
+    final dot = size.width * 0.13;
+    for (var i = 0; i < tier; i++) {
+      canvas.drawCircle(
+        Offset(
+          size.width / 2 + (i - (tier - 1) / 2) * dot * 1.3,
+          size.height / 2,
+        ),
+        dot / 2,
+        Paint()..color = _white,
+      );
+    }
+  }
+
+  @override
+  void heldCardBack(Canvas canvas, Size size, int tier) {
+    final face = Offset.zero & size;
+    final w = size.width;
+    final shape = _rounded(face, w * 0.13);
+    final back = _backs[tier - 1];
+    final line = max(1.0, w * 0.05);
+    canvas.drawRRect(shape, _down(face, back.light, back.dark));
+    canvas.drawRRect(shape.deflate(line / 2), _stroke(line, back.lamp));
+    final dot = w * 0.2;
+    for (var i = 0; i < tier; i++) {
+      canvas.drawCircle(
+        Offset(
+          line + w * 0.1 + dot * 0.65,
+          size.height / 2 + (i - (tier - 1) / 2) * dot * 1.3,
+        ),
+        dot / 2,
+        Paint()..color = _white,
+      );
+    }
+  }
+
+  @override
+  void patronTile(
+    Canvas canvas,
+    Size size,
+    Patron patron, {
+    required bool chosen,
+  }) {
+    final face = Offset.zero & size;
+    final shape = _rounded(face, size.width * TilePiece.roundness);
+    if (chosen) _glow(canvas, shape, size.width * 0.12, _glowing, strength: 1);
+    final picture = _pictures.on('patron-${patron.id}', face);
+    canvas.drawRRect(
+      shape,
+      picture ?? _down(face, const Color(0xFF3B3F6B), const Color(0xFF191B36)),
+    );
+    final line = chosen ? max(2.5, size.width * 0.045) : size.width * 0.02;
+    if (chosen || picture == null) {
+      canvas.drawRRect(
+        shape.deflate(line / 2),
+        _stroke(line, chosen ? _glowing : const Color(0xFFB9BFE3)),
+      );
+    }
+  }
+
+  @override
+  void token(Canvas canvas, Size size, Resource? resource) {
+    final face = Offset.zero & size;
+    if (_pictures.on('token-${resource?.name ?? 'wild'}', face)
+        case final picture?) {
+      canvas.drawOval(face, picture);
+      return;
+    }
+    final lamp = _lampOf(resource);
+    canvas.drawOval(face, Paint()..color = lamp.deep);
+    canvas.drawOval(
+      face.deflate(size.width * 0.1),
+      Paint()
+        ..color = resource == Resource.black
+            ? lamp.rim
+            : const Color(0xFF1B1F3C),
+    );
+    canvas.drawPath(
+      shapeOf(resource, face.deflate(size.width * 0.18)),
+      Paint()..color = lamp.bright,
+    );
+  }
+
+  /// The colour of the rim of a token, as it is on its picture, and of the
+  /// lamps on it.
+  static const Map<Resource?, (Color, Color)> _rims = {
+    Resource.white: (Color(0xFFC5CBE4), Color(0xFF8D9AC8)),
+    Resource.blue: (Color(0xFF1A3FA0), Color(0xFF9FC8FF)),
+    Resource.green: (Color(0xFF12642F), Color(0xFF9CF0AE)),
+    Resource.red: (Color(0xFF8E1C26), Color(0xFFFFB0A6)),
+    Resource.black: (Color(0xFF1A1C27), Color(0xFFA9B2D6)),
+    null: (Color(0xFFB07818), Color(0xFFFFE9A6)),
+  };
+
+  /// The lamps on the rim go on down the side, as the stripes of a chip do.
+  @override
+  Paint tokenSide(Resource? resource, Rect face) {
+    final (rim, lamp) = _rims[resource]!;
+    final body = Color.lerp(rim, _night, 0.3)!;
+    final stripe = Color.lerp(lamp, _night, 0.18)!;
+    const count = 8;
+    const half = 6.4 / 360;
+    return Paint()
+      ..shader = SweepGradient(
+        colors: [
+          for (var i = 0; i < count; i++) ...[body, stripe, stripe, body],
+        ],
+        stops: [
+          for (var i = 0; i < count; i++) ...[
+            (i + 0.5) / count - half,
+            (i + 0.5) / count - half,
+            (i + 0.5) / count + half,
+            (i + 0.5) / count + half,
+          ],
+        ],
+      ).createShader(face);
+  }
+
+  @override
+  Color get cardSide => const Color(0xFFB4B9DA);
+
+  @override
+  Color get deckLine => const Color(0xFF6C7099);
+
+  @override
+  Color get tileSide => const Color(0xFF6A7099);
+
+  @override
+  Lettering get cardPoints => (colour: const Color(0xFFFFF0A0), line: _night);
+
+  @override
+  Lettering get tilePoints => (colour: const Color(0xFFFFF0A0), line: _night);
+
+  // ---- the symbols
+
+  /// How much of the picture of a light the light itself takes up: the rest
+  /// is left to its glow.
+  static const double _lit = 0.74;
+
+  @override
+  void emblem(Canvas canvas, Size size, Resource resource) {
+    final place = Offset.zero & size;
+    final picture = _pictures['light-${resource.name}'];
+    if (picture == null) {
+      final lamp = _lampOf(resource);
+      final shape = shapeOf(resource, place);
+      canvas.drawPath(shape, Paint()..color = lamp.bright);
+      canvas.drawPath(shape, _stroke(max(0.75, size.width * 0.05), lamp.rim));
+      return;
+    }
+    canvas.drawImageRect(
+      picture,
+      Offset.zero & Size(picture.width.toDouble(), picture.height.toDouble()),
+      Rect.fromCenter(
+        center: place.center,
+        width: size.width / _lit,
+        height: size.height / _lit,
+      ),
+      Paint()..filterQuality = FilterQuality.medium,
+    );
+  }
+
+  /// The glass of a lamp that is off.
+  static const Color _off = Color(0xFF0C0F22);
+
+  @override
+  void dot(Canvas canvas, Size size, Resource? resource, {required bool lit}) {
+    final s = size.width;
+    final at = size.center(Offset.zero);
+    final lamp = _lampOf(resource);
+    if (!lit) {
+      canvas.drawCircle(at, s / 2, Paint()..color = _off);
+      canvas.drawCircle(
+        at,
+        s * 0.46,
+        _stroke(max(1, s * 0.06), lamp.rim.withValues(alpha: 0.34)),
+      );
+      return;
+    }
+    canvas.drawCircle(at, s / 2, Paint()..color = _night);
+    canvas.drawCircle(at, s * 0.48, Paint()..color = lamp.rim);
+    canvas.drawCircle(
+      at,
+      s * 0.415,
+      Paint()
+        ..shader = ui.Gradient.radial(
+          at.translate(0, -s * 0.1),
+          s * 0.52,
+          [lamp.bright, lamp.bright, lamp.deep],
+          [0, 0.5, 1],
+        ),
+    );
+  }
+
+  @override
+  void chip(Canvas canvas, Size size, Resource resource, {required bool lit}) {
+    final place = Offset.zero & size;
+    final s = size.shortestSide;
+    final lamp = _lampOf(resource);
+    final shape = _rounded(place, s * 0.2);
+    if (!lit) {
+      canvas.drawRRect(shape, Paint()..color = _off);
+      final line = max(1.0, s * 0.06);
+      canvas.drawRRect(
+        shape.deflate(line / 2 + s * 0.02),
+        _stroke(line, lamp.rim.withValues(alpha: 0.34)),
+      );
+      return;
+    }
+    canvas.drawRRect(shape, Paint()..color = _night);
+    canvas.drawRRect(shape.deflate(s * 0.02), Paint()..color = lamp.rim);
+    final glass = shape.deflate(s * 0.085);
+    canvas.drawRRect(
+      glass,
+      Paint()
+        ..shader = ui.Gradient.linear(
+          place.topCenter,
+          place.bottomCenter,
+          [lamp.bright, lamp.bright, lamp.deep],
+          [0, 0.45, 1],
+        ),
+    );
+  }
+
+  @override
+  Lettering count(Resource? resource, {required bool lit}) => lit
+      ? (colour: _white, line: _night)
+      : (colour: const Color(0xFF6D74A2), line: null);
+
+  @override
+  void anyTokens(Canvas canvas, Size size) {
+    final r = size.height / 2;
+    final lamps = _stroke(r * 0.3, const Color(0xFFF1F2FF));
+    for (var i = 0; i < 3; i++) {
+      final at = Offset(r + size.height * 0.35 * i, r);
+      canvas.drawCircle(at, r, Paint()..color = _night);
+      canvas.drawCircle(at, r * 0.9, Paint()..color = const Color(0xFF8D93C9));
+      // The lamps on the rim, as they are on a real one.
+      final rim = Rect.fromCircle(center: at, radius: r * 0.75);
+      for (var lamp = 0; lamp < 6; lamp++) {
+        canvas.drawArc(rim, lamp * pi / 3 - 0.22, 0.44, false, lamps);
+      }
+      canvas.drawCircle(at, r * 0.6, Paint()..color = const Color(0xFF14172F));
+    }
+  }
+
+  @override
+  void label(Canvas canvas, Size size) {
+    final at = size.center(Offset.zero);
+    final r = size.shortestSide / 2;
+    canvas.drawCircle(at, r, Paint()..color = const Color(0xFF11142C));
+    canvas.drawCircle(at, r * 0.92, _stroke(r * 0.13, _line));
+  }
+
+  @override
+  Lettering get labelInk => (colour: _white, line: null);
+
+  // ---- the hands
+
+  @override
+  void panel(Canvas canvas, Size size, {required bool marked}) {
+    final shape = _rounded(Offset.zero & size, 9);
+    if (!marked) {
+      _glass(canvas, shape);
+      return;
+    }
+    _glow(canvas, shape, 8, _glowing, strength: 0.9);
+    _glass(
+      canvas,
+      shape,
+      top: const Color(0xFF40357F),
+      foot: const Color(0xFF1E1C48),
+      line: _glowing,
+      width: 2.5,
+    );
+  }
+
+  @override
+  void points(
+    Canvas canvas,
+    Size size, {
+    required double corner,
+    required bool marked,
+  }) {
+    final place = Offset.zero & size;
+    final shape = _rounded(place, corner);
+    canvas.drawRRect(shape, Paint()..color = const Color(0xFF05060F));
+    // What the figures throw on the glass they are behind.
+    canvas.drawRRect(
+      shape,
+      Paint()
+        ..shader = ui.Gradient.radial(place.center, size.longestSide * 0.62, [
+          const Color(0x38FFCF5A),
+          const Color(0x00FFCF5A),
+        ]),
+    );
+    canvas.drawRRect(
+      shape.deflate(0.75),
+      _stroke(1.5, const Color(0x808D93C9)),
+    );
+  }
+
+  @override
+  Lettering get handPoints => (colour: const Color(0xFFFFE9A0), line: null);
+
+  @override
+  void sign(Canvas canvas, Size size) {
+    final shape = _rounded(Offset.zero & size, size.height * 0.3);
+    canvas.drawRRect(shape, Paint()..color = const Color(0xF20B0D20));
+    canvas.drawRRect(shape.deflate(0.5), _stroke(1, _line));
+  }
+
+  @override
+  Widget avatar(
+    int avatar, {
+    required double across,
+    required double fill,
+    required bool marked,
+  }) => Drawn(
+    (_, canvas, size) => _robot(canvas, size, avatar, marked: marked),
+    of: (avatar, marked),
+  );
+
+  /// One of the robots, in a port of its own with a ring of metal round it.
+  /// The ring shines when it is marked.
+  void _robot(Canvas canvas, Size size, int avatar, {required bool marked}) {
+    final at = size.center(Offset.zero);
+    final r = size.shortestSide / 2;
+    final place = Rect.fromCircle(center: at, radius: r);
+    if (marked) {
+      _glow(canvas, _rounded(place, r), r * 0.22, _glowing, strength: 1);
+    }
+    canvas.drawCircle(
+      at,
+      r,
+      marked
+          ? _down(place, const Color(0xFFE6D6FF), const Color(0xFF8A55F0))
+          : _down(place, const Color(0xFF9CA2D2), const Color(0xFF3B4072)),
+    );
+    final ring = max(marked ? 2.5 : 1.5, r * (marked ? 0.09 : 0.06));
+    canvas.drawCircle(at, r - ring, Paint()..color = _night);
+    final (name, ground) = _robots[avatar];
+    final port = r - ring - max(0.5, r * 0.025);
+    if (_pictures.on('avatar-$name', Rect.fromCircle(center: at, radius: port))
+        case final picture?) {
+      canvas.drawCircle(at, port, picture);
+      return;
+    }
+    // Some robot, if not this one.
+    canvas.drawCircle(at, port, Paint()..color = ground);
+    final head = Rect.fromCenter(center: at, width: r * 0.95, height: r * 0.8);
+    canvas.drawRRect(
+      _rounded(head, r * 0.18),
+      Paint()..color = const Color(0xFFC3C8EA),
+    );
+    for (final side in const [-1, 1]) {
+      canvas.drawCircle(
+        at.translate(side * r * 0.22, 0),
+        r * 0.12,
+        Paint()..color = _night,
+      );
+    }
+  }
+
+  // ---- what the players use
+
+  @override
+  void button(Canvas canvas, Size size, {required bool strong}) {
+    final place = Offset.zero & size;
+    final shape = _rounded(place, size.height * 0.24);
+    if (!strong) {
+      _glass(canvas, shape);
+      return;
+    }
+    // One that is lit from inside, and stands out from what it is on.
+    _glow(canvas, shape, size.height * 0.16, _glowing);
+    canvas.drawRRect(shape, Paint()..color = const Color(0xFF47208F));
+    final top = _rounded(
+      Rect.fromLTRB(0, 0, size.width, size.height * 0.94),
+      size.height * 0.24,
+    );
+    canvas.drawRRect(
+      top,
+      Paint()
+        ..shader = ui.Gradient.linear(place.topLeft, place.bottomRight, [
+          const Color(0xFF8A5CFF),
+          const Color(0xFFC94BDB),
+        ]),
+    );
+    canvas.drawRRect(
+      top.deflate(0.75),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..shader = ui.Gradient.linear(
+          place.topCenter,
+          place.bottomCenter,
+          [const Color(0xB3FFFFFF), const Color(0x26FFFFFF)],
+          [0, 0.6],
+        ),
+    );
+  }
+
+  @override
+  Color buttonInk({required bool strong}) => strong ? _white : words;
+
+  @override
+  Color buttonGround({required bool strong}) =>
+      strong ? const Color(0xFFA854EE) : const Color(0xFF1B1F41);
+
+  @override
+  void cornerButton(Canvas canvas, Size size) =>
+      _glass(canvas, _rounded(Offset.zero & size, 9));
+
+  @override
+  Color get cornerInk => const Color(0xFFD3D7F5);
+
+  @override
+  void sheet(Canvas canvas, Size size, {required double corner}) {
+    final shape = _rounded(Offset.zero & size, corner);
+    _glow(canvas, shape, 14, _glowing, strength: 0.35);
+    _glass(
+      canvas,
+      shape,
+      top: const Color(0xFF2A2C5C),
+      foot: const Color(0xFF14163A),
+      line: const Color(0xFF8A7AD6),
+    );
+  }
+
+  @override
+  InputDecoration nameBox(String label) => InputDecoration(
+    labelText: label,
+    labelStyle: TextStyle(color: lesserWords),
+    floatingLabelStyle: TextStyle(color: lesserWords),
+    fillColor: const Color(0xE6111430),
+    border: _nameFrame(1.5, const Color(0x8C8D93C9)),
+    enabledBorder: _nameFrame(1.5, const Color(0x8C8D93C9)),
+    disabledBorder: _nameFrame(1.5, const Color(0x8C8D93C9)),
+    focusedBorder: _nameFrame(2.5, _glowing),
+  );
+
+  static InputBorder _nameFrame(double width, Color colour) =>
+      OutlineInputBorder(
+        borderRadius: const BorderRadius.all(Radius.circular(10)),
+        borderSide: BorderSide(color: colour, width: width),
+      );
+
+  /// Where the letters are in the picture of the name, but for the bulb over
+  /// one of them, and how large they would be as letters of the font.
+  static const Rect _letters = Rect.fromLTRB(66, 44, 845, 274);
+  static const double _lettersSize = 190;
+
+  @override
+  Widget title(double size, {Alignment alignment = Alignment.center}) {
+    final picture = _pictures['title'];
+    if (picture == null) {
+      return FitText('Luminor', size: size, bold: true, alignment: alignment);
+    }
+    final scale = size / _lettersSize;
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: alignment,
+      child: Semantics(
+        label: 'Luminor',
+        child: Drawn(
+          // The glow goes on beyond the letters.
+          (_, canvas, _) => canvas.drawImageRect(
+            picture,
+            Offset.zero &
+                Size(picture.width.toDouble(), picture.height.toDouble()),
+            Offset(-_letters.left * scale, -_letters.top * scale) &
+                Size(picture.width * scale, picture.height * scale),
+            Paint()..filterQuality = FilterQuality.medium,
+          ),
+          of: size,
+          size: _letters.size * scale,
+        ),
+      ),
+    );
+  }
+}
+
+/// The colours of a lamp.
+typedef _Lamp = ({Color bright, Color deep, Color rim});

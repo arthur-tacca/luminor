@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'controls.dart';
-import 'palette.dart';
+import 'looks/look.dart';
 
 /// A screen with only a few things on it. They stand one under another in
 /// the middle, as large as there is room for, whatever shape the screen is.
@@ -12,8 +12,7 @@ class _Notice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ColoredBox(
-      color: backgroundColour,
+    return Backdrop(
       child: Center(
         child: FractionallySizedBox(
           widthFactor: 0.8,
@@ -28,17 +27,24 @@ class _Notice extends StatelessWidget {
 }
 
 /// The name of the game, at the head of such a screen.
-const Widget _title = Text(
-  'Luminor',
-  style: TextStyle(
-    fontSize: 56,
-    fontWeight: FontWeight.w700,
-    color: textColour,
-  ),
-);
+class _Title extends StatelessWidget {
+  const _Title();
 
-/// How a line of words is written on such a screen.
-const TextStyle _words = TextStyle(fontSize: 22, color: textColour);
+  @override
+  Widget build(BuildContext context) =>
+      SizedBox(height: 80, child: lookOf(context).title(56));
+}
+
+/// A line of words on such a screen.
+class _Words extends StatelessWidget {
+  const _Words(this.words);
+
+  final String words;
+
+  @override
+  Widget build(BuildContext context) =>
+      Text(words, style: TextStyle(fontSize: 22, color: lookOf(context).words));
+}
 
 /// A button on such a screen. Each is the same size, so that two stand
 /// squarely one under the other. What the screen asks for is [strong], and
@@ -73,11 +79,11 @@ class OpenElsewhere extends StatelessWidget {
   Widget build(BuildContext context) {
     return const _Notice(
       children: [
-        _title,
+        _Title(),
         SizedBox(height: 12),
-        Text('Luminor is open on another tab', style: _words),
+        _Words('Luminor is open on another tab'),
         SizedBox(height: 6),
-        Text('Close that tab to play here', style: _words),
+        _Words('Close that tab to play here'),
       ],
     );
   }
@@ -107,7 +113,7 @@ class FullScreenInvitation extends StatelessWidget {
         onTap: () {},
         child: _Notice(
           children: [
-            _title,
+            const _Title(),
             const SizedBox(height: 12),
             _Button(label: 'Full screen', strong: true, onTap: onAccept),
             const SizedBox(height: 10),

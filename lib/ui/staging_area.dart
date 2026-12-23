@@ -6,7 +6,7 @@ import '../game/game.dart';
 import 'board_layout.dart';
 import 'controls.dart';
 import 'game_controller.dart';
-import 'palette.dart';
+import 'looks/look.dart';
 import 'pieces.dart';
 
 /// The staging area: where a move is put together before it is made.
@@ -56,7 +56,10 @@ class StagingArea extends StatelessWidget {
     final buttons = layout.buttons;
     final count = [
       if (mover case final mover?)
-        Positioned.fromRect(rect: buttons.count, child: _count(mover)),
+        Positioned.fromRect(
+          rect: buttons.count,
+          child: _count(mover, lookOf(context)),
+        ),
     ];
     if (game.isStageEmpty) {
       return Stack(
@@ -113,7 +116,7 @@ class StagingArea extends StatelessWidget {
   /// How many tokens player [mover] has. What a card costs is not taken off
   /// while it is staged, as nothing shows it then. Between two turns the mark
   /// is still on the player before, who has nothing staged.
-  Widget _count(int mover) {
+  Widget _count(int mover, Look look) {
     final held = game.state.players[mover].tokens.total;
     final staged = mover == game.state.current
         ? game.picked.total + (game.stagesWild ? 1 : 0)
@@ -131,7 +134,7 @@ class StagingArea extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TokenPile(size: size * 0.85, behind: tableShadeColour),
+            TokenPile(size: size * 0.85),
             SizedBox(width: size * 0.25),
             Text(
               '$total/$tokenLimit',
@@ -139,8 +142,12 @@ class StagingArea extends StatelessWidget {
               style: TextStyle(
                 fontSize: size,
                 height: 1.1,
-                color: staged > 0 ? textColour : dimTextColour,
                 // More than they may keep: some will have to go back.
+                color: total > tokenLimit
+                    ? look.tooHigh
+                    : staged > 0
+                    ? look.words
+                    : look.lesserWords,
                 fontWeight: total > tokenLimit
                     ? FontWeight.w800
                     : FontWeight.w400,

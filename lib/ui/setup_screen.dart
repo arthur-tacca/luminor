@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'avatars.dart';
 import 'controls.dart';
-import 'palette.dart';
+import 'looks/look.dart';
 
 /// The longest name a player can enter. In a hand there is room for the name
 /// over the avatar and no more, and one this long can still be read there.
@@ -197,8 +197,7 @@ class _SetupScreenState extends State<SetupScreen> {
   @override
   Widget build(BuildContext context) {
     final picking = _picking;
-    return ColoredBox(
-      color: backgroundColour,
+    return Backdrop(
       child: SafeArea(
         child: picking != null
             ? AvatarPicker(
@@ -248,12 +247,8 @@ class _SetupScreenState extends State<SetupScreen> {
         child: Row(
           children: [
             Expanded(
-              child: FitText(
-                'Luminor',
-                size: row * 0.7,
-                bold: true,
-                alignment: Alignment.centerLeft,
-              ),
+              child: lookOf(context)
+                  .title(row * 0.7, alignment: Alignment.centerLeft),
             ),
             SizedBox(width: gap * 0.6),
             SizedBox(
@@ -320,7 +315,16 @@ class _SetupScreenState extends State<SetupScreen> {
                         'build ${widget.buildStamp}',
                         style: TextStyle(
                           fontSize: row * 0.26,
-                          color: dimTextColour,
+                          color: lookOf(context).lesserWords,
+                          // It lies on nothing but what is behind everything,
+                          // and is to be read whatever there is to see there.
+                          shadows: [
+                            for (var i = 0; i < 3; i++)
+                              Shadow(
+                                color: lookOf(context).ground,
+                                blurRadius: row * 0.1,
+                              ),
+                          ],
                         ),
                       ),
                     ),
@@ -430,6 +434,7 @@ class _SetupScreenState extends State<SetupScreen> {
   /// The box for the name of the player at [index]. For one who is not
   /// [playing] it shows what it holds, and cannot be typed in.
   Widget _nameBox(int index, double row, {required bool playing}) {
+    final look = lookOf(context);
     return TextField(
       controller: _names[index],
       focusNode: playing ? _focus[index] : null,
@@ -438,22 +443,11 @@ class _SetupScreenState extends State<SetupScreen> {
       textInputAction: index == _count - 1
           ? TextInputAction.done
           : TextInputAction.next,
-      style: TextStyle(fontSize: row * 0.42, color: textColour),
-      cursorColor: accentColour,
-      // The box being typed in is marked in white, like everything else
-      // that is marked: colour is kept for the resources.
-      decoration: InputDecoration(
-        labelText: 'Player ${index + 1}',
-        floatingLabelStyle: const TextStyle(color: textColour),
-        counterText: '',
-        isDense: true,
-        filled: true,
-        fillColor: panelColour,
-        border: const OutlineInputBorder(),
-        focusedBorder: const OutlineInputBorder(
-          borderSide: BorderSide(color: accentColour, width: 2),
-        ),
-      ),
+      style: TextStyle(fontSize: row * 0.42, color: look.words),
+      cursorColor: look.caret,
+      decoration: look
+          .nameBox('Player ${index + 1}')
+          .copyWith(counterText: '', isDense: true, filled: true),
     );
   }
 
@@ -476,7 +470,7 @@ class _SetupScreenState extends State<SetupScreen> {
                 (1 + (widget.playerCounts.last - 1) * _step),
           ),
           ink,
-          chosen ? accentColour : backgroundColour,
+          lookOf(context).buttonGround(strong: chosen),
         ),
       ),
     );

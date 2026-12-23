@@ -7,11 +7,10 @@ are no accounts and no network play.
 **Current build:** https://arthur-tacca.github.io/luminor/
 
 Players collect tokens of five resources, spend them on cards that make later
-cards cheaper, attract patrons, and race to 15 points. The game is fully
-playable. The table is drawn in perspective, with pieces that have some
-thickness and travel when they change place, but nothing is printed on them
-yet beyond the bare facts: the resources are plain colours, each with
-a simple shape.
+cards cheaper, attract patrons, and race to 15 points. The resources are lights
+of the future, the cards show what is built with them, and the players are
+robots. The table is drawn in perspective, with pieces that have some thickness
+and travel when they change place.
 
 ## Development
 
@@ -33,10 +32,18 @@ dart run tool/simulate.dart    # thousands of games between simple computer play
   the table. Each move is put together beside the hand of the player making
   it, and made with a button under the table; the pieces travel to wherever
   the move takes them.
+- `lib/ui/looks/` is the themes, which say how everything looks but not where
+  it is. There are two: Starlight, the design of the game, and Prototype, the
+  plain style from before there was one. Holding the cog in the game down
+  brings up the choice between them. Another theme is one more subclass of
+  `Look`, put into the list in `looks.dart`.
 - `lib/platform/` is what differs between browsers and devices: full screen,
   and what is kept between visits.
 - `assets/data/` holds the cards, the patrons and the set-up for each number
   of players, as small tables that can be edited by hand.
+- `assets/looks/` holds the pictures and the letters of the themes. Those of
+  Starlight are made by the scripts in `tool/art/`, which are only needed to
+  change one: `tool/art/make.py` says at its top how to run them.
 - `tool/simulate.dart` plays the game against itself to show how a change to
   those tables affects the length and shape of a game.
 

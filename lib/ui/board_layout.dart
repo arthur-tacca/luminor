@@ -210,7 +210,7 @@ class BoardLayout {
 
     // Whatever lies beside or under the table is kept a little further from
     // it than the hands are from each other.
-    final clothRoom = 2 * gap;
+    final tableRoom = 2 * gap;
 
     // The buttons under the table are as high as it takes to hit them.
     final press = (min(w, h) * 0.11).clamp(40.0, 60.0).roundToDouble();
@@ -233,7 +233,7 @@ class BoardLayout {
       Rect barFor(Rect lane) {
         final bottom = low ? lane.top - gap : free.bottom;
         return Rect.fromLTRB(
-          low ? free.left : lane.right + clothRoom,
+          low ? free.left : lane.right + tableRoom,
           bottom - press,
           free.right,
           bottom,
@@ -241,7 +241,7 @@ class BoardLayout {
       }
 
       Rect viewFor(Rect bar) =>
-          Rect.fromLTRB(bar.left, free.top, bar.right, bar.top - clothRoom);
+          Rect.fromLTRB(bar.left, free.top, bar.right, bar.top - tableRoom);
       // The widest card that fits beside a lane made for it is found by
       // halving: one too wide gets too wide a lane, and no longer fits.
       var cardWidth = 8.0;
@@ -358,7 +358,7 @@ class BoardLayout {
   // shares of a card's width. The larger these are, the smaller everything
   // on the table is.
 
-  /// Between everything and the edge of the cloth. A full deck there leans
+  /// Between everything and the edge of the table. A full deck there leans
   /// outward, and stays in view.
   static const double _around = 0.2;
 
@@ -450,7 +450,7 @@ class BoardLayout {
 
   // ---- On the table, measured flat from its far left corner
 
-  /// The cloth, which is all of the table that is seen.
+  /// The table, all of it. What is seen beyond its edges is behind it.
   late final Rect table;
 
   /// The size of a card, and how thick a card lying by itself is drawn.
@@ -718,7 +718,7 @@ class BoardLayout {
   /// Lays out what each player stages, along the [lane] between the hands
   /// and the table. It is as large as on the table, and in the middle both
   /// ways: level with the middle of their hand, as near as the lane lets it
-  /// be, and half way between the hand and the cloth.
+  /// be, and half way between the hand and the table.
   ///
   /// It is a card by itself that is level with the middle of the hand, or
   /// three tokens together. The wild token has its place beyond the card.
@@ -767,7 +767,7 @@ class BoardLayout {
         : from(panel.center.dy, lane.top, lane.bottom);
     final across = handsBelow
         ? lane.center.dy
-        : (panel.right + _clothEdgeAt(at + first / 2)) / 2;
+        : (panel.right + _tableEdgeAt(at + first / 2)) / 2;
     return [
       for (final size in sizes)
         () {
@@ -914,10 +914,10 @@ class BoardLayout {
           );
   }
 
-  /// How far to the left the cloth is seen to reach at a height on the
+  /// How far to the left the table is seen to reach at a height on the
   /// screen: less the higher up, since its edges draw together into the
   /// distance.
-  double _clothEdgeAt(double y) {
+  double _tableEdgeAt(double y) {
     final at = camera.unproject(Offset(view.left, y)).dy;
     return camera
         .project(Offset(table.left, at.clamp(table.top, table.bottom)))

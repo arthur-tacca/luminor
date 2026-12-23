@@ -5,9 +5,8 @@ import 'package:flutter/widgets.dart';
 import '../game/game.dart';
 import 'arrangement.dart';
 import 'controls.dart';
-import 'palette.dart';
+import 'looks/look.dart';
 import 'pieces.dart';
-import 'shapes.dart';
 
 // The pieces as solid things on the table. Each is drawn as its top, the
 // way it looks from straight above, with its thickness going down from
@@ -17,12 +16,13 @@ import 'shapes.dart';
 /// Draws the sides of a solid that is [thickness] thick, under a top that
 /// [drawOutline] draws the outline of. The outline is drawn again and again
 /// lower down, close enough together to look like one surface. Every other
-/// layer takes [lineColour], if there is one: the edges of cards in a pile.
+/// layer is painted with [line], if there is one: the edges of cards in a
+/// pile.
 void _paintSides(
   Canvas canvas, {
   required double thickness,
-  required Color colour,
-  Color? lineColour,
+  required Paint side,
+  Paint? line,
   required void Function(Paint paint) drawOutline,
 }) {
   final layers = max(1, (thickness / 1.6).ceil());
@@ -31,9 +31,7 @@ void _paintSides(
     canvas.transform(
       Matrix4.translationValues(0, 0, -thickness * layer / layers).storage,
     );
-    drawOutline(
-      Paint()..color = lineColour != null && layer.isOdd ? lineColour : colour,
-    );
+    drawOutline(line != null && layer.isOdd ? line : side);
     canvas.restore();
   }
 }
@@ -46,7 +44,7 @@ class Slab extends StatelessWidget {
     required this.thickness,
     required this.roundness,
     required this.sideColour,
-    this.layered = false,
+    this.lineColour,
     required this.child,
   });
 
@@ -57,8 +55,9 @@ class Slab extends StatelessWidget {
 
   final Color sideColour;
 
-  /// Whether the block is a pile of cards, whose sides show their edges.
-  final bool layered;
+  /// For a pile of cards, whose sides show their edges: the colour of every
+  /// other card.
+  final Color? lineColour;
 
   final Widget child;
 
@@ -82,8 +81,11 @@ class _SlabPainter extends CustomPainter {
     _paintSides(
       canvas,
       thickness: slab.thickness,
-      colour: slab.sideColour,
-      lineColour: slab.layered ? deckLineColour : null,
+      side: Paint()..color = slab.sideColour,
+      line: switch (slab.lineColour) {
+        final line? => Paint()..color = line,
+        null => null,
+      },
       drawOutline: (paint) => canvas.drawRRect(outline, paint),
     );
   }
@@ -93,7 +95,7 @@ class _SlabPainter extends CustomPainter {
       old.slab.thickness != slab.thickness ||
       old.slab.roundness != slab.roundness ||
       old.slab.sideColour != slab.sideColour ||
-      old.slab.layered != slab.layered;
+      old.slab.lineColour != slab.lineColour;
 }
 
 /// A card. With no [card] it lies face down.
@@ -118,7 +120,7 @@ class CardPiece extends StatelessWidget {
     return Slab(
       thickness: thickness,
       roundness: roundness,
-      sideColour: cardSideColour,
+      sideColour: lookOf(context).cardSide,
       child: card == null ? CardBack(tier: tier) : CardFace(card),
     );
   }
@@ -136,11 +138,12 @@ class DeckPile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final look = lookOf(context);
     return Slab(
       thickness: thickness,
       roundness: CardPiece.roundness,
-      sideColour: cardSideColour,
-      layered: true,
+      sideColour: look.cardSide,
+      lineColour: look.deckLine,
       child: CardBack(tier: tier),
     );
   }
@@ -161,14 +164,13 @@ class TilePiece extends StatelessWidget {
     return Slab(
       thickness: thickness,
       roundness: roundness,
-      sideColour: tileSideColour,
+      sideColour: lookOf(context).tileSide,
       child: PatronTile(patron),
     );
   }
 }
 
-/// A token: a round chip, [thickness] thick. Its side and the border of its
-/// face have its colour, and within that is its shape.
+/// A token: a round chip, [thickness] thick.
 class TokenPiece extends StatelessWidget {
   const TokenPiece({super.key, required this.kind, required this.thickness});
 
@@ -176,63 +178,24 @@ class TokenPiece extends StatelessWidget {
   final double thickness;
 
   @override
-  Widget build(BuildContext context) => CustomPaint(
-    size: Size.infinite,
-    painter: _TokenPainter(
-      kind == wildKind ? null : Resource.values[kind],
-      thickness,
-    ),
-  );
-}
-
-class _TokenPainter extends CustomPainter {
-  _TokenPainter(this.resource, this.thickness);
-
-  /// Null for a wild token.
-  final Resource? resource;
-  final double thickness;
-
-  /// How wide the border is, and how much room the shape has, as shares of
-  /// the width of the token.
-  static const double _border = 0.087;
-  static const double _shape = 0.64;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final resource = this.resource;
-    final colour = resource == null ? wildColour : colourOf(resource);
-    final face = Offset.zero & size;
-    _paintSides(
-      canvas,
-      thickness: thickness,
-      colour: tokenSideOf(colour),
-      drawOutline: (paint) => canvas.drawOval(face, paint),
-    );
-    canvas.drawOval(face, Paint()..color = colour);
-    final middle = face.deflate(size.width * _border);
-    canvas.drawOval(middle, Paint()..color = tokenFaceColour);
-    canvas.drawOval(
-      middle,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = max(0.75, size.width * 0.025)
-        ..color = shapeLineColour,
-    );
-    paintShape(
-      canvas,
-      resource,
-      Rect.fromCenter(
-        center: face.center,
-        width: size.width * _shape,
-        height: size.height * _shape,
-      ),
-      line: shapeLineColour,
+  Widget build(BuildContext context) {
+    // Null for a wild one.
+    final resource = kind == wildKind ? null : Resource.values[kind];
+    return Drawn(
+      (look, canvas, size) {
+        final face = Offset.zero & size;
+        _paintSides(
+          canvas,
+          thickness: thickness,
+          side: look.tokenSide(resource, face),
+          drawOutline: (paint) => canvas.drawOval(face, paint),
+        );
+        look.token(canvas, size, resource);
+      },
+      of: (kind, thickness),
+      size: Size.infinite,
     );
   }
-
-  @override
-  bool shouldRepaint(_TokenPainter old) =>
-      old.resource != resource || old.thickness != thickness;
 }
 
 /// The shadow a piece throws on what is under it: its outline, darkened and
@@ -305,21 +268,23 @@ class CountBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ink = lookOf(context).labelInk;
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = constraints.biggest.shortestSide;
-        return Container(
-          alignment: Alignment.center,
-          padding: EdgeInsets.all(size * 0.14),
-          decoration: const BoxDecoration(
-            color: backgroundColour,
-            shape: BoxShape.circle,
-          ),
-          child: FitText(
-            '$count',
-            size: size * 0.66,
-            colour: figureColour,
-            bold: true,
+        return Drawn(
+          (look, canvas, size) => look.label(canvas, size),
+          child: Center(
+            child: Padding(
+              padding: EdgeInsets.all(size * 0.14),
+              child: FitText(
+                '$count',
+                size: size * 0.66,
+                colour: ink.colour,
+                outline: ink.line,
+                bold: true,
+              ),
+            ),
           ),
         );
       },

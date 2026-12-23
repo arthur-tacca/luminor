@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../game/game.dart';
 import 'controls.dart';
-import 'palette.dart';
+import 'looks/look.dart';
 
 /// Says over the middle of the table that the final round has begun: large,
 /// for a moment, and then no more.
@@ -104,18 +104,20 @@ class _FinalRoundNoticeState extends State<FinalRoundNotice>
         liveRegion: true,
         label: 'Final round',
         excludeSemantics: true,
-        child: Container(
+        child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: room.width * 0.94),
-          padding: EdgeInsets.symmetric(
-            horizontal: size * 0.6,
-            vertical: size * 0.4,
+          child: Drawn(
+            (look, canvas, box) => look.sheet(canvas, box, corner: size * 0.3),
+            of: size,
+            child: Padding(
+              // With room for a line round it.
+              padding: EdgeInsets.symmetric(
+                horizontal: size * 0.6 + 1.5,
+                vertical: size * 0.4 + 1.5,
+              ),
+              child: FitText('Final round', size: size, bold: true),
+            ),
           ),
-          decoration: BoxDecoration(
-            color: panelColour,
-            borderRadius: BorderRadius.circular(size * 0.3),
-            border: Border.all(color: cardLineColour, width: 1.5),
-          ),
-          child: FitText('Final round', size: size, bold: true),
         ),
       ),
     );

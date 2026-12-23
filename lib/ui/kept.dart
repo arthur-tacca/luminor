@@ -5,7 +5,12 @@ import '../platform/storage.dart';
 
 /// What the last visit left behind.
 class LastVisit {
-  const LastVisit({this.names = const [], this.avatars = const [], this.game});
+  const LastVisit({
+    this.names = const [],
+    this.avatars = const [],
+    this.game,
+    this.look,
+  });
 
   /// The names used last time, in turn order, and the avatars those players
   /// had.
@@ -15,11 +20,14 @@ class LastVisit {
   /// The game as it was left, if there was one: unfinished, or over. With
   /// it is how it stood before its last turn, if that can be taken back.
   final SavedGame? game;
+
+  /// Which look was chosen, by its id, or null while none has been.
+  final String? look;
 }
 
-/// What is kept between visits: the players' names and avatars, and the game
-/// being played. This is the one place that says what each is kept under and
-/// how it is written down.
+/// What is kept between visits: the players' names and avatars, the game
+/// being played, and how everything is to look. This is the one place that
+/// says what each is kept under and how it is written down.
 ///
 /// None of it is precious. Whatever cannot be read is forgotten, and nobody
 /// waits to hear that something was kept.
@@ -38,6 +46,7 @@ class Kept {
   static const String _namesKey = 'luminor.names';
   static const String _avatarsKey = 'luminor.avatars';
   static const String _gameKey = 'luminor.game';
+  static const String _lookKey = 'luminor.look';
 
   /// Reads all of it. Each thing is read by itself: one that cannot be read
   /// is forgotten, and the others are read all the same.
@@ -51,6 +60,7 @@ class Kept {
       names: names,
       avatars: avatars,
       game: restoreGame(_rules, await _storage.read(_gameKey)),
+      look: await _storage.read(_lookKey),
     );
   }
 
@@ -81,6 +91,9 @@ class Kept {
   /// other.
   Future<void> keepGame(GameState state, {GameState? before}) =>
       _storage.write(_gameKey, saveGame(_rules, state, before: before));
+
+  /// Keeps which look was chosen, by its id.
+  Future<void> keepLook(String look) => _storage.write(_lookKey, look);
 
   /// Keeps no game any more.
   Future<void> forgetGame() => _storage.write(_gameKey, null);

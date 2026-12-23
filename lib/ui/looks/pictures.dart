@@ -1,0 +1,81 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+
+/// The pictures that a look draws with, each by the name of its file in
+/// [folder], without the ending.
+///
+/// Any of them may be missing: before they have been fetched, in a widget
+/// test, or because the network failed. Whoever draws with them has to have
+/// something else to draw then.
+class Pictures {
+  Pictures(this.folder);
+
+  final String folder;
+  final Map<String, ui.Image> _all = {};
+
+  /// Fetches all of these, at the same time.
+  Future<void> fetch(Iterable<String> names) => names.map(_fetch).wait;
+
+  Future<void> _fetch(String name) async {
+    try {
+      final file = await rootBundle.load('$folder/$name.webp');
+      final codec = await ui.instantiateImageCodecFromBuffer(
+        await ui.ImmutableBuffer.fromUint8List(Uint8List.sublistView(file)),
+      );
+      _all[name] = (await codec.getNextFrame()).image;
+      codec.dispose();
+    } on Object {
+      // It is drawn without this one.
+    }
+  }
+
+  ui.Image? operator [](String name) => _all[name];
+
+  /// Paint that has a picture on it, laid out so that it fills [place], or
+  /// null when it is not there. Whatever shape is drawn with this has smooth
+  /// edges, which one cut out of the picture would not have when it is seen
+  /// at an angle.
+  Paint? on(String name, Rect place) {
+    final picture = _all[name];
+    if (picture == null) return null;
+    return _paint(
+      picture,
+      place.topLeft,
+      place.width / picture.width,
+      place.height / picture.height,
+      TileMode.clamp,
+    );
+  }
+
+  /// Paint that has a picture on it over and over, each time [width] wide,
+  /// or null when it is not there.
+  Paint? repeated(String name, Offset from, double width) {
+    final picture = _all[name];
+    if (picture == null) return null;
+    final scale = width / picture.width;
+    return _paint(picture, from, scale, scale, TileMode.repeated);
+  }
+
+  static Paint _paint(
+    ui.Image picture,
+    Offset from,
+    double across,
+    double down,
+    TileMode beyond,
+  ) => Paint()
+    ..shader = ImageShader(
+      picture,
+      beyond,
+      beyond,
+      Float64List.fromList([
+        across, 0, 0, 0, //
+        0, down, 0, 0, //
+        0, 0, 1, 0, //
+        from.dx, from.dy, 0, 1, //
+      ]),
+      filterQuality: FilterQuality.medium,
+    );
+}

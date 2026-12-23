@@ -10,9 +10,9 @@ import 'board_layout.dart';
 import 'controls.dart';
 import 'final_round.dart';
 import 'game_controller.dart';
+import 'looks/look.dart';
 import 'motion.dart';
 import 'over_table.dart';
-import 'palette.dart';
 import 'piece_layer.dart';
 import 'pieces.dart';
 import 'player_panel.dart';
@@ -66,6 +66,9 @@ class GameScreen extends StatefulWidget {
 class _GameScreenState extends State<GameScreen>
     with SingleTickerProviderStateMixin {
   bool _menuOpen = false;
+
+  /// Whether the looks there are to choose from are on show.
+  bool _looksOpen = false;
 
   /// Whether the players have come back to the table after they were told
   /// that the game is over. If it is gone on with, by taking the last move
@@ -139,8 +142,8 @@ class _GameScreenState extends State<GameScreen>
 
   @override
   Widget build(BuildContext context) {
-    return ColoredBox(
-      color: tableShadeColour,
+    return Backdrop(
+      inGame: true,
       child: SafeArea(
         child: ListenableBuilder(
           listenable: Listenable.merge([_game, widget.immersive, _motion]),
@@ -155,7 +158,7 @@ class _GameScreenState extends State<GameScreen>
                 data: _rules.data,
                 group: group,
               );
-              // From the table upwards: the cloth, the places on it that
+              // From the bottom upwards: the table, the places on it that
               // can be tapped, and the pieces that lie still there; then
               // the staging area with what lies in it, and for a moment the
               // news that the final round has begun. All of that is dimmed
@@ -328,9 +331,17 @@ class _GameScreenState extends State<GameScreen>
   ///
   /// Each can be hit anywhere from where it is drawn out to the edge of the
   /// screen, and as far as half way to the next.
+  ///
+  /// Holding the one for the menu down leads to the looks there are. That is
+  /// a back door: nothing in the game says so.
   List<Widget> _cornerButtons(BoardLayout layout, Size screen) {
     final buttons = [
-      (label: 'Scores', icon: Icons.emoji_events, onTap: _game.showScores),
+      (
+        label: 'Scores',
+        icon: Icons.emoji_events,
+        onTap: _game.showScores,
+        onLongPress: null,
+      ),
       (
         label: 'Menu',
         icon: Icons.settings,
@@ -338,12 +349,14 @@ class _GameScreenState extends State<GameScreen>
           _menuOpen = true;
           _game.clearStage();
         }),
+        onLongPress: () => setState(() => _looksOpen = true),
       ),
       if (widget.immersive.offersFullScreen)
         (
           label: 'Full screen',
           icon: Icons.fullscreen,
           onTap: widget.immersive.enter,
+          onLongPress: null,
         ),
     ];
     final corner = layout.corner;
@@ -360,6 +373,7 @@ class _GameScreenState extends State<GameScreen>
             corner[i].bottom,
           ),
           onTap: button.onTap,
+          onLongPress: button.onLongPress,
           child: _cornerIcon(button.icon),
         ),
     ];
@@ -372,6 +386,7 @@ class _GameScreenState extends State<GameScreen>
     required Rect drawn,
     required Rect hit,
     required VoidCallback onTap,
+    required VoidCallback? onLongPress,
     required Widget child,
   }) {
     return Positioned.fromRect(
@@ -379,6 +394,7 @@ class _GameScreenState extends State<GameScreen>
       child: Tappable(
         label: label,
         onTap: onTap,
+        onLongPress: onLongPress,
         child: Padding(
           padding: EdgeInsets.fromLTRB(
             max(0, drawn.left - hit.left),
@@ -386,15 +402,15 @@ class _GameScreenState extends State<GameScreen>
             max(0, hit.right - drawn.right),
             0,
           ),
-          child: Container(
-            alignment: Alignment.center,
-            padding: const EdgeInsets.all(2),
-            decoration: BoxDecoration(
-              color: tableShadeColour,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: cardLineColour, width: 1.5),
+          child: Drawn(
+            (look, canvas, size) => look.cornerButton(canvas, size),
+            child: Center(
+              child: Padding(
+                // With room for a line round it.
+                padding: const EdgeInsets.all(3.5),
+                child: child,
+              ),
             ),
-            child: child,
           ),
         ),
       ),
@@ -406,7 +422,7 @@ class _GameScreenState extends State<GameScreen>
     builder: (context, constraints) => Icon(
       icon,
       size: min(constraints.maxHeight * 0.72, constraints.maxWidth * 0.9),
-      color: dimTextColour,
+      color: lookOf(context).cornerInk,
     ),
   );
 
@@ -604,6 +620,12 @@ class _GameScreenState extends State<GameScreen>
         case Phase.action || Phase.returnTokens:
           break;
       }
+    }
+    if (_looksOpen) {
+      return LooksSheet(
+        data: _rules.data,
+        onClose: () => setState(() => _looksOpen = false),
+      );
     }
     if (!_menuOpen) return null;
     void close() => setState(() => _menuOpen = false);

@@ -10,8 +10,9 @@ import 'avatars.dart';
 import 'game_controller.dart';
 import 'game_screen.dart';
 import 'kept.dart';
+import 'looks/look.dart';
+import 'looks/looks.dart';
 import 'notices.dart';
-import 'palette.dart';
 import 'setup_screen.dart';
 
 /// Short commit id baked in by the deploy workflow, so a glance at the screen
@@ -87,21 +88,23 @@ class _Shell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final look = lookOf(context);
     return MaterialApp(
       title: 'Luminor',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
+        fontFamily: look.font,
         colorScheme: ColorScheme.fromSeed(
-          seedColor: dimTextColour,
+          seedColor: look.seed,
           brightness: Brightness.dark,
         ),
       ),
-      home: Scaffold(backgroundColor: backgroundColour, body: child),
+      home: Scaffold(backgroundColor: look.ground, body: child),
     );
   }
 }
 
-class LuminorApp extends StatelessWidget {
+class LuminorApp extends StatefulWidget {
   const LuminorApp({
     super.key,
     required this.rules,
@@ -123,8 +126,44 @@ class LuminorApp extends StatelessWidget {
   /// The source of shuffles. Tests pass a seeded one.
   final Random? random;
 
+  /// The look it opens in.
+  Look get look => lookNamed(last.look);
+
   @override
-  Widget build(BuildContext context) => _Shell(child: _Flow(app: this));
+  State<LuminorApp> createState() => _LuminorAppState();
+}
+
+class _LuminorAppState extends State<LuminorApp> {
+  late Look _look = widget.look;
+
+  @override
+  void initState() {
+    super.initState();
+    _drawAgainWhenReady();
+  }
+
+  /// Gives everything another look, which is kept for the next visit.
+  void _choose(Look look) {
+    widget.kept.keepLook(look.id);
+    setState(() => _look = look);
+    _drawAgainWhenReady();
+  }
+
+  /// A look draws with what it has at once, and with all its pictures as soon
+  /// as they are there.
+  void _drawAgainWhenReady() {
+    if (_look.isReady) return;
+    _look.ready.then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => LookScope(
+    look: _look,
+    onChoose: _choose,
+    child: _Shell(child: _Flow(app: widget)),
+  );
 }
 
 enum _Stage { setup, game }

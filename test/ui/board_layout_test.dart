@@ -366,12 +366,12 @@ void main() {
           'table, in the middle of the room there is on $name', () {
         final layout = layoutFor(size, players);
         expect(layout.stages, hasLength(players));
-        // The cloth, as it is seen at some height on the screen.
-        double clothEdge(double y) {
+        // The table, as it is seen at some height on the screen.
+        double tableEdge(double y) {
           final at = layout.camera.unproject(Offset(0, y)).dy;
-          final cloth = layout.table;
+          final table = layout.table;
           return layout.camera
-              .project(Offset(cloth.left, at.clamp(cloth.top, cloth.bottom)))
+              .project(Offset(table.left, at.clamp(table.top, table.bottom)))
               .dx;
         }
 
@@ -427,7 +427,7 @@ void main() {
             } else {
               // Level with the middle of the hand unless that would take
               // it past the top or bottom of the screen, and half way
-              // between the hand and the cloth.
+              // between the hand and the table.
               final top = layout.panels.first.top;
               final highest = top + level.height / 2;
               final wanted = panel.center.dy.clamp(
@@ -437,15 +437,15 @@ void main() {
               expect(level.center.dy, closeTo(wanted, 0.01), reason: reason);
               expect(
                 level.left - panel.right,
-                closeTo(clothEdge(level.center.dy) - level.right, 0.01),
+                closeTo(tableEdge(level.center.dy) - level.right, 0.01),
                 reason: reason,
               );
               expect(all.left, greaterThan(panel.right), reason: reason);
-              // The cloth reaches furthest to the left at its near edge.
+              // The table reaches furthest to the left at its near edge.
               for (final piece in pieces) {
                 expect(
                   piece.right,
-                  lessThan(clothEdge(piece.bottom)),
+                  lessThan(tableEdge(piece.bottom)),
                   reason: reason,
                 );
               }

@@ -7,7 +7,7 @@ import 'arrangement.dart';
 import 'avatars.dart';
 import 'board_layout.dart';
 import 'controls.dart';
-import 'palette.dart';
+import 'looks/look.dart';
 import 'pieces.dart';
 
 /// What a panel shows of a hand at this moment.
@@ -75,7 +75,7 @@ class PlayerPanel extends StatelessWidget {
   final GameState state;
   final int index;
 
-  /// Which of [avatars] this player goes by.
+  /// Which of the avatars this player goes by.
   final int avatar;
   final PanelLayout layout;
   final HandView view;
@@ -104,17 +104,11 @@ class PlayerPanel extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       excludeFromSemantics: true,
       onTap: onTap,
-      // The decoration must not move what is inside it: pieces fly to where
-      // the layout says the symbols are.
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: view.marked ? turnPanelColour : panelColour,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: view.marked ? accentColour : panelLineColour,
-            width: view.marked ? 2.5 : 1.5,
-          ),
-        ),
+      // The panel is drawn under what is in it, and never moves it: pieces
+      // fly to where the layout says the symbols are.
+      child: Drawn(
+        (look, canvas, size) => look.panel(canvas, size, marked: view.marked),
+        of: view.marked,
         child: Stack(
           children: [
             Positioned.fromRect(
@@ -152,7 +146,7 @@ class PlayerPanel extends StatelessWidget {
               ),
             Positioned.fromRect(
               rect: layout.points,
-              child: ExcludeSemantics(child: _points()),
+              child: ExcludeSemantics(child: _points(lookOf(context))),
             ),
             // A column per resource: cards owned above, tokens held below.
             for (final r in Resource.values) ...[
@@ -174,7 +168,7 @@ class PlayerPanel extends StatelessWidget {
               Positioned.fromRect(
                 rect: layout.tokens[r.index],
                 child: ExcludeSemantics(
-                  child: TokenDot.of(
+                  child: TokenDot(
                     r,
                     size: layout.tokens[r.index].width,
                     text: '${view.tokens.colours[r]}',
@@ -188,7 +182,7 @@ class PlayerPanel extends StatelessWidget {
               child: Semantics(
                 label: '${player.name}: ${player.tokens.wild} wild tokens',
                 excludeSemantics: true,
-                child: TokenDot.of(
+                child: TokenDot(
                   null,
                   size: wild.width,
                   text: '${view.tokens.wild}',
@@ -234,14 +228,12 @@ class PlayerPanel extends StatelessWidget {
   /// The points, on a dark tile of their own. The figures are as high as the
   /// tile lets them be: a line of text is higher than the figures in it, and
   /// is cut down to them.
-  Widget _points() {
+  Widget _points(Look look) {
     final u = layout.unit;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: tableShadeColour,
-        borderRadius: BorderRadius.circular(u * 0.3),
-        border: Border.all(color: cardLineColour, width: 1.5),
-      ),
+    return Drawn(
+      (look, canvas, size) =>
+          look.points(canvas, size, corner: u * 0.3, marked: view.marked),
+      of: (u, view.marked),
       child: Padding(
         padding: EdgeInsets.symmetric(horizontal: u * 0.14, vertical: u * 0.16),
         child: FittedBox(
@@ -250,10 +242,10 @@ class PlayerPanel extends StatelessWidget {
             '${view.points}',
             style: TextStyle(
               fontSize: u * 1.6,
-              height: 0.76,
+              height: look.figureHeight,
               leadingDistribution: TextLeadingDistribution.even,
               fontWeight: FontWeight.w800,
-              color: textColour,
+              color: look.handPoints.colour,
             ),
           ),
         ),
@@ -350,12 +342,8 @@ class _Sign extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final height = constraints.maxHeight;
-        return DecoratedBox(
-          decoration: BoxDecoration(
-            color: tableShadeColour,
-            borderRadius: BorderRadius.circular(height * 0.3),
-            border: Border.all(color: cardLineColour),
-          ),
+        return Drawn(
+          (look, canvas, size) => look.sign(canvas, size),
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: height * 0.2),
             child: FitText(words, size: height * 0.76, bold: true),

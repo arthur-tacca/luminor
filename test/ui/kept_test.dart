@@ -22,6 +22,7 @@ void main() {
     expect(last.names, isEmpty);
     expect(last.avatars, isEmpty);
     expect(last.game, isNull);
+    expect(last.look, isNull);
   });
 
   test('what one visit keeps, the next reads back', () async {
@@ -30,10 +31,12 @@ void main() {
     await kept.keepNames(['Ann', 'Bob']);
     await kept.keepAvatars([4, 0]);
     await kept.keepGame(left());
+    await kept.keepLook('prototype');
 
     final last = await Kept(storage, rules).read();
     expect(last.names, ['Ann', 'Bob']);
     expect(last.avatars, [4, 0]);
+    expect(last.look, 'prototype');
     expect(jsonEncode(last.game!.state.toJson()), jsonEncode(left().toJson()));
   });
 
@@ -46,10 +49,12 @@ void main() {
     await kept.keepNames(['Ann', 'Bob']);
     await kept.keepAvatars([4, 0]);
     await kept.keepGame(left());
+    await kept.keepLook('prototype');
     expect(storage.entries, {
       'luminor.names': '["Ann","Bob"]',
       'luminor.avatars': '[4,0]',
       'luminor.game': saveGame(rules, left()),
+      'luminor.look': 'prototype',
     });
   });
 
@@ -110,6 +115,7 @@ void main() {
       'names': '["Ann","Bob"]',
       'avatars': '[4,0]',
       'game': saveGame(rules, left()),
+      'look': 'prototype',
     };
     final storage = MemoryStorage({...theirs});
     final kept = Kept(storage, rules);
@@ -117,10 +123,12 @@ void main() {
     expect(last.names, isEmpty);
     expect(last.avatars, isEmpty);
     expect(last.game, isNull);
+    expect(last.look, isNull);
 
     await kept.keepNames(['Cy', 'Dee']);
     await kept.keepAvatars([1, 2]);
     await kept.keepGame(left());
+    await kept.keepLook('starlight');
     await kept.forgetGame();
     for (final MapEntry(:key, :value) in theirs.entries) {
       expect(storage.entries[key], value);

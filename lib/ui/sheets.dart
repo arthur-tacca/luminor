@@ -3,9 +3,14 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../game/game.dart';
+import 'arrangement.dart';
+import 'avatars.dart';
+import 'board_layout.dart';
 import 'controls.dart';
-import 'palette.dart';
+import 'looks/look.dart';
+import 'looks/looks.dart';
 import 'pieces.dart';
+import 'solids.dart';
 
 /// A panel over the middle of the board, with the rest of the screen dimmed.
 /// Tapping outside it calls [onDismiss], when there is one.
@@ -42,7 +47,7 @@ class Sheet extends StatelessWidget {
           Tappable(
             label: onDismiss == null ? 'Dimmed board' : 'Close dialog',
             onTap: onDismiss,
-            child: const ColoredBox(color: dimmingColour),
+            child: ColoredBox(color: lookOf(context).dimming),
           ),
           Center(
             child: FractionallySizedBox(
@@ -57,14 +62,15 @@ class Sheet extends StatelessWidget {
                   child: LayoutBuilder(
                     builder: (context, constraints) {
                       final unit = constraints.maxHeight / 100;
-                      return Container(
-                        padding: EdgeInsets.all(unit * 5),
-                        decoration: BoxDecoration(
-                          color: panelColour,
-                          borderRadius: BorderRadius.circular(unit * 4),
-                          border: Border.all(color: cardLineColour, width: 1.5),
+                      return Drawn(
+                        (look, canvas, size) =>
+                            look.sheet(canvas, size, corner: unit * 4),
+                        of: unit,
+                        child: Padding(
+                          // With room for a line round it.
+                          padding: EdgeInsets.all(unit * 5 + 1.5),
+                          child: builder(context, unit),
                         ),
-                        child: builder(context, unit),
                       );
                     },
                   ),
@@ -110,6 +116,53 @@ class _Buttons extends StatelessWidget {
   }
 }
 
+/// Things to pick one of, in as many rows as lets them be the largest. All
+/// have the same [shape], their width over their height, and are [gap] apart
+/// where there is room for it.
+class _Choices extends StatelessWidget {
+  const _Choices({required this.gap, this.shape = 1, required this.choices});
+
+  final double gap;
+  final double shape;
+  final List<Widget> choices;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final room = constraints.biggest;
+      final gap = min(this.gap, room.width * 0.06);
+      final count = choices.length;
+      var perRow = count;
+      var width = 0.0;
+      for (var across = count; across > 0; across--) {
+        final rows = (count / across).ceil();
+        final fits = min(
+          (room.width - (across - 1) * gap) / across,
+          (room.height - (rows - 1) * gap) / rows * shape,
+        );
+        if (fits > width) (perRow, width) = (across, fits);
+      }
+      // A hair less, so that they fit however it is rounded.
+      width = max(0, width - 0.01);
+      return Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        spacing: gap,
+        children: [
+          for (var i = 0; i < count; i += perRow)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              spacing: gap,
+              children: [
+                for (final choice in choices.skip(i).take(perRow))
+                  SizedBox(width: width, height: width / shape, child: choice),
+              ],
+            ),
+        ],
+      );
+    },
+  );
+}
+
 /// Shown when more than one patron qualifies: the player picks one.
 class ChoosePatronSheet extends StatefulWidget {
   const ChoosePatronSheet({
@@ -147,11 +200,16 @@ class _ChoosePatronSheetState extends State<ChoosePatronSheet> {
           ),
           SizedBox(height: unit * 4),
           Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) => _tiles(
-                constraints.biggest,
-                min(unit * 6, constraints.maxWidth * 0.06),
-              ),
+            child: _Choices(
+              gap: unit * 6,
+              choices: [
+                for (final patron in widget.patrons)
+                  Tappable(
+                    label: 'Choose patron: ${describePatron(patron)}',
+                    onTap: () => setState(() => _chosen = patron.id),
+                    child: PatronTile(patron, chosen: patron.id == _chosen),
+                  ),
+              ],
             ),
           ),
           SizedBox(height: unit * 4),
@@ -164,44 +222,6 @@ class _ChoosePatronSheetState extends State<ChoosePatronSheet> {
           ]),
         ],
       ),
-    );
-  }
-
-  /// The tiles, [gap] apart, in as many rows as lets them be the largest.
-  Widget _tiles(Size room, double gap) {
-    final count = widget.patrons.length;
-    var perRow = count;
-    var side = 0.0;
-    for (var across = count; across > 0; across--) {
-      final rows = (count / across).ceil();
-      final fits = min(
-        (room.width - (across - 1) * gap) / across,
-        (room.height - (rows - 1) * gap) / rows,
-      );
-      if (fits > side) (perRow, side) = (across, fits);
-    }
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      spacing: gap,
-      children: [
-        for (var i = 0; i < count; i += perRow)
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            spacing: gap,
-            children: [
-              for (final patron in widget.patrons.skip(i).take(perRow))
-                SizedBox.square(
-                  // A hair less, so that they fit however it is rounded.
-                  dimension: max(0, side - 0.01),
-                  child: Tappable(
-                    label: 'Choose patron: ${describePatron(patron)}',
-                    onTap: () => setState(() => _chosen = patron.id),
-                    child: PatronTile(patron, chosen: patron.id == _chosen),
-                  ),
-                ),
-            ],
-          ),
-      ],
     );
   }
 }
@@ -239,7 +259,7 @@ class GameOverSheet extends StatelessWidget {
             child: FitText(
               'Game over',
               size: unit * 11,
-              colour: dimTextColour,
+              colour: lookOf(context).lesserWords,
               bold: true,
             ),
           ),
@@ -344,4 +364,168 @@ class _MenuSheetState extends State<MenuSheet> {
       },
     );
   }
+}
+
+/// The looks there are, each shown by a few pieces drawn in it. The one that
+/// is tapped is what everything looks like from then on.
+class LooksSheet extends StatefulWidget {
+  const LooksSheet({super.key, required this.data, required this.onClose});
+
+  final GameData data;
+  final VoidCallback onClose;
+
+  @override
+  State<LooksSheet> createState() => _LooksSheetState();
+}
+
+class _LooksSheetState extends State<LooksSheet> {
+  @override
+  void initState() {
+    super.initState();
+    // Until now only the one that is in use has had to have its pictures.
+    for (final look in looks) {
+      look.ready.then((_) {
+        if (mounted) setState(() {});
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final now = lookOf(context);
+    final choose = LookScope.maybeOf(context)?.onChoose;
+    return Sheet(
+      onDismiss: widget.onClose,
+      builder: (context, unit) => LayoutBuilder(
+        builder: (context, constraints) {
+          // The words and the button are no larger than a sheet as narrow as
+          // this one needs them. What is left goes to the looks.
+          final part = min(unit, constraints.maxWidth / 75);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                height: part * 9,
+                child: FitText(
+                  'Theme',
+                  size: part * 6.5,
+                  bold: true,
+                  alignment: Alignment.centerLeft,
+                ),
+              ),
+              SizedBox(height: part * 4),
+              Expanded(
+                child: _Choices(
+                  gap: part * 6,
+                  shape: 1.1,
+                  choices: [
+                    for (final look in looks)
+                      Tappable(
+                        label:
+                            'Theme: ${look.name}'
+                            '${look == now ? ', chosen' : ''}',
+                        onTap: choose == null ? null : () => choose(look),
+                        child: _LookSample(
+                          look,
+                          card: widget.data.cards.lastWhere(
+                            (card) => card.bonus == Resource.blue,
+                          ),
+                          chosen: look == now,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              SizedBox(height: part * 4),
+              _Buttons(part, [
+                BoardButton(
+                  label: 'Back to game',
+                  strong: true,
+                  onTap: widget.onClose,
+                ),
+              ]),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// A [card], some tokens and an avatar as they are in a look, with its name
+/// under them. The frame round it is that of the look in use, and is marked
+/// if this is the one.
+class _LookSample extends StatelessWidget {
+  const _LookSample(this.look, {required this.card, required this.chosen});
+
+  final Look look;
+  final GameCard card;
+  final bool chosen;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final w = constraints.maxWidth;
+      final edge = w * 0.03;
+      Widget token(int kind) => TokenPiece(kind: kind, thickness: w * 0.03);
+      return Drawn(
+        (look, canvas, size) => look.panel(canvas, size, marked: chosen),
+        of: chosen,
+        child: Padding(
+          padding: EdgeInsets.all(edge),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(edge),
+            child: LookScope(
+              look: look,
+              child: DefaultTextStyle.merge(
+                style: TextStyle(fontFamily: look.font),
+                child: Backdrop(
+                  child: Stack(
+                    children: [
+                      Positioned(
+                        left: w * 0.08,
+                        top: w * 0.07,
+                        width: w * 0.4,
+                        height: w * 0.4 / cardShape,
+                        child: CardPiece(
+                          card: card,
+                          tier: card.tier,
+                          thickness: w * 0.012,
+                        ),
+                      ),
+                      Positioned(
+                        left: w * 0.57,
+                        top: w * 0.07,
+                        width: w * 0.27,
+                        height: w * 0.27,
+                        child: const AvatarDisc(avatar: 0),
+                      ),
+                      for (final (i, kind) in const [3, wildKind].indexed)
+                        Positioned(
+                          left: w * (0.53 + 0.17 * i),
+                          top: w * (0.39 + 0.03 * i),
+                          width: w * 0.2,
+                          height: w * 0.2,
+                          child: token(kind),
+                        ),
+                      Positioned(
+                        left: edge,
+                        right: edge,
+                        bottom: edge,
+                        height: w * 0.13,
+                        child: Builder(
+                          builder: (context) =>
+                              FitText(look.name, size: w * 0.095, bold: true),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
 }
