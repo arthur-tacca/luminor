@@ -606,7 +606,7 @@ async function main() {
     };
     let turns = 0;
     let finished = null;
-    const seen = { buys: 0, buysFromReserve: 0, reserves: 0, reservedThoughAffordable: 0, handBacks: 0, patronChoices: 0, skips: 0, finalRound: false, scores: false };
+    const seen = { buys: 0, buysFromMarket: 0, buysFromReserve: 0, reserves: 0, reservedThoughAffordable: 0, handBacks: 0, patronChoices: 0, skips: 0, finalRound: false, scores: false };
     for (let step = 0; step < 2500 && !finished; step++) {
       const all = await labels();
       finished = all.find((label) => /( wins| share the win)$/.test(label)) || null;
@@ -669,7 +669,7 @@ async function main() {
         const unbought = await position();
         await tap(exactly(inMarket));
         const instead = await find(/^Reserve instead$/);
-        if (seen.buys === 0) {
+        if (seen.buysFromMarket === 0) {
           await shot('12-buy-staged');
           const room = mine.length < 3;
           expect((await find(/^Buy$/)).tappable && Boolean(instead) === room,
@@ -688,9 +688,9 @@ async function main() {
           await confirm(/^Reserve$/);
           continue;
         }
-        await confirm(/^Buy$/, seen.buys === 0 ? '12-buying' : null);
+        await confirm(/^Buy$/, seen.buysFromMarket === 0 ? '12-buying' : null);
         const sheet = (await labels()).some((label) => /^(Give back|Take patron|Exit)$/.test(label));
-        if (seen.buys === 0 && !sheet) {
+        if (seen.buysFromMarket === 0 && !sheet) {
           // The first card bought is taken back, and bought again.
           await undo('12-undoing-the-buy');
           expect(whoseMove(await labels()) === name && (await position()) === unbought,
@@ -699,6 +699,7 @@ async function main() {
           await confirm(/^Buy$/);
         }
         seen.buys++;
+        seen.buysFromMarket++;
         continue;
       }
       // A reserved card that can be bought says so to its holder.
