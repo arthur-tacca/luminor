@@ -279,9 +279,12 @@ None of this is settled the way the list above is.
   of them would have to be smaller to go one above another. The numbers fill
   the tokens and bonuses they are on, so that they are hardly smaller than
   when those were larger.
+- The figures and letters on tokens and bonuses are white on every colour, with
+  a black line round each on white and gold, where they could not be read
+  without (`figureLineOn` in `palette.dart`). The other colours are a little
+  dark, for the figures to stand out from them.
 - The table, the cards and the hands are all dark, so whatever is of the black
-  resource has a light line round it and light figures on it (`rimOf` and
-  `inkOn` in `palette.dart`). The side of a black token is lighter than its
+  resource has a light line round it (`rimOf`). The side of a black token is lighter than its
   face, where that of any other is darker.
 - A deck is a pile as high as the cards in it, and shows no number. A pile of
   tokens is a stack of chips with a small label saying how many.

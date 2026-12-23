@@ -191,7 +191,8 @@ class TokenPiece extends StatelessWidget {
           builder: (context, constraints) => FitText(
             tokenInitial(kind),
             size: constraints.maxHeight * 0.9,
-            colour: inkOn(tokenColour(kind)),
+            colour: figureColour,
+            outline: figureLineOn(tokenColour(kind)),
             bold: true,
           ),
         ),
@@ -310,7 +311,12 @@ class CountBadge extends StatelessWidget {
             color: backgroundColour,
             shape: BoxShape.circle,
           ),
-          child: FitText('$count', size: size * 0.66, bold: true),
+          child: FitText(
+            '$count',
+            size: size * 0.66,
+            colour: figureColour,
+            bold: true,
+          ),
         );
       },
     );

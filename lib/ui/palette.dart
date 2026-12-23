@@ -5,13 +5,14 @@ import 'package:flutter/widgets.dart';
 import '../game/game.dart';
 
 // The look of things until the game is given its theme: each resource is a
-// plain colour, named by a letter.
+// plain colour, named by a letter. They are a little dark, so that white
+// figures can be read on them.
 
 const Map<Resource, Color> _resourceColours = {
   Resource.white: Color(0xFFF3F1EA),
-  Resource.blue: Color(0xFF3F8EF5),
-  Resource.green: Color(0xFF4CB85A),
-  Resource.red: Color(0xFFF0473F),
+  Resource.blue: Color(0xFF1F5FC4),
+  Resource.green: Color(0xFF1F7D3A),
+  Resource.red: Color(0xFFBE272B),
   Resource.black: Color(0xFF0C0D0F),
 };
 
@@ -51,17 +52,22 @@ const Color heldCardLineColour = Color(0xFFB9BEC9);
 const Color textColour = Color(0xFFE8E8EE);
 const Color dimTextColour = Color(0xFFA9ADB8);
 
-/// Text drawn on top of a light or strong colour.
+/// Text and pictures drawn on top of white.
 const Color inkColour = Color(0xFF14161A);
 
-/// Whether a colour is so dark that what is drawn on it has to be light, and
-/// that it needs a line round it to stand out from what is behind it: the
-/// table, the cards and the hands are all dark. Of the resources, only black
-/// is.
-bool _isDark(Color colour) => colour.computeLuminance() < 0.05;
+/// The figures and letters on tokens and bonuses, whatever their colour, and
+/// the number of tokens in a pile.
+const Color figureColour = Color(0xFFFFFFFF);
 
-/// Text drawn on top of the colour of a resource or of the wild tokens.
-Color inkOn(Color colour) => _isDark(colour) ? textColour : inkColour;
+/// The line round each of those on a token or bonus of that colour, or null
+/// where they can be read without: only white and gold are too light for that.
+Color? figureLineOn(Color colour) =>
+    colour.computeLuminance() > 0.3 ? const Color(0xFF000000) : null;
+
+/// Whether a colour is so dark that it needs a line round it to stand out
+/// from what is behind it: the table, the cards and the hands are all dark.
+/// Of the resources, only black is.
+bool _isDark(Color colour) => colour.computeLuminance() < 0.05;
 
 /// The line round a symbol [size] large of that colour, or null for a colour
 /// that needs none.

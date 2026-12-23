@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'palette.dart';
@@ -41,6 +43,7 @@ class FitText extends StatelessWidget {
     super.key,
     this.size = 14,
     this.colour = textColour,
+    this.outline,
     this.bold = false,
     this.figures = false,
     this.alignment = Alignment.center,
@@ -49,6 +52,9 @@ class FitText extends StatelessWidget {
   final String text;
   final double size;
   final Color colour;
+
+  /// The colour of a line round each letter, or null for none.
+  final Color? outline;
   final bool bold;
 
   /// Whether it is only figures. Those have nothing below the line, and no
@@ -56,8 +62,16 @@ class FitText extends StatelessWidget {
   final bool figures;
   final Alignment alignment;
 
+  /// How wide the line round a letter is, as a share of [size].
+  static const double _outlineWidth = 0.065;
+
+  /// The line is the letter itself, drawn under it a little way off in every
+  /// direction. So there is only one text, and it takes no more room.
+  static const int _outlineSteps = 16;
+
   @override
   Widget build(BuildContext context) {
+    final outline = this.outline;
     return FittedBox(
       fit: BoxFit.scaleDown,
       alignment: alignment,
@@ -69,6 +83,18 @@ class FitText extends StatelessWidget {
           height: figures ? 0.76 : 1.1,
           leadingDistribution: figures ? TextLeadingDistribution.even : null,
           color: colour,
+          shadows: outline == null
+              ? null
+              : [
+                  for (var i = 0; i < _outlineSteps; i++)
+                    Shadow(
+                      color: outline,
+                      offset: Offset.fromDirection(
+                        2 * pi * i / _outlineSteps,
+                        size * _outlineWidth,
+                      ),
+                    ),
+                ],
           fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
         ),
       ),

@@ -58,7 +58,8 @@ class TokenDot extends StatelessWidget {
                 child: FitText(
                   text,
                   size: size * (filled ? 0.88 : 0.64),
-                  colour: inkOn(colour),
+                  colour: figureColour,
+                  outline: figureLineOn(colour),
                   bold: true,
                   figures: filled,
                 ),
@@ -145,7 +146,8 @@ class BonusChip extends StatelessWidget {
           size: filled
               ? min(height * 1.12, width)
               : min(height * 0.7, width * 0.8),
-          colour: inkOn(colour),
+          colour: figureColour,
+          outline: figureLineOn(colour),
           bold: true,
           figures: filled,
         ),
@@ -222,9 +224,10 @@ class CardFace extends StatelessWidget {
                             : FitText(
                                 '${card.points}',
                                 size: band * 0.82,
-                                colour: small
-                                    ? inkOn(colourOf(card.bonus))
-                                    : textColour,
+                                colour: small ? figureColour : textColour,
+                                outline: small
+                                    ? figureLineOn(colourOf(card.bonus))
+                                    : null,
                                 bold: true,
                                 alignment: Alignment.centerLeft,
                               ),
