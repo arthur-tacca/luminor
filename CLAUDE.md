@@ -6,10 +6,15 @@ local storage. The web build is the development target for now; an Android
 build comes once the game is substantially complete. Expansions to the base
 game are planned for later.
 
-The work goes in three steps: the design, then the whole game with its layout
-and mechanics but no visual styling (done), then the visual styling. The
-styling has two parts: how the pieces lie and move on the table (a first
-attempt is in, see "The table" below), then what is printed on them.
+The design has three parts, and each has a section of its own below:
+
+- "The game" is the rules. It is settled.
+- "The table" is how the table and the hands are laid out on the screen, and how
+  the players use them. It is settled too.
+- "The visual design" is how everything looks, within that layout and those
+  ways of using it. It is not settled, and has hardly been started. What is on
+  the screen now is a dummy style. It has been brought as close as it could be
+  to what is wanted, to prepare for the next step, which makes the real design.
 
 ## Working agreement
 
@@ -33,7 +38,7 @@ attempt is in, see "The table" below), then what is printed on them.
 
 ## The game
 
-These were decided together. Ask before changing any of them.
+The rules. These are settled: ask before changing any of them.
 
 - The rules are the ones in `lib/game/rules.dart`. Each is stated by a test in
   `test/game/rules_test.dart`.
@@ -42,39 +47,114 @@ These were decided together. Ask before changing any of them.
   be tuned. The set treats all five resources alike: in each tier, whichever
   resource a card gives a bonus of, there are the same points and shapes of
   cost, and as much of each resource is asked for in all (a test checks this).
-- It should look like a real board game: cards, round tokens a bit like poker
-  chips, and a slight depth to everything, as if the table were seen from
-  almost but not quite overhead. What nobody has claimed yet (the cards, the
-  tokens, the patron tiles) is drawn realistically, and the staging area
-  fairly so. The players' hands are the opposite: compact, and shown in
-  symbols.
+- On their turn a player does one thing: takes tokens (one each of three
+  resources, or two of one from a pile of at least four), reserves a card, from
+  the market or unseen from a deck, or buys one, from the market or out of
+  those they have reserved. A player has at most three reserved cards, and gets
+  a wild token with each, if there is one left.
+- Paying for a card is automatic: coloured tokens first, wild tokens only for
+  what is still missing.
+- Nobody may end their turn with more than ten tokens: what is over is given
+  back, and the player chooses which.
+- A patron comes by itself at the end of the turn, one at most. If several
+  would, the player chooses.
+- A player who can do nothing at all skips their turn. When everyone in turn
+  has had to, the game ends.
+- Reserved cards are the one secret, whether they came from the market or
+  unseen from a deck: only the player who has them may look at them, until the
+  game is over.
+- Reaching 15 points starts the final round, which goes on until everyone has
+  had as many turns. When the last player in the turn order is the one who
+  reaches it, the game ends at once.
+- The most points win, and of players level in points the one with fewer cards
+  bought. Players who are level in both share a place, and the next place is
+  left out.
+- Who goes first is drawn at random unless the players say.
+
+## The table
+
+How everything is laid out on the screen, and how the players use it. This is
+settled as well: ask before changing any of it. Where a colour or a look is
+named here, what matters is what it tells the player; how it is drawn belongs
+to the visual design.
+
+### The table and the pieces
+
+- What nobody has claimed yet (the cards, the tokens, the patron tiles) is
+  drawn realistically, as things lying on a table, and the staging area fairly
+  so. The players' hands are the opposite: compact, and shown in symbols.
+- The table is drawn in real perspective, as seen by an eye above it and a
+  little in front (`Camera`). Far things are smaller, the edges of the cloth
+  draw together into the distance, and whatever stands up from the table
+  leans outward from the middle of the view. How far the eye is tilted and
+  how much smaller the far edge is are two numbers in `camera.dart`.
+- The hands, the staging area, the buttons in the corner and the sheets are
+  not on the table. They are flat on the screen. A piece that leaves the
+  table is turned up to face the viewer on its way.
+- On the table, the market is a deck and four cards for each tier, and the
+  supply is to the right of it: in single file, or two piles abreast where the
+  table is wide enough for that to cost the cards nothing. The patrons lie in
+  a row along the far edge, or one behind another down the right edge, beyond
+  the supply, whichever leaves the cards larger. A tile is about four fifths
+  as wide as a card, for which the cards make room, and up to as wide as one
+  where that costs them nothing.
+- Things lie loosely on the table, with a good space between them and around
+  them all, and more between the market, the supply and the patrons. That was
+  chosen over the largest cards there could be. How much space each gets is in
+  one place in `BoardLayout`, as shares of a card's width.
 - A patron tile is square on every screen and wherever it is shown, and what
   is on it is always in the same places, so that one picture will do for it.
-- Every player's tokens, bonuses and points are on screen all the time, and
-  the panels never move. The player to move is marked; nothing else about
-  them changes.
-- The points are the largest number in a hand, on a dark tile in its top
-  right corner, inside the panel, with no word beside them. The tile is dark
-  for the player to move as well. The patrons a player has won are not shown in
-  their hand, except in the points: they are seen among the scores.
-- How many tokens a player has, of the ten they may, is not in their hand: it
-  matters only to that player, on their turn. It is at the left end of the row
-  of buttons under the table, beside a small pile of tokens without colour, in
-  the same place whoever is to move. It counts what is staged: the tokens, and
-  the wild token that comes with a card about to be reserved. What a card
-  costs is not taken off, as that is never shown. With something staged it is
-  brighter, and over ten it is bold. Once the game is over it is not there.
+- Where things are on a card and a patron tile is settled too. They keep to the
+  edges, so that there is room for a picture. A card has a strip along the top,
+  with its points at the left end and what it gives at the right. Its cost goes
+  up its left side, from the bottom to the strip. A few cards cost four kinds
+  of token: the fourth is beside the lowest, as all of them would have to be
+  smaller to go one above another. On a patron tile the bonuses that it
+  requires go up the left side in the same way, and its points are in the
+  bottom right corner.
+- A deck is a pile as high as the cards in it, and shows no number. A pile of
+  tokens is a stack of chips with a small label saying how many.
+- A lane is kept clear for the staging area between the hands and the table,
+  as wide as a card, and a row under the table for the buttons. Where the
+  hands lie along the bottom the lane is above them, and the buttons are
+  between it and the table.
+- The hands are down the left side on a wide screen. On an upright one, where
+  that leaves the cards more room, they are in a row along the bottom.
+
+### The hands
+
+- Every player's tokens, bonuses and points are on screen all the time, and the
+  panels never move. The player to move is marked; nothing else about them
+  changes.
+- The points are the largest number in a hand, in its top right corner, inside
+  the panel, with no word beside them. The patrons a player has won are not
+  shown in their hand, except in the points: they are seen among the scores.
+- In the game, a player's avatar is at the left of their hand, with their name
+  over it and no wider, and large: it is the first thing seen of whose hand it
+  is. It is marked for the player to move, and so is their hand. A small tag at
+  the top of it says "1st" for the player who went first.
 - The hands are kept small, so that the table has the room.
-- Reserved cards are the one secret. All of them are face down, whether they
-  came from the market or unseen from a deck. They are small, and held in
-  front of the player's avatar, in a small fan if there is more than one. The
-  player whose turn it is taps their hand to look at them: a tap, not a long
-  press, anywhere on it. All of them are then shown face up over the middle of
-  the table, at the size of the cards on it, with the table dimmed and the
-  hands not. Tapping one stages it, and the others go back. Tapping the table
-  puts them all back, and so does tapping any of the hands, wherever it is: a
-  second tap in the same place undoes the first. Nobody can get out another
-  player's, until the game is over.
+- The hands leave as much room to the table as they can. The columns of a
+  hand stand close together, and of all the panels that are large enough to
+  read the layout takes the one that is the best balance between its own size
+  and that of the cards on the table, which counts for more
+  (`PanelLayout.choices`).
+- A hand is put together in one of two ways, by how high its panel is
+  (`HandShape`). With four players on a phone, and with three on a small one,
+  the avatar is beside the columns, and the wild tokens and the points are in
+  a line over those. Where a panel can be higher, with
+  two players or on a large screen, the columns are under the avatar and the
+  rest is to the right of it, which makes a narrower panel. No panel is chosen
+  that has an avatar too small for its face to be seen over the reserved cards
+  (`PanelLayout.showsFace`), if there is another. On most phones a hand any
+  narrower than that would gain the cards on the table little: it is the
+  height of the screen that they are short of.
+- A reserved card in a hand has the dots of its tier down its left edge, where
+  another card over it leaves them to be seen. That a player has finished, and
+  their place at the end, is said over the lower part of the cards.
+
+### Making a move
+
 - A move is put together in the staging area. Tapping tokens in the supply,
   a card in the market or a deck, or picking one of the player's own reserved
   cards, moves it there: beside the hand of the player to move, between it
@@ -87,6 +167,14 @@ These were decided together. Ask before changing any of them.
 - Tapping a pile in the supply only ever takes a token from it. When the
   player can take no more of that kind, or no more at all, it does nothing.
   A staged token is put back by tapping it.
+- How many tokens a player has, of the ten they may, is not in their hand: it
+  matters only to that player, on their turn. It is at the left end of the row
+  of buttons under the table, beside a small pile of tokens of no kind in
+  particular, in the same place whoever is to move. It counts what is staged:
+  the tokens, and the wild token that comes with a card about to be reserved.
+  What a card costs is not taken off, as that is never shown. It looks
+  different with something staged, and again when it is over ten. Once the game
+  is over it is not there.
 - The buttons that make the move are under the table, in the same places
   whoever is to move and whatever is staged. The first is the thing to do:
   "Take", "Buy", or "Reserve" for a card that cannot be bought. The cross,
@@ -112,13 +200,26 @@ These were decided together. Ask before changing any of them.
 - Nothing marks which cards on the table a player can afford. A player's own
   reserved cards stick up out of the fan a little while it is their turn and
   they can afford them. Nothing records what a player did on their last turn.
-- When a player reaches the target and others still have a turn, "Final
-  round" is said over the middle of the table: large, for about two seconds,
-  and then it fades. It is said once, there is nothing to press, and the next
-  player can go on through it. From then on the hand of each player who has
-  had their last turn says "Finished", over the foot of their avatar. The
-  menu keeps its cog. When the last player in the turn order reaches the
-  target the game ends at once, and none of this is seen.
+- Reserved cards are all face down. They are small, and held in front of the
+  player's avatar, in a small fan if there is more than one. The player whose
+  turn it is taps their hand to look at them: a tap, not a long press, anywhere
+  on it. All of them are then shown face up over the middle of the table, at
+  the size of the cards on it, with the table dimmed and the hands not. Tapping
+  one stages it, and the others go back. Tapping the table puts them all back,
+  and so does tapping any of the hands, wherever it is: a second tap in the
+  same place undoes the first. Nobody can get out another player's, until the
+  game is over.
+- The menu has "Undo last move". It takes the last turn back, whoever's
+  it was, and only that one: the game is then as it was when that turn
+  began, with the same player to move, and the pieces go back where they
+  came from. A turn is the player's action together with the tokens they
+  hand back and the patron they choose because of it. Once a turn has been
+  taken back, nothing more can be until a move is made again: the button is
+  still there, and cannot be pressed. What it takes back to is saved with
+  the game, so a reload changes nothing about it.
+
+### Points and the end of the game
+
 - A button beside the cog, with a cup on it, shows who has points for what.
   The table is dimmed, and the cards that score come out of every hand and
   lie next to it, slightly fanned out: one fan for each tier, and the
@@ -126,6 +227,19 @@ These were decided together. Ask before changing any of them.
   stands by the hand of a player with nothing that scores. A tap anywhere
   puts them all back. It is there at any time, whoever is to move, and
   changes nothing about the turn: what is staged stays staged.
+- The cards that score lie in line across the players: a tier begins at the
+  same distance from the hands for all of them. In a fan each card leaves the
+  points of the one under it to be seen, and those with the most points come
+  first. On an upright screen, where the hands are side by side, a tier goes
+  on in a second fan behind the first rather than become too narrow to read.
+  They are as large as the most that any player has allows.
+- When a player reaches the target and others still have a turn, "Final
+  round" is said over the middle of the table: large, for about two seconds,
+  and then it fades. It is said once, there is nothing to press, and the next
+  player can go on through it. From then on the hand of each player who has
+  had their last turn says "Finished", over the foot of their avatar. The
+  menu keeps its cog. When the last player in the turn order reaches the
+  target the game ends at once, and none of this is seen.
 - When the game ends, a notice over it says "Game over" and who won, and has
   two buttons: "Exit", which leads to the set-up screen, and "Back to game".
   Back in the game no move can be made, but everything can be looked at, the
@@ -142,19 +256,44 @@ These were decided together. Ask before changing any of them.
   far end of the row. Dragging to the left sends them back the same way. A
   card is wherever the finger has it, and none is left half turned over. A tap
   anywhere puts all of them back.
+- The cards of a deck that is looked through lie on the table like any
+  others, exactly over the market and then one or more places beyond it. The
+  last place is where they pile up. The deck itself is not dimmed meanwhile.
+  They come out as the market is dealt, the first to the far end. However many
+  have to go back, it takes no longer.
 - A game that is over is kept until "Exit" is pressed. After a reload the
   notice is there again. Its last move can still be taken back from the
   menu, and it then goes on.
-- Paying for a card is automatic: coloured tokens first, wild tokens only for
-  what is still missing.
-- The menu has "Undo last move". It takes the last turn back, whoever's
-  it was, and only that one: the game is then as it was when that turn
-  began, with the same player to move, and the pieces go back where they
-  came from. A turn is the player's action together with the tokens they
-  hand back and the patron they choose because of it. Once a turn has been
-  taken back, nothing more can be until a move is made again: the button is
-  still there, and cannot be pressed. What it takes back to is saved with
-  the game, so a reload changes nothing about it.
+
+### How the pieces move
+
+- Pieces travel when they change place, and turn over in the air when they
+  have to. A piece that goes into a hand shrinks into the symbol it joins,
+  and the number there changes when it lands.
+- A card turns over the way it is going, as a wheel rolls: the edge furthest
+  from where it is going comes up first (`Pose.over`). Dealt to the right off
+  its deck, that is the left edge; going down into a hand on an upright
+  screen, the top one. What is held up off the table is seen straight on, but
+  a card that turns over there is given a perspective of its own: without it
+  nothing shows which edge is the nearer, and it looks as if it turned the
+  wrong way.
+- Of two pieces in the air, the higher is drawn over the other.
+- A new game has its market dealt, the top row first. The cards come off the
+  tops of their decks, the first of a row to its far end and each after it
+  not so far, so that none has to pass through another in the air.
+- Tokens that are given back out of those just taken go from the staging area
+  back to the supply, and never reach the hand.
+- What a card costs goes straight from the hand to the supply when it is
+  bought. The wild token that comes with reserving goes from the staging area
+  to the hand, or straight from the supply if it was not staged.
+- The mark of the player to move, the button to skip a turn, the news of the
+  final round, the sign of a player who has finished and any sheet the rules
+  call for wait until the last move has been carried out on the table.
+- How long everything takes is at the top of `Motion`. It was twice as fast
+  at first, which was too fast to follow.
+
+### Outside the game itself
+
 - The game in progress is saved after every move, so that a reload or a
   closed tab loses nothing: the page opens in the game again, with nothing
   to press first. On a phone the invitation to full screen still comes
@@ -164,34 +303,32 @@ These were decided together. Ask before changing any of them.
   nothing to press. It carries on by itself when that one is closed: in the
   game as it was left, or on the set-up screen. Nothing of the sort is done
   where the game is not in a browser.
-- Nothing has a name yet. The resources are white, blue, green, red and
-  black, in that order. The wild token is gold, a slightly dark yellow. Each
-  has a shape as well: white a triangle standing on its point with the other
-  two corners cut off, a bit like a diamond, blue an ellipse, green a rectangle
-  and red a square with the corners cut off, black a rectangle and gold a
-  square with sharp corners. Code and data use the colour names until the game is given its theme.
-  Everything else, but for the backs of the cards and the points on them, is
-  drawn without colour, and white still
-  marks the player to move and the button to press: the white resource is
-  only ever a token, a chip, a shape or a tinge of a card, never a frame or a
-  button.
-- The shapes are printed on what is drawn realistically, wherever that is: a
-  token has a border in its colour and within it its shape, in its colour, on a
-  grey that is the same for all. A card has the shape of what it gives in its
-  top right corner. Each shape is a little tilted, always by the same angle
-  wherever it is (`tiltOf`), as they look wrong square to what they are on. The
-  symbols that count tokens and cards, in the hands, in
-  what a card costs and in what a patron requires, have no shapes, only their
-  colour and a number.
-- A card is tinged all over with the colour it gives, a little lighter in the
-  strip along its top. Its points are in light yellow with a black line round
-  them.
-- The backs of the cards have a colour for each tier, with white dots: green for
-  the first, yellow for the second and blue for the third. They have nothing to
-  do with the resources, and so are duller than those colours and each is a
-  little off: the green towards yellow, the yellow towards orange and the blue
-  towards green. A reserved card in a hand has the same back. The backs are
-  darker than the fronts, which are to stand out more.
+- The set-up screen has the title at the top, with the button that starts a
+  game, "Start", on the same line. Under them, in the middle of the width, is one table
+  with a row for each player: their avatar, their name, and a button with
+  their place in the turn order. The columns have no headings, and nothing
+  is written there about how it works. While a name is typed with an
+  on-screen keyboard up, the screen moves by itself to keep that name in
+  view. In the game, the menu is behind a cog.
+- How many play is chosen in the same table. The buttons for two, three and
+  four players stand well to the left of it, each by the row of the last of
+  that many, and stay where they are whatever the number is. Each shows that
+  many people, one behind another in a row. The table always has a row for
+  every player there can be: the rows of those who are not playing are drawn
+  faintly, and nothing in them can be used.
+- Each player has an avatar, to the left of their name. Tapping it brings up a
+  screen of its own with all the avatars in a grid, where the ones the other
+  players have cannot be picked. They are kept between visits with the names.
+- A name has eight letters at most, so that it can be read over the avatar.
+- A player who types no name is called "Player 2" in the game, and has an
+  empty box again the next time. Nobody types that as a name, so a name like
+  it is never taken for one that was typed.
+- On the set-up screen who goes first is left to chance at first. While it is,
+  every place in the turn order shows a die. Tapping a place makes that player
+  the first, and the others follow round the list: 1st, 2nd and so on. Tapping
+  the first again leaves it to chance: there is no button of its own for that.
+  The choice is for one game: coming back to the set-up screen leaves it to
+  chance.
 - A phone or tablet that is not full screen is invited to tap to go full
   screen and lock to landscape: when the page opens, and again whenever full
   screen is left, over whatever is on show then. Going full screen does not
@@ -214,139 +351,69 @@ These were decided together. Ask before changing any of them.
   screen is offered where the invitation to it is made, and nowhere else. The
   menu of the game does not offer it: the button beside the cog is the way to
   it.
-- The set-up screen has the title at the top, with the button that starts a
-  game, "Start", on the same line. Under them, in the middle of the width, is one table
-  with a row for each player: their avatar, their name, and a button with
-  their place in the turn order. The columns have no headings, and nothing
-  is written there about how it works. While a name is typed with an
-  on-screen keyboard up, the screen moves by itself to keep that name in
-  view. In the game, the menu is behind a cog.
-- How many play is chosen in the same table. The buttons for two, three and
-  four players stand well to the left of it, each by the row of the last of
-  that many, and stay where they are whatever the number is. Each shows that
-  many people, one behind another in a row. The table always has a row for
-  every player there can be: the rows of those who are not playing are drawn
-  faintly, and nothing in them can be used.
-- Each player has an avatar, to the left of their name. Tapping it brings up
-  a screen of its own with all the avatars in a grid, where the ones the
-  other players have cannot be picked. The avatars are stand-ins until the
-  game is given its look. They are kept between visits with the names.
-- In the game, a player's avatar is at the left of their hand, with their name
-  over it and no wider, and large: it is the first thing seen of whose hand it
-  is. It is drawn in white for the player to move, like the frame of their
-  hand. A small tag at the top of it says "1st" for the player who went first.
-- A name has eight letters at most, so that it can be read over the avatar.
-- A player who types no name is called "Player 2" in the game, and has an
-  empty box again the next time. Nobody types that as a name, so a name like
-  it is never taken for one that was typed.
-- Who goes first is drawn at random unless the players say. Left to chance,
-  as it is at first, every place in the turn order shows a die. Tapping a
-  place makes that player the first, and the others follow round the list:
-  1st, 2nd and so on. Tapping the first again leaves it to chance: there is
-  no button of its own for that. The choice is for one game: coming
-  back to the set-up screen leaves it to chance.
 
-## The table
+## The visual design
 
-How the table is drawn is a first attempt, made to be looked at and changed.
-None of this is settled the way the list above is.
+How everything looks, within the layout and the ways of using it above. This is
+not settled, and has hardly been started. It takes in, among other things:
 
-- The table is drawn in real perspective, as seen by an eye above it and a
-  little in front (`Camera`). Far things are smaller, the edges of the cloth
-  draw together into the distance, and whatever stands up from the table
-  leans outward from the middle of the view. How far the eye is tilted and
-  how much smaller the far edge is are two numbers in `camera.dart`.
-- The hands, the staging area, the buttons in the corner and the sheets are
-  not on the table. They are flat on the screen. A piece that leaves the
-  table is turned up to face the viewer on its way.
-- The hands leave as much room to the table as they can. The columns of a
-  hand stand close together, and of all the panels that are large enough to
-  read the layout takes the one that is the best balance between its own size
-  and that of the cards on the table, which counts for more
-  (`PanelLayout.choices`).
-- A hand is put together in one of two ways, by how high its panel is
-  (`HandShape`). With four players on a phone, and with three on a small one,
-  the avatar is beside the columns, and the wild tokens and the points are in
-  a line over those. Where a panel can be higher, with
-  two players or on a large screen, the columns are under the avatar and the
-  rest is to the right of it, which makes a narrower panel. No panel is chosen
-  that has an avatar too small for its face to be seen over the reserved cards
-  (`PanelLayout.showsFace`), if there is another. On most phones a hand any
-  narrower than that would gain the cards on the table little: it is the
-  height of the screen that they are short of.
-- A reserved card in a hand has the dots of its tier down its left edge, where
-  another card over it leaves them to be seen. That a player has finished, and
-  their place at the end, is said over the lower part of the cards.
-- A lane is kept clear for the staging area between the hands and the table,
-  as wide as a card, and a row under the table for the buttons. Where the
-  hands lie along the bottom the lane is above them, and the buttons are
-  between it and the table.
-- On the table, the market is a deck and four cards for each tier, and the
-  supply is to the right of it: in single file, or two piles abreast where the
-  table is wide enough for that to cost the cards nothing. The patrons lie in
-  a row along the far edge, or one behind another down the right edge, beyond
-  the supply, whichever leaves the cards larger. A tile is about four fifths
-  as wide as a card, for which the cards make room, and up to as wide as one
-  where that costs them nothing.
-- Things lie loosely on the table, with a good space between them and around
-  them all, and more between the market, the supply and the patrons. That was
-  chosen over the largest cards there could be. How much space each gets is in
-  one place in `BoardLayout`, as shares of a card's width.
-- What is printed on the cards and the patron tiles keeps to the edges, so
-  that there is room for a picture. The cost of a card goes up its left side,
-  from the bottom to the strip along the top, and so do the bonuses that a
-  patron requires, with the points in the bottom right corner of the tile. A
-  few cards cost four kinds of token: the fourth is beside the lowest, as all
-  of them would have to be smaller to go one above another. The numbers fill
-  the tokens and bonuses they are on, so that they are hardly smaller than
-  when those were larger.
+- how the cards, the patron tiles and the tokens look: what is printed on them,
+  though not where on the cards and the tiles;
+- the colours and shapes of the resources;
+- the colour and texture, if any, of the table, and of what is behind it;
+- what the avatars look like;
+- the colours and the look of everything the players use: the parts of the
+  hands, the buttons and the other controls, outside the game itself as well.
+
+What it should come to is a real board game: cards, round tokens a bit like
+poker chips, and a slight depth to everything.
+
+### The dummy style
+
+This is what there is now, until there is a real design. It was tried out
+together, so keep to it in the meantime, but none of it binds the real design.
+
+- Nothing has a name yet. The resources are white, blue, green, red and black,
+  in that order. The wild token is gold, a slightly dark yellow. Each has a
+  shape as well: white a triangle standing on its point with the other two
+  corners cut off, a bit like a diamond, blue an ellipse, green a rectangle and
+  red a square with the corners cut off, black a rectangle and gold a square
+  with sharp corners. Code and data use the colour names until the game is
+  given its theme.
+- Everything else, but for the backs of the cards and the points on them, is
+  drawn without colour. White marks the player to move, by the frame of their
+  hand and their avatar, and the button to press: the white resource is only
+  ever a token, a chip, a shape or a tinge of a card, never a frame or a
+  button.
+- The shapes are printed on what is drawn realistically, wherever that is: a
+  token has a border in its colour and within it its shape, in its colour, on a
+  grey that is the same for all. A card shows what it gives by its shape. Each shape is a little tilted, always by the same angle
+  wherever it is (`tiltOf`), as they look wrong square to what they are on. The
+  symbols that count tokens and cards, in the hands, in what a card costs and
+  in what a patron requires, have no shapes, only their colour and a number.
+- A card is tinged all over with the colour it gives, a little lighter in the
+  strip along its top. Its points are in light yellow with a black line round
+  them.
+- The backs of the cards have a colour for each tier, with white dots: green for
+  the first, yellow for the second and blue for the third. They have nothing to
+  do with the resources, and so are duller than those colours and each is a
+  little off: the green towards yellow, the yellow towards orange and the blue
+  towards green. A reserved card in a hand has the same back. The backs are
+  darker than the fronts, which are to stand out more.
+- The numbers fill the tokens and bonuses they are on, on the cards and the
+  patron tiles, so that those can be small and still be read.
 - The figures on the symbols for tokens and bonuses are white on every colour,
   with a black line round each on white and gold, where they could not be read
   without (`figureLineOn` in `palette.dart`). The other colours are a little
   dark, for the figures to stand out from them.
 - The table, the cards and the hands are all dark, so whatever is of the black
   resource has a light line round it (`rimOf`), but for a token on the table.
-  The side of a black token is lighter than its border, where that of any
-  other is darker.
-- A deck is a pile as high as the cards in it, and shows no number. A pile of
-  tokens is a stack of chips with a small label saying how many.
-- Pieces travel when they change place, and turn over in the air when they
-  have to. A piece that goes into a hand shrinks into the symbol it joins,
-  and the number there changes when it lands.
-- A card turns over the way it is going, as a wheel rolls: the edge furthest
-  from where it is going comes up first (`Pose.over`). Dealt to the right off
-  its deck, that is the left edge; going down into a hand on an upright
-  screen, the top one. What is held up off the table is seen straight on, but
-  a card that turns over there is given a perspective of its own: without it
-  nothing shows which edge is the nearer, and it looks as if it turned the
-  wrong way.
-- Of two pieces in the air, the higher is drawn over the other.
-- A new game has its market dealt, the top row first. The cards come off the
-  tops of their decks, the first of a row to its far end and each after it
-  not so far, so that none has to pass through another in the air.
-- The cards of a deck that is looked through lie on the table like any
-  others, exactly over the market and then one or more places beyond it. The
-  last place is where they pile up. The deck itself is not dimmed meanwhile.
-  They come out as the market is dealt, the first to the far end. However many
-  have to go back, it takes no longer.
-- How long everything takes is at the top of `Motion`. It was twice as fast
-  at first, which was too fast to follow.
-- The cards that score lie in line across the players: a tier begins at the
-  same distance from the hands for all of them. In a fan each card leaves the
-  points of the one under it to be seen, and those with the most points come
-  first. On an upright screen, where the hands are side by side, a tier goes
-  on in a second fan behind the first rather than become too narrow to read.
-  They are as large as the most that any player has allows.
-- Tokens that are given back out of those just taken go from the staging area
-  back to the supply, and never reach the hand.
-- What a card costs goes straight from the hand to the supply when it is
-  bought. The wild token that comes with reserving goes from the staging area
-  to the hand, or straight from the supply if it was not staged.
-- The mark of the player to move, the button to skip a turn, the news of the
-  final round, the sign of a player who has finished and any sheet the rules
-  call for wait until the last move has been carried out on the table.
-- The hands are down the left side on a wide screen. On an upright one, where
-  that leaves the cards more room, they are in a row along the bottom.
+  The side of a black token is lighter than its border, where that of any other
+  is darker.
+- The points in a hand are on a dark tile, for the player to move as well. The
+  number of tokens under the table is beside a small pile without colour. It is
+  brighter with something staged, and bold over ten.
+- The avatars are stand-ins.
 
 ## Code
 
