@@ -178,7 +178,9 @@ These were decided together. Ask before changing any of them.
 - The shapes are printed on what is drawn realistically, wherever that is: a
   token has a border in its colour and within it its shape, in its colour, on a
   grey that is the same for all. A card has the shape of what it gives in its
-  top right corner. The symbols that count tokens and cards, in the hands, in
+  top right corner. Each shape is a little tilted, always by the same angle
+  wherever it is (`tiltOf`), as they look wrong square to what they are on. The
+  symbols that count tokens and cards, in the hands, in
   what a card costs and in what a patron requires, have no shapes, only their
   colour and a number.
 - A card is tinged all over with the colour it gives, a little lighter in the

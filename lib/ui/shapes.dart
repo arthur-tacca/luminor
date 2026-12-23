@@ -9,8 +9,19 @@ import 'palette.dart';
 // They are what is printed on the tokens and the cards on the table. The
 // symbols that count things, in a hand or a cost, do not show them.
 
+/// How far each shape is turned clockwise, in degrees, so that none of them
+/// lies square to what it is printed on. It is the same wherever it is shown.
+double tiltOf(Resource? resource) => switch (resource) {
+  Resource.white => 14,
+  Resource.blue => -22,
+  Resource.green => 16,
+  Resource.red => -13,
+  Resource.black => -18,
+  null => 12,
+};
+
 /// The outline of the shape of [resource], or of the wild token when it is
-/// null, as large as fits in the circle inside [box].
+/// null, at its tilt and as large as fits in the circle inside [box].
 Path shapeOf(Resource? resource, Rect box) {
   final centre = box.center;
   final radius = box.shortestSide / 2;
@@ -32,7 +43,7 @@ Path shapeOf(Resource? resource, Rect box) {
     (-x, -y + cut),
   ]);
 
-  return switch (resource) {
+  final upright = switch (resource) {
     // A triangle standing on its point, with the other two corners cut off.
     Resource.white => corners(const [
       (-0.52, -0.7),
@@ -54,6 +65,12 @@ Path shapeOf(Resource? resource, Rect box) {
     Resource.black => rectangle(0.84, 0.54),
     null => rectangle(0.7, 0.7),
   };
+  return upright.transform(
+    (Matrix4.translationValues(centre.dx, centre.dy, 0)
+          ..rotateZ(tiltOf(resource) * pi / 180)
+          ..multiply(Matrix4.translationValues(-centre.dx, -centre.dy, 0)))
+        .storage,
+  );
 }
 
 /// Draws that shape in its colour, with a thin line round it.

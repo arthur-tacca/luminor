@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:luminor/ui/board_layout.dart';
 import 'package:luminor/ui/pieces.dart';
@@ -86,11 +88,31 @@ void main() {
   test('every shape stays in its circle and is about as large as the others, '
       'and square corners are cut only where they should be', () {
     const box = Rect.fromLTWH(10, 20, 200, 200);
-    bool has(Resource? kind, double x, double y) =>
-        shapeOf(kind, box).contains(box.center + Offset(x, y) * 100);
+    // Whether a point is in a shape, as it would be if it were not tilted.
+    bool has(Resource? kind, double x, double y) {
+      final point = Offset(x, y);
+      final turned = Offset.fromDirection(
+        point.direction + tiltOf(kind) * pi / 180,
+        point.distance,
+      );
+      return shapeOf(kind, box).contains(box.center + turned * 100);
+    }
+
     for (final kind in <Resource?>[...Resource.values, null]) {
-      final bounds = shapeOf(kind, box).getBounds();
-      expect(box.expandToInclude(bounds), box, reason: '$kind');
+      final shape = shapeOf(kind, box);
+      for (final line in shape.computeMetrics()) {
+        for (var at = 0.0; at < line.length; at++) {
+          final point = line.getTangentForOffset(at)!.position;
+          expect(
+            (point - box.center).distance,
+            lessThanOrEqualTo(100),
+            reason: '$kind',
+          );
+        }
+      }
+      // Slightly tilted, but not so far that it could be another shape.
+      expect(tiltOf(kind).abs(), inInclusiveRange(8, 25), reason: '$kind');
+      final bounds = shape.getBounds();
       expect(bounds.width, greaterThan(130), reason: '$kind');
       expect(bounds.height, greaterThan(100), reason: '$kind');
     }
