@@ -185,6 +185,7 @@ class _ChoosePatronSheetState extends State<ChoosePatronSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final look = lookOf(context);
     return Sheet(
       builder: (context, unit) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -205,7 +206,7 @@ class _ChoosePatronSheetState extends State<ChoosePatronSheet> {
               choices: [
                 for (final patron in widget.patrons)
                   Tappable(
-                    label: 'Choose patron: ${describePatron(patron)}',
+                    label: 'Choose patron: ${describePatron(patron, look)}',
                     onTap: () => setState(() => _chosen = patron.id),
                     child: PatronTile(patron, chosen: patron.id == _chosen),
                   ),
@@ -427,8 +428,9 @@ class _LooksSheetState extends State<LooksSheet> {
                         onTap: choose == null ? null : () => choose(look),
                         child: _LookSample(
                           look,
+                          // Some looks differ in this resource alone.
                           card: widget.data.cards.lastWhere(
-                            (card) => card.bonus == Resource.blue,
+                            (card) => card.bonus == Resource.black,
                           ),
                           chosen: look == now,
                         ),

@@ -11,7 +11,9 @@ import 'package:luminor/ui/looks/look.dart';
 import 'package:luminor/ui/looks/looks.dart';
 import 'package:luminor/ui/looks/prototype.dart';
 import 'package:luminor/ui/looks/starlight.dart';
+import 'package:luminor/ui/looks/ultraviolet.dart';
 import 'package:luminor/ui/pieces.dart';
+import 'package:luminor/ui/solids.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../game/data_test.dart' show shippedData;
@@ -26,8 +28,9 @@ class Late extends Prototype {
 
 /// How to get each look there is with none of its pictures there yet, by its
 /// id. A new look is to be added here as well.
-const Map<String, Look Function()> fresh = {
+final Map<String, Look Function()> fresh = {
   'starlight': Starlight.new,
+  'ultraviolet': () => Ultraviolet(Starlight()),
   'prototype': Prototype.new,
 };
 
@@ -56,9 +59,7 @@ void main() {
     expect(lookNamed(null), same(defaultLook));
   });
 
-  group('the pictures of Starlight', () {
-    const folder = 'assets/looks/starlight';
-
+  group('the pictures of Starlight and Ultraviolet', () {
     /// Has [look] fetch its pictures, and returns the files it asked for.
     /// Those that are among [missing] are not there.
     Future<Set<String>> fetchedBy(
@@ -84,15 +85,53 @@ void main() {
       return asked;
     }
 
-    testWidgets('are all there, and there is none that it does not use', (
+    /// The names of the pictures that are in the folder of a look.
+    Set<String> inFolderOf(String id) => {
+      for (final file in Directory('assets/looks/$id').listSync())
+        if (file.uri.pathSegments.last.split('.') case [final name, 'webp'])
+          name,
+    };
+
+    testWidgets('are all there, and there is none that is not used', (
       tester,
     ) async {
-      final asked = await fetchedBy(tester, Starlight());
-      final there = {
-        for (final file in Directory(folder).listSync())
-          if (file.path.endsWith('.webp')) file.path.replaceAll(r'\', '/'),
-      };
-      expect(asked, there);
+      final starlights = inFolderOf('starlight');
+      expect(await fetchedBy(tester, Starlight()), {
+        for (final name in starlights) 'assets/looks/starlight/$name.webp',
+      });
+      // Ultraviolet has some of its own, each in the place of one of those.
+      final own = inFolderOf('ultraviolet');
+      expect(own, isNotEmpty);
+      expect(starlights.containsAll(own), isTrue);
+      expect(await fetchedBy(tester, Ultraviolet(Starlight())), {
+        for (final name in starlights)
+          'assets/looks/${own.contains(name) ? 'ultraviolet' : 'starlight'}/'
+              '$name.webp',
+      });
+    });
+
+    testWidgets('are only fetched once where both have the same', (
+      tester,
+    ) async {
+      final starlight = Starlight();
+      await fetchedBy(tester, starlight);
+      expect(await fetchedBy(tester, Ultraviolet(starlight)), {
+        for (final name in inFolderOf('ultraviolet'))
+          'assets/looks/ultraviolet/$name.webp',
+      });
+    });
+
+    testWidgets('are asked for again by the other if they did not come', (
+      tester,
+    ) async {
+      const lost = 'assets/looks/starlight/sky.webp';
+      final starlight = Starlight();
+      await fetchedBy(tester, starlight, missing: (file) => file == lost);
+      expect(await fetchedBy(tester, Ultraviolet(starlight)), {
+        for (final name in inFolderOf('ultraviolet'))
+          'assets/looks/ultraviolet/$name.webp',
+        lost,
+      });
     });
 
     /// The colours a widget comes out in, from left to right and downwards.
@@ -168,6 +207,103 @@ void main() {
       }
       handle.dispose();
     });
+
+    /// Everything that is of a resource. The card asks for none that is black.
+    Map<String, Widget> of(Resource resource) => {
+      'token of $resource': TokenPiece(kind: resource.index, thickness: 0),
+      'card of $resource': CardFace(
+        data.cards.firstWhere(
+          (card) => card.bonus == resource && card.cost[Resource.black] == 0,
+        ),
+      ),
+      'light of $resource': Emblem(resource, size: 90),
+      'symbol of $resource': TokenDot(resource, size: 90),
+      'bonus of $resource': BonusChip(
+        resource: resource,
+        count: 1,
+        width: 90,
+        height: 90,
+      ),
+    };
+
+    testWidgets('are the same in both but for what is purple in one of them, '
+        'or would be too near to that', (tester) async {
+      final starlight = Starlight();
+      final ultraviolet = Ultraviolet(starlight);
+      await fetchedBy(tester, starlight);
+      await fetchedBy(tester, ultraviolet);
+      for (final (alike, widgets) in [
+        for (final resource in Resource.values)
+          (resource != Resource.black, of(resource)),
+        for (var tier = 1; tier <= tierCount; tier++)
+          (tier != 3, {'back $tier': CardBack(tier: tier)}),
+        for (final patron in data.patrons)
+          if (patron.requirement[Resource.black] == 0)
+            (
+              // These two have robots on another ground.
+              patron.id != 5 && patron.id != 6,
+              {'patron ${patron.id}': PatronTile(patron)},
+            ),
+      ]) {
+        for (final MapEntry(:key, :value) in widgets.entries) {
+          final here = await seen(tester, ultraviolet, value);
+          final there = await seen(tester, starlight, value);
+          expect(here, alike ? there : isNot(there), reason: key);
+        }
+      }
+    });
+
+    testWidgets('are never replaced by a black one in Ultraviolet, even if its '
+        'own are not there', (tester) async {
+      final starlight = Starlight();
+      await fetchedBy(tester, starlight);
+      final whole = Ultraviolet(starlight);
+      await fetchedBy(tester, whole);
+      final lost = Ultraviolet(starlight);
+      await fetchedBy(
+        tester,
+        lost,
+        missing: (file) => file.contains('ultraviolet'),
+      );
+      for (final look in [whole, lost]) {
+        for (final MapEntry(:key, :value) in of(Resource.black).entries) {
+          final colours = await seen(tester, look, value);
+          var (red, green, blue) = (0, 0, 0);
+          for (final colour in colours) {
+            red += colour & 0xFF;
+            green += colour >> 8 & 0xFF;
+            blue += colour >> 16 & 0xFF;
+          }
+          // Purple has more blue than red, and more red than green. In white,
+          // black and grey there is as much of each.
+          expect(blue - red, greaterThan(10 * colours.length), reason: key);
+          expect(red - green, greaterThan(10 * colours.length), reason: key);
+        }
+      }
+    });
+  });
+
+  test('Ultraviolet calls the light that is purple in it by that colour, and '
+      'only that one', () {
+    final look = lookNamed('ultraviolet');
+    expect(
+      [for (final resource in Resource.values) look.wordFor(resource)],
+      ['white', 'blue', 'green', 'red', 'purple'],
+    );
+    final card = data.cards.firstWhere(
+      (card) => card.bonus == Resource.black && card.cost[Resource.red] > 0,
+    );
+    expect(describeCard(card), contains(' black card, '));
+    expect(describeCard(card, look), contains(' purple card, '));
+    expect(
+      describeCard(card, look).replaceAll('purple', 'black'),
+      describeCard(card),
+    );
+    final patron = data.patrons.firstWhere(
+      (patron) => patron.requirement[Resource.black] > 0,
+    );
+    expect(describePatron(patron, look), contains(' purple'));
+    expect(describePatron(patron, look), isNot(contains('black')));
   });
 
   test('every card has a picture, and the cards that give the same share '

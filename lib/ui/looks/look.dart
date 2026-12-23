@@ -61,6 +61,10 @@ abstract class Look {
   /// letters: as high as the figures and a little more.
   double get figureHeight => 0.76;
 
+  /// What a resource is called wherever it is spoken of. That is its colour, so
+  /// a look that gives it another has to say so here.
+  String wordFor(Resource resource) => resource.name;
+
   /// The colour of words, and of the pictures on buttons.
   Color get words;
 

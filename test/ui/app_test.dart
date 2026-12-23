@@ -3367,11 +3367,10 @@ void main() {
       Size(412, 915),
       Size(1280, 800),
     ]) {
-      testWidgets('everything is in the same place in all of them: '
+      testWidgets('everything is in the same place in all of them, and is '
+          'called the same but for a colour that is another: '
           '${size.width.round()}x${size.height.round()}', (tester) async {
         final handle = tester.ensureSemantics();
-        // Reaching the end of the game brings up its notice, so that is a
-        // game of its own.
         final playing = game(['Ann', 'Bob', 'Cy'], (state) {
           final deck = [...state.decks[0]];
           final player = state.currentPlayer.copyWith(
@@ -3385,9 +3384,28 @@ void main() {
             Tokens(Counts([2, 2, 2, 2, 1])),
           );
         });
+        final choosing = game(['Ann', 'Bob', 'Cy'], (state) {
+          final patrons = rules.data.patrons.take(2);
+          return state
+              .copyWith(patrons: [for (final patron in patrons) patron.id])
+              .withCurrentPlayer(
+                state.currentPlayer.copyWith(
+                  cards: [
+                    for (final r in Resource.values)
+                      ...cardsOf(
+                        r,
+                        patrons
+                            .map((patron) => patron.requirement[r])
+                            .reduce(max),
+                      ),
+                  ],
+                ),
+              );
+        });
         Future<Map<String, List<String>>> screensOf(Look look) async {
           final screens = <String, List<String>>{};
-          void take(String name) => screens[name] = laidOut(tester);
+          void take(String name) =>
+              screens[name] = [...laidOut(tester), ...spoken(tester)];
 
           await tester.pumpWidget(const SizedBox());
           await pumpApp(tester, size: size, look: look.id);
@@ -3421,6 +3439,15 @@ void main() {
           take('the menu');
 
           await tester.pumpWidget(const SizedBox());
+          await pumpApp(tester, size: size, look: look.id, savedGame: choosing);
+          await tester.pumpAndSettle();
+          for (final name in ['white', 'blue', 'green']) {
+            await tapLabel(tester, RegExp('^Supply: \\d+ $name'));
+          }
+          await tapLabel(tester, 'Take');
+          take('the choice of a patron');
+
+          await tester.pumpWidget(const SizedBox());
           await pumpApp(
             tester,
             size: size,
@@ -3429,6 +3456,9 @@ void main() {
           );
           await tester.pumpAndSettle();
           take('the end');
+          await tapLabel(tester, 'Back to game');
+          await tapLabel(tester, RegExp('^Tier 2 deck'));
+          take('a deck');
           return screens;
         }
 
@@ -3437,9 +3467,17 @@ void main() {
           expect(value, hasLength(greaterThan(3)), reason: key);
         }
         for (final look in looks.skip(1)) {
+          String called(String line) => Resource.values.fold(
+            line,
+            (line, r) => line.replaceAll(r.name, look.wordFor(r)),
+          );
           final screens = await screensOf(look);
           for (final MapEntry(:key, :value) in as_.entries) {
-            expect(screens[key], value, reason: '$key, in ${look.name}');
+            expect(
+              screens[key],
+              value.map(called),
+              reason: '$key, in ${look.name}',
+            );
           }
         }
         handle.dispose();

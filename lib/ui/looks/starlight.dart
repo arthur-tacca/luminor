@@ -24,14 +24,23 @@ import 'pictures.dart';
 /// All the pictures are made by the scripts in tool/art. What is drawn here
 /// is what has to fit whatever size it gets: the board, the panels, the
 /// buttons and the symbols that count things.
+///
+/// Another look can be the same but for some of its lights and pictures: see
+/// Ultraviolet.
 class Starlight extends Look {
+  Starlight() : this.withPictures(Pictures('assets/looks/starlight'));
+
+  @protected
+  Starlight.withPictures(this.pictures);
+
   @override
   String get id => 'starlight';
 
   @override
   String get name => 'Starlight';
 
-  final Pictures _pictures = Pictures('assets/looks/starlight');
+  @protected
+  final Pictures pictures;
 
   /// What is on the cards, by tier: the lamps being made, what they become a
   /// part of, and what that becomes a part of. There is a picture of each in
@@ -67,7 +76,7 @@ class Starlight extends Look {
   ];
 
   @override
-  Future<void> load() => _pictures.fetch([
+  Future<void> load() => pictures.fetch([
     'sky',
     'planet',
     'table',
@@ -92,61 +101,81 @@ class Starlight extends Look {
 
   static const Color _white = Color(0xFFFFFFFF);
 
-  /// The light of the board itself, which is none of the colours of the
-  /// resources. It marks the player to move and the button to press.
-  static const Color _glowing = Color(0xFFB48CFF);
   static const Color _line = Color(0xFF8D93C9);
 
-  /// A lamp of each kind, or of a wild token: where it is brightest, where it
-  /// is darkest, and the rim round it.
-  static const Map<Resource, _Lamp> _lamps = {
-    Resource.white: (
+  /// The light of the board itself, which is none of the colours of the
+  /// resources. It marks the player to move and the button to press.
+  @protected
+  BoardLight get board => _violet;
+
+  static const BoardLight _violet = BoardLight(
+    glow: Color(0xFFB48CFF),
+    strip: Color(0xFFD9C2FF),
+    side: (Color(0xFF3B3470), Color(0xFF171433)),
+    panel: (Color(0xFF40357F), Color(0xFF1E1C48)),
+    ring: (Color(0xFFE6D6FF), Color(0xFF8A55F0)),
+    button: (Color(0xFF8A5CFF), Color(0xFFC94BDB)),
+    buttonPlain: Color(0xFFA854EE),
+    buttonSide: Color(0xFF47208F),
+    ink: _white,
+    sheetLine: Color(0xFF8A7AD6),
+  );
+
+  /// The lamp of a resource, or of a wild token.
+  @protected
+  Lamp lampOf(Resource? resource) => _lamps[resource]!;
+
+  static const Map<Resource?, Lamp> _lamps = {
+    Resource.white: Lamp(
       bright: Color(0xFFF1F4FF),
       deep: Color(0xFF9AA8CC),
       rim: Color(0xFFFFFFFF),
+      card: Color(0xFF7F8AAB),
+      token: (Color(0xFFC5CBE4), Color(0xFF8D9AC8)),
     ),
-    Resource.blue: (
+    Resource.blue: Lamp(
       bright: Color(0xFF2F74FF),
       deep: Color(0xFF0D2F9E),
       rim: Color(0xFF5C95FF),
+      card: Color(0xFF1B47A8),
+      token: (Color(0xFF1A3FA0), Color(0xFF9FC8FF)),
     ),
-    Resource.green: (
+    Resource.green: Lamp(
       bright: Color(0xFF1FAE4C),
       deep: Color(0xFF075A26),
       rim: Color(0xFF45D272),
+      card: Color(0xFF156A33),
+      token: (Color(0xFF12642F), Color(0xFF9CF0AE)),
     ),
-    Resource.red: (
+    Resource.red: Lamp(
       bright: Color(0xFFE2303A),
       deep: Color(0xFF7D0A16),
       rim: Color(0xFFFF6467),
+      card: Color(0xFF9A2229),
+      token: (Color(0xFF8E1C26), Color(0xFFFFB0A6)),
     ),
-    Resource.black: (
+    Resource.black: Lamp(
+      shinesBlack: true,
       bright: Color(0xFF1F2331),
       deep: Color(0xFF05060B),
       rim: Color(0xFF9AA4C4),
+      card: Color(0xFF3A3F4F),
+      token: (Color(0xFF1A1C27), Color(0xFFA9B2D6)),
+    ),
+    null: Lamp(
+      bright: Color(0xFFFFB42B),
+      deep: Color(0xFFA85A04),
+      rim: Color(0xFFFFD27A),
+      token: (Color(0xFFB07818), Color(0xFFFFE9A6)),
     ),
   };
-  static const _Lamp _bulb = (
-    bright: Color(0xFFFFB42B),
-    deep: Color(0xFFA85A04),
-    rim: Color(0xFFFFD27A),
-  );
 
-  static _Lamp _lampOf(Resource? resource) =>
-      resource == null ? _bulb : _lamps[resource]!;
+  /// The backs of the cards of a tier, and the lamp on them. They have nothing
+  /// to do with the resources.
+  @protected
+  BackColours backOf(int tier) => _backs[tier - 1];
 
-  /// The ground of the cards that give each resource.
-  static const Map<Resource, Color> _grounds = {
-    Resource.white: Color(0xFF7F8AAB),
-    Resource.blue: Color(0xFF1B47A8),
-    Resource.green: Color(0xFF156A33),
-    Resource.red: Color(0xFF9A2229),
-    Resource.black: Color(0xFF3A3F4F),
-  };
-
-  /// The backs of the cards of each tier, and the lamp on them. They have
-  /// nothing to do with the resources.
-  static const List<({Color light, Color dark, Color lamp})> _backs = [
+  static const List<BackColours> _backs = [
     (
       light: Color(0xFF256A70),
       dark: Color(0xFF0E3238),
@@ -277,7 +306,7 @@ class Starlight extends Look {
   Color get tooHigh => const Color(0xFFFF9F80);
 
   @override
-  Color get caret => _glowing;
+  Color get caret => board.glow;
 
   @override
   Color get seed => const Color(0xFF9B7BFF);
@@ -301,10 +330,10 @@ class Starlight extends Look {
     );
     canvas.drawRect(
       place,
-      _pictures.on('sky', across) ??
+      pictures.on('sky', across) ??
           _down(place, _night, const Color(0xFF1D1440)),
     );
-    if (_pictures['planet'] case final planet?) {
+    if (pictures['planet'] case final planet?) {
       // It rises higher where there is more room for it.
       final width = max(1.1 * size.width, size.height);
       final seen =
@@ -336,7 +365,7 @@ class Starlight extends Look {
   @override
   void table(Canvas canvas, BoardLayout layout) {
     final unit = layout.card.width;
-    final board = _rounded(layout.table, unit * 0.3);
+    final shape = _rounded(layout.table, unit * 0.3);
     final camera = layout.camera.matrix;
 
     // What is under the surface: the side of the board, as far as it is seen
@@ -351,19 +380,15 @@ class Starlight extends Look {
       canvas.restore();
     }
 
-    below(thick, () => _glow(canvas, board, unit * 0.22, _glowing));
+    below(thick, () => _glow(canvas, shape, unit * 0.22, board.glow));
     const layers = 4;
     for (var layer = layers; layer > 0; layer--) {
       below(
         thick * layer / layers,
         () => canvas.drawRRect(
-          board,
+          shape,
           Paint()
-            ..color = Color.lerp(
-              const Color(0xFF3B3470),
-              const Color(0xFF171433),
-              layer / layers,
-            )!,
+            ..color = Color.lerp(board.side.$1, board.side.$2, layer / layers)!,
         ),
       );
     }
@@ -371,7 +396,7 @@ class Starlight extends Look {
     canvas.save();
     canvas.transform(camera.storage);
     canvas.drawRRect(
-      board,
+      shape,
       Paint()
         ..shader = const RadialGradient(
           center: Alignment(0, -0.1),
@@ -379,25 +404,25 @@ class Starlight extends Look {
           colors: [Color(0xFF262B58), Color(0xFF13152F)],
         ).createShader(layout.table),
     );
-    if (_pictures.repeated('table', layout.table.topLeft, unit * 0.8)
+    if (pictures.repeated('table', layout.table.topLeft, unit * 0.8)
         case final cells?) {
-      canvas.drawRRect(board, cells..color = const Color(0x66FFFFFF));
+      canvas.drawRRect(shape, cells..color = const Color(0x66FFFFFF));
     }
     // A strip of light let into the edge.
     canvas.drawRRect(
-      board.deflate(unit * 0.045),
-      _stroke(unit * 0.075, _glowing.withValues(alpha: 0.28)),
+      shape.deflate(unit * 0.045),
+      _stroke(unit * 0.075, board.glow.withValues(alpha: 0.28)),
     );
     canvas.drawRRect(
-      board.deflate(unit * 0.045),
-      _stroke(max(1, unit * 0.022), const Color(0xFFD9C2FF)),
+      shape.deflate(unit * 0.045),
+      _stroke(max(1, unit * 0.022), board.strip),
     );
 
     // A line from each deck to the cards that come off it.
     for (var tier = 0; tier < tierCount; tier++) {
       final deck = layout.decks[tier];
       final last = layout.cards[tier].last;
-      final lamp = _backs[tier].lamp;
+      final lamp = backOf(tier + 1).lamp;
       for (final (width, alpha) in [
         (0.09, 0.10),
         (0.045, 0.16),
@@ -458,11 +483,11 @@ class Starlight extends Look {
   }
 
   /// Where a pile of tokens goes: a ring of light in their colour, with their
-  /// shape in the middle for when there are none. The black ones lie in a pool
-  /// of the dark.
-  static void _dock(Canvas canvas, Offset at, double token, Resource? kind) {
-    final lamp = _lampOf(kind);
-    final black = kind == Resource.black;
+  /// shape in the middle for when there are none. Those that shine black lie in
+  /// a pool of the dark.
+  void _dock(Canvas canvas, Offset at, double token, Resource? kind) {
+    final lamp = lampOf(kind);
+    final black = lamp.shinesBlack;
     final shining = black ? lamp.rim : lamp.bright;
     final r = token / 2;
     // Its light goes out from it. The dark of the black one goes further, and
@@ -513,15 +538,16 @@ class Starlight extends Look {
   void cardFace(Canvas canvas, Size size, GameCard card, double strip) {
     final face = Offset.zero & size;
     final shape = _rounded(face, size.width * CardPiece.roundness);
-    final ground = _grounds[card.bonus]!;
+    final lamp = lampOf(card.bonus);
+    final ground = lamp.card!;
     canvas.drawRRect(
       shape,
-      _pictures.on(_pictureOf(card), face) ??
+      pictures.on(_pictureOf(card), face) ??
           _down(face, ground, Color.lerp(ground, _night, 0.35)!),
     );
-    // The strip is darker than the rest, for the lamp on it to shine. The black
-    // one gives off the dark, so its strip is lighter.
-    final veil = card.bonus == Resource.black
+    // The strip is darker than the rest, for the lamp on it to shine. One that
+    // shines black gives off the dark, so its strip is lighter.
+    final veil = lamp.shinesBlack
         ? const Color(0x24FFFFFF)
         : const Color(0x76050712);
     final line = max(1.0, size.width * 0.015);
@@ -547,8 +573,8 @@ class Starlight extends Look {
   void cardBack(Canvas canvas, Size size, int tier) {
     final face = Offset.zero & size;
     final shape = _rounded(face, size.width * CardPiece.roundness);
-    final back = _backs[tier - 1];
-    final picture = _pictures.on('back-$tier', face);
+    final back = backOf(tier);
+    final picture = pictures.on('back-$tier', face);
     canvas.drawRRect(shape, picture ?? _down(face, back.light, back.dark));
     final line = max(1.0, size.width * 0.015);
     canvas.drawRRect(
@@ -574,7 +600,7 @@ class Starlight extends Look {
     final face = Offset.zero & size;
     final w = size.width;
     final shape = _rounded(face, w * 0.13);
-    final back = _backs[tier - 1];
+    final back = backOf(tier);
     final line = max(1.0, w * 0.05);
     canvas.drawRRect(shape, _down(face, back.light, back.dark));
     canvas.drawRRect(shape.deflate(line / 2), _stroke(line, back.lamp));
@@ -600,8 +626,10 @@ class Starlight extends Look {
   }) {
     final face = Offset.zero & size;
     final shape = _rounded(face, size.width * TilePiece.roundness);
-    if (chosen) _glow(canvas, shape, size.width * 0.12, _glowing, strength: 1);
-    final picture = _pictures.on('patron-${patron.id}', face);
+    if (chosen) {
+      _glow(canvas, shape, size.width * 0.12, board.glow, strength: 1);
+    }
+    final picture = pictures.on('patron-${patron.id}', face);
     canvas.drawRRect(
       shape,
       picture ?? _down(face, const Color(0xFF3B3F6B), const Color(0xFF191B36)),
@@ -610,7 +638,7 @@ class Starlight extends Look {
     if (chosen || picture == null) {
       canvas.drawRRect(
         shape.deflate(line / 2),
-        _stroke(line, chosen ? _glowing : const Color(0xFFB9BFE3)),
+        _stroke(line, chosen ? board.glow : const Color(0xFFB9BFE3)),
       );
     }
   }
@@ -618,19 +646,16 @@ class Starlight extends Look {
   @override
   void token(Canvas canvas, Size size, Resource? resource) {
     final face = Offset.zero & size;
-    if (_pictures.on('token-${resource?.name ?? 'wild'}', face)
+    if (pictures.on('token-${resource?.name ?? 'wild'}', face)
         case final picture?) {
       canvas.drawOval(face, picture);
       return;
     }
-    final lamp = _lampOf(resource);
+    final lamp = lampOf(resource);
     canvas.drawOval(face, Paint()..color = lamp.deep);
     canvas.drawOval(
       face.deflate(size.width * 0.1),
-      Paint()
-        ..color = resource == Resource.black
-            ? lamp.rim
-            : const Color(0xFF1B1F3C),
+      Paint()..color = lamp.shinesBlack ? lamp.rim : const Color(0xFF1B1F3C),
     );
     canvas.drawPath(
       shapeOf(resource, face.deflate(size.width * 0.18)),
@@ -638,21 +663,10 @@ class Starlight extends Look {
     );
   }
 
-  /// The colour of the rim of a token, as it is on its picture, and of the
-  /// lamps on it.
-  static const Map<Resource?, (Color, Color)> _rims = {
-    Resource.white: (Color(0xFFC5CBE4), Color(0xFF8D9AC8)),
-    Resource.blue: (Color(0xFF1A3FA0), Color(0xFF9FC8FF)),
-    Resource.green: (Color(0xFF12642F), Color(0xFF9CF0AE)),
-    Resource.red: (Color(0xFF8E1C26), Color(0xFFFFB0A6)),
-    Resource.black: (Color(0xFF1A1C27), Color(0xFFA9B2D6)),
-    null: (Color(0xFFB07818), Color(0xFFFFE9A6)),
-  };
-
   /// The lamps on the rim go on down the side, as the stripes of a chip do.
   @override
   Paint tokenSide(Resource? resource, Rect face) {
-    final (rim, lamp) = _rims[resource]!;
+    final (rim, lamp) = lampOf(resource).token;
     final body = Color.lerp(rim, _night, 0.3)!;
     final stripe = Color.lerp(lamp, _night, 0.18)!;
     const count = 8;
@@ -697,9 +711,9 @@ class Starlight extends Look {
   @override
   void emblem(Canvas canvas, Size size, Resource resource) {
     final place = Offset.zero & size;
-    final picture = _pictures['light-${resource.name}'];
+    final picture = pictures['light-${resource.name}'];
     if (picture == null) {
-      final lamp = _lampOf(resource);
+      final lamp = lampOf(resource);
       final shape = shapeOf(resource, place);
       canvas.drawPath(shape, Paint()..color = lamp.bright);
       canvas.drawPath(shape, _stroke(max(0.75, size.width * 0.05), lamp.rim));
@@ -724,7 +738,7 @@ class Starlight extends Look {
   void dot(Canvas canvas, Size size, Resource? resource, {required bool lit}) {
     final s = size.width;
     final at = size.center(Offset.zero);
-    final lamp = _lampOf(resource);
+    final lamp = lampOf(resource);
     if (!lit) {
       canvas.drawCircle(at, s / 2, Paint()..color = _off);
       canvas.drawCircle(
@@ -753,7 +767,7 @@ class Starlight extends Look {
   void chip(Canvas canvas, Size size, Resource resource, {required bool lit}) {
     final place = Offset.zero & size;
     final s = size.shortestSide;
-    final lamp = _lampOf(resource);
+    final lamp = lampOf(resource);
     final shape = _rounded(place, s * 0.2);
     if (!lit) {
       canvas.drawRRect(shape, Paint()..color = _off);
@@ -821,13 +835,13 @@ class Starlight extends Look {
       _glass(canvas, shape);
       return;
     }
-    _glow(canvas, shape, 8, _glowing, strength: 0.9);
+    _glow(canvas, shape, 8, board.glow, strength: 0.9);
     _glass(
       canvas,
       shape,
-      top: const Color(0xFF40357F),
-      foot: const Color(0xFF1E1C48),
-      line: _glowing,
+      top: board.panel.$1,
+      foot: board.panel.$2,
+      line: board.glow,
       width: 2.5,
     );
   }
@@ -885,20 +899,20 @@ class Starlight extends Look {
     final r = size.shortestSide / 2;
     final place = Rect.fromCircle(center: at, radius: r);
     if (marked) {
-      _glow(canvas, _rounded(place, r), r * 0.22, _glowing, strength: 1);
+      _glow(canvas, _rounded(place, r), r * 0.22, board.glow, strength: 1);
     }
     canvas.drawCircle(
       at,
       r,
       marked
-          ? _down(place, const Color(0xFFE6D6FF), const Color(0xFF8A55F0))
+          ? _down(place, board.ring.$1, board.ring.$2)
           : _down(place, const Color(0xFF9CA2D2), const Color(0xFF3B4072)),
     );
     final ring = max(marked ? 2.5 : 1.5, r * (marked ? 0.09 : 0.06));
     canvas.drawCircle(at, r - ring, Paint()..color = _night);
     final (name, ground) = _robots[avatar];
     final port = r - ring - max(0.5, r * 0.025);
-    if (_pictures.on('avatar-$name', Rect.fromCircle(center: at, radius: port))
+    if (pictures.on('avatar-$name', Rect.fromCircle(center: at, radius: port))
         case final picture?) {
       canvas.drawCircle(at, port, picture);
       return;
@@ -930,8 +944,8 @@ class Starlight extends Look {
       return;
     }
     // One that is lit from inside, and stands out from what it is on.
-    _glow(canvas, shape, size.height * 0.16, _glowing);
-    canvas.drawRRect(shape, Paint()..color = const Color(0xFF47208F));
+    _glow(canvas, shape, size.height * 0.16, board.glow);
+    canvas.drawRRect(shape, Paint()..color = board.buttonSide);
     final top = _rounded(
       Rect.fromLTRB(0, 0, size.width, size.height * 0.94),
       size.height * 0.24,
@@ -940,8 +954,8 @@ class Starlight extends Look {
       top,
       Paint()
         ..shader = ui.Gradient.linear(place.topLeft, place.bottomRight, [
-          const Color(0xFF8A5CFF),
-          const Color(0xFFC94BDB),
+          board.button.$1,
+          board.button.$2,
         ]),
     );
     canvas.drawRRect(
@@ -959,11 +973,11 @@ class Starlight extends Look {
   }
 
   @override
-  Color buttonInk({required bool strong}) => strong ? _white : words;
+  Color buttonInk({required bool strong}) => strong ? board.ink : words;
 
   @override
   Color buttonGround({required bool strong}) =>
-      strong ? const Color(0xFFA854EE) : const Color(0xFF1B1F41);
+      strong ? board.buttonPlain : const Color(0xFF1B1F41);
 
   @override
   void cornerButton(Canvas canvas, Size size) =>
@@ -975,13 +989,13 @@ class Starlight extends Look {
   @override
   void sheet(Canvas canvas, Size size, {required double corner}) {
     final shape = _rounded(Offset.zero & size, corner);
-    _glow(canvas, shape, 14, _glowing, strength: 0.35);
+    _glow(canvas, shape, 14, board.glow, strength: 0.35);
     _glass(
       canvas,
       shape,
       top: const Color(0xFF2A2C5C),
       foot: const Color(0xFF14163A),
-      line: const Color(0xFF8A7AD6),
+      line: board.sheetLine,
     );
   }
 
@@ -994,7 +1008,7 @@ class Starlight extends Look {
     border: _nameFrame(1.5, const Color(0x8C8D93C9)),
     enabledBorder: _nameFrame(1.5, const Color(0x8C8D93C9)),
     disabledBorder: _nameFrame(1.5, const Color(0x8C8D93C9)),
-    focusedBorder: _nameFrame(2.5, _glowing),
+    focusedBorder: _nameFrame(2.5, board.glow),
   );
 
   static InputBorder _nameFrame(double width, Color colour) =>
@@ -1010,7 +1024,7 @@ class Starlight extends Look {
 
   @override
   Widget title(double size, {Alignment alignment = Alignment.center}) {
-    final picture = _pictures['title'];
+    final picture = pictures['title'];
     if (picture == null) {
       return FitText('Luminor', size: size, bold: true, alignment: alignment);
     }
@@ -1038,5 +1052,67 @@ class Starlight extends Look {
   }
 }
 
-/// The colours of a lamp.
-typedef _Lamp = ({Color bright, Color deep, Color rim});
+/// The colours of a lamp and of what goes with it.
+@immutable
+class Lamp {
+  const Lamp({
+    required this.bright,
+    required this.deep,
+    required this.rim,
+    required this.token,
+    this.card,
+    this.shinesBlack = false,
+  });
+
+  /// Where it is brightest and where it is darkest, and the rim round it.
+  final Color bright, deep, rim;
+
+  /// The rim of a token that has it, as it is on the picture, and the small
+  /// lamps on that.
+  final (Color, Color) token;
+
+  /// The ground of the cards that give it, if there are any.
+  final Color? card;
+
+  /// Whether it takes the light from what is round it, instead of giving any.
+  final bool shinesBlack;
+}
+
+/// The light of the board, in all the colours that it is seen in. Where there
+/// are two, the first is at the top or the left.
+@immutable
+class BoardLight {
+  const BoardLight({
+    required this.glow,
+    required this.strip,
+    required this.side,
+    required this.panel,
+    required this.ring,
+    required this.button,
+    required this.buttonPlain,
+    required this.buttonSide,
+    required this.ink,
+    required this.sheetLine,
+  });
+
+  /// What it throws round it, and the line round whatever is marked.
+  final Color glow;
+
+  /// The strip along the edge of the table, and the side of the table.
+  final Color strip;
+  final (Color, Color) side;
+
+  /// The hand that is marked, and the ring round its avatar.
+  final (Color, Color) panel, ring;
+
+  /// The button to press, the plain colour nearest to that, its side, and what
+  /// is written on it.
+  final (Color, Color) button;
+  final Color buttonPlain, buttonSide, ink;
+
+  /// The line round a sheet.
+  final Color sheetLine;
+}
+
+/// The back of a card, from top to bottom, and the lamp on it.
+typedef BackColours = ({Color light, Color dark, Color lamp});

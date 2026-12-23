@@ -53,13 +53,11 @@ class StagingArea extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final look = lookOf(context);
     final buttons = layout.buttons;
     final count = [
       if (mover case final mover?)
-        Positioned.fromRect(
-          rect: buttons.count,
-          child: _count(mover, lookOf(context)),
-        ),
+        Positioned.fromRect(rect: buttons.count, child: _count(mover, look)),
     ];
     if (game.isStageEmpty) {
       return Stack(
@@ -79,7 +77,7 @@ class StagingArea extends StatelessWidget {
     return Stack(
       children: [
         ...count,
-        ..._staged(),
+        ..._staged(look),
         Positioned.fromRect(
           rect: buttons.first,
           child: switch (game.stagedCard) {
@@ -168,7 +166,7 @@ class StagingArea extends StatelessWidget {
   );
 
   /// The places to tap on what is staged. Tapping any of it puts it back.
-  List<Widget> _staged() {
+  List<Widget> _staged(Look look) {
     const nothing = SizedBox.expand();
     final spots = layout.stages[game.state.current];
     final id = game.stagedCardId;
@@ -180,7 +178,7 @@ class StagingArea extends StatelessWidget {
             Positioned.fromRect(
               rect: spots.tokens[place],
               child: Tappable(
-                label: 'Staged: ${resource.name} token',
+                label: 'Staged: ${look.wordFor(resource)} token',
                 onTap: () => game.putBack(place),
                 child: nothing,
               ),
@@ -197,7 +195,7 @@ class StagingArea extends StatelessWidget {
         child: Tappable(
           label: unseen
               ? 'Staged: unseen tier ${card.tier} card'
-              : 'Staged: ${describeCard(card)}',
+              : 'Staged: ${describeCard(card, look)}',
           onTap: game.clearStage,
           child: nothing,
         ),

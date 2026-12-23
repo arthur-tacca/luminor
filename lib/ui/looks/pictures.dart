@@ -11,13 +11,32 @@ import 'package:flutter/widgets.dart';
 /// test, or because the network failed. Whoever draws with them has to have
 /// something else to draw then.
 class Pictures {
-  Pictures(this.folder);
+  Pictures(this.folder) : _others = null, _isOwn = null;
+
+  /// The pictures of another look, but for some that are in a folder of their
+  /// own: those whose names [isOwn] is true of. The rest are shared, so that
+  /// none is there twice.
+  Pictures.over(Pictures others, this.folder, bool Function(String name) isOwn)
+    : _others = others,
+      _isOwn = isOwn;
 
   final String folder;
-  final Map<String, ui.Image> _all = {};
+  final Pictures? _others;
+  final bool Function(String name)? _isOwn;
 
-  /// Fetches all of these, at the same time.
-  Future<void> fetch(Iterable<String> names) => names.map(_fetch).wait;
+  final Map<String, ui.Image> _all = {};
+  final Map<String, Future<void>> _asked = {};
+
+  /// Those that a picture of this name is among.
+  Pictures _with(String name) =>
+      (_isOwn?.call(name) ?? true) ? this : _others!._with(name);
+
+  /// Fetches all of these, at the same time, but for any that are there or on
+  /// their way already.
+  Future<void> fetch(Iterable<String> names) => names.map((name) {
+    final these = _with(name);
+    return these._asked[name] ??= these._fetch(name);
+  }).wait;
 
   Future<void> _fetch(String name) async {
     try {
@@ -28,18 +47,19 @@ class Pictures {
       _all[name] = (await codec.getNextFrame()).image;
       codec.dispose();
     } on Object {
-      // It is drawn without this one.
+      // It is drawn without this one, but can be asked for again.
+      _asked.remove(name);
     }
   }
 
-  ui.Image? operator [](String name) => _all[name];
+  ui.Image? operator [](String name) => _with(name)._all[name];
 
   /// Paint that has a picture on it, laid out so that it fills [place], or
   /// null when it is not there. Whatever shape is drawn with this has smooth
   /// edges, which one cut out of the picture would not have when it is seen
   /// at an angle.
   Paint? on(String name, Rect place) {
-    final picture = _all[name];
+    final picture = this[name];
     if (picture == null) return null;
     return _paint(
       picture,
@@ -53,7 +73,7 @@ class Pictures {
   /// Paint that has a picture on it over and over, each time [width] wide,
   /// or null when it is not there.
   Paint? repeated(String name, Offset from, double width) {
-    final picture = _all[name];
+    final picture = this[name];
     if (picture == null) return null;
     final scale = width / picture.width;
     return _paint(picture, from, scale, scale, TileMode.repeated);

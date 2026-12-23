@@ -13,8 +13,9 @@ The design has three parts, and each has a section of its own below:
   the players use them. It is settled too.
 - "The visual design" is how everything looks, within that layout and those
   ways of using it. It comes in themes: Starlight, which is the design of the
-  game, and Prototype, the dummy style that it took the place of. There may be
-  more of them later, all with the same layout.
+  game; Ultraviolet, which is the same with a purple light in the place of the
+  black one; and Prototype, the dummy style that they took the place of. There
+  may be more of them later, all with the same layout.
 
 ## Working agreement
 
@@ -376,6 +377,10 @@ well. It does not say where any of that is.
   a rectangle and red a square with the corners cut off, and black a rectangle
   (`shapeOf`). The gold one can have any shape that suits the theme. Code and
   data use the names of the colours.
+- A theme can show a resource in another colour, as Ultraviolet does with the
+  black one. It is then called by that colour wherever it is spoken of, but
+  keeps its name in code and data. Whatever is said below of the colours of the
+  resources goes for the ones they have in that theme.
 - Each shape is a little tilted, always by the same angle wherever it is
   (`tiltOf`), as they look wrong square to what they are on.
 - The symbols that count tokens and cards, in the hands, in what a card costs
@@ -443,6 +448,23 @@ fun.
 - Everything is written in one heavy weight of Exo 2. Its file has only Latin
   letters. Any others that are in a name come from Roboto, which Flutter
   brings with it.
+
+### Ultraviolet
+
+Starlight with one of the lights changed: instead of the black one there is a
+deep purple one. In everything that is not said here it is Starlight, and
+whatever is changed there changes here as well.
+
+- The purple light has the shape of the black one. It is two glowing tubes in a
+  shallow case, like the lamps that make other things shine in the dark. It
+  shines as the others do, and its token, its cards and its towns are like
+  theirs: nothing is left of the darkness round the black one.
+- As purple is a resource here, nothing may be violet that could be taken for a
+  sign of it. The light of the board, with all that it marks, is aqua, and so
+  is the air of the planet. The words on the button to press are dark, as white
+  ones could not be read on it. The backs of the third tier are like graphite,
+  and the two robots that are on violet and on purple in Starlight are on greys
+  and browns, among the avatars and the patrons alike.
 
 ### Prototype
 
@@ -537,7 +559,16 @@ was, for looking at the game with nothing printed on it.
   go into a folder under `assets/looks`, which has to be named in
   `pubspec.yaml`. `looks_test.dart` has a list of the looks too. Another test
   goes through the screens in each of them, and fails if anything is in another
-  place than in the others (`the looks` in `app_test.dart`).
+  place than in the others, or is called something else (`the looks` in
+  `app_test.dart`).
+- A look can also be made out of another, as `Ultraviolet` is out of
+  `Starlight`: it is a subclass of it that has other colours for one of the
+  lamps (`lampOf`), for the light of the board (`board`) and for one of the
+  backs (`backOf`). Its folder has only the pictures that differ, each with the
+  name of the one that it is in the place of. The rest are the ones that
+  `Starlight` has, and are shared with it (`Pictures.over`).
+- What a resource is called is asked of the look (`Look.wordFor`), as it may
+  have another colour there. No label goes by the name that it has in the code.
 - `Drawn` is a widget that is drawn by the look. Whatever the drawing depends
   on besides the look and its size has to be given as `of`: it is only drawn
   again when that changes. `Still` is the same for what is behind everything
@@ -548,10 +579,12 @@ was, for looking at the game with nothing printed on it.
   just been chosen are still on their way. Everything is drawn again when they
   come. The tests of the whole app have them there from the start, and those of
   single pieces go without.
-- The pictures of Starlight are made by the scripts in `tool/art`, out of
-  models that are written down in Python and rendered with Blender. The
-  pictures themselves are in the repository, so that is only needed for
-  changing one. `make.py` says at its top how it is run.
+- The pictures of Starlight and Ultraviolet are made by the scripts in
+  `tool/art`, out of models that are written down in Python and rendered with
+  Blender. The pictures themselves are in the repository, so that is only needed
+  for changing one. `make.py` says at its top how it is run, and at its foot
+  which pictures Ultraviolet has of its own: one of those that is changed for
+  Starlight has to be made for both.
 - The pieces on the table are drawn in three steps, each knowing nothing of
   the next. `Arrangement` says where every piece is, in terms of the game: in
   a pile, in a market slot, in a hand. `Motion` is shown each new arrangement
@@ -666,7 +699,7 @@ was, for looking at the game with nothing printed on it.
   other than Chromium get. The tightest screen is 780x360 with four players,
   and an upright one such as 412x915 has the hands along the bottom.
 - A change to what a look is asked to draw, or to a widget that it draws for,
-  shows in every one of them. Look at Prototype as well then: with `--look` and
+  shows in every one of them. Look at the others as well then: with `--look` and
   the id of a look, the browser check does its whole tour in that one.
 - Look at anything new in Starlight as small as it is on a phone, and as sharp:
   three pixels to a point. That is where a picture turns out to be too busy.

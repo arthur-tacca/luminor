@@ -247,6 +247,7 @@ class _GameScreenState extends State<GameScreen>
     Arrangement arrangement,
   ) {
     const nothing = SizedBox.expand();
+    final look = lookOf(context);
     final data = _rules.data;
     final acting = _game.canStage;
     final picked = _game.picked;
@@ -282,7 +283,7 @@ class _GameScreenState extends State<GameScreen>
             Positioned.fromRect(
               rect: layout.cards[tier - 1][slot],
               child: Tappable(
-                label: 'Market: ${describeCard(data.card(id))}',
+                label: 'Market: ${describeCard(data.card(id), look)}',
                 onTap: acting
                     ? () => _game.stage(StagedFromMarket(tier, slot))
                     : null,
@@ -295,7 +296,7 @@ class _GameScreenState extends State<GameScreen>
         Positioned.fromRect(
           rect: layout.patrons[line.indexOf(id)],
           child: Tappable(
-            label: 'Patron: ${describePatron(data.patron(id))}',
+            label: 'Patron: ${describePatron(data.patron(id), look)}',
             child: nothing,
           ),
         ),
@@ -305,7 +306,7 @@ class _GameScreenState extends State<GameScreen>
           rect: pile(r.index),
           child: Tappable(
             label:
-                'Supply: ${state.supply.colours[r]} ${r.name}'
+                'Supply: ${state.supply.colours[r]} ${look.wordFor(r)}'
                 '${picked[r] > 0 ? ', ${picked[r]} picked' : ''}',
             // Nothing happens when no more can be picked from it. What has
             // been picked is put back in the staging area, not here.

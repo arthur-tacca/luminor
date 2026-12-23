@@ -353,16 +353,18 @@ async function main() {
         `a tap on the hand of ${name} shows them, and another puts them back: ${shown.length}`);
     }
   };
-  const pilesLeft = async () => (await labels()).filter(
-    (label) => /^Supply: [1-9]\d* (white|blue|green|red|black)$/.test(label));
+  // The piles that a player can take from. What they are called is up to the
+  // look, but for that of the wild tokens.
+  const pilesLeft = async () => (await labels()).filter((label) => /^Supply: [1-9]\d* (?!wild)\w+$/.test(label));
   const takeTokens = async () => {
     for (const pile of (await pilesLeft()).slice(0, 3)) await tap(exactly(pile));
     await confirm(/^Take$/);
   };
   const staged = async () => (await labels()).filter((label) => /^Staged: /.test(label));
   // Everything about the game that is on screen, apart from whose move it is.
+  // It is to be the same in every look, though one of them says purple for black.
   const position = async (tab = page) => (await labels(tab)).filter(
-    (label) => /: \d+ points|^Supply|^Market|deck,|reserved card/.test(label)).join('\n');
+    (label) => /: \d+ points|^Supply|^Market|deck,|reserved card/.test(label)).join('\n').replaceAll('purple', 'black');
   // Opens the menu, and says whether it offers to take the last move back.
   const undoOffered = async () => {
     await tap(/^Menu/);
@@ -637,7 +639,7 @@ async function main() {
     };
     const affordable = (label, have) => {
       let missing = 0;
-      for (const [, amount, colour] of label.matchAll(/(\d+) (white|blue|green|red|black)(?= |$)/g)) {
+      for (const [, amount, colour] of label.matchAll(/(\d+) (\w+)/g)) {
         missing += Math.max(0, Number(amount) - have[colour][0] - have[colour][1]);
       }
       return missing <= have.wild;
@@ -686,7 +688,7 @@ async function main() {
           await sleep(300);
         }
         for (let i = 0; i < 4 && !(await find(/^Give back$/)).tappable; i++) {
-          const kept = (await labels()).find((label) => /^Keeping: [1-9]\d* (white|blue|green|red|black)/.test(label));
+          const kept = (await labels()).find((label) => /^Keeping: [1-9]\d* (?!wild)/.test(label));
           await tap(exactly(kept));
         }
         await confirm(/^Give back$/);
@@ -702,7 +704,7 @@ async function main() {
       const { name, have } = holdings(all);
       const inMarket = all.find((label) => /^Market: /.test(label) && affordable(label.split('costs ')[1], have));
       const mine = all.filter((label) => new RegExp('^' + escape(name) + ': reserved card \\d, face down').test(label));
-      const piles = all.filter((label) => /^Supply: [1-9]\d* (white|blue|green|red|black)$/.test(label));
+      const piles = all.filter((label) => /^Supply: [1-9]\d* (?!wild)\w+$/.test(label));
       if (inMarket) {
         const unbought = await position();
         await tap(exactly(inMarket));

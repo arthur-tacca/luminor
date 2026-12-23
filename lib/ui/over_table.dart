@@ -28,6 +28,7 @@ class OverTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final look = lookOf(context);
     final handingBack = game.handingBack;
     final showing = game.isLooking;
     return BlockSemantics(
@@ -45,7 +46,7 @@ class OverTable extends StatelessWidget {
                   ? 0.7
                   : 0,
               duration: const Duration(milliseconds: 200),
-              child: ColoredBox(color: lookOf(context).dimming),
+              child: ColoredBox(color: look.dimming),
             ),
           ),
           if (handingBack != null) ...[
@@ -57,11 +58,11 @@ class OverTable extends StatelessWidget {
             ),
             _handBack(handingBack),
           ] else if (game.showingScores)
-            ..._scores(lookOf(context))
+            ..._scores(look)
           else if (game.showingDeck case final tier?)
-            _deck(tier)
+            _deck(look, tier)
           else if (showing)
-            ..._reserved(),
+            ..._reserved(look),
         ],
       ),
     );
@@ -73,7 +74,7 @@ class OverTable extends StatelessWidget {
   /// to that themselves. When the game is over nothing can be staged, and a
   /// tap on a card puts them back like any other. The cards are drawn with
   /// all the other loose pieces, on top of this.
-  List<Widget> _reserved() {
+  List<Widget> _reserved(Look look) {
     final cards = game.shownCards;
     final positions = game.shownReserved;
     return [
@@ -86,7 +87,7 @@ class OverTable extends StatelessWidget {
         Positioned.fromRect(
           rect: layout.shown(i, cards.length),
           child: () {
-            final label = 'Reserved: ${describeCard(_card(cards[i]))}';
+            final label = 'Reserved: ${describeCard(_card(cards[i]), look)}';
             return game.canStage
                 ? Tappable(
                     label: label,
@@ -103,7 +104,7 @@ class OverTable extends StatelessWidget {
   /// dragged off it and back on, if they do not all lie side by side, and a
   /// tap anywhere puts them all back. Every card of it is read out, in the
   /// order in which they would have come.
-  Widget _deck(int tier) {
+  Widget _deck(Look look, int tier) {
     final deck = game.state.decks[tier - 1];
     final off = game.offDeck.value.ceil();
     final places = Stack(
@@ -121,7 +122,8 @@ class OverTable extends StatelessWidget {
             ),
             child: _said(
               i,
-              'In the deck: ${describeCard(_card(deck[deck.length - 1 - i]))}',
+              'In the deck: '
+              '${describeCard(_card(deck[deck.length - 1 - i]), look)}',
             ),
           ),
       ],
@@ -201,10 +203,13 @@ class OverTable extends StatelessWidget {
               ),
             ),
           ),
-      ...places(arrangement.looseCards, (id) => describeCard(data.card(id))),
+      ...places(
+        arrangement.looseCards,
+        (id) => describeCard(data.card(id), look),
+      ),
       ...places(
         arrangement.loosePatrons,
-        (id) => 'patron, ${describePatron(data.patron(id))}',
+        (id) => 'patron, ${describePatron(data.patron(id), look)}',
       ),
     ];
   }
@@ -281,6 +286,8 @@ class _HandBackState extends State<HandBack> {
     final left = widget.count - _back.total;
     int of(Tokens tokens, Resource? kind) =>
         kind == null ? tokens.wild : tokens.colours[kind];
+    final look = lookOf(context);
+    String word(Resource? kind) => kind == null ? 'wild' : look.wordFor(kind);
     return LayoutBuilder(
       builder: (context, constraints) {
         final unit = constraints.maxWidth / HandBack._across;
@@ -314,7 +321,7 @@ class _HandBackState extends State<HandBack> {
                 row(HandBack._token, (kind) {
                   final n = of(kept, kind);
                   return Tappable(
-                    label: 'Keeping: $n ${kind?.name ?? 'wild'}',
+                    label: 'Keeping: $n ${word(kind)}',
                     onTap: n > 0 && left > 0 ? () => _give(kind, 1) : null,
                     child: Center(
                       child: TokenDot(
@@ -330,7 +337,7 @@ class _HandBackState extends State<HandBack> {
                   final n = of(_back, kind);
                   if (n == 0) return const SizedBox.expand();
                   return Tappable(
-                    label: 'Giving back: $n ${kind?.name ?? 'wild'}',
+                    label: 'Giving back: $n ${word(kind)}',
                     onTap: () => _give(kind, -1),
                     child: Center(
                       child: TokenDot(

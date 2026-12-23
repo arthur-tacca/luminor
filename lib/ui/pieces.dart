@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../game/game.dart';
 import 'controls.dart';
 import 'looks/look.dart';
+import 'looks/looks.dart';
 
 /// A token as a symbol: round, in the colour of what it is a token of, with a
 /// number on it.
@@ -362,28 +363,20 @@ class PatronTile extends StatelessWidget {
   }
 }
 
+/// How many there are of each resource in words, as they are in [look].
+String _counted(Counts counts, Look look) => [
+  for (final r in Resource.values)
+    if (counts[r] > 0) '${counts[r]} ${look.wordFor(r)}',
+].join(' ');
+
 /// A card in words, for screen readers and tests.
-String describeCard(GameCard card) {
-  final cost = [
-    for (final r in Resource.values)
-      if (card.cost[r] > 0) '${card.cost[r]} ${r.name}',
-  ].join(' ');
-  return 'tier ${card.tier} ${card.bonus.name} card, '
-      '${card.points} points, costs $cost';
+String describeCard(GameCard card, [Look? look]) {
+  look ??= defaultLook;
+  return 'tier ${card.tier} ${look.wordFor(card.bonus)} card, '
+      '${card.points} points, costs ${_counted(card.cost, look)}';
 }
 
 /// A patron in words, for screen readers and tests.
-String describePatron(Patron patron) {
-  final needs = [
-    for (final r in Resource.values)
-      if (patron.requirement[r] > 0) '${patron.requirement[r]} ${r.name}',
-  ].join(' ');
-  return '${patron.points} points, requires $needs';
-}
-
-/// A pile of tokens in words, for screen readers and tests.
-String describeTokens(Tokens tokens) => [
-  for (final r in Resource.values)
-    if (tokens.colours[r] > 0) '${tokens.colours[r]} ${r.name}',
-  if (tokens.wild > 0) '${tokens.wild} wild',
-].join(' ');
+String describePatron(Patron patron, [Look? look]) =>
+    '${patron.points} points, '
+    'requires ${_counted(patron.requirement, look ?? defaultLook)}';

@@ -26,6 +26,7 @@ flutter:
   assets:
     - assets/data/
     - assets/looks/starlight/
+    - assets/looks/ultraviolet/
   fonts:
     - family: Exo 2
       fonts:

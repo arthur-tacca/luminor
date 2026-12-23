@@ -93,6 +93,7 @@ class PlayerPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final look = lookOf(context);
     final player = state.players[index];
     final isTurn = index == state.current && !state.isOver;
     final bonuses = rules.bonuses(player);
@@ -146,7 +147,7 @@ class PlayerPanel extends StatelessWidget {
               ),
             Positioned.fromRect(
               rect: layout.points,
-              child: ExcludeSemantics(child: _points(lookOf(context))),
+              child: ExcludeSemantics(child: _points(look)),
             ),
             // A column per resource: cards owned above, tokens held below.
             for (final r in Resource.values) ...[
@@ -154,8 +155,9 @@ class PlayerPanel extends StatelessWidget {
                 rect: layout.bonuses[r.index],
                 child: Semantics(
                   label:
-                      '${player.name}: ${bonuses[r]} ${r.name} bonuses, '
-                      '${player.tokens.colours[r]} ${r.name} tokens',
+                      '${player.name}: ${bonuses[r]} ${look.wordFor(r)} '
+                      'bonuses, ${player.tokens.colours[r]} '
+                      '${look.wordFor(r)} tokens',
                   excludeSemantics: true,
                   child: BonusChip(
                     resource: r,
