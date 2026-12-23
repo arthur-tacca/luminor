@@ -170,7 +170,8 @@ These were decided together. Ask before changing any of them.
   two corners cut off, a bit like a diamond, blue an ellipse, green a rectangle
   and red a square with the corners cut off, black a rectangle and gold a
   square with sharp corners. Code and data use the colour names until the game is given its theme.
-  Everything that is not a resource is drawn without colour, and white still
+  Everything else, but for the backs of the cards and the points on them, is
+  drawn without colour, and white still
   marks the player to move and the button to press: the white resource is
   only ever a token, a chip, a shape or a tinge of a card, never a frame or a
   button.
@@ -183,6 +184,11 @@ These were decided together. Ask before changing any of them.
 - A card is tinged all over with the colour it gives, a little lighter in the
   strip along its top. Its points are in light yellow with a black line round
   them.
+- The backs of the cards have a colour for each tier, with white dots: green for
+  the first, yellow for the second and blue for the third. They have nothing to
+  do with the resources, and so are duller than those colours and each is a
+  little off: the green towards yellow, the yellow towards orange and the blue
+  towards green. A reserved card in a hand has the same back.
 - A phone or tablet that is not full screen is invited to tap to go full
   screen and lock to landscape: when the page opens, and again whenever full
   screen is left, over whatever is on show then. Going full screen does not

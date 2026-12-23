@@ -265,7 +265,7 @@ class TierPips extends StatelessWidget {
     super.key,
     required this.size,
     this.direction = Axis.horizontal,
-    this.colour = dimTextColour,
+    required this.colour,
   });
 
   final int tier;
@@ -291,7 +291,7 @@ class TierPips extends StatelessWidget {
   }
 }
 
-/// The back of a card, showing only its tier.
+/// The back of a card, showing only its tier, by its colour and by dots.
 class CardBack extends StatelessWidget {
   const CardBack({super.key, required this.tier});
 
@@ -305,12 +305,15 @@ class CardBack extends StatelessWidget {
         return Container(
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: cardBandColour,
+            color: cardBackOf(tier),
             borderRadius: BorderRadius.circular(w * 0.08),
-            border: Border.all(color: cardLineColour, width: max(1, w * 0.02)),
+            border: Border.all(
+              color: cardBackLineOf(tier),
+              width: max(1, w * 0.02),
+            ),
           ),
           padding: EdgeInsets.all(w * 0.08),
-          child: TierPips(tier, size: w * 0.16),
+          child: TierPips(tier, size: w * 0.16, colour: cardBackDotColour),
         );
       },
     );
@@ -333,7 +336,7 @@ class HeldCardBack extends StatelessWidget {
         return Container(
           alignment: Alignment.centerLeft,
           decoration: BoxDecoration(
-            color: heldCardColour,
+            color: cardBackOf(tier),
             borderRadius: BorderRadius.circular(w * 0.12),
             border: Border.all(
               color: heldCardLineColour,
@@ -345,7 +348,7 @@ class HeldCardBack extends StatelessWidget {
             tier,
             size: w * 0.2,
             direction: Axis.vertical,
-            colour: textColour,
+            colour: cardBackDotColour,
           ),
         );
       },

@@ -41,12 +41,26 @@ const Color tileSideColour = Color(0xFF7B808C);
 const Color panelColour = Color(0xFF25282F);
 const Color panelLineColour = Color(0xFF4A4E59);
 const Color cardColour = Color(0xFF2D3038);
-const Color cardBandColour = Color(0xFF3A3E48);
 const Color cardLineColour = Color(0xFF6A6F7C);
 
-/// The back of a reserved card in a hand. It is so small there that it has to
-/// stand out more than a card on the table.
-const Color heldCardColour = Color(0xFF565C68);
+/// The back of a card of each tier: a green a little towards yellow, a yellow
+/// a little towards orange and a blue a little towards green. They have
+/// nothing to do with the resources, and are duller than the colours of those.
+const List<Color> _cardBackColours = [
+  Color(0xFF527A40),
+  Color(0xFFB08734),
+  Color(0xFF3A728F),
+];
+
+Color cardBackOf(int tier) => _cardBackColours[tier - 1];
+
+/// The line round the back of a card, and the dots on it.
+Color cardBackLineOf(int tier) =>
+    Color.lerp(cardBackOf(tier), const Color(0xFFFFFFFF), 0.35)!;
+const Color cardBackDotColour = Color(0xFFFFFFFF);
+
+/// The line round a reserved card in a hand. It is so small there that it has
+/// to stand out more than a card on the table.
 const Color heldCardLineColour = Color(0xFFB9BEC9);
 const Color textColour = Color(0xFFE8E8EE);
 const Color dimTextColour = Color(0xFFA9ADB8);
