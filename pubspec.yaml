@@ -27,8 +27,13 @@ flutter:
     - assets/data/
     - assets/looks/starlight/
     - assets/looks/ultraviolet/
+    - assets/looks/homespun/
   fonts:
     - family: Exo 2
       fonts:
         - asset: assets/looks/starlight/exo2-extrabold.ttf
+          weight: 800
+    - family: Grandstander
+      fonts:
+        - asset: assets/looks/homespun/grandstander-extrabold.ttf
           weight: 800

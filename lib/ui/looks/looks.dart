@@ -1,3 +1,4 @@
+import 'homespun.dart';
 import 'look.dart';
 import 'prototype.dart';
 import 'starlight.dart';
@@ -6,7 +7,12 @@ import 'ultraviolet.dart';
 final Starlight _starlight = Starlight();
 
 /// Every look there is, in the order they are offered in.
-final List<Look> looks = [_starlight, Ultraviolet(_starlight), Prototype()];
+final List<Look> looks = [
+  _starlight,
+  Ultraviolet(_starlight),
+  Homespun(),
+  Prototype(),
+];
 
 /// The look of a first visit.
 final Look defaultLook = looks.first;

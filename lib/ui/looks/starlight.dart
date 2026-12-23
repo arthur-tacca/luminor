@@ -6,9 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../game/game.dart';
 import '../arrangement.dart';
 import '../board_layout.dart';
-import '../controls.dart';
 import '../shapes.dart';
 import '../solids.dart';
+import 'brushes.dart';
 import 'look.dart';
 import 'pictures.dart';
 
@@ -195,75 +195,6 @@ class Starlight extends Look {
 
   // ---- drawing
 
-  static RRect _rounded(Rect place, double corner) =>
-      RRect.fromRectAndRadius(place, Radius.circular(corner));
-
-  static Paint _stroke(double width, Color colour) => Paint()
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = width
-    ..color = colour;
-
-  /// From [top] at the top of a place to [foot] at its foot.
-  static Paint _down(Rect place, Color top, Color foot) => Paint()
-    ..shader = ui.Gradient.linear(place.topCenter, place.bottomCenter, [
-      top,
-      foot,
-    ]);
-
-  /// Light that spreads from the edge of a shape, and has gone [reach] away
-  /// from it. The shape itself is to be drawn over it.
-  static void _glow(
-    Canvas canvas,
-    RRect shape,
-    double reach,
-    Color colour, {
-    double strength = 0.5,
-  }) {
-    // Rings of points round the shape, each fainter than the one inside it,
-    // with the light going evenly from one to the next.
-    const rings = 5;
-    const turns = 6;
-    const around = 4 * (turns + 1);
-    // From a little inside, where the shape will cover it.
-    final corner = max(0.0, shape.blRadiusX - 1);
-    final middle = shape.outerRect.deflate(shape.blRadiusX);
-    final corners = [
-      middle.bottomRight,
-      middle.bottomLeft,
-      middle.topLeft,
-      middle.topRight,
-    ];
-    final points = <Offset>[];
-    final colours = <Color>[];
-    final triangles = <int>[];
-    for (var ring = 0; ring <= rings; ring++) {
-      final far = ring / rings;
-      final light = colour.withValues(alpha: strength * pow(1 - far, 2));
-      for (var i = 0; i < around; i++) {
-        final quarter = i ~/ (turns + 1);
-        final angle = (quarter + i % (turns + 1) / turns) * pi / 2;
-        points.add(
-          corners[quarter] + Offset.fromDirection(angle, corner + reach * far),
-        );
-        colours.add(light);
-        if (ring == rings) continue;
-        final a = ring * around + i;
-        final b = ring * around + (i + 1) % around;
-        triangles.addAll([a, b, a + around, b, a + around, b + around]);
-      }
-    }
-    canvas.drawVertices(
-      ui.Vertices(
-        VertexMode.triangles,
-        points,
-        colors: colours,
-        indices: triangles,
-      ),
-      BlendMode.dst,
-      Paint(),
-    );
-  }
-
   /// A slab of dark glass with light along its upper edge, which is what
   /// panels, buttons and sheets are made of.
   static void _glass(
@@ -275,7 +206,7 @@ class Starlight extends Look {
     double width = 1.5,
   }) {
     final place = shape.outerRect;
-    canvas.drawRRect(shape, _down(place, top, foot));
+    canvas.drawRRect(shape, downward(place, top, foot));
     canvas.drawRRect(
       shape.deflate(width / 2),
       Paint()
@@ -331,7 +262,7 @@ class Starlight extends Look {
     canvas.drawRect(
       place,
       pictures.on('sky', across) ??
-          _down(place, _night, const Color(0xFF1D1440)),
+          downward(place, _night, const Color(0xFF1D1440)),
     );
     if (pictures['planet'] case final planet?) {
       // It rises higher where there is more room for it.
@@ -343,16 +274,15 @@ class Starlight extends Look {
       final top = size.height - min(seen, 0.4 * size.height);
       canvas.save();
       canvas.clipRect(place);
-      canvas.drawImageRect(
-        planet,
-        Offset.zero & Size(planet.width.toDouble(), planet.height.toDouble()),
+      pictures.draw(
+        canvas,
+        'planet',
         Rect.fromLTWH(
           (size.width - width) / 2,
           top,
           width,
           width * planet.height / planet.width,
         ),
-        Paint()..filterQuality = FilterQuality.medium,
       );
       canvas.restore();
     }
@@ -365,7 +295,7 @@ class Starlight extends Look {
   @override
   void table(Canvas canvas, BoardLayout layout) {
     final unit = layout.card.width;
-    final shape = _rounded(layout.table, unit * 0.3);
+    final shape = rounded(layout.table, unit * 0.3);
     final camera = layout.camera.matrix;
 
     // What is under the surface: the side of the board, as far as it is seen
@@ -380,7 +310,7 @@ class Starlight extends Look {
       canvas.restore();
     }
 
-    below(thick, () => _glow(canvas, shape, unit * 0.22, board.glow));
+    below(thick, () => spread(canvas, shape, unit * 0.22, board.glow));
     const layers = 4;
     for (var layer = layers; layer > 0; layer--) {
       below(
@@ -411,11 +341,11 @@ class Starlight extends Look {
     // A strip of light let into the edge.
     canvas.drawRRect(
       shape.deflate(unit * 0.045),
-      _stroke(unit * 0.075, board.glow.withValues(alpha: 0.28)),
+      stroke(unit * 0.075, board.glow.withValues(alpha: 0.28)),
     );
     canvas.drawRRect(
       shape.deflate(unit * 0.045),
-      _stroke(max(1, unit * 0.022), board.strip),
+      stroke(max(1, unit * 0.022), board.strip),
     );
 
     // A line from each deck to the cards that come off it.
@@ -431,7 +361,7 @@ class Starlight extends Look {
         canvas.drawLine(
           deck.center,
           last.center,
-          _stroke(max(1, unit * width), lamp.withValues(alpha: alpha)),
+          stroke(max(1, unit * width), lamp.withValues(alpha: alpha)),
         );
       }
       _bay(canvas, deck, unit * CardPiece.roundness, unit, lamp);
@@ -469,16 +399,16 @@ class Starlight extends Look {
     Color lamp,
   ) {
     final room = unit * 0.045;
-    final bay = _rounded(place.inflate(room), corner + room);
+    final bay = rounded(place.inflate(room), corner + room);
     // Light falls on the edge that is nearer, from beyond the far one.
     canvas.drawRRect(
       bay.shift(Offset(0, unit * 0.014)),
-      _stroke(unit * 0.03, const Color(0x2EFFFFFF)),
+      stroke(unit * 0.03, const Color(0x2EFFFFFF)),
     );
     canvas.drawRRect(bay, Paint()..color = const Color(0xFF0B0D20));
     canvas.drawRRect(
       bay.deflate(unit * 0.02),
-      _stroke(max(0.75, unit * 0.014), lamp.withValues(alpha: 0.5)),
+      stroke(max(0.75, unit * 0.014), lamp.withValues(alpha: 0.5)),
     );
   }
 
@@ -521,14 +451,14 @@ class Starlight extends Look {
     canvas.drawCircle(
       at,
       r * 1.06,
-      _stroke(max(1, token * 0.03), Color.lerp(shining, _white, 0.25)!),
+      stroke(max(1, token * 0.03), Color.lerp(shining, _white, 0.25)!),
     );
     canvas.drawPath(
       shapeOf(
         kind,
         Rect.fromCenter(center: at, width: token * 0.6, height: token * 0.6),
       ),
-      _stroke(max(1, token * 0.025), shining.withValues(alpha: 0.45)),
+      stroke(max(1, token * 0.025), shining.withValues(alpha: 0.45)),
     );
   }
 
@@ -537,13 +467,13 @@ class Starlight extends Look {
   @override
   void cardFace(Canvas canvas, Size size, GameCard card, double strip) {
     final face = Offset.zero & size;
-    final shape = _rounded(face, size.width * CardPiece.roundness);
+    final shape = rounded(face, size.width * CardPiece.roundness);
     final lamp = lampOf(card.bonus);
     final ground = lamp.card!;
     canvas.drawRRect(
       shape,
       pictures.on(_pictureOf(card), face) ??
-          _down(face, ground, Color.lerp(ground, _night, 0.35)!),
+          downward(face, ground, Color.lerp(ground, _night, 0.35)!),
     );
     // The strip is darker than the rest, for the lamp on it to shine. One that
     // shines black gives off the dark, so its strip is lighter.
@@ -565,21 +495,21 @@ class Starlight extends Look {
     );
     canvas.drawRRect(
       shape.deflate(line / 2),
-      _stroke(line, const Color(0x57FFFFFF)),
+      stroke(line, const Color(0x57FFFFFF)),
     );
   }
 
   @override
   void cardBack(Canvas canvas, Size size, int tier) {
     final face = Offset.zero & size;
-    final shape = _rounded(face, size.width * CardPiece.roundness);
+    final shape = rounded(face, size.width * CardPiece.roundness);
     final back = backOf(tier);
     final picture = pictures.on('back-$tier', face);
-    canvas.drawRRect(shape, picture ?? _down(face, back.light, back.dark));
+    canvas.drawRRect(shape, picture ?? downward(face, back.light, back.dark));
     final line = max(1.0, size.width * 0.015);
     canvas.drawRRect(
       shape.deflate(line / 2),
-      _stroke(line, back.lamp.withValues(alpha: 0.45)),
+      stroke(line, back.lamp.withValues(alpha: 0.45)),
     );
     if (picture != null) return;
     final dot = size.width * 0.13;
@@ -599,11 +529,11 @@ class Starlight extends Look {
   void heldCardBack(Canvas canvas, Size size, int tier) {
     final face = Offset.zero & size;
     final w = size.width;
-    final shape = _rounded(face, w * 0.13);
+    final shape = rounded(face, w * 0.13);
     final back = backOf(tier);
     final line = max(1.0, w * 0.05);
-    canvas.drawRRect(shape, _down(face, back.light, back.dark));
-    canvas.drawRRect(shape.deflate(line / 2), _stroke(line, back.lamp));
+    canvas.drawRRect(shape, downward(face, back.light, back.dark));
+    canvas.drawRRect(shape.deflate(line / 2), stroke(line, back.lamp));
     final dot = w * 0.2;
     for (var i = 0; i < tier; i++) {
       canvas.drawCircle(
@@ -625,20 +555,21 @@ class Starlight extends Look {
     required bool chosen,
   }) {
     final face = Offset.zero & size;
-    final shape = _rounded(face, size.width * TilePiece.roundness);
+    final shape = rounded(face, size.width * TilePiece.roundness);
     if (chosen) {
-      _glow(canvas, shape, size.width * 0.12, board.glow, strength: 1);
+      spread(canvas, shape, size.width * 0.12, board.glow, strength: 1);
     }
     final picture = pictures.on('patron-${patron.id}', face);
     canvas.drawRRect(
       shape,
-      picture ?? _down(face, const Color(0xFF3B3F6B), const Color(0xFF191B36)),
+      picture ??
+          downward(face, const Color(0xFF3B3F6B), const Color(0xFF191B36)),
     );
     final line = chosen ? max(2.5, size.width * 0.045) : size.width * 0.02;
     if (chosen || picture == null) {
       canvas.drawRRect(
         shape.deflate(line / 2),
-        _stroke(line, chosen ? board.glow : const Color(0xFFB9BFE3)),
+        stroke(line, chosen ? board.glow : const Color(0xFFB9BFE3)),
       );
     }
   }
@@ -710,25 +641,16 @@ class Starlight extends Look {
 
   @override
   void emblem(Canvas canvas, Size size, Resource resource) {
-    final place = Offset.zero & size;
-    final picture = pictures['light-${resource.name}'];
-    if (picture == null) {
-      final lamp = lampOf(resource);
-      final shape = shapeOf(resource, place);
-      canvas.drawPath(shape, Paint()..color = lamp.bright);
-      canvas.drawPath(shape, _stroke(max(0.75, size.width * 0.05), lamp.rim));
-      return;
-    }
-    canvas.drawImageRect(
-      picture,
-      Offset.zero & Size(picture.width.toDouble(), picture.height.toDouble()),
-      Rect.fromCenter(
-        center: place.center,
-        width: size.width / _lit,
-        height: size.height / _lit,
-      ),
-      Paint()..filterQuality = FilterQuality.medium,
+    final place = Rect.fromCenter(
+      center: size.center(Offset.zero),
+      width: size.width / _lit,
+      height: size.height / _lit,
     );
+    if (pictures.draw(canvas, 'light-${resource.name}', place)) return;
+    final lamp = lampOf(resource);
+    final shape = shapeOf(resource, Offset.zero & size);
+    canvas.drawPath(shape, Paint()..color = lamp.bright);
+    canvas.drawPath(shape, stroke(max(0.75, size.width * 0.05), lamp.rim));
   }
 
   /// The glass of a lamp that is off.
@@ -744,7 +666,7 @@ class Starlight extends Look {
       canvas.drawCircle(
         at,
         s * 0.46,
-        _stroke(max(1, s * 0.06), lamp.rim.withValues(alpha: 0.34)),
+        stroke(max(1, s * 0.06), lamp.rim.withValues(alpha: 0.34)),
       );
       return;
     }
@@ -768,13 +690,13 @@ class Starlight extends Look {
     final place = Offset.zero & size;
     final s = size.shortestSide;
     final lamp = lampOf(resource);
-    final shape = _rounded(place, s * 0.2);
+    final shape = rounded(place, s * 0.2);
     if (!lit) {
       canvas.drawRRect(shape, Paint()..color = _off);
       final line = max(1.0, s * 0.06);
       canvas.drawRRect(
         shape.deflate(line / 2 + s * 0.02),
-        _stroke(line, lamp.rim.withValues(alpha: 0.34)),
+        stroke(line, lamp.rim.withValues(alpha: 0.34)),
       );
       return;
     }
@@ -801,7 +723,7 @@ class Starlight extends Look {
   @override
   void anyTokens(Canvas canvas, Size size) {
     final r = size.height / 2;
-    final lamps = _stroke(r * 0.3, const Color(0xFFF1F2FF));
+    final lamps = stroke(r * 0.3, const Color(0xFFF1F2FF));
     for (var i = 0; i < 3; i++) {
       final at = Offset(r + size.height * 0.35 * i, r);
       canvas.drawCircle(at, r, Paint()..color = _night);
@@ -820,7 +742,7 @@ class Starlight extends Look {
     final at = size.center(Offset.zero);
     final r = size.shortestSide / 2;
     canvas.drawCircle(at, r, Paint()..color = const Color(0xFF11142C));
-    canvas.drawCircle(at, r * 0.92, _stroke(r * 0.13, _line));
+    canvas.drawCircle(at, r * 0.92, stroke(r * 0.13, _line));
   }
 
   @override
@@ -830,12 +752,12 @@ class Starlight extends Look {
 
   @override
   void panel(Canvas canvas, Size size, {required bool marked}) {
-    final shape = _rounded(Offset.zero & size, 9);
+    final shape = rounded(Offset.zero & size, 9);
     if (!marked) {
       _glass(canvas, shape);
       return;
     }
-    _glow(canvas, shape, 8, board.glow, strength: 0.9);
+    spread(canvas, shape, 8, board.glow, strength: 0.9);
     _glass(
       canvas,
       shape,
@@ -854,7 +776,7 @@ class Starlight extends Look {
     required bool marked,
   }) {
     final place = Offset.zero & size;
-    final shape = _rounded(place, corner);
+    final shape = rounded(place, corner);
     canvas.drawRRect(shape, Paint()..color = const Color(0xFF05060F));
     // What the figures throw on the glass they are behind.
     canvas.drawRRect(
@@ -865,10 +787,7 @@ class Starlight extends Look {
           const Color(0x00FFCF5A),
         ]),
     );
-    canvas.drawRRect(
-      shape.deflate(0.75),
-      _stroke(1.5, const Color(0x808D93C9)),
-    );
+    canvas.drawRRect(shape.deflate(0.75), stroke(1.5, const Color(0x808D93C9)));
   }
 
   @override
@@ -876,9 +795,9 @@ class Starlight extends Look {
 
   @override
   void sign(Canvas canvas, Size size) {
-    final shape = _rounded(Offset.zero & size, size.height * 0.3);
+    final shape = rounded(Offset.zero & size, size.height * 0.3);
     canvas.drawRRect(shape, Paint()..color = const Color(0xF20B0D20));
-    canvas.drawRRect(shape.deflate(0.5), _stroke(1, _line));
+    canvas.drawRRect(shape.deflate(0.5), stroke(1, _line));
   }
 
   @override
@@ -899,14 +818,14 @@ class Starlight extends Look {
     final r = size.shortestSide / 2;
     final place = Rect.fromCircle(center: at, radius: r);
     if (marked) {
-      _glow(canvas, _rounded(place, r), r * 0.22, board.glow, strength: 1);
+      spread(canvas, rounded(place, r), r * 0.22, board.glow, strength: 1);
     }
     canvas.drawCircle(
       at,
       r,
       marked
-          ? _down(place, board.ring.$1, board.ring.$2)
-          : _down(place, const Color(0xFF9CA2D2), const Color(0xFF3B4072)),
+          ? downward(place, board.ring.$1, board.ring.$2)
+          : downward(place, const Color(0xFF9CA2D2), const Color(0xFF3B4072)),
     );
     final ring = max(marked ? 2.5 : 1.5, r * (marked ? 0.09 : 0.06));
     canvas.drawCircle(at, r - ring, Paint()..color = _night);
@@ -921,7 +840,7 @@ class Starlight extends Look {
     canvas.drawCircle(at, port, Paint()..color = ground);
     final head = Rect.fromCenter(center: at, width: r * 0.95, height: r * 0.8);
     canvas.drawRRect(
-      _rounded(head, r * 0.18),
+      rounded(head, r * 0.18),
       Paint()..color = const Color(0xFFC3C8EA),
     );
     for (final side in const [-1, 1]) {
@@ -938,15 +857,15 @@ class Starlight extends Look {
   @override
   void button(Canvas canvas, Size size, {required bool strong}) {
     final place = Offset.zero & size;
-    final shape = _rounded(place, size.height * 0.24);
+    final shape = rounded(place, size.height * 0.24);
     if (!strong) {
       _glass(canvas, shape);
       return;
     }
     // One that is lit from inside, and stands out from what it is on.
-    _glow(canvas, shape, size.height * 0.16, board.glow);
+    spread(canvas, shape, size.height * 0.16, board.glow);
     canvas.drawRRect(shape, Paint()..color = board.buttonSide);
-    final top = _rounded(
+    final top = rounded(
       Rect.fromLTRB(0, 0, size.width, size.height * 0.94),
       size.height * 0.24,
     );
@@ -981,15 +900,15 @@ class Starlight extends Look {
 
   @override
   void cornerButton(Canvas canvas, Size size) =>
-      _glass(canvas, _rounded(Offset.zero & size, 9));
+      _glass(canvas, rounded(Offset.zero & size, 9));
 
   @override
   Color get cornerInk => const Color(0xFFD3D7F5);
 
   @override
   void sheet(Canvas canvas, Size size, {required double corner}) {
-    final shape = _rounded(Offset.zero & size, corner);
-    _glow(canvas, shape, 14, board.glow, strength: 0.35);
+    final shape = rounded(Offset.zero & size, corner);
+    spread(canvas, shape, 14, board.glow, strength: 0.35);
     _glass(
       canvas,
       shape,
@@ -1018,38 +937,20 @@ class Starlight extends Look {
       );
 
   /// Where the letters are in the picture of the name, but for the bulb over
-  /// one of them, and how large they would be as letters of the font.
+  /// one of them, and how large they would be as letters of the font. The glow
+  /// goes on beyond them.
   static const Rect _letters = Rect.fromLTRB(66, 44, 845, 274);
   static const double _lettersSize = 190;
 
   @override
-  Widget title(double size, {Alignment alignment = Alignment.center}) {
-    final picture = pictures['title'];
-    if (picture == null) {
-      return FitText('Luminor', size: size, bold: true, alignment: alignment);
-    }
-    final scale = size / _lettersSize;
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      alignment: alignment,
-      child: Semantics(
-        label: 'Luminor',
-        child: Drawn(
-          // The glow goes on beyond the letters.
-          (_, canvas, _) => canvas.drawImageRect(
-            picture,
-            Offset.zero &
-                Size(picture.width.toDouble(), picture.height.toDouble()),
-            Offset(-_letters.left * scale, -_letters.top * scale) &
-                Size(picture.width * scale, picture.height * scale),
-            Paint()..filterQuality = FilterQuality.medium,
-          ),
-          of: size,
-          size: _letters.size * scale,
-        ),
-      ),
-    );
-  }
+  Widget title(double size, {Alignment alignment = Alignment.center}) =>
+      PictureOfName(
+        pictures['title'],
+        letters: _letters,
+        scale: size / _lettersSize,
+        size: size,
+        alignment: alignment,
+      );
 }
 
 /// The colours of a lamp and of what goes with it.

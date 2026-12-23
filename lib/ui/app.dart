@@ -96,7 +96,7 @@ class _Shell extends StatelessWidget {
         fontFamily: look.font,
         colorScheme: ColorScheme.fromSeed(
           seedColor: look.seed,
-          brightness: Brightness.dark,
+          brightness: look.brightness,
         ),
       ),
       home: Scaffold(backgroundColor: look.ground, body: child),

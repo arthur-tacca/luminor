@@ -1,12 +1,16 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:luminor/game/game.dart';
+import 'package:luminor/ui/arrangement.dart' show wildKind;
+import 'package:luminor/ui/avatars.dart';
 import 'package:luminor/ui/board_layout.dart';
+import 'package:luminor/ui/looks/homespun.dart';
 import 'package:luminor/ui/looks/look.dart';
 import 'package:luminor/ui/looks/looks.dart';
 import 'package:luminor/ui/looks/prototype.dart';
@@ -31,8 +35,64 @@ class Late extends Prototype {
 final Map<String, Look Function()> fresh = {
   'starlight': Starlight.new,
   'ultraviolet': () => Ultraviolet(Starlight()),
+  'homespun': Homespun.new,
   'prototype': Prototype.new,
 };
+
+/// Has [look] fetch its pictures, and returns the files it asked for.
+/// Those that are among [missing] are not there.
+Future<Set<String>> fetchedBy(
+  WidgetTester tester,
+  Look look, {
+  bool Function(String file)? missing,
+}) async {
+  final asked = <String>{};
+  final messenger = tester.binding.defaultBinaryMessenger;
+  messenger.setMockMessageHandler('flutter/assets', (message) async {
+    final name = Uri.decodeFull(const StringCodec().decodeMessage(message)!);
+    asked.add(name);
+    final file = File(name);
+    if (!file.existsSync() || (missing?.call(name) ?? false)) return null;
+    return ByteData.sublistView(file.readAsBytesSync());
+  });
+  addTearDown(() => messenger.setMockMessageHandler('flutter/assets', null));
+  await tester.runAsync(() => look.ready);
+  return asked;
+}
+
+/// The names of the pictures that are in the folder of a look.
+Set<String> inFolderOf(String id) => {
+  for (final file in Directory('assets/looks/$id').listSync())
+    if (file.uri.pathSegments.last.split('.') case [final name, 'webp']) name,
+};
+
+/// The colours a widget comes out in, from left to right and downwards.
+Future<List<int>> seen(WidgetTester tester, Look look, Widget child) async {
+  const size = Size(90, 120);
+  final key = GlobalKey();
+  await tester.pumpWidget(
+    LookScope(
+      look: look,
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: Center(
+          child: RepaintBoundary(
+            key: key,
+            child: SizedBox.fromSize(size: size, child: child),
+          ),
+        ),
+      ),
+    ),
+  );
+  expect(tester.takeException(), isNull);
+  final box = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+  return (await tester.runAsync(() async {
+    final picture = await box.toImage();
+    final bytes = await picture.toByteData(format: ui.ImageByteFormat.rawRgba);
+    picture.dispose();
+    return bytes!.buffer.asUint32List().toList();
+  }))!;
+}
 
 void main() {
   final data = shippedData();
@@ -59,47 +119,78 @@ void main() {
     expect(lookNamed(null), same(defaultLook));
   });
 
-  group('the pictures of Starlight and Ultraviolet', () {
-    /// Has [look] fetch its pictures, and returns the files it asked for.
-    /// Those that are among [missing] are not there.
-    Future<Set<String>> fetchedBy(
-      WidgetTester tester,
-      Look look, {
-      bool Function(String file)? missing,
-    }) async {
-      final asked = <String>{};
-      final messenger = tester.binding.defaultBinaryMessenger;
-      messenger.setMockMessageHandler('flutter/assets', (message) async {
-        final name = Uri.decodeFull(
-          const StringCodec().decodeMessage(message)!,
-        );
-        asked.add(name);
-        final file = File(name);
-        if (!file.existsSync() || (missing?.call(name) ?? false)) return null;
-        return ByteData.sublistView(file.readAsBytesSync());
+  /// The looks that have pictures of their own for everything.
+  for (final (name, make, card) in [
+    ('Starlight', Starlight.new, 'claw'),
+    ('Homespun', Homespun.new, 'needle'),
+  ]) {
+    group('the pictures of $name', () {
+      final id = name.toLowerCase();
+
+      testWidgets('are all there, and there is none that is not used', (
+        tester,
+      ) async {
+        expect(await fetchedBy(tester, make()), {
+          for (final name in inFolderOf(id)) 'assets/looks/$id/$name.webp',
+        });
       });
-      addTearDown(
-        () => messenger.setMockMessageHandler('flutter/assets', null),
-      );
-      await tester.runAsync(() => look.ready);
-      return asked;
-    }
 
-    /// The names of the pictures that are in the folder of a look.
-    Set<String> inFolderOf(String id) => {
-      for (final file in Directory('assets/looks/$id').listSync())
-        if (file.uri.pathSegments.last.split('.') case [final name, 'webp'])
-          name,
-    };
+      /// Something of every kind that has a picture on it, by the name of
+      /// that.
+      final pieces = <String, Widget>{
+        'card-$card-white': CardFace(data.cards.first),
+        'back-1': const CardBack(tier: 1),
+        'patron-1': PatronTile(data.patrons.first),
+        'token-red': TokenPiece(kind: Resource.red.index, thickness: 0),
+        'token-wild': const TokenPiece(kind: wildKind, thickness: 0),
+        'an avatar': const AvatarDisc(avatar: 0),
+        'an avatar that is marked': const AvatarDisc(avatar: 0, marked: true),
+      };
 
+      testWidgets('are what is seen, and there is something else to see for '
+          'any that is not there', (tester) async {
+        final whole = make();
+        await fetchedBy(tester, whole);
+        final none = make();
+        await fetchedBy(tester, none, missing: (_) => true);
+        // It has done what it can, and is not waited for any more.
+        expect(none.isReady, isTrue);
+        for (final MapEntry(:key, :value) in pieces.entries) {
+          final with_ = await seen(tester, whole, value);
+          final without = await seen(tester, none, value);
+          expect(with_, isNot(without), reason: key);
+          // Neither is an empty space.
+          expect(with_.toSet().length, greaterThan(50), reason: key);
+          expect(without.toSet().length, greaterThan(5), reason: key);
+        }
+      });
+
+      testWidgets('have the name of the game among them, which is read out '
+          'whether it is there or not', (tester) async {
+        final handle = tester.ensureSemantics();
+        final look = make();
+        for (final ready in [false, true]) {
+          if (ready) await fetchedBy(tester, look);
+          await tester.pumpWidget(
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: Center(child: look.title(56)),
+            ),
+          );
+          expect(find.bySemanticsLabel('Luminor'), findsOneWidget);
+          expect(find.byType(Text), ready ? findsNothing : findsOneWidget);
+        }
+        handle.dispose();
+      });
+    });
+  }
+
+  group('the pictures that Ultraviolet has in the place of those of '
+      'Starlight', () {
     testWidgets('are all there, and there is none that is not used', (
       tester,
     ) async {
       final starlights = inFolderOf('starlight');
-      expect(await fetchedBy(tester, Starlight()), {
-        for (final name in starlights) 'assets/looks/starlight/$name.webp',
-      });
-      // Ultraviolet has some of its own, each in the place of one of those.
       final own = inFolderOf('ultraviolet');
       expect(own, isNotEmpty);
       expect(starlights.containsAll(own), isTrue);
@@ -132,80 +223,6 @@ void main() {
           'assets/looks/ultraviolet/$name.webp',
         lost,
       });
-    });
-
-    /// The colours a widget comes out in, from left to right and downwards.
-    Future<List<int>> seen(WidgetTester tester, Look look, Widget child) async {
-      const size = Size(90, 120);
-      final key = GlobalKey();
-      await tester.pumpWidget(
-        LookScope(
-          look: look,
-          child: Directionality(
-            textDirection: TextDirection.ltr,
-            child: Center(
-              child: RepaintBoundary(
-                key: key,
-                child: SizedBox.fromSize(size: size, child: child),
-              ),
-            ),
-          ),
-        ),
-      );
-      expect(tester.takeException(), isNull);
-      final box =
-          key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-      return (await tester.runAsync(() async {
-        final picture = await box.toImage();
-        final bytes = await picture.toByteData(
-          format: ui.ImageByteFormat.rawRgba,
-        );
-        picture.dispose();
-        return bytes!.buffer.asUint32List().toList();
-      }))!;
-    }
-
-    /// Something of every kind that has a picture on it.
-    final pieces = <String, Widget>{
-      'card-claw-white': CardFace(data.cards.first),
-      'back-1': const CardBack(tier: 1),
-      'patron-1': PatronTile(data.patrons.first),
-    };
-
-    testWidgets('are what is seen, and there is something else to see for '
-        'any that is not there', (tester) async {
-      final whole = Starlight();
-      await fetchedBy(tester, whole);
-      final none = Starlight();
-      await fetchedBy(tester, none, missing: (_) => true);
-      // It has done what it can, and is not waited for any more.
-      expect(none.isReady, isTrue);
-      for (final MapEntry(:key, :value) in pieces.entries) {
-        final with_ = await seen(tester, whole, value);
-        final without = await seen(tester, none, value);
-        expect(with_, isNot(without), reason: key);
-        // Neither is an empty space.
-        expect(with_.toSet().length, greaterThan(50), reason: key);
-        expect(without.toSet().length, greaterThan(5), reason: key);
-      }
-    });
-
-    testWidgets('have the name of the game among them, which is read out '
-        'whether it is there or not', (tester) async {
-      final handle = tester.ensureSemantics();
-      final look = Starlight();
-      for (final ready in [false, true]) {
-        if (ready) await fetchedBy(tester, look);
-        await tester.pumpWidget(
-          Directionality(
-            textDirection: TextDirection.ltr,
-            child: Center(child: look.title(56)),
-          ),
-        );
-        expect(find.bySemanticsLabel('Luminor'), findsOneWidget);
-        expect(find.byType(Text), ready ? findsNothing : findsOneWidget);
-      }
-      handle.dispose();
     });
 
     /// Everything that is of a resource. The card asks for none that is black.
@@ -281,6 +298,52 @@ void main() {
         }
       }
     });
+  });
+
+  group('what is written can be read in every look:', () {
+    /// How far apart two colours are in how bright they are, which is what it
+    /// takes to read one on the other: from 1 for the same to 21 for black on
+    /// white. Large letters need 3, small ones 4.5.
+    double contrast(Color one, Color other) {
+      final (a, b) = (one.computeLuminance(), other.computeLuminance());
+      return (max(a, b) + 0.05) / (min(a, b) + 0.05);
+    }
+
+    for (final look in looks) {
+      test(look.name, () {
+        final dimmed = Color.alphaBlend(look.dimming, look.ground);
+        expect(contrast(look.words, look.ground), greaterThan(7));
+        expect(contrast(look.lesserWords, look.ground), greaterThan(4.5));
+        expect(contrast(look.tooHigh, look.ground), greaterThan(4.5));
+        // Who has no points is said over the table while that is dimmed.
+        expect(contrast(look.lesserWords, dimmed), greaterThan(4.5));
+        for (final strong in [false, true]) {
+          expect(
+            contrast(
+              look.buttonInk(strong: strong),
+              look.buttonGround(strong: strong),
+            ),
+            greaterThan(3),
+          );
+        }
+        // Flutter draws its own parts to go with that.
+        expect(
+          look.brightness,
+          ThemeData.estimateBrightnessForColor(look.ground),
+        );
+        // A figure with a line round it is read by that line, wherever it is.
+        for (final Lettering ink in [
+          look.cardPoints,
+          look.tilePoints,
+          for (final resource in [null, ...Resource.values])
+            look.count(resource, lit: true),
+        ]) {
+          if (ink.line case final line?) {
+            expect(contrast(ink.colour, line), greaterThan(4.5));
+          }
+        }
+      });
+    }
   });
 
   test('Ultraviolet calls the light that is purple in it by that colour, and '

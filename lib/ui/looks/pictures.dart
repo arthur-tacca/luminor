@@ -54,6 +54,20 @@ class Pictures {
 
   ui.Image? operator [](String name) => _with(name)._all[name];
 
+  /// Draws a whole picture so that it fills [place], and says whether it was
+  /// there.
+  bool draw(Canvas canvas, String name, Rect place) {
+    final picture = this[name];
+    if (picture == null) return false;
+    canvas.drawImageRect(
+      picture,
+      Offset.zero & Size(picture.width.toDouble(), picture.height.toDouble()),
+      place,
+      Paint()..filterQuality = FilterQuality.medium,
+    );
+    return true;
+  }
+
   /// Paint that has a picture on it, laid out so that it fills [place], or
   /// null when it is not there. Whatever shape is drawn with this has smooth
   /// edges, which one cut out of the picture would not have when it is seen

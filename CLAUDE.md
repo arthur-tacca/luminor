@@ -14,8 +14,9 @@ The design has three parts, and each has a section of its own below:
 - "The visual design" is how everything looks, within that layout and those
   ways of using it. It comes in themes: Starlight, which is the design of the
   game; Ultraviolet, which is the same with a purple light in the place of the
-  black one; and Prototype, the dummy style that they took the place of. There
-  may be more of them later, all with the same layout.
+  black one; Homespun, a game that somebody has sewn; and Prototype, the dummy
+  style that there was before all of them. There may be more of them later, all
+  with the same layout.
 
 ## Working agreement
 
@@ -393,8 +394,12 @@ well. It does not say where any of that is.
   The fronts are to stand out more than the backs.
 - What a card costs and what it gives are what it is for. A picture on it is
   quiet, and leaves the left edge and the strip along the top to them.
-- The table, the cards and the hands are all dark, so whatever is of the black
-  resource has a light line round it.
+- Whatever is of a resource can be told from what it is on. So the black one
+  has a light line round it, as it is seen on dark things, its own cards among
+  them. Where a theme is light, the white one has a darker line round it as
+  well.
+- A theme is dark or light throughout. Words are the same colour whatever they
+  are on, but for those on buttons and labels, which may have others.
 - The number of tokens under the table looks different with something staged,
   and again when it is over ten.
 
@@ -468,6 +473,55 @@ whatever is changed there changes here as well.
   ones could not be read on it. The backs of the third tier are like graphite,
   and the two robots that are on violet and on purple in Starlight are on greys
   and browns, among the avatars and the patrons alike.
+
+### Homespun
+
+A game that somebody has sewn. It is as far from Starlight as it could be: it
+is day and not night, everything is soft, and nothing shines. It is the one
+theme that is light.
+
+- The resources are buttons, each in its shape and colour, sewn on with pale
+  thread, and the white one with blue. White has three holes, blue and black
+  have two, and green and red have four, with the thread crossed on the red
+  one. The wild token is no button but a ball of golden wool.
+- A token is a round of felt in the colour of the resource, with stitches over
+  its rim that go on down its side. The button lies on cream cloth in the
+  middle, but for the white one, which has a slate blue under it to be seen on.
+- The fronts of the cards are felt in the colour of the resource. They tell
+  what becomes of the buttons: in the first tier what they are sewn on with (a
+  needle, a spool of thread, scissors, a pincushion), in the second clothes
+  that have one on them (a mitten, a hat, a cardigan, a boot), and in the third
+  whole toys (a teddy bear, a whale, a balloon, a horse on wheels). There is a
+  picture of each in the colour of every resource, with a button of that
+  resource somewhere in it. A card has the one that its id gives it.
+- The strip along the top of a card is a label sewn over it, of the same cloth
+  as there is in the middle of a token of its resource.
+- The backs are knitted, each with a pattern in a paler wool: teal with waves
+  for the first tier, cinnamon with diamonds for the second and plum with stars
+  for the third. The dots are plain cream buttons.
+- The avatars are twelve soft toys with buttons for eyes. Each is before a
+  piece of printed cotton that is held in a hoop, as for embroidery. The
+  patrons are ten of the same toys, in a frame of felt, with a round of it sewn
+  over the corner for the points. Which one is on which tile is fixed
+  (`VISITORS` in `tool/art/homespun.py`) and means nothing, as in Starlight.
+- The table is a mat of linen with a binding round it. There is a pocket in it
+  for each card and patron tile, and a small crocheted mat for each pile of
+  tokens, with stitches in their colour.
+- It lies before hills of patchwork, under a sky with clouds of cotton wool.
+  Buttons grow in the fields, one kind in each. The sun is a ball of the golden
+  wool, and one of the sheep has a fleece of it.
+- Pink marks the player to move, the button to press and whatever is chosen:
+  the hand has a cord of pink wool round it, and the hoop of its avatar is
+  wound with the same. What the players use is of denim sewn with orange
+  thread, and what words are on is cream cotton.
+- A symbol that counts something is a piece of felt. Where there is none, only
+  the stitches are there that it would be sewn on with.
+- Everything is written in dark brown, the points on the cards and the tiles
+  too. In a hand they are light, on a patch of leather like the one on a pair
+  of jeans.
+- Everything is in one heavy weight of Grandstander, whose letters look as if
+  they were cut out with scissors. As with those of Starlight, only the Latin
+  ones are in the file.
 
 ### Prototype
 
@@ -554,16 +608,20 @@ was, for looking at the game with nothing printed on it.
   does. The look draws what is under the words and figures, each thing in the
   room it is given, and says which colour to write in. No widget has a colour
   of its own, but for the black of the shadows. `lookOf(context)` is the look
-  that everything there has.
+  that everything there has. What more than one of them draws with is in
+  `brushes.dart`.
 - To add a theme, write another subclass of `Look` and put it in the list in
   `looks.dart`. It is then among those that the cog brings up, and the choice
   of it is kept, under its `id`, which is never to change after that. The first
   in the list is what a first visit gets. Any pictures and letters of its own
   go into a folder under `assets/looks`, which has to be named in
-  `pubspec.yaml`. `looks_test.dart` has a list of the looks too. Another test
-  goes through the screens in each of them, and fails if anything is in another
-  place than in the others, or is called something else (`the looks` in
-  `app_test.dart`).
+  `pubspec.yaml`. `looks_test.dart` has a list of the looks too, and sees to it
+  that what is written can be read in each. Another test goes through the
+  screens in each of them, and fails if anything is in another place than in
+  the others, or is called something else (`the looks` in `app_test.dart`).
+- A look that is light has to say so (`Look.brightness`), for the few parts
+  that come with Flutter to go with it. What is dimmed is laid under something
+  light then (`Look.dimming`), as there are words on that.
 - A look can also be made out of another, as `Ultraviolet` is out of
   `Starlight`: it is a subclass of it that has other colours for one of the
   lamps (`lampOf`), for the light of the board (`board`) and for one of the
@@ -582,12 +640,14 @@ was, for looking at the game with nothing printed on it.
   just been chosen are still on their way. Everything is drawn again when they
   come. The tests of the whole app have them there from the start, and those of
   single pieces go without.
-- The pictures of Starlight and Ultraviolet are made by the scripts in
-  `tool/art`, out of models that are written down in Python and rendered with
-  Blender. The pictures themselves are in the repository, so that is only needed
-  for changing one. `make.py` says at its top how it is run, and at its foot
-  which pictures Ultraviolet has of its own: one of those that is changed for
-  Starlight has to be made for both.
+- The pictures of the looks are made by the scripts in `tool/art`, out of
+  models that are written down in Python and rendered with Blender. The pictures
+  themselves are in the repository, so that is only needed for changing one.
+  `make.py` makes those of Starlight and Ultraviolet, and `homespun.py` those of
+  Homespun. Each says at its top how it is run, and they share what is in
+  `bench.py`, `kit.py`, `grounds.py` and `finish.py`. At the foot of `make.py`
+  is which pictures Ultraviolet has of its own: one of those that is changed for
+  Starlight has to be made for both. `font.py` makes the files of letters.
 - The pieces on the table are drawn in three steps, each knowing nothing of
   the next. `Arrangement` says where every piece is, in terms of the game: in
   a pile, in a market slot, in a hand. `Motion` is shown each new arrangement
@@ -787,8 +847,8 @@ was, for looking at the game with nothing printed on it.
 - In a browser the whole screen is drawn again for every frame in which
   anything moves, and on a phone that is most of the work there is. So what
   never moves is a `Still`, and a look blurs nothing that is on show during a
-  game: `Starlight` draws its light as triangles whose colours fade (`_glow`),
-  and any other blur is already in its pictures.
+  game: light and shade that spread are drawn as triangles whose colours fade
+  (`spread` in `brushes.dart`), and any other blur is already in the pictures.
 - To have a picture on something, draw the shape of that with the picture as
   its paint (`Pictures.on`). Cut out with a clip instead, it has rough edges
   wherever it is seen at an angle, and costs more.

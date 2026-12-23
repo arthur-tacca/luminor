@@ -80,6 +80,9 @@ abstract class Look {
   /// What the parts that come with Flutter take their colours from.
   Color get seed;
 
+  /// Whether what words are on is dark, as in most of the looks, or light.
+  Brightness get brightness => Brightness.dark;
+
   // ---- what is behind everything
 
   /// The plain colour nearest to what is behind everything.

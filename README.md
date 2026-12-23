@@ -33,18 +33,20 @@ dart run tool/simulate.dart    # thousands of games between simple computer play
   it, and made with a button under the table; the pieces travel to wherever
   the move takes them.
 - `lib/ui/looks/` is the themes, which say how everything looks but not where
-  it is. There are three: Starlight, the design of the game, Ultraviolet, the
-  same with a purple light instead of the black one, and Prototype, the plain
-  style from before there was a design. Holding the cog in the game down brings
-  up the choice between them. Another theme is one more subclass of `Look`, put
-  into the list in `looks.dart`.
+  it is. There are four: Starlight, the design of the game, Ultraviolet, the
+  same with a purple light instead of the black one, Homespun, in which
+  everything is sewn, and Prototype, the plain style from before there was a
+  design. Holding the cog in the game down brings up the choice between them.
+  Another theme is one more subclass of `Look`, put into the list in
+  `looks.dart`.
 - `lib/platform/` is what differs between browsers and devices: full screen,
   and what is kept between visits.
 - `assets/data/` holds the cards, the patrons and the set-up for each number
   of players, as small tables that can be edited by hand.
 - `assets/looks/` holds the pictures and the letters of the themes. The
   pictures are made by the scripts in `tool/art/`, which are only needed to
-  change one: `tool/art/make.py` says at its top how to run them.
+  change one: `make.py` and `homespun.py` there say at their tops how to run
+  them.
 - `tool/simulate.dart` plays the game against itself to show how a change to
   those tables affects the length and shape of a game.
 

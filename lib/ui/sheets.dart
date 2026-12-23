@@ -516,8 +516,14 @@ class _LookSample extends StatelessWidget {
                         bottom: edge,
                         height: w * 0.13,
                         child: Builder(
-                          builder: (context) =>
-                              FitText(look.name, size: w * 0.095, bold: true),
+                          // What is behind everything can be a busy picture,
+                          // so there is a line round the letters.
+                          builder: (context) => FitText(
+                            look.name,
+                            size: w * 0.095,
+                            outline: look.ground,
+                            bold: true,
+                          ),
                         ),
                       ),
                     ],
