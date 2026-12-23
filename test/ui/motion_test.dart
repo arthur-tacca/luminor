@@ -10,9 +10,9 @@ import '../game/data_test.dart' show shippedData;
 
 final rules = Rules(shippedData());
 
-const red = 0;
+const white = 0;
 const green = 2;
-const blue = 3;
+const red = 3;
 
 Duration ms(int milliseconds) => Duration(milliseconds: milliseconds);
 
@@ -143,7 +143,7 @@ void main() {
   test('at the start everything lies still where it belongs', () {
     final table = Table(newGame(4));
     table.expectAtRest();
-    expect(table.tokens(red), hasLength(7));
+    expect(table.tokens(white), hasLength(7));
     expect(table.tokens(wildKind), hasLength(5));
     expect(
       table.motion.sprites.where((sprite) => sprite.type == PieceType.card),
@@ -158,11 +158,11 @@ void main() {
   test('a token tapped in the supply travels from the top of its pile to '
       'the staging area', () {
     final table = Table(newGame(2));
-    table.game.pick(Resource.red);
+    table.game.pick(Resource.white);
 
-    final moving = table.tokens(red).where((s) => s.from != s.to).toList();
+    final moving = table.tokens(white).where((s) => s.from != s.to).toList();
     expect(moving, hasLength(1));
-    expect(moving.single.from, const InPile(red, 3));
+    expect(moving.single.from, const InPile(white, 3));
     expect(moving.single.to, const AmongStaged(0, 0));
     expect(moving.single.leaving, isFalse);
     expect(table.motion.isMoving, isTrue);
@@ -177,13 +177,13 @@ void main() {
 
   test('a token sent back before it has arrived turns round where it is', () {
     final table = Table(newGame(2));
-    table.game.pick(Resource.red);
+    table.game.pick(Resource.white);
     table.wait(Motion.tokenFlight ~/ 2);
     table.game.putBack(0);
 
-    final token = table.tokens(red).singleWhere((s) => s.from != s.to);
+    final token = table.tokens(white).singleWhere((s) => s.from != s.to);
     expect(token.from, isA<Midway>());
-    expect(token.to, const InPile(red, 3));
+    expect(token.to, const InPile(white, 3));
     table.settle();
     table.expectAtRest();
   });
@@ -194,14 +194,14 @@ void main() {
     Sprite staged(int kind) =>
         table.tokens(kind).singleWhere((s) => s.to is AmongStaged);
     // Whatever their order as kinds, they lie in the order they were picked.
-    table.game.pick(Resource.blue);
-    table.settle();
     table.game.pick(Resource.red);
-    expect(staged(blue).isTravelling(table.motion.now), isFalse);
-    expect(staged(red).to, const AmongStaged(0, 1));
+    table.settle();
+    table.game.pick(Resource.white);
+    expect(staged(red).isTravelling(table.motion.now), isFalse);
+    expect(staged(white).to, const AmongStaged(0, 1));
     table.settle();
     table.game.pick(Resource.green);
-    for (final kind in [blue, red]) {
+    for (final kind in [red, white]) {
       expect(staged(kind).isTravelling(table.motion.now), isFalse);
     }
     expect(staged(green).to, const AmongStaged(0, 2));
@@ -210,24 +210,24 @@ void main() {
 
     // One put back leaves its place empty, and the next one fills it.
     table.game.putBack(1);
-    expect(staged(blue).to, const AmongStaged(0, 0));
+    expect(staged(red).to, const AmongStaged(0, 0));
     expect(staged(green).to, const AmongStaged(0, 2));
     expect(staged(green).isTravelling(table.motion.now), isFalse);
     table.settle();
     table.expectAtRest();
-    table.game.pick(Resource.purple);
-    expect(staged(Resource.purple.index).to, const AmongStaged(0, 1));
+    table.game.pick(Resource.black);
+    expect(staged(Resource.black.index).to, const AmongStaged(0, 1));
     table.settle();
     table.expectAtRest();
   });
 
   test('of two tokens alike, the one that was tapped goes back', () {
     final table = Table(newGame(2));
-    table.game.pick(Resource.red);
-    table.game.pick(Resource.red);
+    table.game.pick(Resource.white);
+    table.game.pick(Resource.white);
     table.settle();
     final [first, second] = table
-        .tokens(red)
+        .tokens(white)
         .where((s) => s.to is AmongStaged)
         .toList();
     expect(first.to, const AmongStaged(0, 0));
@@ -243,7 +243,7 @@ void main() {
 
   test('taken tokens go to the hand, which counts each one as it lands', () {
     final table = Table(newGame(2));
-    for (final r in [Resource.red, Resource.green, Resource.blue]) {
+    for (final r in [Resource.white, Resource.green, Resource.red]) {
       table.game.pick(r);
     }
     table.settle();
@@ -251,16 +251,16 @@ void main() {
 
     final motion = table.motion;
     expect(motion.isResolving, isTrue);
-    expect(motion.arriving(const HeldTokens(0, red)), 1);
+    expect(motion.arriving(const HeldTokens(0, white)), 1);
     expect(motion.arriving(const HeldTokens(0, green)), 1);
-    expect(motion.arriving(const HeldTokens(0, blue)), 1);
+    expect(motion.arriving(const HeldTokens(0, red)), 1);
     // The player to move is still marked: the move is not carried out yet.
     expect(table.game.state.current, 1);
     expect(motion.turn, 0);
 
     // They set off one after another, so they land one after another.
     table.wait(Motion.tokenFlight + ms(1));
-    expect(motion.arriving(const HeldTokens(0, red)), 0);
+    expect(motion.arriving(const HeldTokens(0, white)), 0);
     expect(motion.arriving(const HeldTokens(0, green)), 1);
     expect(motion.turn, 0);
     table.wait(Motion.tokenStagger * 2);
@@ -476,10 +476,10 @@ void main() {
     ], everyElement(isNull));
 
     // Tokens can only be taken, and only once they make a whole move.
-    game.pick(Resource.red);
+    game.pick(Resource.white);
     expect(game.takeMove, isNull);
     game.pick(Resource.green);
-    game.pick(Resource.blue);
+    game.pick(Resource.red);
     expect(game.takeMove, const TypeMatcher<TakeTokens>());
     expect([game.buyMove, game.reserveMove], everyElement(isNull));
 
@@ -812,7 +812,7 @@ void main() {
     );
     final game = table.game;
     final motion = table.motion;
-    for (final r in [Resource.red, Resource.orange, Resource.green]) {
+    for (final r in [Resource.white, Resource.blue, Resource.green]) {
       game.pick(r);
     }
     table.settle();
@@ -820,16 +820,16 @@ void main() {
     // Nothing moves while the player chooses.
     table.expectAtRest();
 
-    // One of the red ones, and one of the blue ones, of which none was
+    // One of the white ones, and one of the red ones, of which none was
     // taken.
     game.play(ReturnTokens(Tokens(Counts([1, 0, 0, 1, 0]))));
     Sprite travelling(int kind) =>
         table.tokens(kind).singleWhere((s) => s.isTravelling(motion.now));
-    expect(travelling(red).from, const AmongStaged(0, 0));
-    expect(travelling(red).to, isA<InPile>());
+    expect(travelling(white).from, const AmongStaged(0, 0));
+    expect(travelling(white).to, isA<InPile>());
     expect(travelling(green).to, const HeldTokens(0, green));
-    expect(travelling(blue).from, const HeldTokens(0, blue));
-    expect(travelling(blue).to, isA<InPile>());
+    expect(travelling(red).from, const HeldTokens(0, red));
+    expect(travelling(red).to, isA<InPile>());
     expect(motion.isResolving, isTrue);
     table.settle();
     table.expectAtRest();
@@ -838,13 +838,11 @@ void main() {
 
   test('a patron goes to the player who won it, after the card that won '
       'it, and back if that turn is taken back', () {
-    // Ann is one green card short of a patron that wants 4 red and 3 green.
+    // Ann is one blue card short of a patron that wants 4 white and 4 blue.
     final patron = rules.data.patrons.firstWhere(
       (p) =>
-          p.requirement[Resource.red] == 4 &&
-          p.requirement[Resource.green] == 3 &&
-          p.requirement.total == 7,
-      orElse: () => rules.data.patrons.first,
+          p.requirement[Resource.white] == 4 &&
+          p.requirement[Resource.blue] == 4,
     );
     final needs = patron.requirement;
     final dealt = newGame(2);

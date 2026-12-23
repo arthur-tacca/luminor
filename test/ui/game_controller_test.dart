@@ -105,33 +105,33 @@ void main() {
     expect(staged(), [null, null, null]);
 
     // Two of one, from a pile of five, and then no more of anything.
-    game.pick(Resource.red);
-    game.pick(Resource.red);
-    expect(staged(), ['red', 'red', null]);
+    game.pick(Resource.white);
+    game.pick(Resource.white);
+    expect(staged(), ['white', 'white', null]);
     for (final r in Resource.values) {
       expect(game.canPick(r), isFalse);
       game.pick(r);
     }
-    expect(staged(), ['red', 'red', null]);
+    expect(staged(), ['white', 'white', null]);
 
     // One of each of three. None of them can be a second, nor another a
     // fourth.
     game.clearStage();
-    game.pick(Resource.blue);
     game.pick(Resource.red);
-    game.pick(Resource.blue);
+    game.pick(Resource.white);
     game.pick(Resource.red);
-    expect(staged(), ['blue', 'red', null]);
+    game.pick(Resource.white);
+    expect(staged(), ['red', 'white', null]);
     game.pick(Resource.green);
-    game.pick(Resource.purple);
+    game.pick(Resource.black);
     game.pick(Resource.green);
-    expect(staged(), ['blue', 'red', 'green']);
+    expect(staged(), ['red', 'white', 'green']);
 
     // One put back leaves a gap for the next.
     game.putBack(1);
-    expect(staged(), ['blue', null, 'green']);
-    game.pick(Resource.purple);
-    expect(staged(), ['blue', 'purple', 'green']);
+    expect(staged(), ['red', null, 'green']);
+    game.pick(Resource.black);
+    expect(staged(), ['red', 'black', 'green']);
     expect(game.picked, Counts([0, 0, 1, 1, 1]));
   });
 
@@ -144,11 +144,11 @@ void main() {
         supply: Tokens(Counts([3, 0, 4, 4, 4]), start.supply.wild),
       ),
     );
-    game.pick(Resource.red);
-    game.pick(Resource.red);
+    game.pick(Resource.white);
+    game.pick(Resource.white);
     expect(game.picked.total, 1);
     game.stage(const StagedFromMarket(3, 0));
-    game.pick(Resource.orange);
+    game.pick(Resource.blue);
     expect(game.stagedCard, isNotNull);
     game.pick(Resource.green);
     expect(game.stagedCard, isNull);
@@ -189,7 +189,7 @@ void main() {
     game.play(TakeTokens(Counts([1, 1, 1, 0, 0])));
     game.play(TakeTokens(Counts([1, 1, 1, 0, 0])));
 
-    game.pick(Resource.blue);
+    game.pick(Resource.red);
     game.showReserved(game.state.current);
     expect(game.shownReserved, [0]);
     expect(game.picked.total, 1);
@@ -209,7 +209,7 @@ void main() {
   test('the scores can be shown at any time, when the game is over too, but '
       'not while there is something to choose', () {
     final game = GameController(rules, newGame());
-    game.pick(Resource.red);
+    game.pick(Resource.white);
     game.showScores();
     expect(game.showingScores, isTrue);
     // What is staged stays as it is meanwhile, and nothing is kept of it.
@@ -243,7 +243,7 @@ void main() {
     over.showScores();
     expect(over.showingScores, isTrue);
     // Nothing can be staged in a game that is over.
-    over.pick(Resource.red);
+    over.pick(Resource.white);
     over.stage(const StagedFromDeck(1));
     over.showReserved(over.state.current);
     expect(over.isStageEmpty, isTrue);
@@ -338,7 +338,7 @@ void main() {
       onChange: (state, before) => told.add(state),
     );
     final before = game.state;
-    for (final r in [Resource.red, Resource.orange, Resource.green]) {
+    for (final r in [Resource.white, Resource.blue, Resource.green]) {
       game.pick(r);
     }
     game.play(game.takeMove!);
@@ -351,7 +351,7 @@ void main() {
     expect(asked.currentPlayer.tokens.total, 12);
     expect(rules.excessTokens(asked), 2);
     // She can do nothing else meanwhile.
-    expect(game.canPick(Resource.blue), isFalse);
+    expect(game.canPick(Resource.red), isFalse);
     game.stage(const StagedFromMarket(1, 0));
     expect(game.stagedCard, isNull);
 
@@ -395,7 +395,7 @@ void main() {
     game.play(const ReserveFromDeck(1));
     game.play(const ReserveFromDeck(1));
     game.play(TakeTokens(Counts([1, 1, 1, 0, 0])));
-    game.pick(Resource.red);
+    game.pick(Resource.white);
     game.showReserved(game.state.current);
     expect(game.showingReserved, isTrue);
 

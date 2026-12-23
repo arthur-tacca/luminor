@@ -11,14 +11,14 @@ GameData shippedData() => GameData.parse(
 );
 
 const _cards = '''
-id,tier,bonus,points,red,orange,green,blue,purple
-1,1,red,0,0,2,1,0,0
-2,2,orange,2,0,0,0,5,0
-3,3,purple,4,3,0,0,6,0
+id,tier,bonus,points,white,blue,green,red,black
+1,1,white,0,0,2,1,0,0
+2,2,blue,2,0,0,0,5,0
+3,3,black,4,3,0,0,6,0
 ''';
 
 const _patrons = '''
-id,points,red,orange,green,blue,purple
+id,points,white,blue,green,red,black
 1,3,4,0,0,0,3
 ''';
 
@@ -47,38 +47,69 @@ void main() {
       }
     });
 
+    test('has 90 cards and 10 patrons, and the agreed tokens', () {
+      expect(
+        [
+          for (var tier = 1; tier <= tierCount; tier++)
+            data.cards.where((c) => c.tier == tier).length,
+        ],
+        [40, 30, 20],
+      );
+      expect(
+        [
+          for (var tier = 1; tier <= tierCount; tier++)
+            data.cards
+                .where((c) => c.tier == tier)
+                .fold<int>(0, (sum, c) => sum + c.points),
+        ],
+        [5, 55, 80],
+      );
+      expect(data.patrons, hasLength(10));
+      for (final (players, tokens, patrons) in [
+        (2, 4, 3),
+        (3, 5, 4),
+        (4, 7, 5),
+      ]) {
+        final setup = data.setupFor(players);
+        expect(setup.tokensPerResource, tokens);
+        expect(setup.wildTokens, 5);
+        expect(setup.patrons, patrons);
+      }
+    });
+
     test('treats every resource alike', () {
-      // Moving every resource one step round the ring must give the same set
-      // of cards and patrons, so that no resource is better than another.
-      Counts turned(Counts counts) => Counts([
-        for (final r in Resource.values)
-          counts[Resource.values[(r.index + 4) % 5]],
-      ]);
-      String card(int tier, Resource bonus, int points, Counts cost) =>
-          '$tier ${bonus.name} $points ${cost.toJson()}';
+      // The amounts, without saying of which resources they are.
+      String shape(Counts counts) =>
+          (counts.toJson().where((n) => n > 0).toList()..sort()).join('+');
 
-      final cards = [
-        for (final c in data.cards) card(c.tier, c.bonus, c.points, c.cost),
-      ]..sort();
-      final turnedCards = [
-        for (final c in data.cards)
-          card(
-            c.tier,
-            Resource.values[(c.bonus.index + 1) % 5],
-            c.points,
-            turned(c.cost),
-          ),
-      ]..sort();
-      expect(turnedCards, cards);
+      // In each tier, the cards that give a bonus of a resource have the same
+      // points and the same shapes of cost whichever resource it is, and as
+      // much of each resource is asked for in all.
+      for (var tier = 1; tier <= tierCount; tier++) {
+        final cards = data.cards.where((c) => c.tier == tier);
+        List<String> giving(Resource r) => [
+          for (final c in cards)
+            if (c.bonus == r) '${c.points} for ${shape(c.cost)}',
+        ]..sort();
+        final asked = cards.fold(Counts.zero, (sum, c) => sum + c.cost);
+        for (final r in Resource.values) {
+          expect(giving(r), giving(Resource.white), reason: 'tier $tier');
+          expect(asked[r], asked[Resource.white], reason: 'tier $tier');
+        }
+      }
 
-      final patrons = [
-        for (final p in data.patrons) '${p.points} ${p.requirement.toJson()}',
-      ]..sort();
-      final turnedPatrons = [
+      // As many patrons of each shape require one resource as another.
+      List<String> requiring(Resource r) => [
         for (final p in data.patrons)
-          '${p.points} ${turned(p.requirement).toJson()}',
+          if (p.requirement[r] > 0) '${p.points} for ${shape(p.requirement)}',
       ]..sort();
-      expect(turnedPatrons, patrons);
+      for (final r in Resource.values) {
+        expect(requiring(r), requiring(Resource.white));
+      }
+    });
+
+    test('each resource has a letter of its own', () {
+      expect([for (final r in Resource.values) r.initial].join(), 'WBGRK');
     });
 
     test('has no two identical cards', () {
@@ -155,7 +186,7 @@ void main() {
       expect(data.cards, hasLength(3));
       final card = data.card(3);
       expect(card.tier, 3);
-      expect(card.bonus, Resource.purple);
+      expect(card.bonus, Resource.black);
       expect(card.points, 4);
       expect(card.cost, Counts([3, 0, 0, 6, 0]));
       expect(data.patron(1).requirement, Counts([4, 0, 0, 0, 3]));
@@ -190,7 +221,7 @@ void main() {
 
     rejects('a wrong header', cards: _cards.replaceFirst('tier', 'level'));
     rejects('an empty table', patrons: '\n# nothing\n');
-    rejects('a line with too few values', cards: '${_cards}4,1,red,0,1\n');
+    rejects('a line with too few values', cards: '${_cards}4,1,white,0,1\n');
     rejects(
       'a value that is not a number',
       cards: _cards.replaceFirst(',5,', ',x,'),
@@ -198,20 +229,20 @@ void main() {
     rejects('a negative number', cards: _cards.replaceFirst(',5,', ',-5,'));
     rejects(
       'an unknown resource',
-      cards: _cards.replaceFirst('2,2,orange', '2,2,teal'),
+      cards: _cards.replaceFirst('2,2,blue', '2,2,teal'),
     );
     rejects(
       'a tier that does not exist',
-      cards: _cards.replaceFirst('3,3,purple', '3,4,purple'),
+      cards: _cards.replaceFirst('3,3,black', '3,4,black'),
     );
     rejects(
       'a card that costs nothing',
-      cards: '${_cards}4,1,red,0,0,0,0,0,0\n',
+      cards: '${_cards}4,1,white,0,0,0,0,0,0\n',
     );
-    rejects('two cards with one id', cards: '${_cards}3,1,red,0,1,0,0,0,0\n');
+    rejects('two cards with one id', cards: '${_cards}3,1,white,0,1,0,0,0,0\n');
     rejects(
       'a missing tier',
-      cards: _cards.replaceFirst('3,3,purple', '3,2,purple'),
+      cards: _cards.replaceFirst('3,3,black', '3,2,black'),
     );
     rejects(
       'more patrons than exist',
@@ -225,7 +256,7 @@ void main() {
     test('says where the mistake is', () {
       expect(
         () => GameData.parse(
-          cards: _cards.replaceFirst('2,2,orange', '2,2,teal'),
+          cards: _cards.replaceFirst('2,2,blue', '2,2,teal'),
           patrons: _patrons,
           setup: _setup,
         ),

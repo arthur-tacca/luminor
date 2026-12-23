@@ -47,6 +47,10 @@ class TokenDot extends StatelessWidget {
         height: size,
         alignment: Alignment.center,
         decoration: BoxDecoration(color: colour, shape: BoxShape.circle),
+        foregroundDecoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: rimOf(colour, size),
+        ),
         child: text.isEmpty
             ? null
             : Padding(
@@ -54,7 +58,7 @@ class TokenDot extends StatelessWidget {
                 child: FitText(
                   text,
                   size: size * (filled ? 0.88 : 0.64),
-                  colour: inkColour,
+                  colour: inkOn(colour),
                   bold: true,
                   figures: filled,
                 ),
@@ -122,6 +126,8 @@ class BonusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colour = colourOf(resource);
+    final corners = BorderRadius.circular(min(width, height) * 0.14);
     return Opacity(
       opacity: count == 0 ? 0.28 : 1,
       child: Container(
@@ -129,16 +135,17 @@ class BonusChip extends StatelessWidget {
         height: height,
         alignment: Alignment.center,
         padding: EdgeInsets.all(min(width, height) * 0.08),
-        decoration: BoxDecoration(
-          color: colourOf(resource),
-          borderRadius: BorderRadius.circular(min(width, height) * 0.14),
+        decoration: BoxDecoration(color: colour, borderRadius: corners),
+        foregroundDecoration: BoxDecoration(
+          borderRadius: corners,
+          border: rimOf(colour, min(width, height)),
         ),
         child: FitText(
           '$count',
           size: filled
               ? min(height * 1.12, width)
               : min(height * 0.7, width * 0.8),
-          colour: inkColour,
+          colour: inkOn(colour),
           bold: true,
           figures: filled,
         ),
@@ -215,7 +222,9 @@ class CardFace extends StatelessWidget {
                             : FitText(
                                 '${card.points}',
                                 size: band * 0.82,
-                                colour: small ? inkColour : textColour,
+                                colour: small
+                                    ? inkOn(colourOf(card.bonus))
+                                    : textColour,
                                 bold: true,
                                 alignment: Alignment.centerLeft,
                               ),
@@ -224,7 +233,7 @@ class CardFace extends StatelessWidget {
                         TokenDot.of(
                           card.bonus,
                           size: band * 0.76,
-                          text: initialOf(card.bonus),
+                          text: card.bonus.initial,
                         ),
                     ],
                   ),
@@ -363,8 +372,9 @@ class PatronTile extends StatelessWidget {
   final bool chosen;
 
   /// How large each of the bonuses is, the space between two and how far they
-  /// are from the edges, as shares of the width of the tile. Four kinds are
-  /// the most that a patron requires, and those are lower.
+  /// are from the edges, as shares of the width of the tile. Three
+  /// go one above another; were a patron to require four kinds, those would
+  /// be lower.
   static const double _chipWidth = 0.27;
   static const double _chipHeight = 0.27;
   static const double _chipGap = 0.03;

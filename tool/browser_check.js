@@ -344,7 +344,7 @@ async function main() {
     }
   };
   const pilesLeft = async () => (await labels()).filter(
-    (label) => /^Supply: [1-9]\d* (red|orange|green|blue|purple)$/.test(label));
+    (label) => /^Supply: [1-9]\d* (white|blue|green|red|black)$/.test(label));
   const takeTokens = async () => {
     for (const pile of (await pilesLeft()).slice(0, 3)) await tap(exactly(pile));
     await confirm(/^Take$/);
@@ -599,7 +599,7 @@ async function main() {
     };
     const affordable = (label, have) => {
       let missing = 0;
-      for (const [, amount, colour] of label.matchAll(/(\d+) (red|orange|green|blue|purple)(?= |$)/g)) {
+      for (const [, amount, colour] of label.matchAll(/(\d+) (white|blue|green|red|black)(?= |$)/g)) {
         missing += Math.max(0, Number(amount) - have[colour][0] - have[colour][1]);
       }
       return missing <= have.wild;
@@ -648,7 +648,7 @@ async function main() {
           await sleep(300);
         }
         for (let i = 0; i < 4 && !(await find(/^Give back$/)).tappable; i++) {
-          const kept = (await labels()).find((label) => /^Keeping: [1-9]\d* (red|orange|green|blue|purple)/.test(label));
+          const kept = (await labels()).find((label) => /^Keeping: [1-9]\d* (white|blue|green|red|black)/.test(label));
           await tap(exactly(kept));
         }
         await confirm(/^Give back$/);
@@ -664,7 +664,7 @@ async function main() {
       const { name, have } = holdings(all);
       const inMarket = all.find((label) => /^Market: /.test(label) && affordable(label.split('costs ')[1], have));
       const mine = all.filter((label) => new RegExp('^' + escape(name) + ': reserved card \\d, face down').test(label));
-      const piles = all.filter((label) => /^Supply: [1-9]\d* (red|orange|green|blue|purple)$/.test(label));
+      const piles = all.filter((label) => /^Supply: [1-9]\d* (white|blue|green|red|black)$/.test(label));
       if (inMarket) {
         const unbought = await position();
         await tap(exactly(inMarket));

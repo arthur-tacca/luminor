@@ -860,7 +860,7 @@ void main() {
       // The mark goes on to the next player with the turn, and the names
       // stay where they are.
       final before = tester.getRect(find.text('Bob'));
-      for (final name in ['red', 'green', 'blue']) {
+      for (final name in ['white', 'green', 'red']) {
         await tapLabel(tester, RegExp('^Supply: \\d+ $name'));
       }
       await tapLabel(tester, 'Take');
@@ -1165,16 +1165,16 @@ void main() {
     // with the middle of it together.
     final hers = panelOf(tester, 0);
     Rect staged(String name) => tester.getRect(labelled('Staged: $name token'));
-    await tapLabel(tester, RegExp(r'^Supply: 4 red'));
-    final first = staged('red');
+    await tapLabel(tester, RegExp(r'^Supply: 4 white'));
+    final first = staged('white');
     expect(first.left, greaterThan(hers.right));
     // Another goes to the next place, and the first does not move.
     await tapLabel(tester, RegExp(r'^Supply: 4 green'));
     final second = staged('green');
-    expect(staged('red'), first);
+    expect(staged('white'), first);
     expect(second.center.dy, closeTo(hers.center.dy, 0.01));
     expect(second.top, greaterThan(first.bottom));
-    expect(labelled('Supply: 4 red, 1 picked'), findsOneWidget);
+    expect(labelled('Supply: 4 white, 1 picked'), findsOneWidget);
     // Two different is not a complete move while three resources are left.
     expect(canTap(tester, 'Take'), isFalse);
     // Tokens can only be taken.
@@ -1182,12 +1182,12 @@ void main() {
     expect(labelled('Reserve'), findsNothing);
     // A pair cannot be made once another resource is staged: tapping the
     // pile again does nothing.
-    expect(canTap(tester, 'Supply: 4 red, 1 picked'), isFalse);
-    await tapLabel(tester, RegExp(r'^Supply: 4 red'));
-    expect(labelled('Staged: red token'), findsOneWidget);
-    await tapLabel(tester, RegExp(r'^Supply: 4 purple'));
-    final third = staged('purple');
-    expect(staged('red'), first);
+    expect(canTap(tester, 'Supply: 4 white, 1 picked'), isFalse);
+    await tapLabel(tester, RegExp(r'^Supply: 4 white'));
+    expect(labelled('Staged: white token'), findsOneWidget);
+    await tapLabel(tester, RegExp(r'^Supply: 4 black'));
+    final third = staged('black');
+    expect(staged('white'), first);
     expect(staged('green'), second);
     expect(canTap(tester, 'Take'), isTrue);
     // With three staged, tapping any pile does nothing.
@@ -1195,8 +1195,8 @@ void main() {
       await tapLabel(tester, RegExp('^Supply: 4 ${r.name}'));
     }
     expect(labelled(RegExp(r'^Staged: ')), findsNWidgets(3));
+    expect(labelled('Staged: red token'), findsNothing);
     expect(labelled('Staged: blue token'), findsNothing);
-    expect(labelled('Staged: orange token'), findsNothing);
 
     // A staged token goes back when it is tapped. The others stay where
     // they are, and the next one takes the place that is free.
@@ -1204,39 +1204,39 @@ void main() {
     expect(labelled('Staged: green token'), findsNothing);
     expect(labelled('Supply: 4 green'), findsOneWidget);
     expect(canTap(tester, 'Take'), isFalse);
-    expect(staged('red'), first);
-    expect(staged('purple'), third);
-    await tapLabel(tester, RegExp(r'^Supply: 4 blue'));
-    expect(staged('blue'), second);
+    expect(staged('white'), first);
+    expect(staged('black'), third);
+    await tapLabel(tester, RegExp(r'^Supply: 4 red'));
+    expect(staged('red'), second);
 
     // The cross puts everything back.
     await tapLabel(tester, 'Cancel move');
     expect(labelled(RegExp(r'^Staged: ')), findsNothing);
-    expect(labelled('Supply: 4 red'), findsOneWidget);
+    expect(labelled('Supply: 4 white'), findsOneWidget);
     expect(
       labelled(RegExp(r'^Ann, to play: 0 points, 0 tokens')),
       findsOneWidget,
     );
 
     // Two of one resource: tap the same pile twice.
-    await tapLabel(tester, RegExp(r'^Supply: 4 orange'));
-    await tapLabel(tester, RegExp(r'^Supply: 4 orange'));
-    expect(labelled('Staged: orange token'), findsNWidgets(2));
+    await tapLabel(tester, RegExp(r'^Supply: 4 blue'));
+    await tapLabel(tester, RegExp(r'^Supply: 4 blue'));
+    expect(labelled('Staged: blue token'), findsNWidgets(2));
     // A third tap does nothing, nor does one on another pile.
-    await tapLabel(tester, RegExp(r'^Supply: 4 orange'));
-    await tapLabel(tester, RegExp(r'^Supply: 4 red'));
-    expect(labelled('Staged: orange token'), findsNWidgets(2));
+    await tapLabel(tester, RegExp(r'^Supply: 4 blue'));
+    await tapLabel(tester, RegExp(r'^Supply: 4 white'));
+    expect(labelled('Staged: blue token'), findsNWidgets(2));
     expect(labelled(RegExp(r'^Staged: ')), findsNWidgets(2));
     await tapLabel(tester, 'Take');
 
     expect(labelled(RegExp(r'^Ann: 0 points, 2 tokens')), findsOneWidget);
     expect(labelled(RegExp(r'^Bob, to play:')), findsOneWidget);
-    expect(labelled('Supply: 2 orange'), findsOneWidget);
+    expect(labelled('Supply: 2 blue'), findsOneWidget);
     expect(labelled(RegExp(r'^Staged: ')), findsNothing);
     // The move was saved.
     final saved = restoreGame(rules, storage.entries['luminor.game'])!.state;
     expect(saved.current, 1);
-    expect(saved.players[0].tokens.colours[Resource.orange], 2);
+    expect(saved.players[0].tokens.colours[Resource.blue], 2);
     handle.dispose();
   });
 
@@ -1329,13 +1329,13 @@ void main() {
     // It is outside the hands, and stays where it is.
     final at = tester.getRect(any);
     expect(at.left, greaterThan(panelOf(tester, 0).right));
-    await tapLabel(tester, RegExp(r'^Supply: \d+ red$'));
+    await tapLabel(tester, RegExp(r'^Supply: \d+ white$'));
     expectCount(9, 'with one picked', staged: true);
     expect(tester.getRect(any).left, closeTo(at.left, 0.001));
-    await tapLabel(tester, RegExp(r'^Supply: \d+ blue$'));
-    await tapLabel(tester, RegExp(r'^Supply: \d+ purple$'));
+    await tapLabel(tester, RegExp(r'^Supply: \d+ red$'));
+    await tapLabel(tester, RegExp(r'^Supply: \d+ black$'));
     expectCount(11, 'with three', staged: true);
-    await tapLabel(tester, 'Staged: purple token');
+    await tapLabel(tester, 'Staged: black token');
     expectCount(10, 'with one of them put back', staged: true);
     await tapLabel(tester, 'Cancel move');
     expectCount(8, 'with all of them put back');
@@ -1346,8 +1346,8 @@ void main() {
     await tapLabel(tester, 'Cancel move');
 
     // When the turn passes on it is the next player's.
-    await tapLabel(tester, RegExp(r'^Supply: \d+ purple'));
-    await tapLabel(tester, RegExp(r'^Supply: \d+ purple'));
+    await tapLabel(tester, RegExp(r'^Supply: \d+ black'));
+    await tapLabel(tester, RegExp(r'^Supply: \d+ black'));
     expectCount(10, 'with two of a kind', staged: true);
     await tester.tap(labelled('Take'));
     await tester.pump();
@@ -1531,7 +1531,7 @@ void main() {
     // Tokens are taken with the same button, by every player.
     for (final name in ['Ann', 'Bob', 'Cat']) {
       expect(labelled(RegExp('^$name, to play')), findsOneWidget);
-      for (final colour in ['red', 'orange', 'green']) {
+      for (final colour in ['white', 'blue', 'green']) {
         await tapLabel(tester, RegExp('^Supply: \\d+ $colour'));
       }
       expect(at('Take'), first);
@@ -1568,9 +1568,9 @@ void main() {
     expect(canTap(tester, 'Reserve'), isFalse);
 
     // Staging tokens instead replaces the card.
-    await tapLabel(tester, RegExp(r'^Supply: 4 red'));
+    await tapLabel(tester, RegExp(r'^Supply: 4 white'));
     expect(labelled('Reserve'), findsNothing);
-    expect(labelled('Staged: red token'), findsOneWidget);
+    expect(labelled('Staged: white token'), findsOneWidget);
     handle.dispose();
   });
 
@@ -1761,8 +1761,8 @@ void main() {
     expect(raised(1, 0), closeTo(0, 0.001));
 
     // Once she has moved, none of hers is.
-    await tapLabel(tester, 'Supply: 4 red');
-    await tapLabel(tester, 'Supply: 4 red, 1 picked');
+    await tapLabel(tester, 'Supply: 4 white');
+    await tapLabel(tester, 'Supply: 4 white, 1 picked');
     await tapLabel(tester, 'Take');
     expect(labelled(RegExp(r'^Bob, to play:')), findsOneWidget);
     expect(labelled('Ann: reserved card 1, face down'), findsOneWidget);
@@ -1777,7 +1777,7 @@ void main() {
     final (start, _, _) = withReserved();
     await pumpApp(tester, savedGame: start);
     await tester.pumpAndSettle();
-    await tapLabel(tester, 'Supply: 4 red');
+    await tapLabel(tester, 'Supply: 4 white');
     final out = labelled(RegExp(r'^Reserved: '));
     final first = tester.getCenter(
       labelled(RegExp(r'^Ann: reserved card 1, face down')),
@@ -1791,7 +1791,7 @@ void main() {
       'between the two': Offset.lerp(first, second, 0.5)!,
       'her name': tester.getCenter(labelled(RegExp(r'^Ann, to play:'))),
       'her tokens': tester.getCenter(
-        labelled(RegExp(r'^Ann: \d+ red bonuses')),
+        labelled(RegExp(r'^Ann: \d+ white bonuses')),
       ),
       "Bob's reserved card": tester.getCenter(
         labelled('Bob: reserved card 1, face down'),
@@ -1817,7 +1817,7 @@ void main() {
         reason: name,
       );
       // What is staged stays there all the while.
-      expect(labelled('Staged: red token'), findsOneWidget, reason: name);
+      expect(labelled('Staged: white token'), findsOneWidget, reason: name);
     }
 
     // With nothing out, a tap on the hand of someone else does nothing.
@@ -1829,7 +1829,7 @@ void main() {
       await tester.tapAt(places[name]!);
       await tester.pumpAndSettle();
       expect(out, findsNothing, reason: name);
-      expect(labelled('Staged: red token'), findsOneWidget, reason: name);
+      expect(labelled('Staged: white token'), findsOneWidget, reason: name);
     }
     expect(tester.takeException(), isNull);
     handle.dispose();
@@ -2046,15 +2046,15 @@ void main() {
     final (start, anns, _) = withReserved();
     await pumpApp(tester, savedGame: start);
     await tester.pumpAndSettle();
+    await tapLabel(tester, 'Supply: 4 white');
     await tapLabel(tester, 'Supply: 4 red');
-    await tapLabel(tester, 'Supply: 4 blue');
 
     await tapLabel(tester, 'Ann: reserved card 2, face down');
     // The buttons are dimmed with the table, and cannot be pressed.
     expect(spoken(tester), isNot(contains('Cancel move')));
     await tapTable(tester);
+    expect(labelled('Staged: white token'), findsOneWidget);
     expect(labelled('Staged: red token'), findsOneWidget);
-    expect(labelled('Staged: blue token'), findsOneWidget);
     expect(spoken(tester), contains('Cancel move'));
 
     // Picking a card puts the tokens back, as staging any other card does.
@@ -2103,15 +2103,15 @@ void main() {
     await tester.pumpAndSettle();
     await tapOver(tester, 'Continue');
     await tapLabel(tester, 'Full screen');
-    for (final name in ['red', 'orange', 'purple']) {
+    for (final name in ['white', 'blue', 'black']) {
       await tapLabel(tester, RegExp('^Supply: \\d+ $name'));
     }
     await tapLabel(tester, 'Take');
-    await tapLabel(tester, 'Keeping: 3 red');
-    expect(labelled('Giving back: 1 red'), findsOneWidget);
+    await tapLabel(tester, 'Keeping: 3 white');
+    expect(labelled('Giving back: 1 white'), findsOneWidget);
     screen.leave();
     await tester.pumpAndSettle();
-    expect(labelled('Giving back: 1 red'), findsOneWidget);
+    expect(labelled('Giving back: 1 white'), findsOneWidget);
     handle.dispose();
   });
 
@@ -2127,7 +2127,7 @@ void main() {
     await pumpApp(tester, savedGame: start);
     await tester.pumpAndSettle();
 
-    for (final name in ['red', 'orange', 'purple']) {
+    for (final name in ['white', 'blue', 'black']) {
       await tapLabel(tester, RegExp('^Supply: \\d+ $name'));
     }
     await tapLabel(tester, 'Take');
@@ -2141,22 +2141,22 @@ void main() {
     expect(canTap(tester, 'Give back'), isFalse);
     // Only the choice and the hands are read out.
     final read = spoken(tester);
-    expect(read, contains('Keeping: 3 red'));
+    expect(read, contains('Keeping: 3 white'));
     expect(read, isNot(contains('Cancel move')));
     expect(read.where((label) => label.startsWith('Market: ')), isEmpty);
     expect(read.where((label) => label.startsWith('Bob: ')), isNotEmpty);
-    await tapLabel(tester, 'Keeping: 3 red');
-    expect(labelled('Giving back: 1 red'), findsOneWidget);
+    await tapLabel(tester, 'Keeping: 3 white');
+    expect(labelled('Giving back: 1 white'), findsOneWidget);
     // Changing her mind.
-    await tapLabel(tester, 'Giving back: 1 red');
-    expect(labelled('Keeping: 3 red'), findsOneWidget);
+    await tapLabel(tester, 'Giving back: 1 white');
+    expect(labelled('Keeping: 3 white'), findsOneWidget);
     expect(labelled(RegExp(r'^Giving back: ')), findsNothing);
     await tapLabel(tester, 'Keeping: 2 green');
-    await tapLabel(tester, 'Keeping: 2 purple');
+    await tapLabel(tester, 'Keeping: 2 black');
     // A third is not accepted.
-    expect(canTap(tester, 'Keeping: 3 orange'), isFalse);
-    await tapLabel(tester, 'Keeping: 3 orange');
-    expect(labelled('Keeping: 3 orange'), findsOneWidget);
+    expect(canTap(tester, 'Keeping: 3 blue'), isFalse);
+    await tapLabel(tester, 'Keeping: 3 blue');
+    expect(labelled('Keeping: 3 blue'), findsOneWidget);
     expect(canTap(tester, 'Give back'), isTrue);
     await tapLabel(tester, 'Give back');
 
@@ -2221,8 +2221,8 @@ void main() {
     await tester.pumpAndSettle();
     // The move has been made already, so it cannot be given up here.
     expect(labelled('Cancel'), findsNothing);
-    await tapLabel(tester, 'Keeping: 3 red');
-    await tapLabel(tester, 'Keeping: 2 red');
+    await tapLabel(tester, 'Keeping: 3 white');
+    await tapLabel(tester, 'Keeping: 2 white');
     await tapLabel(tester, 'Give back');
     expect(labelled(RegExp(r'^Ann: 0 points, 10 tokens')), findsOneWidget);
     expect(labelled(RegExp(r'^Bob, to play:')), findsOneWidget);
@@ -2281,7 +2281,7 @@ void main() {
         expectSquareTiles(tester, findsNWidgets(count + 1));
         await tapLabel(tester, 'Put the scores away');
 
-        for (final name in ['red', 'orange', 'green']) {
+        for (final name in ['white', 'blue', 'green']) {
           await tapLabel(tester, RegExp('^Supply: \\d $name'));
         }
         await tapLabel(tester, 'Take');
@@ -2316,8 +2316,8 @@ void main() {
     await pumpApp(tester, savedGame: start);
     await tester.pumpAndSettle();
 
-    await tapLabel(tester, RegExp(r'^Supply: 4 red'));
-    await tapLabel(tester, RegExp(r'^Supply: 4 orange'));
+    await tapLabel(tester, RegExp(r'^Supply: 4 white'));
+    await tapLabel(tester, RegExp(r'^Supply: 4 blue'));
     await tapLabel(tester, RegExp(r'^Supply: 4 green'));
     await tapLabel(tester, 'Take');
 
@@ -2384,8 +2384,8 @@ void main() {
       final cheap = rules.data.card(almost.market[0][0]!);
       final start = withTokens(almost, Tokens(cheap.cost));
       final held = [
-        for (final card in rules.data.cards)
-          if (card.tier == 3 && card.points == 5) card.id,
+        for (final id in almost.decks[2])
+          if (rules.data.card(id).points == 5) id,
       ].take(3).toList();
       return (
         start.copyWith(
@@ -2480,7 +2480,7 @@ void main() {
       // Nothing on the table can be moved, and nobody has reserved a card.
       final kept = storage.entries['luminor.game'];
       for (final label in [
-        RegExp(r'^Supply: \d+ red'),
+        RegExp(r'^Supply: \d+ white'),
         RegExp(r'^Market: tier 2 '),
         RegExp(r'^Ann, 1st: 15 points'),
       ]) {
@@ -3053,7 +3053,7 @@ void main() {
       final handle = tester.ensureSemantics();
       await pumpApp(tester, savedGame: underWay());
       await tester.pumpAndSettle();
-      await tapLabel(tester, RegExp(r'^Supply: \d red'));
+      await tapLabel(tester, RegExp(r'^Supply: \d white'));
       final button = tester.getCenter(labelled('Scores'));
       final places = {
         'where the button is': button,
@@ -3061,7 +3061,7 @@ void main() {
         'the market': tester.getCenter(
           labelled(RegExp(r'^Market: tier 1 ')).last,
         ),
-        'the staged token': tester.getCenter(labelled('Staged: red token')),
+        'the staged token': tester.getCenter(labelled('Staged: white token')),
         'her reserved card': tester.getCenter(
           labelled('Ann: reserved card 1, face down'),
         ),
@@ -3075,7 +3075,7 @@ void main() {
         await tester.tapAt(place);
         await tester.pumpAndSettle();
         expect(out(), findsNothing, reason: name);
-        expect(labelled('Staged: red token'), findsOneWidget, reason: name);
+        expect(labelled('Staged: white token'), findsOneWidget, reason: name);
         expect(labelled(RegExp(r'^Reserved: ')), findsNothing, reason: name);
         expect(labelled('Back to game'), findsNothing, reason: name);
       }
@@ -3172,7 +3172,7 @@ void main() {
     await pumpApp(tester, savedGame: game(['Ann', 'Bob']));
     await tester.pumpAndSettle();
     // Opening the menu puts back whatever was staged.
-    await tapLabel(tester, RegExp(r'^Supply: 4 red'));
+    await tapLabel(tester, RegExp(r'^Supply: 4 white'));
     // The button for it is a cog.
     expect(
       find.descendant(
@@ -3430,7 +3430,7 @@ void main() {
 
       // The next turn brings the next sign, and no second announcement.
       Future<void> takes() async {
-        for (final name in ['red', 'green', 'blue']) {
+        for (final name in ['white', 'green', 'red']) {
           await tapLabel(tester, RegExp('^Supply: \\d+ $name'));
         }
         await tester.tap(labelled('Take'));
@@ -3552,9 +3552,9 @@ void main() {
   });
 
   group('taking the last move back', () {
-    /// Ann takes a red, a green and a blue token, and the turn passes.
+    /// Ann takes a white, a green and a red token, and the turn passes.
     Future<void> annTakes(WidgetTester tester) async {
-      for (final name in ['red', 'green', 'blue']) {
+      for (final name in ['white', 'green', 'red']) {
         await tapLabel(tester, RegExp('^Supply: \\d+ $name'));
       }
       await tapLabel(tester, 'Take');
@@ -3580,7 +3580,7 @@ void main() {
       expect(labelled('Back to game'), findsNothing);
       expect(labelled(RegExp(r'^Ann, to play: 0 points, 0 tokens')), findsOne);
       expect(labelled(RegExp(r'^Bob: 0 points, 0 tokens')), findsOne);
-      for (final pile in ['red', 'green', 'blue']) {
+      for (final pile in ['white', 'green', 'red']) {
         expect(labelled('Supply: 4 $pile'), findsOneWidget);
       }
 
@@ -3693,8 +3693,8 @@ void main() {
       await tapOver(tester, 'Full screen');
       expectInvitation(false);
       // Part of a move is put together.
-      await tapLabel(tester, RegExp(r'^Supply: 4 red'));
-      expect(labelled('Staged: red token'), findsOneWidget);
+      await tapLabel(tester, RegExp(r'^Supply: 4 white'));
+      expect(labelled('Staged: white token'), findsOneWidget);
       final pile = tester.getCenter(labelled(RegExp(r'^Supply: 4 green')));
 
       device.leave();
@@ -3713,7 +3713,7 @@ void main() {
       // The game is as it was, with what was staged and no more.
       expect(labelled(RegExp(r'^Ann, to play:')), findsOneWidget);
       expect(labelled(RegExp(r'^Staged: ')), findsOneWidget);
-      expect(labelled('Staged: red token'), findsOneWidget);
+      expect(labelled('Staged: white token'), findsOneWidget);
 
       // And so every time, for as long as it has not been turned down.
       device.leave();
@@ -3788,9 +3788,9 @@ void main() {
       );
       await tapLabel(tester, 'Continue');
       expectInvitation(false);
-      await tapLabel(tester, RegExp(r'^Supply: 4 red'));
+      await tapLabel(tester, RegExp(r'^Supply: 4 white'));
       await tapLabel(tester, RegExp(r'^Supply: 4 green'));
-      await tapLabel(tester, RegExp(r'^Supply: 4 blue'));
+      await tapLabel(tester, RegExp(r'^Supply: 4 red'));
       await tapLabel(tester, 'Take');
       // Nothing is kept but the game.
       expect(storage.entries.keys, ['luminor.game']);
@@ -4054,15 +4054,15 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final pile = tester.getRect(labelled('Supply: 4 red'));
+      final pile = tester.getRect(labelled('Supply: 4 white'));
       final before = tokensOnTable(tester);
       expect(before, hasLength(24));
 
-      await tapOnly(tester, 'Supply: 4 red');
+      await tapOnly(tester, 'Supply: 4 white');
       // It is staged at once as far as the game goes, and can be put back.
-      expect(labelled('Staged: red token'), findsOneWidget);
+      expect(labelled('Staged: white token'), findsOneWidget);
       // The staging area is off the table, on the side her hand is on.
-      final spot = tester.getRect(labelled('Staged: red token'));
+      final spot = tester.getRect(labelled('Staged: white token'));
       expect(spot.right, lessThan(pile.left));
 
       await tester.pump(Motion.tokenFlight ~/ 2);
@@ -4097,7 +4097,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      for (final name in ['red', 'green', 'blue']) {
+      for (final name in ['white', 'green', 'red']) {
         await tapLabel(tester, RegExp('^Supply: 4 $name'));
       }
       expect(tokensIn(tester, 0), 1);
@@ -4123,10 +4123,10 @@ void main() {
       expect(tokensIn(tester, 0), 4);
       expect(labelled(RegExp(r'^Bob, to play')), findsOneWidget);
       // What is staged now lies beside the next player's hand.
-      await tapLabel(tester, RegExp('^Supply: 4 orange'));
-      await tapLabel(tester, RegExp('^Supply: 4 purple'));
+      await tapLabel(tester, RegExp('^Supply: 4 blue'));
+      await tapLabel(tester, RegExp('^Supply: 4 black'));
       expect(
-        tester.getRect(labelled('Staged: purple token')).center.dy,
+        tester.getRect(labelled('Staged: black token')).center.dy,
         closeTo(panelOf(tester, 1).center.dy, 0.01),
       );
       handle.dispose();
@@ -4149,7 +4149,7 @@ void main() {
       });
       await pumpApp(tester, savedGame: start);
       await tester.pumpAndSettle();
-      for (final name in ['red', 'orange', 'purple']) {
+      for (final name in ['white', 'blue', 'black']) {
         await tapLabel(tester, RegExp('^Supply: \\d+ $name'));
       }
 
@@ -4173,13 +4173,13 @@ void main() {
       ], (state) => withTokens(state, Tokens(Counts([2, 2, 2, 1, 1]))));
       await pumpApp(tester, savedGame: start);
       await tester.pumpAndSettle();
-      for (final name in ['red', 'orange', 'purple']) {
+      for (final name in ['white', 'blue', 'black']) {
         await tapLabel(tester, RegExp('^Supply: \\d+ $name'));
       }
       await tapOnly(tester, 'Take');
       expect(find.textContaining('tap 1 to give back'), findsOneWidget);
       expect(tokensIn(tester, 0), 8);
-      await tapLabel(tester, 'Keeping: 3 orange');
+      await tapLabel(tester, 'Keeping: 3 blue');
       await tapOnly(tester, 'Give back');
       expect(tokensIn(tester, 0), 8);
       await tester.pumpAndSettle();
@@ -4452,7 +4452,10 @@ void main() {
           for (final player in state.players)
             player.copyWith(
               tokens: Tokens(Counts([2, 2, 2, 2, 1]), 1),
-              cards: [for (var i = 0; i < 9; i++) decks[0].removeLast()],
+              cards: [
+                for (var i = 0; i < 7; i++) decks[0].removeLast(),
+                for (var i = 0; i < 2; i++) decks[1].removeLast(),
+              ],
               reserved: [
                 decks[2].removeLast(),
                 decks[1].removeLast(),
@@ -4572,7 +4575,7 @@ void main() {
           expect(tester.takeException(), isNull);
 
           // Everything the staging area can hold.
-          for (final name in ['red', 'orange', 'green']) {
+          for (final name in ['white', 'blue', 'green']) {
             await tapLabel(tester, RegExp('^Supply: \\d+ $name'));
           }
           expect(tester.takeException(), isNull);

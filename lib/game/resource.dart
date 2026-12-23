@@ -1,9 +1,19 @@
 /// The five resources of the game.
 ///
-/// Their order here is also their order around a ring. Card costs and patron
-/// requirements are laid out relative to that ring, so that no resource is
-/// better placed than another.
-enum Resource { red, orange, green, blue, purple }
+/// Their order here is the one they are always shown in, and that of the
+/// columns in the data tables.
+enum Resource {
+  white('W'),
+  blue('B'),
+  green('G'),
+  red('R'),
+  black('K');
+
+  const Resource(this.initial);
+
+  /// The letter that stands for it. Black is K, since B is blue.
+  final String initial;
+}
 
 /// An amount of each of the five resources.
 ///

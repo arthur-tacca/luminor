@@ -37,9 +37,11 @@ These were decided together. Ask before changing any of them.
 
 - The rules are the ones in `lib/game/rules.dart`. Each is stated by a test in
   `test/game/rules_test.dart`.
-- The cards and patrons are Luminor's own set, kept in `assets/data/` with the
-  set-up for each number of players. The set treats all five resources alike
-  (a test checks this) and was tuned with `tool/simulate.dart`.
+- The cards and patrons are a set that was given, 90 cards and 10 patrons, kept
+  in `assets/data/` with the set-up for each number of players. They are not to
+  be tuned. The set treats all five resources alike: in each tier, whichever
+  resource a card gives a bonus of, there are the same points and shapes of
+  cost, and as much of each resource is asked for in all (a test checks this).
 - It should look like a real board game: cards, round tokens a bit like poker
   chips, and a slight depth to everything, as if the table were seen from
   almost but not quite overhead. What nobody has claimed yet (the cards, the
@@ -162,11 +164,13 @@ These were decided together. Ask before changing any of them.
   nothing to press. It carries on by itself when that one is closed: in the
   game as it was left, or on the set-up screen. Nothing of the sort is done
   where the game is not in a browser.
-- Nothing has a name yet. The resources are red, orange, green, blue and
-  purple, each shown by its initial, and the wild token is yellow. Code and
-  data use the colour names until the game is given its theme. Everything
-  that is not a resource is drawn without colour, so that white is what marks
-  the player to move and the button to press.
+- Nothing has a name yet. The resources are white, blue, green, red and
+  black, in that order, each shown by its initial, but black by K as B is
+  blue. The wild token is gold, a slightly dark yellow, and shown by Y as G is
+  green. Code and data use the colour names until the game is given its theme.
+  Everything that is not a resource is drawn without colour, and white still
+  marks the player to move and the button to press: the white resource is
+  only ever a token or a chip, never a frame or a button.
 - A phone or tablet that is not full screen is invited to tap to go full
   screen and lock to landscape: when the page opens, and again whenever full
   screen is left, over whatever is on show then. Going full screen does not
@@ -275,6 +279,10 @@ None of this is settled the way the list above is.
   of them would have to be smaller to go one above another. The numbers fill
   the tokens and bonuses they are on, so that they are hardly smaller than
   when those were larger.
+- The table, the cards and the hands are all dark, so whatever is of the black
+  resource has a light line round it and light figures on it (`rimOf` and
+  `inkOn` in `palette.dart`). The side of a black token is lighter than its
+  face, where that of any other is darker.
 - A deck is a pile as high as the cards in it, and shows no number. A pile of
   tokens is a stack of chips with a small label saying how many.
 - Pieces travel when they change place, and turn over in the air when they

@@ -3,41 +3,41 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:luminor/game/game.dart';
 
-const r = Resource.red;
-const o = Resource.orange;
-const g = Resource.green;
+const w = Resource.white;
 const b = Resource.blue;
-const p = Resource.purple;
+const g = Resource.green;
+const r = Resource.red;
+const k = Resource.black;
 
-/// A cost or requirement, written as amounts of red, orange, green, blue
-/// and purple.
-Counts amounts(int red, int orange, int green, int blue, int purple) =>
-    Counts([red, orange, green, blue, purple]);
+/// A cost or requirement, written as amounts of white, blue, green, red
+/// and black.
+Counts amounts(int white, int blue, int green, int red, int black) =>
+    Counts([white, blue, green, red, black]);
 
 /// A small, hand-made set of cards so that each test can say exactly what is
 /// on the table. Tier 1 is ids 1-9, tier 2 ids 21-26 and tier 3 ids 31-36.
 final data = GameData(
   cards: [
-    GameCard(id: 1, tier: 1, bonus: r, points: 0, cost: amounts(0, 2, 1, 0, 0)),
-    GameCard(id: 2, tier: 1, bonus: o, points: 1, cost: amounts(4, 0, 0, 0, 0)),
+    GameCard(id: 1, tier: 1, bonus: w, points: 0, cost: amounts(0, 2, 1, 0, 0)),
+    GameCard(id: 2, tier: 1, bonus: b, points: 1, cost: amounts(4, 0, 0, 0, 0)),
     GameCard(id: 3, tier: 1, bonus: g, points: 0, cost: amounts(1, 1, 0, 1, 0)),
-    GameCard(id: 4, tier: 1, bonus: b, points: 0, cost: amounts(0, 0, 3, 0, 0)),
-    GameCard(id: 5, tier: 1, bonus: p, points: 0, cost: amounts(2, 0, 0, 2, 0)),
-    GameCard(id: 6, tier: 1, bonus: r, points: 0, cost: amounts(0, 0, 0, 1, 1)),
-    GameCard(id: 7, tier: 1, bonus: r, points: 0, cost: amounts(0, 0, 0, 0, 2)),
-    GameCard(id: 8, tier: 1, bonus: o, points: 0, cost: amounts(0, 0, 1, 1, 1)),
-    GameCard(id: 9, tier: 1, bonus: o, points: 0, cost: amounts(1, 0, 0, 0, 1)),
+    GameCard(id: 4, tier: 1, bonus: r, points: 0, cost: amounts(0, 0, 3, 0, 0)),
+    GameCard(id: 5, tier: 1, bonus: k, points: 0, cost: amounts(2, 0, 0, 2, 0)),
+    GameCard(id: 6, tier: 1, bonus: w, points: 0, cost: amounts(0, 0, 0, 1, 1)),
+    GameCard(id: 7, tier: 1, bonus: w, points: 0, cost: amounts(0, 0, 0, 0, 2)),
+    GameCard(id: 8, tier: 1, bonus: b, points: 0, cost: amounts(0, 0, 1, 1, 1)),
+    GameCard(id: 9, tier: 1, bonus: b, points: 0, cost: amounts(1, 0, 0, 0, 1)),
     GameCard(
       id: 21,
       tier: 2,
-      bonus: r,
+      bonus: w,
       points: 2,
       cost: amounts(0, 5, 0, 0, 0),
     ),
     GameCard(
       id: 22,
       tier: 2,
-      bonus: o,
+      bonus: b,
       points: 1,
       cost: amounts(2, 0, 2, 2, 0),
     ),
@@ -51,35 +51,35 @@ final data = GameData(
     GameCard(
       id: 24,
       tier: 2,
-      bonus: b,
+      bonus: r,
       points: 2,
       cost: amounts(3, 0, 0, 0, 4),
     ),
     GameCard(
       id: 25,
       tier: 2,
-      bonus: p,
+      bonus: k,
       points: 1,
       cost: amounts(0, 3, 2, 0, 1),
     ),
     GameCard(
       id: 26,
       tier: 2,
-      bonus: r,
+      bonus: w,
       points: 2,
       cost: amounts(0, 0, 4, 2, 0),
     ),
     GameCard(
       id: 31,
       tier: 3,
-      bonus: r,
+      bonus: w,
       points: 5,
       cost: amounts(0, 6, 0, 5, 0),
     ),
     GameCard(
       id: 32,
       tier: 3,
-      bonus: o,
+      bonus: b,
       points: 4,
       cost: amounts(5, 0, 5, 0, 0),
     ),
@@ -93,21 +93,21 @@ final data = GameData(
     GameCard(
       id: 34,
       tier: 3,
-      bonus: b,
+      bonus: r,
       points: 4,
       cost: amounts(0, 0, 6, 2, 3),
     ),
     GameCard(
       id: 35,
       tier: 3,
-      bonus: p,
+      bonus: k,
       points: 5,
       cost: amounts(6, 5, 0, 0, 0),
     ),
     GameCard(
       id: 36,
       tier: 3,
-      bonus: r,
+      bonus: w,
       points: 8,
       cost: amounts(0, 0, 0, 0, 1),
     ),
@@ -375,13 +375,13 @@ void main() {
     });
 
     test('bonuses reduce the cost', () {
-      // Card 21 costs five orange. Two orange bonuses leave three to pay.
+      // Card 21 costs five blue. Two blue bonuses leave three to pay.
       final ann = player('Ann', tokens: amounts(0, 3, 0, 0, 0), cards: [8, 9]);
       expect(rules.payment(ann, data.card(21)), Tokens(amounts(0, 3, 0, 0, 0)));
     });
 
     test('with enough bonuses a card is free', () {
-      final ann = player('Ann', cards: [8, 9]); // two orange bonuses
+      final ann = player('Ann', cards: [8, 9]); // two blue bonuses
       final state = table(
         players: [ann, player('Bob')],
         market: [
@@ -390,7 +390,7 @@ void main() {
           [null, null, null, null],
         ],
       );
-      // Card 1 costs two orange and one green: the green is still owed.
+      // Card 1 costs two blue and one green: the green is still owed.
       expect(rules.payment(ann, data.card(1)), isNull);
       final withGreen = player('Ann', cards: [8, 9, 3]);
       expect(rules.payment(withGreen, data.card(1)), Tokens.none);
@@ -402,7 +402,7 @@ void main() {
     });
 
     test('wild tokens cover only what coloured tokens cannot', () {
-      // Card 5 costs two red and two blue.
+      // Card 5 costs two white and two red.
       final ann = player('Ann', tokens: amounts(2, 0, 0, 1, 0), wild: 3);
       expect(
         rules.payment(ann, data.card(5)),
@@ -560,7 +560,7 @@ void main() {
 
   group('patrons', () {
     test('one arrives at the end of the turn once its requirement is met', () {
-      // Patron 1 needs two red bonuses. Ann has one and buys another.
+      // Patron 1 needs two white bonuses. Ann has one and buys another.
       final state = table(
         players: [
           player('Ann', tokens: amounts(0, 2, 1, 0, 0), cards: [6]),
@@ -605,7 +605,7 @@ void main() {
     });
 
     test('with several qualifying, the player picks one and gets only one', () {
-      // Two red and one orange bonus meet patrons 1 and 2.
+      // Two white and one blue bonus meet patrons 1 and 2.
       final state = table(
         players: [
           player('Ann', cards: [6, 7, 8]),
@@ -723,7 +723,7 @@ void main() {
     test('a patron can carry a player over the target', () {
       final state = table(
         players: [
-          // One red bonus so far; patron 1 needs two.
+          // One white bonus so far; patron 1 needs two.
           player('Ann', tokens: amounts(0, 2, 1, 0, 0), cards: [31, 32, 34]),
           player('Bob'),
         ],

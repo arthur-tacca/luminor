@@ -171,7 +171,7 @@ Color tokenColour(int kind) =>
     kind == wildKind ? wildColour : colourOf(Resource.values[kind]);
 
 String tokenInitial(int kind) =>
-    kind == wildKind ? wildInitial : initialOf(Resource.values[kind]);
+    kind == wildKind ? wildInitial : Resource.values[kind].initial;
 
 /// A token: a round chip, [thickness] thick.
 class TokenPiece extends StatelessWidget {
@@ -191,7 +191,7 @@ class TokenPiece extends StatelessWidget {
           builder: (context, constraints) => FitText(
             tokenInitial(kind),
             size: constraints.maxHeight * 0.9,
-            colour: inkColour,
+            colour: inkOn(tokenColour(kind)),
             bold: true,
           ),
         ),
@@ -212,7 +212,7 @@ class _TokenPainter extends CustomPainter {
     _paintSides(
       canvas,
       thickness: thickness,
-      colour: Color.lerp(colour, const Color(0xFF000000), 0.42)!,
+      colour: tokenSideOf(colour),
       drawOutline: (paint) => canvas.drawOval(face, paint),
     );
     canvas.drawOval(face, Paint()..color = colour);
@@ -221,7 +221,7 @@ class _TokenPainter extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = max(1, size.width * 0.035)
-        ..color = Color.lerp(colour, const Color(0xFF000000), 0.2)!,
+        ..color = tokenRingOf(colour),
     );
   }
 

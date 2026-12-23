@@ -54,7 +54,7 @@ void main(List<String> args) {
     for (final card in data.cards) {
       final cost = [
         for (final r in Resource.values)
-          if (card.cost[r] > 0) '${card.cost[r]}${r.name[0]}',
+          if (card.cost[r] > 0) '${card.cost[r]}${r.initial}',
       ].join(' ');
       final rate = 100 * (bought[card.id] ?? 0) / max(1, seen[card.id] ?? 0);
       stdout.writeln(

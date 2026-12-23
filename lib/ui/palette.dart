@@ -1,25 +1,24 @@
+import 'dart:math';
+
 import 'package:flutter/widgets.dart';
 
 import '../game/game.dart';
 
 // The look of things until the game is given its theme: each resource is a
-// plain colour, named by that colour's initial.
+// plain colour, named by a letter.
 
 const Map<Resource, Color> _resourceColours = {
-  Resource.red: Color(0xFFF0473F),
-  Resource.orange: Color(0xFFFF9A1F),
-  Resource.green: Color(0xFF4CB85A),
+  Resource.white: Color(0xFFF3F1EA),
   Resource.blue: Color(0xFF3F8EF5),
-  Resource.purple: Color(0xFFA55AD9),
+  Resource.green: Color(0xFF4CB85A),
+  Resource.red: Color(0xFFF0473F),
+  Resource.black: Color(0xFF0C0D0F),
 };
 
 Color colourOf(Resource resource) => _resourceColours[resource]!;
 
-/// The letter that stands for a resource.
-String initialOf(Resource resource) => resource.name[0].toUpperCase();
-
-/// Wild tokens are yellow.
-const Color wildColour = Color(0xFFFFD93B);
+/// Wild tokens are gold. Their letter is Y, since G is green.
+const Color wildColour = Color(0xFFDDAA1C);
 const String wildInitial = 'Y';
 
 const Color backgroundColour = Color(0xFF1B1D22);
@@ -52,11 +51,39 @@ const Color heldCardLineColour = Color(0xFFB9BEC9);
 const Color textColour = Color(0xFFE8E8EE);
 const Color dimTextColour = Color(0xFFA9ADB8);
 
-/// Text drawn on top of a resource colour.
+/// Text drawn on top of a light or strong colour.
 const Color inkColour = Color(0xFF14161A);
 
+/// Whether a colour is so dark that what is drawn on it has to be light, and
+/// that it needs a line round it to stand out from what is behind it: the
+/// table, the cards and the hands are all dark. Of the resources, only black
+/// is.
+bool _isDark(Color colour) => colour.computeLuminance() < 0.05;
+
+/// Text drawn on top of the colour of a resource or of the wild tokens.
+Color inkOn(Color colour) => _isDark(colour) ? textColour : inkColour;
+
+/// The line round a symbol [size] large of that colour, or null for a colour
+/// that needs none.
+Border? rimOf(Color colour, double size) => _isDark(colour)
+    ? Border.all(color: _darkRimColour, width: max(1, size * 0.05))
+    : null;
+
+const Color _darkRimColour = Color(0xFF8A8F9C);
+
+/// The side of a token of that colour, and the ring on its face. Both are
+/// darker than the token, or lighter where it could be no darker.
+Color tokenSideOf(Color colour) => _isDark(colour)
+    ? const Color(0xFF50545F)
+    : Color.lerp(colour, const Color(0xFF000000), 0.42)!;
+Color tokenRingOf(Color colour) => _isDark(colour)
+    ? _darkRimColour
+    : Color.lerp(colour, const Color(0xFF000000), 0.2)!;
+
 /// Marks the player whose turn it is and the button to press.
-/// It is plain white: every strong colour already stands for a resource.
+/// It is plain white: every strong colour already stands for a resource. The
+/// white resource is only ever a token or a chip with a letter or number on
+/// it, never a frame or a button.
 const Color accentColour = Color(0xFFFFFFFF);
 
 /// The panel of the player whose turn it is.

@@ -995,7 +995,7 @@ void main() {
       (const OnShow(2, 3), PieceType.card),
       (const OffDeck(3, 5, 0, 2), PieceType.card),
       (const OffDeck(1, 30, 8, 9), PieceType.card),
-      (const HeldCards(3, Resource.purple), PieceType.card),
+      (const HeldCards(3, Resource.black), PieceType.card),
       (const HeldReserved(2, 2, 3), PieceType.card),
       (const InLine(4), PieceType.patron),
       (const HeldPatrons(1), PieceType.patron),
