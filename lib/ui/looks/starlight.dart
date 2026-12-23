@@ -12,8 +12,7 @@ import 'brushes.dart';
 import 'look.dart';
 import 'pictures.dart';
 
-/// The look of the finished game: a board of lights, high over a planet at
-/// night.
+/// A board of lights, high over a planet at night.
 ///
 /// The resources are lamps of the future, each its own shape and colour, and
 /// the wild token is a light bulb of the past. The black lamp shines black: it
@@ -25,8 +24,8 @@ import 'pictures.dart';
 /// is what has to fit whatever size it gets: the board, the panels, the
 /// buttons and the symbols that count things.
 ///
-/// Another look can be the same but for some of its lights and pictures: see
-/// Ultraviolet.
+/// Another look can be the same but for some of its lights and pictures.
+/// Ultraviolet is, and that is the one that a first visit gets.
 class Starlight extends Look {
   Starlight() : this.withPictures(Pictures('assets/looks/starlight'));
 

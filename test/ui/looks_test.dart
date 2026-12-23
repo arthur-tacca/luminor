@@ -33,8 +33,8 @@ class Late extends Prototype {
 /// How to get each look there is with none of its pictures there yet, by its
 /// id. A new look is to be added here as well.
 final Map<String, Look Function()> fresh = {
-  'starlight': Starlight.new,
   'ultraviolet': () => Ultraviolet(Starlight()),
+  'starlight': Starlight.new,
   'homespun': Homespun.new,
   'prototype': Prototype.new,
 };
@@ -107,7 +107,8 @@ void main() {
     }
     // Each is told from the others by its name where it is chosen.
     expect({for (final look in looks) look.name}, hasLength(looks.length));
-    expect(defaultLook, isA<Starlight>());
+    // It is the first of them that a first visit gets.
+    expect(defaultLook.id, 'ultraviolet');
   });
 
   test('a look is found by its id, and one that there is not is the '
@@ -356,11 +357,12 @@ void main() {
     final card = data.cards.firstWhere(
       (card) => card.bonus == Resource.black && card.cost[Resource.red] > 0,
     );
-    expect(describeCard(card), contains(' black card, '));
+    final other = lookNamed('starlight');
+    expect(describeCard(card, other), contains(' black card, '));
     expect(describeCard(card, look), contains(' purple card, '));
     expect(
       describeCard(card, look).replaceAll('purple', 'black'),
-      describeCard(card),
+      describeCard(card, other),
     );
     final patron = data.patrons.firstWhere(
       (patron) => patron.requirement[Resource.black] > 0,

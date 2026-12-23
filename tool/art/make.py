@@ -258,7 +258,8 @@ title.names = ['title']
 @makes
 def icons(name):
     """The icon of the game, which goes into `web/icons`: the bulb in a cell of
-    the board that is lit."""
+    the board that is lit. The light is that of the board in Ultraviolet, which
+    is what a first visit gets."""
     begin(160, (1536, 1536) if name == 'tab' else (1024, 1024))
     over_plate()
     # Its foot is lighter than on the token, or it would be lost when small.
@@ -291,7 +292,10 @@ def for_phone(a, path):
 def for_tab(a, path):
     """For the tab of a browser, where it is hardly larger than a letter: the
     cell is by itself. Its upright sides are where one point ends and the next
-    begins, at 16 points across and so at 32 and 48, for them to be sharp."""
+    begins, at 16 points across and so at 32 and 48, for them to be sharp.
+
+    A browser goes on showing the picture that it has under a name, so they get
+    another name whenever they change, here and in `web/index.html`."""
     size = a.shape[0]
     x, y = grounds.field(size, size)
 
@@ -303,13 +307,13 @@ def for_tab(a, path):
 
     whole, within = cell(7 / 16), cell(6 / 16)
     middle = np.hypot(x - 0.52, y - 0.4)
-    ground = grounds.mix(grounds.hexed('#7a4be0')[None, None], grounds.hexed('#1c0f45')[None, None], grounds.smooth(0.0, 0.5, middle))
+    ground = grounds.mix(grounds.hexed('#3a4fb0')[None, None], grounds.hexed('#0d1238')[None, None], grounds.smooth(0.0, 0.5, middle))
     ground = grounds.lighten(ground, np.exp(-(middle / 0.26) ** 2)[..., None] * grounds.hexed('#ff9a2a') * 0.35)
-    line = grounds.mix(grounds.hexed('#b88fff')[None, None], grounds.hexed('#8f5bf5')[None, None], y)
+    line = grounds.mix(grounds.hexed('#55ecdd')[None, None], grounds.hexed('#17aebf')[None, None], y)
     picture = np.dstack([grounds.over(grounds.mix(line, ground, within), a) * whole, whole])
     for s in (16, 32, 48):
         k = size // s
-        finish.save(picture.reshape(s, k, s, k, 4).mean(axis=(1, 3)), f'{path}tab-{s}.png')
+        finish.save(picture.reshape(s, k, s, k, 4).mean(axis=(1, 3)), f'{path}tab-aqua-{s}.png')
 
 
 icons.names = ['phone', 'tab']

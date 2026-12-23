@@ -12,11 +12,11 @@ The design has three parts, and each has a section of its own below:
 - "The table" is how the table and the hands are laid out on the screen, and how
   the players use them. It is settled too.
 - "The visual design" is how everything looks, within that layout and those
-  ways of using it. It comes in themes: Starlight, which is the design of the
-  game; Ultraviolet, which is the same with a purple light in the place of the
-  black one; Homespun, a game that somebody has sewn; and Prototype, the dummy
-  style that there was before all of them. There may be more of them later, all
-  with the same layout.
+  ways of using it. It comes in themes: Starlight, a board of lights over a
+  planet at night; Ultraviolet, which is the same with a purple light in the
+  place of the black one, and is what a first visit gets; Homespun, a game that
+  somebody has sewn; and Prototype, the dummy style that there was before all of
+  them. There may be more of them later, all with the same layout.
 
 ## Working agreement
 
@@ -405,18 +405,14 @@ well. It does not say where any of that is.
 
 ### Starlight
 
-The design of the game, and what a first visit gets. It is made of lights,
-space, the future and robots, after the name of the game, and is meant to be
-fun.
+The first design that the game was given, and what Ultraviolet is made out of.
+It is made of lights, space, the future and robots, after the name of the game,
+and is meant to be fun.
 
 - The resources are lights of the future, each in its shape and colour: white
   a stone cut in steps, blue a dome, green rows of small lights, and red a
   reflector with ribs. The black one goes down in steps instead, into the
   dark. The wild token is something else altogether, an old light bulb.
-- The icon of the game is that bulb in a cell of the board, which has the light
-  of the board round it. On the screen of a phone there are dark cells beyond
-  that one. In the tab of a browser it is by itself, and drawn to be sharp at
-  16 points across. It is the same whichever theme is chosen.
 - The black light shines black. That makes no sense, and is meant. Where
   another light would fall on what is round it, this one takes the light away,
   the more the nearer. It does so on its token and its cards, round its pile on
@@ -459,9 +455,9 @@ fun.
 
 ### Ultraviolet
 
-Starlight with one of the lights changed: instead of the black one there is a
-deep purple one. In everything that is not said here it is Starlight, and
-whatever is changed there changes here as well.
+What a first visit gets. It is Starlight with one of the lights changed:
+instead of the black one there is a deep purple one. In everything that is not
+said here it is Starlight, and whatever is changed there changes here as well.
 
 - The purple light has the shape of the black one. It is two glowing tubes in a
   shallow case, like the lamps that make other things shine in the dark. It
@@ -473,6 +469,15 @@ whatever is changed there changes here as well.
   ones could not be read on it. The backs of the third tier are like graphite,
   and the two robots that are on violet and on purple in Starlight are on greys
   and browns, among the avatars and the patrons alike.
+- The icon of the game and what is shown while the page loads go with this
+  theme, whichever is chosen.
+- The icon is the light bulb in a cell of the board, which has the light of the
+  board round it. On the screen of a phone there are dark cells beyond that one.
+  In the tab of a browser it is by itself, and drawn to be sharp at 16 points
+  across.
+- While the page loads, the lights come on one after another, as plain shapes in
+  their colours: those of the resources, in their order, and then a round one
+  for the wild token.
 
 ### Homespun
 
@@ -613,12 +618,14 @@ was, for looking at the game with nothing printed on it.
 - To add a theme, write another subclass of `Look` and put it in the list in
   `looks.dart`. It is then among those that the cog brings up, and the choice
   of it is kept, under its `id`, which is never to change after that. The first
-  in the list is what a first visit gets. Any pictures and letters of its own
-  go into a folder under `assets/looks`, which has to be named in
-  `pubspec.yaml`. `looks_test.dart` has a list of the looks too, and sees to it
-  that what is written can be read in each. Another test goes through the
-  screens in each of them, and fails if anything is in another place than in
-  the others, or is called something else (`the looks` in `app_test.dart`).
+  in the list is what a first visit gets: should that be another one, the icon
+  and what `web/index.html` shows while the page loads have to go with it. Any
+  pictures and letters of its own go into a folder under `assets/looks`, which
+  has to be named in `pubspec.yaml`. `looks_test.dart` has a list of the looks
+  too, and sees to it that what is written can be read in each. Another test
+  goes through the screens in each of them, and fails if anything is in another
+  place than in the others, or is called something else (`the looks` in
+  `app_test.dart`).
 - A look that is light has to say so (`Look.brightness`), for the few parts
   that come with Flutter to go with it. What is dimmed is laid under something
   light then (`Look.dimming`), as there are words on that.
@@ -764,8 +771,8 @@ was, for looking at the game with nothing printed on it.
 - A change to what a look is asked to draw, or to a widget that it draws for,
   shows in every one of them. Look at the others as well then: with `--look` and
   the id of a look, the browser check does its whole tour in that one.
-- Look at anything new in Starlight as small as it is on a phone, and as sharp:
-  three pixels to a point. That is where a picture turns out to be too busy.
+- Look at any new picture as small as it is on a phone, and as sharp: three
+  pixels to a point. That is where one turns out to be too busy.
 - Full screen, the landscape lock and the on-screen keyboard cannot be tried
   on a real phone from the cloud environment. Say so when they are touched,
   so that they get tried by hand. A keyboard can be imitated: in a widget

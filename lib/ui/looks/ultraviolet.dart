@@ -4,7 +4,9 @@ import '../../game/game.dart';
 import 'pictures.dart';
 import 'starlight.dart';
 
-/// Starlight with a deep purple light in the place of the black one.
+/// Starlight with a deep purple light in the place of the black one. It is what
+/// a first visit gets, so the icon of the game and what is shown while the page
+/// loads (web/index.html) go with it.
 ///
 /// It is the same in everything else, but for what was violet there and could
 /// be taken for a thing of the purple resource: the light of the board is aqua,

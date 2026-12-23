@@ -25,9 +25,9 @@
     A browser remembers the picture at an address for a long time. One of
     these that is changed needs another name, or many will not see it.
   -->
-  <link rel="icon" type="image/png" sizes="16x16" href="icons/Icon-tab-16.png">
-  <link rel="icon" type="image/png" sizes="32x32" href="icons/Icon-tab-32.png">
-  <link rel="icon" type="image/png" sizes="48x48" href="icons/Icon-tab-48.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="icons/Icon-tab-aqua-16.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/Icon-tab-aqua-32.png">
+  <link rel="icon" type="image/png" sizes="48x48" href="icons/Icon-tab-aqua-48.png">
 
   <title>Luminor</title>
   <link rel="manifest" href="manifest.json">
@@ -37,8 +37,10 @@
     html, body { background: #070916; overscroll-behavior: none; }
 
     /*
-      While the game loads, five lamps light up one after another. They fade
-      in late, so that nothing flashes up where it loads at once.
+      While the game loads, its lights come on one after another: those of the
+      resources, in the order that they have in the game, and of the wild
+      token. They fade in late, so that nothing flashes up where it loads at
+      once.
     */
     #loading {
       position: fixed; inset: 0;
@@ -55,12 +57,14 @@
     #loading i:nth-child(2) { color: #3b82ff; animation-delay: 0.16s; }
     #loading i:nth-child(3) { color: #2fd05f; animation-delay: 0.32s; }
     #loading i:nth-child(4) { color: #ff3f49; animation-delay: 0.48s; }
-    #loading i:nth-child(5) { color: #ffb42b; animation-delay: 0.64s; }
+    #loading i:nth-child(5) { color: #9644ff; animation-delay: 0.64s; }
+    #loading i:nth-child(6) { color: #ffb42b; animation-delay: 0.8s; }
     #loading i:nth-child(1) b { clip-path: polygon(44% 10%, 50% 7%, 56% 10%, 93% 74%, 93% 81%, 87% 84%, 13% 84%, 7% 81%, 7% 74%); }
     #loading i:nth-child(2) b { clip-path: ellipse(50% 34%); }
     #loading i:nth-child(3) b { clip-path: polygon(15% 17%, 85% 17%, 100% 32%, 100% 68%, 85% 83%, 15% 83%, 0 68%, 0 32%); }
     #loading i:nth-child(4) b { clip-path: polygon(30% 4%, 70% 4%, 96% 30%, 96% 70%, 70% 96%, 30% 96%, 4% 70%, 4% 30%); }
-    #loading i:nth-child(5) b { clip-path: circle(46%); }
+    #loading i:nth-child(5) b { clip-path: inset(19% 2%); }
+    #loading i:nth-child(6) b { clip-path: circle(46%); }
     @keyframes come { from { opacity: 0; } }
     @keyframes shine { 0%, 60%, 100% { opacity: 0.13; } 25% { opacity: 1; } }
     @media (prefers-reduced-motion: reduce) {
@@ -70,7 +74,8 @@
 </head>
 <body>
   <div id="loading" aria-hidden="true">
-    <i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i>
+    <i><b></b></i><i><b></b></i><i><b></b></i>
+    <i><b></b></i><i><b></b></i><i><b></b></i>
   </div>
   <script>
     addEventListener('flutter-first-frame',

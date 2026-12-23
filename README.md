@@ -33,10 +33,11 @@ dart run tool/simulate.dart    # thousands of games between simple computer play
   it, and made with a button under the table; the pieces travel to wherever
   the move takes them.
 - `lib/ui/looks/` is the themes, which say how everything looks but not where
-  it is. There are four: Starlight, the design of the game, Ultraviolet, the
-  same with a purple light instead of the black one, Homespun, in which
-  everything is sewn, and Prototype, the plain style from before there was a
-  design. Holding the cog in the game down brings up the choice between them.
+  it is. There are four: Ultraviolet, which is what a first visit gets,
+  Starlight, the same with a black light instead of the purple one, Homespun,
+  in which everything is sewn, and Prototype, the plain style from before there
+  was a design. Holding the cog in the game down brings up the choice between
+  them.
   Another theme is one more subclass of `Look`, put into the list in
   `looks.dart`.
 - `lib/platform/` is what differs between browsers and devices: full screen,

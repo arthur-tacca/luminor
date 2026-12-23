@@ -8,8 +8,8 @@ final Starlight _starlight = Starlight();
 
 /// Every look there is, in the order they are offered in.
 final List<Look> looks = [
-  _starlight,
   Ultraviolet(_starlight),
+  _starlight,
   Homespun(),
   Prototype(),
 ];
