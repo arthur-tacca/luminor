@@ -15,49 +15,27 @@ the scenes, so those are to be made first.
 """
 import os
 import sys
-import time
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-ROOT = os.path.dirname(os.path.dirname(HERE))
-RAW = os.path.join(ROOT, 'build', 'art')
-OUT = os.path.join(ROOT, 'assets', 'looks')
+import numpy as np
 
-import numpy as np  # noqa: E402
+import backs as panels
+import finish
+import grounds
+import leds
+import robots as models
+import scenes as pictures
+import sign as board
+import space as beyond
+from bench import ROOT, Bench
+from kit import *
 
-import backs as panels  # noqa: E402
-import finish  # noqa: E402
-import grounds  # noqa: E402
-import leds  # noqa: E402
-import robots as models  # noqa: E402
-import scenes as pictures  # noqa: E402
-import sign as board  # noqa: E402
-import space as beyond  # noqa: E402
-from kit import *  # noqa: E402,F403
-
-DRAFT = False
-LOOK = 'starlight'
-MADE = {}
-
-
-def makes(f):
-    MADE[f.__name__] = f
-    return f
-
-
-def raw(name):
-    os.makedirs(RAW, exist_ok=True)
-    return os.path.join(RAW, name + '.png')
-
-
-def out(name):
-    os.makedirs(os.path.join(OUT, LOOK), exist_ok=True)
-    return os.path.join(OUT, LOOK, name + '.webp')
+bench = Bench('starlight')
+makes, raw, out, begin = bench.makes, bench.raw, bench.out, bench.begin
 
 
 def shown(kind):
     """The colour that a resource has in this look."""
-    return 'purple' if LOOK == 'ultraviolet' and kind == 'black' else kind
+    return 'purple' if bench.look == 'ultraviolet' and kind == 'black' else kind
 
 
 def take(name, kind):
@@ -76,13 +54,6 @@ def lit(name, kind, much, least, within=False, **darkness):
         return finish.bloom(a, much, least, within=within)
     seen = finish.load(raw(f'{name}-dark'))
     return finish.gloom(a, seen[..., 0], seen[..., 1], within=within, **darkness)
-
-
-def begin(samples, size):
-    """A new scene. [size] and [samples] are what a finished picture has."""
-    if DRAFT:
-        samples, size = max(12, samples // 5), tuple(s // 2 for s in size)
-    return fresh(samples, size)
 
 
 # ---- the tokens
@@ -299,7 +270,7 @@ def icons(name):
     camera((0, 0, 5), ortho=2.0)
     shoot(raw(f'icon-{name}'))
     a = finish.bloom(finish.load(raw(f'icon-{name}')), 0.8, 0.6)
-    folder = os.path.join(OUT, LOOK, 'icons') if DRAFT else os.path.join(ROOT, 'web', 'icons')
+    folder = os.path.join(bench.folder, bench.look, 'icons') if bench.draft else os.path.join(ROOT, 'web', 'icons')
     os.makedirs(folder, exist_ok=True)
     {'phone': for_phone, 'tab': for_tab}[name](a, os.path.join(folder, 'Icon-'))
 
@@ -349,11 +320,11 @@ icons.names = ['phone', 'tab']
 @makes
 def space(name):
     if name == 'sky':
-        a = beyond.sky(800 if DRAFT else 1600)
+        a = beyond.sky(800 if bench.draft else 1600)
         finish.save(np.dstack([a, np.ones(a.shape[:2])]), out('sky'), None, 90)
     else:
-        w = 900 if DRAFT else 2000
-        own = (beyond.PURPLE, beyond.AQUA) if LOOK == 'ultraviolet' else ()
+        w = 900 if bench.draft else 2000
+        own = (beyond.PURPLE, beyond.AQUA) if bench.look == 'ultraviolet' else ()
         finish.save(beyond.planet(w, round(w * 0.42), *own), out('planet'), None, 90)
 
 
@@ -406,26 +377,14 @@ ULTRAVIOLET = {
 
 
 if __name__ == '__main__':
-    args = sys.argv[1:]
-    if '--draft' in args:
-        args.remove('--draft')
-        DRAFT = True
-        RAW, OUT = os.path.join(RAW, 'draft'), os.path.join(RAW, 'draft-out')
+    args = bench.told(sys.argv[1:])
     if '--look' in args:
         at = args.index('--look')
-        LOOK = ''.join(args[at + 1:at + 2])
+        bench.look = ''.join(args[at + 1:at + 2])
         del args[at:at + 2]
-    if LOOK not in ('starlight', 'ultraviolet'):
-        sys.exit('The looks with pictures are starlight and ultraviolet')
-    names = {what: make.names for what, make in MADE.items()}
-    if LOOK == 'ultraviolet':
-        names = ULTRAVIOLET
+    if bench.look not in ('starlight', 'ultraviolet'):
+        sys.exit('The looks that are made here are starlight and ultraviolet')
+    if bench.look == 'ultraviolet':
         panels.PLATES.update(panels.NOT_PURPLE)
         grounds.GROUNDS.update(grounds.NOT_PURPLE)
-    if not args or args[0] not in names:
-        sys.exit(f'What to make: {", ".join(names)}')
-    make = MADE[args[0]]
-    for name in args[1:] or names[args[0]]:
-        started = time.time()
-        make(name)
-        print(args[0], name, round(time.time() - started, 1), 's', flush=True)
+    bench.make(args, ULTRAVIOLET if bench.look == 'ultraviolet' else None)
