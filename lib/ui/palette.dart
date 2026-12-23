@@ -47,9 +47,9 @@ const Color cardLineColour = Color(0xFF6A6F7C);
 /// a little towards orange and a blue a little towards green. They have
 /// nothing to do with the resources, and are duller than the colours of those.
 const List<Color> _cardBackColours = [
-  Color(0xFF527A40),
-  Color(0xFFB08734),
-  Color(0xFF3A728F),
+  Color(0xFF3A592D),
+  Color(0xFF7F6023),
+  Color(0xFF275268),
 ];
 
 Color cardBackOf(int tier) => _cardBackColours[tier - 1];
@@ -109,13 +109,15 @@ Color shapeLineOnCardOf(Resource resource) => _isDark(colourOf(resource))
 
 /// The face of a card that gives a bonus of a resource, which has a little of
 /// its colour, and the strip along the top, which is lighter.
-Color cardFaceOf(Resource resource) => Color.lerp(
-  cardColour,
-  colourOf(resource),
-  resource == Resource.black ? 0.5 : 0.24,
-)!;
+/// It is stronger than the backs of the cards, which are not to be seen first.
+Color cardFaceOf(Resource resource) =>
+    Color.lerp(cardColour, colourOf(resource), switch (resource) {
+      Resource.white => 0.42,
+      Resource.black => 0.3,
+      _ => 0.55,
+    })!;
 Color cardStripOf(Resource resource) =>
-    Color.lerp(cardFaceOf(resource), const Color(0xFFFFFFFF), 0.13)!;
+    Color.lerp(cardFaceOf(resource), const Color(0xFFFFFFFF), 0.16)!;
 
 /// The points on a card, and the line round them.
 const Color cardPointsColour = Color(0xFFFFF0A0);

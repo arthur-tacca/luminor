@@ -188,7 +188,8 @@ These were decided together. Ask before changing any of them.
   the first, yellow for the second and blue for the third. They have nothing to
   do with the resources, and so are duller than those colours and each is a
   little off: the green towards yellow, the yellow towards orange and the blue
-  towards green. A reserved card in a hand has the same back.
+  towards green. A reserved card in a hand has the same back. The backs are
+  darker than the fronts, which are to stand out more.
 - A phone or tablet that is not full screen is invited to tap to go full
   screen and lock to landscape: when the page opens, and again whenever full
   screen is left, over whatever is on show then. Going full screen does not

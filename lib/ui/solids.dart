@@ -194,8 +194,8 @@ class _TokenPainter extends CustomPainter {
 
   /// How wide the border is, and how much room the shape has, as shares of
   /// the width of the token.
-  static const double _border = 0.13;
-  static const double _shape = 0.6;
+  static const double _border = 0.087;
+  static const double _shape = 0.64;
 
   @override
   void paint(Canvas canvas, Size size) {
