@@ -4888,7 +4888,7 @@ void main() {
       final spot = tester.getRect(labelled('Staged: white token'));
       expect(spot.right, lessThan(pile.left));
 
-      await tester.pump(Motion.tokenStaging ~/ 2);
+      await tester.pump(Motion.nearFlight * (Motion.staging / 2));
       final midway = tokensOnTable(tester);
       expect(midway, hasLength(24));
       final moved = [
@@ -4899,6 +4899,11 @@ void main() {
       expect(moved.single.dx, greaterThan(spot.center.dx));
       expect(moved.single.dx, lessThan(pile.center.dx));
 
+      // It comes from across the table, and is not there as soon as one from
+      // near by would be.
+      await tester.pump(Motion.nearFlight * (Motion.staging / 2));
+      final nearly = tokensOnTable(tester);
+
       await tester.pumpAndSettle();
       final landed = [
         for (final token in tokensOnTable(tester))
@@ -4906,6 +4911,7 @@ void main() {
       ];
       expect(landed, hasLength(1));
       expect(spot.contains(landed.single), isTrue);
+      expect(nearly, isNot(contains(landed.single)));
       handle.dispose();
     });
 
@@ -4937,7 +4943,7 @@ void main() {
       expect(tokensIn(tester, 0), 1);
 
       // The first has landed, the last has not.
-      await tester.pump(Motion.tokenFlight + const Duration(milliseconds: 10));
+      await tester.pump(Motion.nearFlight + Motion.tokenStagger * 1.5);
       await tester.pump();
       expect(tokensIn(tester, 0), 2);
       expect(labelled(RegExp(r'^Ann, to play')), findsOneWidget);
@@ -4980,7 +4986,7 @@ void main() {
       // She is to choose one, but not before the three tokens she took have
       // reached her.
       expect(labelled(RegExp('^Choose patron')), findsNothing);
-      await tester.pump(Motion.tokenFlight ~/ 2);
+      await tester.pump(Motion.nearFlight ~/ 2);
       expect(labelled(RegExp('^Choose patron')), findsNothing);
       await tester.pumpAndSettle();
       expect(labelled(RegExp('^Choose patron')), findsNWidgets(2));
@@ -5035,7 +5041,7 @@ void main() {
       expect(tokensIn(tester, 0), price - 1);
       // The new card lies face down on its deck until its turn comes.
       expect(find.byType(CardFace), findsNWidgets(12));
-      await tester.pump(Motion.cardFlight + const Duration(milliseconds: 10));
+      await tester.pump(Motion.dealDelay + Motion.dealFlight ~/ 4);
       await tester.pump();
       expect(find.byType(CardFace), findsNWidgets(11));
       expect(find.byType(CardPiece), findsNWidgets(12));

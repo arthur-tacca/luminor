@@ -294,6 +294,12 @@ to the visual design.
   while a move is put together, or back from it, is as fast as that again. That
   was asked for. What the move then carries out is not, and nor are cards that
   are only looked at.
+- The further a token or a card goes, the longer it takes: about twice as long
+  right across the screen as to the place next to it. That was asked for. At
+  first the time was the same however far it was, and the tokens, which mostly
+  cross the whole table, looked much quicker than the cards. They are still the
+  quicker, but not by so much. Only what is dealt, what is just looked at and
+  the patrons take a time of their own.
 
 ### Outside the game itself
 
@@ -786,17 +792,19 @@ was, for looking at the game with nothing printed on it.
   `bench.py`, `kit.py`, `grounds.py` and `finish.py`. At the foot of `make.py`
   is which pictures Ultraviolet has of its own: one of those that is changed for
   Starlight has to be made for both. `font.py` makes the files of letters.
-- The pieces on the table are drawn in three steps, each knowing nothing of
-  the next. `Arrangement` says where every piece is, in terms of the game: in
-  a pile, in a market slot, in a hand. `Motion` is shown each new arrangement
-  and sends whatever has changed place on its way, as sprites that travel from
-  one place to another. `BoardLayout` says where a place is, from the screen
-  size alone (`PanelLayout` does the inside of a hand), and `PieceLayer` draws
-  the sprites there. So a new kind of move needs no animation of its own, and
-  a new screen shape needs no change to the motion. A turn taken back is
-  one more arrangement, and its pieces travel back the same way. Only it
-  moves a card from a hand onto a deck, or a patron from a hand into the
-  line, and `Motion` has a few lines for each.
+- The pieces on the table are drawn in three steps, each knowing nothing of the
+  next. `Arrangement` says where every piece is, in terms of the game: in a
+  pile, in a market slot, in a hand. `Motion` is shown each new arrangement and
+  sends whatever has changed place on its way, as sprites that travel from one
+  place to another. `BoardLayout` says where a place is, from the screen size
+  alone (`PanelLayout` does the inside of a hand), and `PieceLayer` draws the
+  sprites there. So a new kind of move needs no animation of its own, and a new
+  screen shape needs no change to the motion. All that `Motion` asks of the
+  layout is how far it is from one place to another (`BoardLayout.wayBetween`),
+  as the time on the way goes by that. A turn taken back is one more
+  arrangement, and its pieces travel back the same way. Only it moves a card
+  from a hand onto a deck, or a patron from a hand into the line, and `Motion`
+  has a few lines for each.
 - `BoardLayout` lays the table out flat, as on a plan, in the table's own
   measure. `Camera` is what puts the table on the screen: a matrix that takes
   a point of the table, and its height above it, to where it is seen. The

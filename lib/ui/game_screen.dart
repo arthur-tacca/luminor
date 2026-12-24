@@ -75,7 +75,10 @@ class _GameScreenState extends State<GameScreen>
   /// back, they are told again when it ends.
   bool _lookingBack = false;
 
-  final Motion _motion = Motion();
+  // Nothing sets off before there is a layout.
+  late final Motion _motion = Motion(
+    (type, from, to) => _layout?.wayBetween(type, from, to) ?? 0,
+  );
   late final Ticker _ticker;
 
   /// What the motion's clock said when the ticker last stopped. The ticker

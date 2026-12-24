@@ -191,6 +191,7 @@ class BoardLayout {
   }) {
     final w = size.width;
     final h = size.height;
+    _across = Offset(w, h).distance;
     final pad = max(4.0, (h * 0.015).roundToDouble());
     gap = max(4.0, (h * 0.012).roundToDouble());
     // The symbols in a hand are as large as suits this screen where that
@@ -429,6 +430,9 @@ class BoardLayout {
 
   /// How the table is seen in it.
   late final Camera camera;
+
+  /// How far it is from one corner of the screen to the opposite one.
+  late final double _across;
 
   /// How many buttons there are in the corner.
   final int cornerCount;
@@ -1090,6 +1094,17 @@ class BoardLayout {
           hop: hopOf(type),
         );
     }
+  }
+
+  /// How far a piece of this type is seen to go from one place to another, as
+  /// a share of the way from one corner of the screen to the opposite one.
+  double wayBetween(PieceType type, Place from, Place to) {
+    Offset seen(Place place) {
+      final pose = poseOf(place, type);
+      return camera.project(pose.centre, pose.lift);
+    }
+
+    return (seen(to) - seen(from)).distance / _across;
   }
 
   /// How high a piece of this type rises from the table on its way.

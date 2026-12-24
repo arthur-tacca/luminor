@@ -79,23 +79,35 @@ class Sprite {
 /// area, a card from there to the hand that bought it, what it cost from
 /// that hand to the supply. Nothing here knows about the screen. Sprites
 /// travel between places, and the layout says where on the screen a place
-/// is.
+/// is. All that it is asked here is how far it is from one to another.
 ///
 /// Hands are drawn as numbers, and a number has to change when the piece
 /// lands, not when it sets off. [arriving] and [settingOff] say how many
 /// pieces are still to come or still to go.
 class Motion extends ChangeNotifier {
-  /// How long a token and a card are on their way, and how long after one
-  /// another several tokens set off.
-  static const Duration tokenFlight = Duration(milliseconds: 680);
-  static const Duration tokenStagger = Duration(milliseconds: 100);
-  static const Duration cardFlight = Duration(milliseconds: 760);
+  Motion(this._wayBetween);
 
-  /// The same for what goes to the staging area or back from it while a move is
-  /// only being put together.
-  static const Duration tokenStaging = Duration(milliseconds: 340);
-  static const Duration stagingStagger = Duration(milliseconds: 50);
-  static const Duration cardStaging = Duration(milliseconds: 380);
+  /// How far it is for a piece from one place to another, where 1 is right
+  /// across the screen.
+  final double Function(PieceType type, Place from, Place to) _wayBetween;
+
+  /// How long a token or a card is on its way when a move is made: the first if
+  /// it hardly went anywhere, the second right across the screen, and in between
+  /// for anything in between. Were it always the same, a token that crosses the
+  /// whole table would look much quicker than a card that only goes from the
+  /// staging area into the hand next to it.
+  static const Duration nearFlight = Duration(milliseconds: 600);
+  static const Duration farFlight = Duration(milliseconds: 1150);
+
+  /// How long after one another several tokens set off.
+  static const Duration tokenStagger = Duration(milliseconds: 100);
+
+  /// How much of all that time it takes to the staging area and back while a
+  /// move is only being put together.
+  static const double staging = 0.5;
+
+  /// How long a card takes that is only out to be looked at, however far it is.
+  static const Duration showFlight = Duration(milliseconds: 760);
 
   /// A new card is dealt once the card it replaces is on its way.
   static const Duration dealDelay = Duration(milliseconds: 560);
@@ -330,6 +342,14 @@ class Motion extends ChangeNotifier {
   Sprite _sprite(PieceType type, int id, Place place) =>
       Sprite._(_serial++, type, id, place);
 
+  /// How long a token or a card takes from wherever it is now to [to], for a
+  /// move that has been [moved] or one that is only being put together.
+  Duration _flight(Sprite sprite, Place to, bool moved) {
+    final way = _wayBetween(sprite.type, sprite.placeAt(_now), to);
+    final flight = nearFlight + (farFlight - nearFlight) * way;
+    return moved ? flight : flight * staging;
+  }
+
   /// Sends a sprite from wherever it is now to [to].
   void _send(
     Sprite sprite,
@@ -360,9 +380,7 @@ class Motion extends ChangeNotifier {
     final pile = _piles[kind];
     final staged = _staged[kind];
     // Unless a move is made, they only go to the staging area and back.
-    final (flight, stagger) = moved
-        ? (tokenFlight, tokenStagger)
-        : (tokenStaging, stagingStagger);
+    final stagger = moved ? tokenStagger : tokenStagger * staging;
     final givers = <int>[];
     final takers = <int>[];
     void tally(int holder, int change) {
@@ -411,7 +429,7 @@ class Motion extends ChangeNotifier {
           token,
           HeldTokens(taker, kind),
           delay: delay,
-          flight: flight,
+          flight: _flight(token, HeldTokens(taker, kind), moved),
           resolving: moved,
         );
         token.leaving = true;
@@ -440,7 +458,7 @@ class Motion extends ChangeNotifier {
         token,
         place,
         delay: delay ?? Duration.zero,
-        flight: flight,
+        flight: _flight(token, place, moved),
         resolving: moved && delay != null,
       );
     }
@@ -463,11 +481,10 @@ class Motion extends ChangeNotifier {
 
   void _moveCards(Arrangement last, Arrangement next, bool moved) {
     final loose = next.looseCards;
-    // One that is only looked at takes as long as one that a move sends off.
     Duration flightOf(Sprite card, Place to) =>
-        !moved && (card.to is OnStage || to is OnStage)
-        ? cardStaging
-        : cardFlight;
+        moved || card.to is OnStage || to is OnStage
+        ? _flight(card, to, moved)
+        : showFlight;
 
     // Cards that are no longer loose go into a hand or back on their deck.
     for (final id in _cards.keys.toList()) {
@@ -503,7 +520,7 @@ class Motion extends ChangeNotifier {
         final card =
             _recall(PieceType.card, id) ??
             _sprite(PieceType.card, id, last.placeOf(id) ?? to);
-        _send(card, to, flight: cardFlight, resolving: moved);
+        _send(card, to, flight: flightOf(card, to), resolving: moved);
         card.leaving = true;
         _leaving.add(card);
       }
@@ -555,7 +572,7 @@ class Motion extends ChangeNotifier {
   void _movePatrons(Arrangement last, Arrangement next, bool moved) {
     final loose = next.loosePatrons;
     // One that is only out to be looked at goes with the cards that are.
-    final flight = moved ? patronFlight : cardFlight;
+    final flight = moved ? patronFlight : showFlight;
     for (final id in _patrons.keys.toList()) {
       if (loose.containsKey(id)) continue;
       final patron = _patrons.remove(id)!;

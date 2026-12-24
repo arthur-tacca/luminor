@@ -149,7 +149,7 @@ void main() {
           .copyWith(phase: Phase.gameOver);
       final deck = over.decks[0].reversed.toList();
       final game = GameController(rules, over);
-      final motion = Motion()..show(Arrangement.of(game));
+      final motion = Motion((_, _, _) => 0)..show(Arrangement.of(game));
       addTearDown(motion.dispose);
       addTearDown(game.dispose);
       motion.advance(const Duration(seconds: 20));
@@ -201,7 +201,7 @@ void main() {
         rules,
         rules.newGame(names: ['A', 'B', 'C', 'D'], random: Random(1)),
       );
-      final motion = Motion()..show(Arrangement.of(game));
+      final motion = Motion((_, _, _) => 0)..show(Arrangement.of(game));
       addTearDown(motion.dispose);
       addTearDown(game.dispose);
       motion.advance(const Duration(seconds: 20));
@@ -337,7 +337,7 @@ void main() {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      final motion = Motion();
+      final motion = Motion((_, _, _) => 0);
       addTearDown(motion.dispose);
       final game = GameController(
         rules,
