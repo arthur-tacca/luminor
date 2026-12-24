@@ -3365,6 +3365,31 @@ void main() {
       });
     }
 
+    testWidgets('come up too if the page was so busy that it only heard of the '
+        'press when that was over', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpApp(tester, savedGame: game(['Ann', 'Bob']));
+      await tester.pumpAndSettle();
+      final cog = tester.getCenter(labelled('Menu'));
+
+      /// Presses it for so many milliseconds, which are over at once here.
+      Future<void> press(int milliseconds) async {
+        const from = Duration(seconds: 9);
+        final finger = await tester.createGesture();
+        await finger.down(cog, timeStamp: from);
+        await finger.up(timeStamp: from + Duration(milliseconds: milliseconds));
+        await tester.pumpAndSettle();
+      }
+
+      await press(700);
+      expect(find.byType(LooksSheet), findsOneWidget);
+      await tapOver(tester, 'Back to game');
+      await press(200);
+      expect(find.byType(LooksSheet), findsNothing);
+      expect(over('Undo last move'), findsOneWidget);
+      handle.dispose();
+    });
+
     testWidgets('are put away by a tap beside them', (tester) async {
       final handle = tester.ensureSemantics();
       await pumpApp(tester, savedGame: game(['Ann', 'Bob']));

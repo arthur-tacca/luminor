@@ -991,9 +991,7 @@ was, for looking at the game with nothing printed on it.
   fewer. It stands still while there is no token on show, and while the page
   is not. Where the screen takes long to draw, the steps are fewer and larger,
   so that about two thirds of the time are left for everything else. A page
-  that is always busy hears of a tap too late, and cannot tell a press from one.
-  Without that, a slow device could not even have been brought to steady its
-  lights, as holding down the cog only got the menu.
+  that is always busy hears of every tap too late.
 - While the lights go up and down, `pumpAndSettle` waits in vain for
   everything to come to rest. So in the tests of the whole app they are steady
   (`pumpApp`, and `opened` for what comes out of a storage), unless a test asks
@@ -1013,6 +1011,12 @@ was, for looking at the game with nothing printed on it.
   is ever held down now, and it does what it does as soon as it has been held
   for long enough. Should something else be, whatever the press switches on
   must also be switched off by the move that ends its purpose.
+- Nor count on hearing of a press in time. A slow device may hear that a finger
+  came down only after it was lifted, and Flutter then takes that for a tap. So
+  the cog goes by when the two happened as well (`_Holdable` in
+  `controls.dart`). Otherwise only the menu would come up there, and nobody could
+  get to where the lights are steadied. With a screen reader on, that does not
+  help: the browser's own click is passed on then, without the time.
 - Where a reserved card is in a hand depends on how many are there
   (`PanelLayout.reserved`), and so its place says that too (`HeldReserved`).
   Those that are staged or out to be looked at are not there

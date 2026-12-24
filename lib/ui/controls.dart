@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/gestures.dart' show kLongPressTimeout;
 import 'package:material_ui/material_ui.dart';
 
 import 'looks/look.dart';
@@ -32,14 +33,58 @@ class Tappable extends StatelessWidget {
       label: label,
       onTap: onTap,
       excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        onLongPress: onLongPress,
-        child: child,
-      ),
+      child: switch (onLongPress) {
+        null => GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: child,
+        ),
+        final onLongPress => _Holdable(
+          onTap: onTap,
+          onLongPress: onLongPress,
+          child: child,
+        ),
+      },
     );
   }
+}
+
+/// What does something else when it is held down than when it is tapped.
+///
+/// A page that is busy may hear that a finger has come down only when that has
+/// been lifted again, and would take it for a tap however long it was. So this
+/// also goes by when the two happened.
+class _Holdable extends StatefulWidget {
+  const _Holdable({
+    required this.onTap,
+    required this.onLongPress,
+    required this.child,
+  });
+
+  final VoidCallback? onTap;
+  final VoidCallback onLongPress;
+  final Widget child;
+
+  @override
+  State<_Holdable> createState() => _HoldableState();
+}
+
+class _HoldableState extends State<_Holdable> {
+  Duration _down = Duration.zero;
+  bool _wasLong = false;
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    onPointerDown: (event) => _down = event.timeStamp,
+    onPointerUp: (event) =>
+        _wasLong = event.timeStamp - _down >= kLongPressTimeout,
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _wasLong ? widget.onLongPress() : widget.onTap?.call(),
+      onLongPress: widget.onLongPress,
+      child: widget.child,
+    ),
+  );
 }
 
 /// What is behind everything on a screen, with [child] in front of it.
