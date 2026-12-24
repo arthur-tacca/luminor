@@ -47,7 +47,7 @@ enum Pulse {
   final String title;
 
   /// The one there is until another is chosen.
-  static const Pulse atFirst = oneByOne;
+  static const Pulse atFirst = steady;
 
   /// How far up a [light] is after so many [seconds], from 0, when it is
   /// lowest, to 1. It goes by its number: those in the tokens have their kinds,
@@ -156,8 +156,9 @@ enum Pulse {
 /// both in percent of all that they have.
 typedef Reach = ({int least, int most});
 
-/// What that is until the players say something else.
-const Reach reachAtFirst = (least: 50, most: 100);
+/// What that is until the players say something else. Steady lights are always at
+/// the upper of the two.
+const Reach reachAtFirst = (least: 50, most: 80);
 
 /// How quick a flicker is, in tenths of a hertz: at its slowest, at its
 /// quickest, and until the players say something else.

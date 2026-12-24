@@ -601,7 +601,7 @@ void main() {
     lights.addListener(() => drawn++);
     await tester.pump(const Duration(seconds: 30));
     expect(drawn, 0);
-    expect(lights.strengthOf(3), 1);
+    expect(lights.strengthOf(3), reachAtFirst.most / 100);
     // They are as strong as they are ever to be.
     lights.reach = (least: 20, most: 40);
     expect(drawn, 1);
@@ -610,7 +610,7 @@ void main() {
 
   testWidgets('where they glow rarely, a token that is away from its pile does '
       'not glow with it', (tester) async {
-    final lights = Lights(Pulse.rarely);
+    final lights = Lights(Pulse.rarely, reach: (least: 20, most: 100));
     addTearDown(lights.dispose);
     final inPiles = <double>{};
     final away = <double>{};
@@ -627,7 +627,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 1000 ~/ often));
     }
     expect(inPiles.reduce((a, b) => a > b ? a : b), closeTo(1, 0.02));
-    expect(away, {reachAtFirst.least / 100});
+    expect(away, {0.2});
     lights.removeListener(draw);
     await tester.pump(const Duration(seconds: 1));
 
@@ -642,7 +642,7 @@ void main() {
     'the cards in the market have their turns as well where they glow '
     'rarely, as soon as they are to',
     (tester) async {
-      final lights = Lights(Pulse.rarely);
+      final lights = Lights(Pulse.rarely, reach: (least: 50, most: 100));
       addTearDown(lights.dispose);
       final glowed = <int>{};
       final others = <double>{};
@@ -677,7 +677,11 @@ void main() {
 
   testWidgets('it only goes by the lights that are on show when they are to be '
       'drawn again', (tester) async {
-    final lights = Lights(Pulse.nowAndThen, cards: true);
+    final lights = Lights(
+      Pulse.nowAndThen,
+      reach: (least: 50, most: 100),
+      cards: true,
+    );
     addTearDown(lights.dispose);
     final drawn = <double>[];
     void draw() => drawn.add(lights.strengthOf(looseLights + 1));

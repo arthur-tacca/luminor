@@ -3715,20 +3715,25 @@ void main() {
           await tester.pumpAndSettle();
         }
 
-        // From one end to the other is as far as both knobs are apart twice.
-        final half = tester.getCenter(high) - tester.getCenter(low);
-        await drag(tester.getCenter(low), tester.getCenter(low) - half * 0.6);
-        expect(now(), (least: 20, most: 100));
-        await drag(tester.getCenter(high), tester.getCenter(high) - half * 0.5);
-        expect(now(), (least: 20, most: 75));
-        expect(storage.entries['luminor.reach'], '[20,75]');
+        // From 0% to 100%, going by how far both knobs are apart.
+        final whole =
+            (tester.getCenter(high) - tester.getCenter(low)) *
+            (100 / (reachAtFirst.most - reachAtFirst.least));
+        await drag(tester.getCenter(low), tester.getCenter(low) - whole * 0.3);
+        expect(now(), (least: 20, most: 80));
+        await drag(
+          tester.getCenter(high),
+          tester.getCenter(high) - whole * 0.25,
+        );
+        expect(now(), (least: 20, most: 55));
+        expect(storage.entries['luminor.reach'], '[20,55]');
         // Neither goes past the other, and from there each goes its own way.
-        await drag(tester.getCenter(low), tester.getCenter(low) + half * 3);
-        expect(now(), (least: 75, most: 75));
-        await drag(tester.getCenter(low), tester.getCenter(low) - half * 3);
-        expect(now(), (least: 0, most: 75));
+        await drag(tester.getCenter(low), tester.getCenter(low) + whole * 1.5);
+        expect(now(), (least: 55, most: 55));
+        await drag(tester.getCenter(low), tester.getCenter(low) - whole * 1.5);
+        expect(now(), (least: 0, most: 55));
         // A tap brings the nearer one there.
-        await tester.tapAt(tester.getCenter(high) + half * 0.3);
+        await tester.tapAt(tester.getCenter(high) + whole * 0.35);
         await tester.pumpAndSettle();
         expect(now(), (least: 0, most: 90));
 
@@ -3896,8 +3901,8 @@ void main() {
         final strengths = lit.onTable[kind]!;
         // Once at a time: those under another in a pile are left as they are.
         expect(strengths.length, inInclusiveRange(10 * 5, 10 * 20));
-        expect(strengths.reduce(min), closeTo(0.5, 0.02));
-        expect(strengths.reduce(max), closeTo(1, 0.02));
+        expect(strengths.reduce(min), closeTo(reachAtFirst.least / 100, 0.02));
+        expect(strengths.reduce(max), closeTo(reachAtFirst.most / 100, 0.02));
         expect(lit.inTokens[kind], strengths);
       }
 
@@ -3940,7 +3945,7 @@ void main() {
       expect(storage.entries['luminor.cardLights'], 'true');
       expect(over('Lights on the cards too, chosen'), findsOneWidget);
       expect(lit.onCards, isNotEmpty);
-      expect(lit.onCards.toSet(), {1.0});
+      expect(lit.onCards.toSet(), {reachAtFirst.most / 100});
 
       // Each does so at a time of its own, and only they are drawn again.
       await tester.pumpWidget(const SizedBox());
@@ -3959,13 +3964,14 @@ void main() {
       const cards = tierCount * marketSize;
       expect(lit.onCards.length, greaterThan(10 * 5 * cards));
       expect(lit.onCards.length % cards, 0);
-      expect(lit.onCards.reduce(min), closeTo(0.5, 0.02));
-      expect(lit.onCards.reduce(max), closeTo(1, 0.03));
+      final least = reachAtFirst.least / 100, most = reachAtFirst.most / 100;
+      expect(lit.onCards.reduce(min), closeTo(least, 0.02));
+      expect(lit.onCards.reduce(max), closeTo(most, 0.03));
       for (var i = 0; i < lit.onCards.length; i += cards) {
         final now = lit.onCards.sublist(i, i + cards)..sort();
         // One is up, and those before and after it are on their way.
-        expect(now.last, greaterThan(0.8));
-        expect(now[cards - 4], closeTo(0.5, 0.01));
+        expect(now.last, greaterThan(least + (most - least) * 0.6));
+        expect(now[cards - 4], closeTo(least, 0.01));
       }
 
       await tester.pumpWidget(const SizedBox());
@@ -3981,28 +3987,20 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('go one by one until something else is chosen, and are steady '
-        'where a device asks for less that moves', (tester) async {
-      await pumpApp(tester, pulse: null, savedGame: game(['Ann', 'Bob']));
-      expect(pulseNow(tester), Pulse.oneByOne);
-
-      tester.platformDispatcher.accessibilityFeaturesTestValue =
-          const FakeAccessibilityFeatures(disableAnimations: true);
-      addTearDown(
-        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
-      );
-      await tester.pump();
-      expect(pulseNow(tester), Pulse.steady);
-
-      // Whoever chooses it all the same has it.
-      await tester.pumpWidget(const SizedBox());
-      await pumpApp(
-        tester,
-        pulse: Pulse.rarely,
-        savedGame: game(['Ann', 'Bob']),
-      );
-      expect(pulseNow(tester), Pulse.rarely);
-    });
+    testWidgets(
+      'are steady at 80% until something else is chosen, and those on '
+      'the cards stay as they are',
+      (tester) async {
+        await pumpApp(tester, pulse: null, savedGame: game(['Ann', 'Bob']));
+        // It would wait in vain if any of them went up and down.
+        await tester.pumpAndSettle();
+        expect(pulseNow(tester), Pulse.steady);
+        final lights = Pulsing.maybeOf(tester.element(find.byType(Scaffold)))!
+            .lights;
+        expect(lights.strengthOf(wildKind), 0.8);
+        expect(lights.cards, isFalse);
+      },
+    );
 
     testWidgets('go as they were left when the page is opened again', (
       tester,

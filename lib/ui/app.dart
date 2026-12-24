@@ -130,8 +130,8 @@ class LuminorApp extends StatefulWidget {
   /// The look it opens in.
   Look get look => lookNamed(last.look);
 
-  /// How the lights in the tokens go up and down, if that has been chosen.
-  Pulse? get pulse => Pulse.values.asNameMap()[last.pulse];
+  /// How the lights in the tokens go up and down.
+  Pulse get pulse => Pulse.values.asNameMap()[last.pulse] ?? Pulse.atFirst;
 
   @override
   State<LuminorApp> createState() => _LuminorAppState();
@@ -139,7 +139,7 @@ class LuminorApp extends StatefulWidget {
 
 class _LuminorAppState extends State<LuminorApp> {
   late Look _look = widget.look;
-  late Pulse? _pulse = widget.pulse;
+  late Pulse _pulse = widget.pulse;
   late bool _cardLights = widget.last.cardLights;
 
   @override
@@ -182,12 +182,7 @@ class _LuminorAppState extends State<LuminorApp> {
     look: _look,
     onChoose: _choose,
     child: Pulsing(
-      // Nothing moves by itself for those who have asked their device for less
-      // of that, unless they choose it here.
-      _pulse ??
-          (MediaQuery.maybeDisableAnimationsOf(context) ?? false
-              ? Pulse.steady
-              : Pulse.atFirst),
+      _pulse,
       reach: widget.last.reach ?? reachAtFirst,
       flicker: widget.last.flicker ?? flickerAtFirst,
       cards: _cardLights,

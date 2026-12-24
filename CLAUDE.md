@@ -459,16 +459,19 @@ and is meant to be fun.
   shape and its colour. The white one cannot get any brighter, so it lights up
   what is right beside it, and the black one gets as dark as can be.
 - The lights in the tokens can go up and down, and what they throw on the table
-  goes with them. The rims stay as they are. At first it is between 50% of their
-  strength and all of it: between 80% and all of it nobody noticed. There are
-  eight ways to choose from (`Pulse`):
-  - "Steady": not at all. They are as bright as they are ever to be.
+  goes with them. The rims stay as they are. Until something else is chosen they do
+  not: they are steady at 80%, and those on the cards stay as they are. That was
+  asked for when all the ways had been tried. If they are to, they go from 50% to
+  80% at first. From 80% to 100% nobody noticed. There are eight ways to choose
+  from (`Pulse`):
+  - "Steady": not at all. They are as bright as they are ever to be, which is what
+    the upper knob of the slider says.
   - "Rarely": one token glows for two seconds, and 10 to 20 seconds after it
     began comes the next. There are never two at once. That was asked for, and
     is to stay so. With the lights on the cards it is one token or one card.
   - "Now and then": each glows about every 15 seconds, at a time of its own.
   - "One by one": they follow one another in the order of the resources, the
-    wild one last. This is what there is until something else is chosen.
+    wild one last.
   - "In turns": every other one goes up while those between them go down.
   - "Together": all of them at once.
   - "Drifting": each at a pace of its own.
@@ -490,7 +493,6 @@ and is meant to be fun.
   its own beside that of the tokens, along the rows and back again. With "In
   turns" no two cards are alike that are beside or above each other. Only with
   "Together" do all of them go at once.
-- Whoever has asked their device for less that moves gets "Steady" at first.
 - The fronts of the cards tell what becomes of the lights. In the first tier
   they are being made (set down by a claw, welded, poured, cut from a plate),
   in the second they are a part of something (a hand, an engine, a circuit
