@@ -257,9 +257,28 @@ class PieceLayer extends StatelessWidget {
                   when passed >= layout.deckRow)
                 sprite,
           ];
+    // In a pile of tokens only the light of the top one is seen.
+    final tops = <int, int>{
+      if (!_moving)
+        for (final sprite in sprites)
+          if (sprite.to case InPile(:final kind, :final level)) kind: level,
+    };
+    bool shines(Sprite sprite) => switch (sprite.to) {
+      InPile(:final kind, :final level) when !_moving => level == tops[kind],
+      _ => sprite.type == PieceType.token,
+    };
     return Stack(
       clipBehavior: Clip.none,
       children: [
+        // It falls on the table and is under all the pieces, so that none of
+        // them takes on the colour of another.
+        for (final sprite in sprites)
+          if (shines(sprite))
+            _token(
+              (sprite.serial, 'light'),
+              poses[sprite]!,
+              TokenLight(kind: sprite.id),
+            ).last,
         for (final sprite in sprites)
           if (!piled.contains(sprite))
             ..._piece(sprite, poses[sprite]!)
@@ -280,6 +299,16 @@ class PieceLayer extends StatelessWidget {
       hop: layout.hopOf(type),
     );
   }
+
+  List<Widget> _token(Object key, Pose pose, Widget child) => standing(
+    key: key,
+    camera: layout.camera,
+    pose: pose,
+    size: layout.tokenSize,
+    thickness: layout.tokenThickness,
+    round: true,
+    child: child,
+  );
 
   /// A piece, or a pile of [cards] with that one on top.
   List<Widget> _piece(Sprite sprite, Pose pose, {int cards = 1}) {
@@ -303,14 +332,10 @@ class PieceLayer extends StatelessWidget {
           ),
         );
       case PieceType.token:
-        return standing(
-          key: sprite.serial,
-          camera: layout.camera,
-          pose: pose,
-          size: layout.tokenSize,
-          thickness: layout.tokenThickness,
-          round: true,
-          child: TokenPiece(kind: sprite.id, thickness: layout.tokenThickness),
+        return _token(
+          sprite.serial,
+          pose,
+          TokenPiece(kind: sprite.id, thickness: layout.tokenThickness),
         );
       case PieceType.patron:
         return standing(

@@ -20,7 +20,8 @@ class Ultraviolet extends Starlight {
       );
 
   /// Each of its own pictures has the name of the one that it is there instead
-  /// of.
+  /// of. Only the black light throws none about, so there is no such picture of
+  /// that one.
   static bool _isOwn(String picture) =>
       picture.endsWith('-${Resource.black.name}') ||
       const {

@@ -230,9 +230,10 @@ void main() {
       final starlights = inFolderOf('starlight');
       final own = inFolderOf('ultraviolet');
       expect(own, isNotEmpty);
-      expect(starlights.containsAll(own), isTrue);
+      // The black light throws none about, for a picture to be in its place.
+      expect(own.difference(starlights), {'glow-black'});
       expect(await fetchedBy(tester, Ultraviolet(Starlight())), {
-        for (final name in starlights)
+        for (final name in starlights.union(own))
           'assets/looks/${own.contains(name) ? 'ultraviolet' : 'starlight'}/'
               '$name.webp',
       });

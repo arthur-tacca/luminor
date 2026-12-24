@@ -479,6 +479,8 @@ class _LookSample extends StatelessWidget {
   final GameCard card;
   final bool chosen;
 
+  static const List<int> _tokens = [3, wildKind];
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
@@ -489,6 +491,13 @@ class _LookSample extends StatelessWidget {
       final cardWidth = h * (wide ? 0.45 : 0.4);
       final avatar = h * (wide ? 0.5 : 0.31);
       final token = h * (wide ? 0.36 : 0.24);
+      Widget placed(int i, Widget child) => Positioned(
+        left: h * (wide ? 1.14 + 0.18 * i : 0.49 + 0.18 * i),
+        top: h * (wide ? 0.09 + 0.17 * i : 0.4 + 0.03 * i),
+        width: token,
+        height: token,
+        child: child,
+      );
       return Drawn(
         (look, canvas, size) => look.panel(canvas, size, marked: chosen),
         of: chosen,
@@ -503,6 +512,8 @@ class _LookSample extends StatelessWidget {
                 child: Backdrop(
                   child: Stack(
                     children: [
+                      for (final (i, kind) in _tokens.indexed)
+                        placed(i, TokenLight(kind: kind)),
                       Positioned(
                         left: h * 0.07,
                         top: h * (wide ? 0.045 : 0.075),
@@ -521,16 +532,10 @@ class _LookSample extends StatelessWidget {
                         height: avatar,
                         child: const AvatarDisc(avatar: 0),
                       ),
-                      for (final (i, kind) in const [3, wildKind].indexed)
-                        Positioned(
-                          left: h * (wide ? 1.14 + 0.18 * i : 0.49 + 0.18 * i),
-                          top: h * (wide ? 0.09 + 0.17 * i : 0.4 + 0.03 * i),
-                          width: token,
-                          height: token,
-                          child: TokenPiece(
-                            kind: kind,
-                            thickness: token * 0.12,
-                          ),
+                      for (final (i, kind) in _tokens.indexed)
+                        placed(
+                          i,
+                          TokenPiece(kind: kind, thickness: token * 0.12),
                         ),
                       Positioned(
                         left: edge,

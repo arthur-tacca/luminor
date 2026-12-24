@@ -198,6 +198,25 @@ class TokenPiece extends StatelessWidget {
   }
 }
 
+/// What the light in a token throws on the table round it, in a look that has
+/// lights. It goes where the token is, under that and any other piece.
+class TokenLight extends StatelessWidget {
+  const TokenLight({super.key, required this.kind});
+
+  final int kind;
+
+  @override
+  Widget build(BuildContext context) {
+    // Null for a wild one.
+    final resource = kind == wildKind ? null : Resource.values[kind];
+    return Drawn(
+      (look, canvas, size) => look.tokenLight(canvas, size, resource),
+      of: kind,
+      size: Size.infinite,
+    );
+  }
+}
+
 /// The shadow a piece throws on what is under it: its outline, darkened and
 /// blurred.
 class CastShadow extends StatelessWidget {

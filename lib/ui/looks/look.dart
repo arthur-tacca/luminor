@@ -125,6 +125,10 @@ abstract class Look {
   /// The face of a token, or of a wild one where there is no [resource].
   void token(Canvas canvas, Size size, Resource? resource);
 
+  /// What the light in a token throws on the table, where a look has lights.
+  /// The token is [size] large and is drawn over this, which goes on beyond it.
+  void tokenLight(Canvas canvas, Size size, Resource? resource) {}
+
   /// The sides of a card, and of every other card in a deck.
   Color get cardSide;
   Color get deckLine;

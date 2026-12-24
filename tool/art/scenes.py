@@ -126,7 +126,7 @@ def pour(t):
     big = [(x * 0.72, y * 0.72) for x, y in _tilted(t.kind, -0.06)]
     small = [(x * 0.72, y * 0.72) for x, y in _tilted(t.kind, 0.04)]
     slab(big, 0.06, at=(0, 0, -0.45), mat=t.bare(), round=0.02, holes=[small[::-1]])
-    def melt(shade, power): return dark() if t.kind == 'black' else glow(SHADES[t.kind][shade], power)
+    def melt(shade, power): return dark() if t.kind == 'black' else named(glow(SHADES[t.kind][shade], power), LAMP)
     slab(small, 0.03, at=(0, 0, -0.43), mat=melt(1, 1.0), round=0.005)
     ball(0.12, at=(0, 0, -0.4), mat=melt(2, 2.0), scale=(1.5, 1.2, 0.2))
     rod(0.03, 0.62, at=(0, 0, -0.1), mat=melt(2, 2.0), top=0.045)

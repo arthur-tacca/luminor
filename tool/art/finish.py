@@ -1,5 +1,8 @@
 """What is done to a picture after it is taken: light spills out of whatever
-is brightest, and it is made the size it is used at."""
+is brightest and falls on what is round it, and it is made the size it is used
+at."""
+import math
+
 import numpy as np
 from PIL import Image, ImageFilter
 
@@ -33,6 +36,74 @@ def bloom(a, amount=0.6, least=0.55, spread=(0.012, 0.035, 0.08), within=False):
     # Light laid over light: it never goes past white.
     out[..., :3] = 1 - (1 - np.clip(rgb, 0, 1)) * (1 - np.clip(spill, 0, 1))
     out[..., 3:] = np.maximum(a[..., 3:], np.clip(spill.max(axis=2, keepdims=True), 0, 1))
+    return out
+
+
+def even(c):
+    """Colours as amounts of light, which can be added up."""
+    return np.where(c <= 0.04045, c / 12.92, ((np.maximum(c, 0) + 0.055) / 1.055) ** 2.4)
+
+
+def seen(c):
+    """Amounts of light as the colours of a screen."""
+    c = np.clip(c, 0, 1)
+    return np.where(c <= 0.0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055)
+
+
+def fallen(lamp, height):
+    """How much of the light of a flat [lamp] falls on what lies [height] under
+    it: all of it under the middle of a large one, half of it under its edge,
+    and less and less from there on."""
+    h, w = lamp.shape
+    # As much room again, or what goes off at one side comes in at the other.
+    y, x = np.mgrid[0:2 * h, 0:2 * w]
+    y, x = np.minimum(y, 2 * h - y), np.minimum(x, 2 * w - x)
+    k = (1 + (x * x + y * y) / (height * height)) ** -2.0
+    f = np.fft.irfft2(np.fft.rfft2(lamp, k.shape) * np.fft.rfft2(k / k.sum()), k.shape)
+    return np.clip(f[:h, :w], 0, 1)
+
+
+def shine(a, lamp, colours, amounts=(0.6, 0.9), left=1.0, gain=1.0, back=1.0, tint=0.65, within=False):
+    """The light of a [lamp], which is where [lamp] is 1, on all that is round
+    it. A light is only seen to shine where there is less of any other: so the
+    picture is made darker, down to what is [left] of it, and the lamp then
+    lights it up again, the more the nearer.
+
+    The first of the [colours] is what is seen of the light close by, and the
+    second further out, with an amount for each. There can be a third of both,
+    for what goes a long way. [gain] is for a lamp whose own face is not bright
+    enough beside that, [back] how brightly it lights what is there, and [tint]
+    how much of its colour that takes on."""
+    size = math.sqrt(lamp.sum() / math.pi)
+    near, far, wide = (fallen(lamp, size * h) for h in (0.2, 0.7, 2.4))
+    colours = [even(np.asarray(c)) for c in colours]
+    tone = colours[0] / colours[0].max()
+    room = 1 - lamp
+
+    # What is there, by what is left of the light and by that of the lamp.
+    alpha = np.clip(a[..., 3:], 0, 1)
+    own = even(np.where(alpha > 1e-4, a[..., :3] / np.maximum(alpha, 1e-4), 0))
+    left = np.broadcast_to(left, lamp.shape)
+    reach = 1 - np.exp(-(1.8 * far + 4.5 * wide))
+    by = (left[..., None] * (1 + 1.5 * tint * (1 - left[..., None]) * (tone - 1))
+          + ((1 - left) * back * reach)[..., None] * (1 + tint * (tone - 1)))
+    own = own * (by * room[..., None] + gain * lamp[..., None])
+
+    # And the light itself. The frame of the lamp takes a little of it away,
+    # for its shape to be seen, and on its own face there is hardly any more.
+    edge = fallen(lamp, size * 0.07)
+    frame = np.clip(4 * edge * (1 - edge), 0, 1) * room
+    seen_by = (1 - 0.9 * lamp) * (1 - 0.35 * frame)
+    light = sum((much * part * seen_by)[..., None] * c for much, part, c in zip(amounts, (near, far, wide), colours))
+    out = np.empty_like(a)
+    # The more there is already, the less there is to be added.
+    out[..., :3] = seen(1 - (1 - np.clip(own, 0, 1)) * np.exp(-light)) * alpha
+    out[..., 3:] = alpha
+    if not within:
+        # Where there is nothing it is seen by itself, over whatever is behind.
+        free = seen(1 - np.exp(-light))
+        out[..., :3] += free * (1 - alpha)
+        out[..., 3:] += free.max(axis=2, keepdims=True) * (1 - alpha)
     return out
 
 

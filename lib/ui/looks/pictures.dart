@@ -55,15 +55,17 @@ class Pictures {
   ui.Image? operator [](String name) => _with(name)._all[name];
 
   /// Draws a whole picture so that it fills [place], and says whether it was
-  /// there.
-  bool draw(Canvas canvas, String name, Rect place) {
+  /// there. One of a [light] is added to what is there, as light is.
+  bool draw(Canvas canvas, String name, Rect place, {bool light = false}) {
     final picture = this[name];
     if (picture == null) return false;
     canvas.drawImageRect(
       picture,
       Offset.zero & Size(picture.width.toDouble(), picture.height.toDouble()),
       place,
-      Paint()..filterQuality = FilterQuality.medium,
+      Paint()
+        ..filterQuality = FilterQuality.medium
+        ..blendMode = light ? BlendMode.plus : BlendMode.srcOver,
     );
     return true;
   }

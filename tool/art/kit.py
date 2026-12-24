@@ -191,10 +191,11 @@ def named(material, name):
     return material
 
 
-# What gives off the dark, and the frame round the light that does, have these
-# names. A picture is taken of them alone, for the dark to spread from (gloom
-# in finish.py).
-DARK, FRAME = 'dark', 'frame'
+# What gives off light has the first of these names. What gives off the dark,
+# and the frame round the light that does, have the others. A picture is taken
+# of them alone, for the light or the dark to spread from (shine and gloom in
+# finish.py).
+LAMP, DARK, FRAME = 'lamp', 'dark', 'frame'
 
 
 def dark(tone='#000000'):

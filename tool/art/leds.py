@@ -83,9 +83,9 @@ def outline(kind, inset=0.0):
     return moved
 
 
-def fading(stops, power=1.0, stretch=(1, 1), rough=0.12, coat=1.0, ribs=0, rings=0, name=''):
+def fading(stops, power=1.0, stretch=(1, 1), rough=0.12, coat=1.0, ribs=0, rings=0):
     """Lit from its middle: [stops] are colours by how far out they are."""
-    m = bpy.data.materials.new('fading' + name)
+    m = bpy.data.materials.new(LAMP)
     m.use_nodes = True
     n, l = m.node_tree.nodes, m.node_tree.links
     b = next(x for x in n if x.type == 'BSDF_PRINCIPLED')
@@ -237,19 +237,19 @@ def led(kind, tilt=True, lit=1.0, rim=None):
     inner = outline(kind, 0.115)
     if kind == 'white':
         # Steps that go up into the light. Each side is lit in its own way.
-        def lamp(tone, power): return paint('#000000', rough=0.08, coat=1.0, glow=tone, power=power * lit)
+        def lamp(tone, power): return named(paint('#000000', rough=0.08, coat=1.0, glow=tone, power=power * lit), LAMP)
         parts.append(steps([(0.115, 0.08), (0.145, 0.17), (0.215, 0.18), (0.245, 0.27), (0.315, 0.28), (0.345, 0.37)],
                            [(lamp(tone, 0.62), lamp(tone, 1.1)) for tone in ('#c6d3f6', '#a3b3de', '#f0f3ff')],
                            lamp('#ffffff', 1.3)))
     elif kind == 'blue':
         # A round lens with rings in it.
         mat = fading([(0, '#ffffff'), (0.13, '#d4f4ff'), (0.3, '#54b4ff'), (0.62, own), (1.0, '#0a34b8')],
-                     power=1.15 * lit, stretch=(1 / 0.87, 1 / 0.57), rings=3.4, name=kind)
+                     power=1.15 * lit, stretch=(1 / 0.87, 1 / 0.57), rings=3.4)
         parts.append(dome(inner, 0.34, at=(0, 0, 0.08), mat=mat))
     elif kind == 'green':
         # Rows of small lights under one plate.
-        parts.append(slab(inner, 0.1, at=(0, 0, 0.08), mat=paint('#02451c', rough=0.25, coat=1, glow='#0a8f38', power=0.85 * lit), round=0.01))
-        cell = fading([(0, '#f4ffe9'), (0.35, '#9bff9a'), (0.8, '#22d85c'), (1.0, own)], power=1.15 * lit, stretch=(8, 8), name=kind)
+        parts.append(slab(inner, 0.1, at=(0, 0, 0.08), mat=named(paint('#02451c', rough=0.25, coat=1, glow='#0a8f38', power=0.85 * lit), LAMP), round=0.01))
+        cell = fading([(0, '#f4ffe9'), (0.35, '#9bff9a'), (0.8, '#22d85c'), (1.0, own)], power=1.15 * lit, stretch=(8, 8))
         for i in range(4):
             for j in range(3):
                 x, y = (i - 1.5) * 0.36, (j - 1) * 0.33
@@ -259,10 +259,10 @@ def led(kind, tilt=True, lit=1.0, rim=None):
     elif kind == 'purple':
         # Two tubes in a shallow case, like the lamps that are there to make
         # other things shine in the dark.
-        pane = fading([(0, '#8426ea'), (0.55, '#7620de'), (1.0, '#6818ca')], power=1.0 * lit, stretch=(1 / 0.76, 1 / 0.46), name='pane')
+        pane = fading([(0, '#8426ea'), (0.55, '#7620de'), (1.0, '#6818ca')], power=1.0 * lit, stretch=(1 / 0.76, 1 / 0.46))
         parts.append(slab(inner, 0.08, at=(0, 0, 0.08), mat=pane, round=0.01))
         thick = 0.085
-        gas = fading([(0, '#f8eaff'), (0.3, '#d79bff'), (0.68, '#a64cfa'), (1.0, '#741cdc')], power=1.15 * lit, stretch=(0.9, 1 / thick), name='gas')
+        gas = fading([(0, '#f8eaff'), (0.3, '#d79bff'), (0.68, '#a64cfa'), (1.0, '#741cdc')], power=1.15 * lit, stretch=(0.9, 1 / thick))
         for y in (-0.19, 0.19):
             parts.append(box((1.16, 2 * thick, 0.14), at=(0, y, 0.2), mat=gas, round=thick * 0.9))
             for s in (-1, 1):
@@ -270,9 +270,9 @@ def led(kind, tilt=True, lit=1.0, rim=None):
     else:
         # A deep reflector with ribs, like the lamp of a train.
         mat = fading([(0, '#fff6e0'), (0.16, '#ffc48a'), (0.32, '#ff4a34'), (0.62, '#e8101f'), (1.0, '#7d0612')],
-                     power=1.2 * lit, stretch=(1 / 0.75, 1 / 0.75), ribs=8, name=kind)
+                     power=1.2 * lit, stretch=(1 / 0.75, 1 / 0.75), ribs=8)
         parts.append(dome(inner, 0.3, at=(0, 0, 0.08), mat=mat, flat=0.72))
-        parts.append(ring(0.27, 0.035, at=(0, 0, 0.38), mat=paint('#5a0410', rough=0.2, glow='#ff2a2a', power=0.5 * lit)))
+        parts.append(ring(0.27, 0.035, at=(0, 0, 0.38), mat=named(paint('#5a0410', rough=0.2, glow='#ff2a2a', power=0.5 * lit), LAMP)))
     return group(parts, turn=(0, 0, -TILT[kind] if tilt else 0))
 
 
@@ -284,7 +284,7 @@ def bulb(tilt=True, lit=1.0, foot=None):
     glass_line = [(0.0, 1.0), (0.1, 0.995), (0.2, 0.975), (0.32, 0.93), (0.42, 0.86), (0.5, 0.77), (0.555, 0.65),
                   (0.575, 0.53), (0.56, 0.4), (0.515, 0.27), (0.445, 0.14), (0.37, 0.01), (0.31, -0.12), (0.285, -0.24)]
     warm = fading([(0, '#fff8cc'), (0.3, '#ffe564'), (0.62, '#ffc628'), (0.86, '#ff9c10'), (1.0, '#cf6a00')],
-                  power=1.0 * lit, stretch=(1.6, 1.6), rough=0.05, name='wild')
+                  power=1.0 * lit, stretch=(1.6, 1.6), rough=0.05)
     at = next(n for n in warm.node_tree.nodes if n.type == 'MAPPING')
     at.inputs['Scale'].default_value = (1.62, 1.62, 1.3)
     at.inputs['Location'].default_value = (0, 0, -0.52 * 1.3)

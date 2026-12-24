@@ -421,6 +421,11 @@ and is meant to be fun.
   is lighter than the rest, where that of the others is darker.
 - A token is a chip with the light set into it. It has small lamps round its
   rim, which go on down its side like the stripes of a poker chip.
+- The light of a token glows well beyond its own shape: over the rim, and on
+  the table round it. There it is under all the pieces, so that none of them
+  takes on the colour of another. The rim has no glow of its own. On the cards
+  the lights glow much less, 30% of what they do on the tokens, and never
+  past the edge of the card. The symbols in the hands do not glow at all.
 - The fronts of the cards tell what becomes of the lights. In the first tier
   they are being made (set down by a claw, welded, poured, cut from a plate),
   in the second they are a part of something (a hand, an engine, a circuit
@@ -437,8 +442,9 @@ and is meant to be fun.
   `tool/art/make.py`) and means nothing: a player gains nothing by getting the
   tile with their own.
 - The table is a board of dark metal with a strip of light round it, high over
-  a planet at night. There is a bay in it for each card and patron tile, and a
-  ring of light in its own colour for each pile of tokens.
+  a planet at night. There is a bay in it for each card and patron tile, and
+  for each pile of tokens a ring in its own colour, which is seen where there
+  are none.
 - The planet is covered with towns, with roads from one to the next. Each has
   the lights of one resource, or of the wild token, and no neighbours have the
   same.
@@ -645,10 +651,18 @@ was, for looking at the game with nothing printed on it.
   `Starlight`: it is a subclass of it that has other colours for one of the
   lamps (`lampOf`), for the light of the board (`board`) and for one of the
   backs (`backOf`). Its folder has only the pictures that differ, each with the
-  name of the one that it is in the place of. The rest are the ones that
-  `Starlight` has, and are shared with it (`Pictures.over`).
+  name of the one that it is in the place of. (`glow-black` is in the place of
+  none, as only the black light throws no light about.) The rest are the ones
+  that `Starlight` has, and are shared with it (`Pictures.over`).
 - What a resource is called is asked of the look (`Look.wordFor`), as it may
   have another colour there. No label goes by the name that it has in the code.
+- What the light in a token throws on the table is a piece by itself
+  (`TokenLight`, drawn by `Look.tokenLight`), which goes wherever the token
+  does. A `PieceLayer` draws those before all its other pieces, and of a pile
+  only that of the top token. In Starlight it is a picture of the light alone
+  (`glow-…`), which is added to what is there. How strong the lights are, on
+  the tokens and on the cards, is in `make.py`, and the light on a card is in
+  the picture of the card, so that it ends where that does.
 - `Drawn` is a widget that is drawn by the look. Whatever the drawing depends
   on besides the look and its size has to be given as `of`: it is only drawn
   again when that changes. `Still` is the same for what is behind everything

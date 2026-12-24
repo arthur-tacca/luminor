@@ -39,21 +39,48 @@ def shown(kind):
 
 
 def take(name, kind):
-    """Takes a picture, and if it is a black one, another of where the light
-    and its frame are."""
+    """Takes a picture, and another of where the light in it is. If it is a
+    black one, that has its frame as well."""
     shoot(raw(name))
     if kind == 'black':
         shoot_only(raw(f'{name}-dark'), {DARK: '#ff0000', FRAME: '#00ff00'})
+    else:
+        shoot_only(raw(f'{name}-lamp'), {LAMP: '#ffffff'})
 
 
-def lit(name, kind, much, least, within=False, **darkness):
-    """The picture that was taken, with what its light throws about: light, or
-    the dark if it is a black one."""
-    a = finish.load(raw(name))
-    if kind != 'black':
-        return finish.bloom(a, much, least, within=within)
+# The light that each of them throws on what is round it: what is seen of it
+# close by, further out and a long way off.
+CAST = {
+    'white': ('#ffffff', '#c3d0ff', '#f4f6ff'), 'blue': ('#5aa6ff', '#1250ff', '#2f7cff'), 'green': ('#3cf07a', '#02a83c', '#18e040'),
+    'red': ('#ff4c3e', '#f0101f', '#ff3414'), 'purple': ('#b66aff', '#7a20ff', '#9440ff'), 'wild': ('#ffc04a', '#ff8a00', '#ffa000'),
+}
+
+# The faces of the lamps are not bright enough beside it as they were taken.
+FACES = {'white': 1.4, 'blue': 1.15, 'green': 2.0, 'red': 1.3, 'purple': 1.55, 'wild': 1.15}
+
+
+# How much of that is seen on the cards, where what they cost comes first: from
+# 0, which is only the light of the pictures as they were taken, to 1. On the
+# tokens there is all of it.
+ON_CARDS = 0.3
+
+
+def where(name):
+    """Where the light is in the picture that was taken."""
+    return finish.load(raw(f'{name}-lamp'))[..., 0].astype(np.float64)
+
+
+def shine(a, lamp, kind, *amounts, **how):
+    """The picture [a] with the light of its [lamp] on it: how much of it there
+    is close by, further out and, if any is to go so far, a long way off."""
+    return finish.shine(a, lamp, [grounds.hexed(c) for c in CAST[kind]], amounts, gain=FACES[kind], **how)
+
+
+def gloom(name, within=False, **darkness):
+    """The picture that was taken of a black light, with the dark that it
+    throws about."""
     seen = finish.load(raw(f'{name}-dark'))
-    return finish.gloom(a, seen[..., 0], seen[..., 1], within=within, **darkness)
+    return finish.gloom(finish.load(raw(name)), seen[..., 0], seen[..., 1], within=within, **darkness)
 
 
 # ---- the tokens
@@ -67,6 +94,19 @@ def over_plate():
     area((-3, 4, 6), (0, 0, 0), 3, 260)
     area((4, -2, 4), (0, 0, 0), 3, 40, '#8fa0ff')
     area((-1.5, 2.5, 3.0), (0, 0, 0), 0.8, 25)
+
+
+# How wide the picture of what a light throws about is, beside the token that
+# the light is in (_glowWidth in lib/ui/looks/starlight.dart).
+GLOW = 2.2
+
+# How much of it there is, close by, further out and a long way off. How fast that
+# last part of it falls off beyond the rim, and how much of it is on the token.
+THROWN = {'': (2.7, 1.3, 6), 'white': (1.7, 0.7, 11), 'purple': (3.4, 2.2, 5), 'wild': (1.9, 1.3, 5.5)}
+FALL, ON_TOKEN = 1.7, 0.5
+
+# How much of any other light there is on the rim, for it to be seen there.
+RIMS = {'': 0.62, 'white': 0.95}
 
 
 @makes
@@ -83,16 +123,42 @@ def tokens(kind):
         g.scale, g.location = (0.64,) * 3, (0, 0, 0.06)
     # The token fills the picture from edge to edge.
     camera((0, 0, 5), ortho=2.0)
-    take(f'token-{own}', own)
-    a = lit(f'token-{own}', own, {'white': 0.32, 'wild': 0.6}.get(own, 0.7), 0.62, within=True)
+    name = f'token-{own}'
+    take(name, own)
+    if own == 'black':
+        a = gloom(name, within=True)
+    else:
+        a = finish.bloom(finish.load(raw(name)), {'white': 0.32, 'wild': 0.6}.get(own, 0.7), 0.62, within=True)
+        lamp = where(name)
+        if own == 'wild':
+            # The rest of it is bright enough to be seen in that picture too.
+            lamp = np.where(lamp > 0.5, lamp, 0)
+        # It falls on the plate that the light is set in, on the rim and on what
+        # is beyond, less and less from the light on. So the picture of it by
+        # itself is wider than the token.
+        beyond = round(a.shape[0] * (GLOW - 1) / 2)
+        a, lamp = np.pad(a, ((beyond, beyond), (beyond, beyond), (0, 0))), np.pad(lamp, beyond)
+        x, y = grounds.field(*lamp.shape[::-1])
+        away = np.hypot(x - 0.5, y - 0.5) * GLOW
+        plate = grounds.smooth(0.395, 0.37, away)
+        left = RIMS.get(own, RIMS['']) * (1 - plate) + {'wild': 0.5}.get(own, 0.24) * plate
+        near, far, off = THROWN.get(own, THROWN[''])
+        glow = shine(np.zeros_like(a), lamp, own, near, far, off)
+        # From the rim on it falls off at once, and then ever more slowly, to
+        # nothing where its picture ends.
+        glow = glow * (np.clip((GLOW / 2 - away) / (GLOW / 2 - 0.5), 0, 1) ** FALL)[..., None]
+        finish.save(glow, out(f'glow-{kind}'), 320, 90)
+        a = shine(a, lamp, own, near, far, ON_TOKEN, left=left, within=True)[beyond:-beyond, beyond:-beyond]
     finish.save(a, out(f'token-{kind}'), 288, 90)
 
 
 tokens.names = [*leds.KINDS, 'wild']
 
-# How much of the picture of a light the light itself takes up. What is round
-# it is left to its glow.
+# How much of the picture of a light the light itself takes up.
 LIT = 0.74
+
+# How much light it throws on the strip that it is on, close by and further out.
+ON_STRIP = {'': (2.1, 1.8), 'white': (1.6, 1.3), 'purple': (2.7, 2.7)}
 
 
 @makes
@@ -104,8 +170,15 @@ def lights(kind):
     g = leds.led(own)
     g.scale = (LIT,) * 3
     camera((0, 0, 5), ortho=2.0)
-    take(f'light-{own}', own)
-    a = lit(f'light-{own}', own, 0.5 if own == 'white' else 0.8, 0.6, spread=(0.02, 0.04, 0.075))
+    name = f'light-{own}'
+    take(name, own)
+    if own == 'black':
+        a = gloom(name, spread=(0.02, 0.04, 0.075))
+    else:
+        a = finish.bloom(finish.load(raw(name)), 0.5 if own == 'white' else 0.8, 0.6, spread=(0.02, 0.04, 0.075))
+        # Its frame is in its light as well. What that is on the card round it is
+        # in the picture of the card.
+        a = grounds.mix(a, shine(a, where(name), own, *ON_STRIP.get(own, ON_STRIP['']), within=True), ON_CARDS)
     finish.save(a, out(f'light-{kind}'), 224, 90)
 
 
@@ -193,6 +266,12 @@ def scenes(name):
 # A card is this much higher than it is wide.
 HIGH = 1.39
 
+# The symbol of what it gives, as shares of its width: where the middle of that
+# is, and how large it is (CardFace in lib/ui/pieces.dart). How far down the
+# strip goes that it is on, and what is laid over the picture there, and how
+# much of that (cardFace in lib/ui/looks/starlight.dart).
+SYMBOL, STRIP, VEIL = (0.766, 0.189, 0.299), 0.3625, ('#050712', 0.463)
+
 
 @makes
 def cards(name):
@@ -207,13 +286,37 @@ def cards(name):
     ground = grounds.mix(top[None, None], foot[None, None], grounds.smooth(0.1, HIGH * 1.02, y))
     ground = grounds.lighten(ground, grounds.traces(w, h, CARDS.index(name))[..., None] * lamp * (0.1 if own == 'white' else 0.16))
     middle, across = (0.65, 0.85), 1.01
+    size, at = round(across * w), tuple(round(m * w - across * w / 2) for m in middle)
+    taken = f'scene-{scene}-{own}'
+    if own == 'black':
+        a = gloom(taken, amount=4.0, spread=(0.015, 0.04, 0.08))
+    else:
+        a = finish.bloom(finish.load(raw(taken)), 0.7, 0.62)
+    laid = grounds.placed(a, (w, h), size, at)
     glow = np.exp(-((x - middle[0]) ** 2 + (y - middle[1]) ** 2) / 0.09)
-    ground = grounds.lighten(ground, glow[..., None] * lamp * (0.3 if own == 'black' else 0.24))
-    a = lit(f'scene-{scene}-{own}', own, 0.7, 0.62, amount=4.0, spread=(0.015, 0.04, 0.08))
-    size = round(across * w)
-    picture = grounds.over(ground, grounds.placed(a, (w, h), size, (round(middle[0] * w - size / 2), round(middle[1] * w - size / 2))))
+    behind = grounds.lighten(ground, glow[..., None] * lamp * (0.3 if own == 'black' else 0.24))
     # Held back, so that what the card costs and gives comes first.
-    picture = grounds.mix(ground, picture, 0.8)
+    picture = grounds.mix(behind, grounds.over(behind, laid), 0.8)
+    if own != 'black':
+        # The same in the light of its own lamp, and little else.
+        there = grounds.placed(np.repeat(where(taken)[..., None], 4, axis=2).astype(np.float32), (w, h), size, at)[..., 3]
+        near, far = {'white': (2.0, 1.3), 'blue': (2.7, 2.2), 'purple': (2.7, 2.3)}.get(own, (2.4, 1.6))
+        left, back, tint = {'white': (0.48, 1.1, 0), 'purple': (0.48, 1.7, 0.62)}.get(own, (0.4, 1.6, 0.62))
+        lit = np.dstack([grounds.mix(ground, grounds.over(ground, laid), 0.88), np.ones((h, w))])
+        lit = shine(lit, np.clip(there, 0, 1).astype(np.float64), own, near, far, left=left, back=back, tint=tint, within=True)
+        # The light on the strip falls on the card as well, and goes no further
+        # than its edge. How it looks there is worked out on the strip as it is
+        # seen, which is darker than the picture and is to be darker still.
+        strip = (y < STRIP)[..., None] * 1.0
+        veil, veiled = grounds.hexed(VEIL[0]), VEIL[1] * strip
+        lit = grounds.mix(lit[..., :3], veil, 0.38 * strip[..., 0])
+        size = round(SYMBOL[2] / LIT * w)
+        at = tuple(round(m * w - size / 2) for m in SYMBOL[:2])
+        there = grounds.placed(np.repeat(where(f'light-{own}')[..., None], 4, axis=2).astype(np.float32), (w, h), size, at)[..., 3]
+        lit = np.dstack([lit * (1 - veiled) + veil * veiled, np.ones((h, w))])
+        lit = shine(lit, np.clip(there, 0, 1).astype(np.float64), own, *ON_STRIP.get(own, ON_STRIP['']), within=True)[..., :3]
+        lit = (lit - veil * veiled) / (1 - veiled)
+        picture = grounds.mix(picture, lit, ON_CARDS)
     picture = grounds.mix(picture, foot[None, None], 0.55 * grounds.smooth(0.36, 0.0, x) * grounds.smooth(0.3, 0.5, y))
     finish.save(np.dstack([picture, np.ones((h, w))]), out(f'card-{name}'), None, 84)
 

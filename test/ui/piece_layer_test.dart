@@ -190,6 +190,89 @@ void main() {
       expect(drawn().first.thickness, layout.deckThickness(piled));
     });
 
+    testWidgets('the lights of the tokens are under all the pieces, one for '
+        'each pile, and one goes with each token that leaves it, on $name', (
+      tester,
+    ) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final game = GameController(
+        rules,
+        rules.newGame(names: ['A', 'B', 'C', 'D'], random: Random(1)),
+      );
+      final motion = Motion()..show(Arrangement.of(game));
+      addTearDown(motion.dispose);
+      addTearDown(game.dispose);
+      motion.advance(const Duration(seconds: 20));
+
+      /// Which lights a layer draws, each with where it is, once it is seen
+      /// that nothing it draws is under any of them.
+      Future<Map<int, Offset>> lightsOf(PieceGroup group) async {
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: PieceLayer(
+              key: ValueKey(group),
+              motion: motion,
+              layout: layout,
+              data: rules.data,
+              group: group,
+            ),
+          ),
+        );
+        final drawn = [
+          for (final element
+              in find
+                  .byWidgetPredicate(
+                    (widget) =>
+                        widget is TokenLight ||
+                        widget is TokenPiece ||
+                        widget is CardPiece ||
+                        widget is CastShadow,
+                  )
+                  .evaluate())
+            element.widget,
+        ];
+        final lights = drawn.whereType<TokenLight>().toList();
+        expect(drawn.take(lights.length), lights);
+        return {
+          for (final light in lights)
+            light.kind: tester.getCenter(find.byWidget(light)),
+        };
+      }
+
+      /// Where the token of a [kind] is that is drawn over all others.
+      Offset topOf(int kind) => tester.getCenter(
+        find
+            .byWidgetPredicate(
+              (widget) => widget is TokenPiece && widget.kind == kind,
+            )
+            .last,
+      );
+
+      final piles = await lightsOf(PieceGroup.onTable);
+      expect(piles.keys, unorderedEquals([0, 1, 2, 3, 4, wildKind]));
+      for (final MapEntry(key: kind, value: at) in piles.entries) {
+        expect((at - topOf(kind)).distance, lessThan(0.01));
+      }
+      expect(await lightsOf(PieceGroup.staged), isEmpty);
+      expect(await lightsOf(PieceGroup.moving), isEmpty);
+
+      game.pick(Resource.red);
+      motion.show(Arrangement.of(game));
+      expect((await lightsOf(PieceGroup.moving)).keys, [Resource.red.index]);
+      motion.advance(const Duration(seconds: 40));
+      expect((await lightsOf(PieceGroup.staged)).keys, [Resource.red.index]);
+      // The pile goes on shining, from one token lower.
+      final left = await lightsOf(PieceGroup.onTable);
+      expect(left.keys, unorderedEquals(piles.keys));
+      final red = Resource.red.index;
+      expect((left[red]! - topOf(red)).distance, lessThan(0.01));
+      expect(left[red], isNot(piles[red]));
+      expect(left[wildKind], piles[wildKind]);
+    });
+
     test('a card sent back while it is turning over does not jump, on '
         '$name', () {
       const deck = OnDeck(2, 30);

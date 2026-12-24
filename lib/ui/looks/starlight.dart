@@ -84,10 +84,12 @@ class Starlight extends Look {
     for (final resource in Resource.values) ...[
       'token-${resource.name}',
       'light-${resource.name}',
+      if (!lampOf(resource).shinesBlack) 'glow-${resource.name}',
       for (final scene in _scenes.expand((tier) => tier))
         'card-$scene-${resource.name}',
     ],
     'token-wild',
+    'glow-wild',
     for (var tier = 1; tier <= tierCount; tier++) 'back-$tier',
     for (var patron = 1; patron <= 10; patron++) 'patron-$patron',
   ]);
@@ -411,19 +413,23 @@ class Starlight extends Look {
     );
   }
 
-  /// Where a pile of tokens goes: a ring of light in their colour, with their
-  /// shape in the middle for when there are none. Those that shine black lie in
-  /// a pool of the dark.
+  /// Where a pile of tokens goes: a ring in their colour and in it their shape,
+  /// for when there are none. The light that they throw on the table comes with
+  /// them. Those that shine black lie in a pool of the dark.
   void _dock(Canvas canvas, Offset at, double token, Resource? kind) {
     final lamp = lampOf(kind);
-    final black = lamp.shinesBlack;
-    final shining = black ? lamp.rim : lamp.bright;
+    final shining = lamp.shinesBlack ? lamp.rim : lamp.bright;
     final r = token / 2;
-    // Its light goes out from it. The dark of the black one goes further, and
-    // what light there was is all round that.
-    final reach = r * (black ? 2.1 : 1.55);
-    final (glow, stops) = black
-        ? (
+    if (lamp.shinesBlack) {
+      // What light there was is all round it.
+      final reach = r * 2.1;
+      canvas.drawCircle(
+        at,
+        reach,
+        Paint()
+          ..shader = ui.Gradient.radial(
+            at,
+            reach,
             [
               const Color(0xFF000000),
               const Color(0xFF000000),
@@ -431,26 +437,15 @@ class Starlight extends Look {
               shining.withValues(alpha: 0.3),
               shining.withValues(alpha: 0),
             ],
-            [0.0, 0.52, 0.66, 0.8, 1.0],
-          )
-        : (
-            [
-              shining.withValues(alpha: 0.42),
-              shining.withValues(alpha: 0.42),
-              shining.withValues(alpha: 0),
-            ],
-            [0.0, 0.64, 1.0],
-          );
-    canvas.drawCircle(
-      at,
-      reach,
-      Paint()..shader = ui.Gradient.radial(at, reach, glow, stops),
-    );
+            const [0.0, 0.52, 0.66, 0.8, 1.0],
+          ),
+      );
+    }
     canvas.drawCircle(at, r * 1.06, Paint()..color = const Color(0xFF0B0D20));
     canvas.drawCircle(
       at,
-      r * 1.06,
-      stroke(max(1, token * 0.03), Color.lerp(shining, _white, 0.25)!),
+      r * 0.94,
+      stroke(max(1, token * 0.03), Color.lerp(shining, _night, 0.5)!),
     );
     canvas.drawPath(
       shapeOf(
@@ -590,6 +585,24 @@ class Starlight extends Look {
     canvas.drawPath(
       shapeOf(resource, face.deflate(size.width * 0.18)),
       Paint()..color = lamp.bright,
+    );
+  }
+
+  /// How wide the picture is of what the light in a token throws about, beside
+  /// the token.
+  static const double _glowWidth = 2.2;
+
+  @override
+  void tokenLight(Canvas canvas, Size size, Resource? resource) {
+    pictures.draw(
+      canvas,
+      'glow-${resource?.name ?? 'wild'}',
+      Rect.fromCenter(
+        center: size.center(Offset.zero),
+        width: size.width * _glowWidth,
+        height: size.height * _glowWidth,
+      ),
+      light: true,
     );
   }
 
