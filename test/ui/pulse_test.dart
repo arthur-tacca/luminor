@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:luminor/game/game.dart';
 import 'package:luminor/ui/arrangement.dart';
 import 'package:luminor/ui/pulse.dart';
 
@@ -8,12 +9,16 @@ import 'package:luminor/ui/pulse.dart';
 const int often = 30;
 
 /// How far up the lights of all kinds are at each of those times, for so many
-/// [seconds].
-List<List<double>> seen(Pulse pulse, int seconds) => [
+/// [seconds], or all the [lights] on the table.
+List<List<double>> seen(
+  Pulse pulse,
+  int seconds, {
+  int lights = wildKind + 1,
+}) => [
   for (var i = 0; i < seconds * often; i++)
     [
-      for (var kind = 0; kind <= wildKind; kind++)
-        pulse.heightOf(kind, i / often),
+      for (var light = 0; light < lights; light++)
+        pulse.heightOf(light, i / often, lights: lights),
     ],
 ];
 
@@ -87,34 +92,39 @@ void main() {
     }
   });
 
-  test('rarely: no more than one of them glows, briefly, and the next begins '
-      '10 to 20 seconds after it did', () {
-    final times = seen(Pulse.rarely, 3600);
-    for (final all in times) {
-      expect(
-        all.where((strength) => strength > 1e-9).length,
-        lessThanOrEqualTo(1),
-      );
-    }
-    final glows = [
-      for (var kind = 0; kind <= wildKind; kind++)
-        for (final (from, to) in glowsOf(kind, times)) (from, to, kind),
-    ]..sort((a, b) => a.$1.compareTo(b.$1));
-    expect(glows.length, inInclusiveRange(3600 ~/ 20, 3600 ~/ 10));
-    final waits = <double>[];
-    for (final (i, (from, to, kind)) in glows.indexed) {
-      expect(to - from, lessThan(2.2));
-      if (i == 0) continue;
-      final (before, _, other) = glows[i - 1];
-      expect(kind, isNot(other));
-      waits.add(from - before);
-    }
-    waits.sort();
-    expect(waits.first, inInclusiveRange(10 - 0.1, 12));
-    expect(waits.last, inInclusiveRange(18, 20 + 0.1));
-    // All of them have their turns.
-    expect(glows.map((glow) => glow.$3).toSet(), hasLength(wildKind + 1));
-  });
+  for (final (lights, all) in [
+    (wildKind + 1, 'the tokens'),
+    (wildKind + 1 + tierCount * marketSize, 'the tokens and the cards'),
+  ]) {
+    test('rarely: no more than one of $all glows, briefly, and the next begins '
+        '10 to 20 seconds after it did', () {
+      final times = seen(Pulse.rarely, 3600, lights: lights);
+      for (final all in times) {
+        expect(
+          all.where((strength) => strength > 1e-9).length,
+          lessThanOrEqualTo(1),
+        );
+      }
+      final glows = [
+        for (var light = 0; light < lights; light++)
+          for (final (from, to) in glowsOf(light, times)) (from, to, light),
+      ]..sort((a, b) => a.$1.compareTo(b.$1));
+      expect(glows.length, inInclusiveRange(3600 ~/ 20, 3600 ~/ 10));
+      final waits = <double>[];
+      for (final (i, (from, to, kind)) in glows.indexed) {
+        expect(to - from, lessThan(2.2));
+        if (i == 0) continue;
+        final (before, _, other) = glows[i - 1];
+        expect(kind, isNot(other));
+        waits.add(from - before);
+      }
+      waits.sort();
+      expect(waits.first, inInclusiveRange(10 - 0.1, 12));
+      expect(waits.last, inInclusiveRange(18, 20 + 0.1));
+      // All of them have their turns.
+      expect(glows.map((glow) => glow.$3).toSet(), hasLength(lights));
+    });
+  }
 
   test('now and then: each glows by itself, once in a while and never as '
       'regularly as a clock', () {
@@ -306,8 +316,8 @@ void main() {
     final away = <double>{};
     void draw() {
       for (var kind = 0; kind <= wildKind; kind++) {
-        inPiles.add(lights.strengthOf(kind));
-        away.add(lights.strengthOf(kind, loose: true));
+        inPiles.add(lights.strengthOf(kind, which: kind));
+        away.add(lights.strengthOf(kind));
       }
     }
 
@@ -323,7 +333,48 @@ void main() {
     final others = Lights(Pulse.oneByOne);
     addTearDown(others.dispose);
     for (var kind = 0; kind <= wildKind; kind++) {
-      expect(others.strengthOf(kind, loose: true), others.strengthOf(kind));
+      expect(others.strengthOf(kind, which: kind), others.strengthOf(kind));
     }
   });
+
+  testWidgets(
+    'the cards in the market have their turns as well where they glow '
+    'rarely, as soon as they are to',
+    (tester) async {
+      final lights = Lights(Pulse.rarely);
+      addTearDown(lights.dispose);
+      final slots = [
+        for (var tier = 1; tier <= tierCount; tier++)
+          for (var slot = 0; slot < marketSize; slot++)
+            Lights.inMarket(tier, slot),
+      ];
+      // They come after the piles, and no two are the same.
+      expect(slots, [
+        for (var i = 0; i < tierCount * marketSize; i++) wildKind + 1 + i,
+      ]);
+      final glowed = <int>{};
+      void draw() {
+        final now = [
+          for (var i = 0; i <= (lights.cards ? slots.last : wildKind); i++)
+            if (lights.strengthOf(0, which: i) > 0.9) i,
+        ];
+        if (now.length > 1) fail('$now glow at once');
+        glowed.addAll(now);
+      }
+
+      lights.addListener(draw);
+      Future<void> wait(int seconds) async {
+        for (var i = 0; i < seconds * often; i++) {
+          await tester.pump(const Duration(milliseconds: 1000 ~/ often));
+        }
+      }
+
+      await wait(120);
+      expect(glowed, isNotEmpty);
+      expect(glowed.intersection(slots.toSet()), isEmpty);
+      lights.cards = true;
+      await wait(300);
+      expect(glowed, containsAll(slots));
+    },
+  );
 }

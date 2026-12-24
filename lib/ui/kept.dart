@@ -13,6 +13,7 @@ class LastVisit {
     this.look,
     this.pulse,
     this.reach,
+    this.cardLights = false,
   });
 
   /// The names used last time, in turn order, and the avatars those players
@@ -33,6 +34,9 @@ class LastVisit {
 
   /// How far down and up they are to go, or null while that has not been set.
   final Reach? reach;
+
+  /// Whether the lights on the cards are to go with them.
+  final bool cardLights;
 }
 
 /// What is kept between visits: the players' names and avatars, the game
@@ -59,6 +63,7 @@ class Kept {
   static const String _lookKey = 'luminor.look';
   static const String _pulseKey = 'luminor.pulse';
   static const String _reachKey = 'luminor.reach';
+  static const String _cardLightsKey = 'luminor.cardLights';
 
   /// Reads all of it. Each thing is read by itself: one that cannot be read
   /// is forgotten, and the others are read all the same.
@@ -80,6 +85,7 @@ class Kept {
           (least: least, most: most),
         _ => null,
       },
+      cardLights: await _storage.read(_cardLightsKey) == 'true',
     );
   }
 
@@ -121,6 +127,10 @@ class Kept {
   /// Keeps how far down and up they are to go.
   Future<void> keepReach(Reach reach) =>
       _storage.write(_reachKey, jsonEncode([reach.least, reach.most]));
+
+  /// Keeps whether the lights on the cards are to go with them.
+  Future<void> keepCardLights(bool cardLights) =>
+      _storage.write(_cardLightsKey, '$cardLights');
 
   /// Keeps no game any more.
   Future<void> forgetGame() => _storage.write(_gameKey, null);

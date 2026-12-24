@@ -421,6 +421,43 @@ class _LooksSheetState extends State<LooksSheet> {
     Widget reach(double part) => pulsing != null && now.hasLights
         ? _ReachSlider(pulsing: pulsing, unit: part)
         : const SizedBox.expand();
+    // A look may have none.
+    final lit = now.hasLights;
+    final cards = pulsing?.cards ?? false;
+    Widget button(
+      String label,
+      VoidCallback onTap, {
+      String? text,
+      required IconData icon,
+    }) => BoardButton(
+      label: label,
+      onTap: lit ? onTap : null,
+      content: (ink, height) => Row(
+        children: [
+          Expanded(
+            child: FitText(
+              text ?? label,
+              size: height * 0.42,
+              colour: ink,
+              bold: true,
+              alignment: Alignment.centerLeft,
+            ),
+          ),
+          Icon(icon, size: height * 0.6, color: ink),
+        ],
+      ),
+    );
+    final ways = button(
+      'Lights: ${pulse.title}',
+      () => list(true),
+      icon: Icons.arrow_drop_down,
+    );
+    final cardsToo = button(
+      'Lights on the cards too${lit && cards ? ', chosen' : ''}',
+      () => pulsing?.onCards?.call(!cards),
+      text: 'Cards too',
+      icon: cards ? Icons.check_box : Icons.check_box_outline_blank,
+    );
     return Sheet(
       width: 0.86,
       onDismiss: _listing ? () => list(false) : widget.onClose,
@@ -438,7 +475,7 @@ class _LooksSheetState extends State<LooksSheet> {
                 child: Row(
                   children: [
                     SizedBox(
-                      width: part * 25,
+                      width: part * 22,
                       child: FitText(
                         'Theme',
                         size: part * 6.5,
@@ -452,37 +489,25 @@ class _LooksSheetState extends State<LooksSheet> {
                         child: wide ? reach(part) : null,
                       ),
                     ),
-                    SizedBox(
-                      width: part * (wide ? 48 : 44),
-                      child: BoardButton(
-                        label: 'Lights: ${pulse.title}',
-                        // A look may have none.
-                        onTap: now.hasLights ? () => list(true) : null,
-                        content: (ink, height) => Row(
-                          children: [
-                            Expanded(
-                              child: FitText(
-                                'Lights: ${pulse.title}',
-                                size: height * 0.42,
-                                colour: ink,
-                                bold: true,
-                                alignment: Alignment.centerLeft,
-                              ),
-                            ),
-                            Icon(
-                              Icons.arrow_drop_down,
-                              size: height * 0.6,
-                              color: ink,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                    SizedBox(width: part * 44, child: ways),
+                    if (wide) ...[
+                      SizedBox(width: part * 2),
+                      SizedBox(width: part * 32, child: cardsToo),
+                    ],
                   ],
                 ),
               ),
               SizedBox(height: part * 3),
               if (!wide) ...[
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: SizedBox(
+                    width: part * 44,
+                    height: part * 12,
+                    child: cardsToo,
+                  ),
+                ),
+                SizedBox(height: part * 3),
                 SizedBox(height: part * 12, child: reach(part)),
                 SizedBox(height: part * 3),
               ],
@@ -611,6 +636,7 @@ class _ReachSliderState extends State<_ReachSlider> {
       child: FitText('$percent%', size: unit * 4.6, bold: true),
     );
     return Row(
+      spacing: unit * 1.5,
       children: [
         figure(least),
         Expanded(

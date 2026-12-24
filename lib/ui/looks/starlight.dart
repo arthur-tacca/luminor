@@ -84,6 +84,7 @@ class Starlight extends Look {
     for (final resource in Resource.values) ...[
       'token-${resource.name}',
       'light-${resource.name}',
+      'gleam-${resource.name}',
       if (!lampOf(resource).shinesBlack) 'glow-${resource.name}',
       for (final scene in _scenes.expand((tier) => tier))
         'card-$scene-${resource.name}',
@@ -620,21 +621,13 @@ class Starlight extends Look {
   @override
   void dimToken(Canvas canvas, Size size, Resource? resource, double strength) {
     if (strength == 1) return;
-    final lost = 1 - strength;
     final lamp = lampOf(resource);
     final (plate, edge) = lamp.shinesBlack
         ? (
-            lamp.rim.withValues(alpha: lost * 0.75),
+            lamp.rim.withValues(alpha: (1 - strength) * 0.75),
             lamp.rim.withValues(alpha: 0),
           )
-        : (
-            Color.lerp(
-              Color.lerp(_white, lamp.bright, lost * 1.2),
-              const Color(0xFF000000),
-              lost * 0.8,
-            )!,
-            _white,
-          );
+        : (_leftOf(lamp, strength), _white);
     final face = Offset.zero & size;
     canvas.drawOval(
       face,
@@ -648,6 +641,13 @@ class Starlight extends Look {
         ),
     );
   }
+
+  /// How much there still is of each colour in a light that is only so strong.
+  static Color _leftOf(Lamp lamp, double strength) => Color.lerp(
+    Color.lerp(_white, lamp.bright, (1 - strength) * 1.2),
+    const Color(0xFF000000),
+    (1 - strength) * 0.8,
+  )!;
 
   /// The lamps on the rim go on down the side, as the stripes of a chip do.
   @override
@@ -695,17 +695,61 @@ class Starlight extends Look {
   static const double _lit = 0.74;
 
   @override
-  void emblem(Canvas canvas, Size size, Resource resource) {
+  void emblem(Canvas canvas, Size size, Resource resource, [Color? left]) {
     final place = Rect.fromCenter(
       center: size.center(Offset.zero),
       width: size.width / _lit,
       height: size.height / _lit,
     );
-    if (pictures.draw(canvas, 'light-${resource.name}', place)) return;
+    if (pictures.draw(canvas, 'light-${resource.name}', place, tint: left)) {
+      return;
+    }
     final lamp = lampOf(resource);
     final shape = shapeOf(resource, Offset.zero & size);
     canvas.drawPath(shape, Paint()..color = lamp.bright);
     canvas.drawPath(shape, stroke(max(0.75, size.width * 0.05), lamp.rim));
+  }
+
+  /// How wide the picture is of what the light on a card throws about, beside
+  /// the light. There is hardly any of it under the strip, so that the picture
+  /// on the card stays as it is.
+  static const double _gleamWidth = 3.68;
+
+  /// How strong the light is that is in the pictures of the cards already.
+  static const double _onCards = 0.3;
+
+  /// What it throws about is added to what there is of that in the picture of
+  /// the card, and some of that is covered up where there is to be less. One that
+  /// shines black has its dark come and go instead.
+  @override
+  void litEmblem(Canvas canvas, Size size, Resource resource, double strength) {
+    final lamp = lampOf(resource);
+    final gleam = 'gleam-${resource.name}';
+    final around = Rect.fromCenter(
+      center: size.center(Offset.zero),
+      width: size.width * _gleamWidth,
+      height: size.height * _gleamWidth,
+    );
+    final more = (strength - _onCards) / (1 - _onCards);
+    if (lamp.shinesBlack) {
+      final dark = _night.withValues(alpha: strength);
+      pictures.draw(canvas, gleam, around, shade: dark);
+    } else if (more >= 0) {
+      pictures.draw(canvas, gleam, around, strength: more);
+    } else {
+      final cover = _night.withValues(alpha: 0.5 * (1 - strength / _onCards));
+      pictures.draw(canvas, gleam, around, shade: cover);
+    }
+    emblem(
+      canvas,
+      size,
+      resource,
+      lamp.shinesBlack
+          ? _white.withValues(alpha: 0.25 + 0.75 * strength)
+          // There is no plate that goes dark with it, as there is on a token,
+          // so it would look as if it was off long before it is.
+          : _leftOf(lamp, sqrt(strength)),
+    );
   }
 
   /// The glass of a lamp that is off.

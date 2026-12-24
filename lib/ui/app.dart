@@ -140,6 +140,7 @@ class LuminorApp extends StatefulWidget {
 class _LuminorAppState extends State<LuminorApp> {
   late Look _look = widget.look;
   late Pulse? _pulse = widget.pulse;
+  late bool _cardLights = widget.last.cardLights;
 
   @override
   void initState() {
@@ -159,6 +160,12 @@ class _LuminorAppState extends State<LuminorApp> {
   void _choosePulse(Pulse pulse) {
     widget.kept.keepPulse(pulse.name);
     setState(() => _pulse = pulse);
+  }
+
+  /// The same for whether the lights on the cards go with them.
+  void _chooseCardLights(bool cardLights) {
+    widget.kept.keepCardLights(cardLights);
+    setState(() => _cardLights = cardLights);
   }
 
   /// A look draws with what it has at once, and with all its pictures as soon
@@ -182,8 +189,10 @@ class _LuminorAppState extends State<LuminorApp> {
               ? Pulse.steady
               : Pulse.atFirst),
       reach: widget.last.reach ?? reachAtFirst,
+      cards: _cardLights,
       onChoose: _choosePulse,
       onReach: widget.kept.keepReach,
+      onCards: _chooseCardLights,
       child: _Shell(child: _Flow(app: widget)),
     ),
   );

@@ -6,6 +6,7 @@ import '../game/game.dart';
 import 'controls.dart';
 import 'looks/look.dart';
 import 'looks/looks.dart';
+import 'pulse.dart';
 
 /// A token as a symbol: round, in the colour of what it is a token of, with a
 /// number on it.
@@ -141,9 +142,13 @@ class BonusChip extends StatelessWidget {
 /// cost goes up the left side, and the rest is kept clear for a picture. The
 /// look draws all that is under them.
 class CardFace extends StatelessWidget {
-  const CardFace(this.card, {super.key});
+  const CardFace(this.card, {super.key, this.which});
 
   final GameCard card;
+
+  /// Which of the lights on the table is the one on it, while it is in the
+  /// market ([Lights.inMarket]).
+  final int? which;
 
   /// How large each token of the cost is, the space between two and how far
   /// they are from the edges, as shares of the width of the card. Three go
@@ -201,7 +206,7 @@ class CardFace extends StatelessWidget {
                                   alignment: Alignment.centerLeft,
                                 ),
                         ),
-                        Emblem(card.bonus, size: band * 0.86),
+                        Emblem(card.bonus, size: band * 0.86, which: which),
                       ],
                     ),
                   ),
@@ -233,19 +238,39 @@ class CardFace extends StatelessWidget {
   }
 }
 
-/// What stands on a card for the resource that it gives.
+/// What stands on a card for the resource that it gives. In a look that has
+/// lights it is one, and can go up and down with those in the tokens.
 class Emblem extends StatelessWidget {
-  const Emblem(this.resource, {super.key, required this.size});
+  const Emblem(this.resource, {super.key, required this.size, this.which});
 
   final Resource resource;
   final double size;
 
+  /// Which of the lights on the table it is, as in [CardFace.which].
+  final int? which;
+
   @override
-  Widget build(BuildContext context) => Drawn(
-    (look, canvas, size) => look.emblem(canvas, size, resource),
-    of: resource,
-    size: Size.square(size),
-  );
+  Widget build(BuildContext context) {
+    final lights = Pulsing.lightsOf(context);
+    if (lights == null || !lights.cards) {
+      return Drawn(
+        (look, canvas, size) => look.emblem(canvas, size, resource),
+        of: resource,
+        size: Size.square(size),
+      );
+    }
+    return Drawn(
+      (look, canvas, size) => look.litEmblem(
+        canvas,
+        size,
+        resource,
+        lights.strengthOf(resource.index, which: which),
+      ),
+      of: (resource, which),
+      again: lights,
+      size: Size.square(size),
+    );
+  }
 }
 
 /// The back of a card, showing only its tier.

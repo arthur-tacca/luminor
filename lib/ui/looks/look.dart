@@ -164,6 +164,16 @@ abstract class Look {
   /// What stands on a card for the resource that it gives.
   void emblem(Canvas canvas, Size size, Resource resource);
 
+  /// The same with its light only so strong, where the lights on the cards go up
+  /// and down with those in the tokens. What it throws about may go on beyond
+  /// the card, but everything else on that is to stay as it is.
+  void litEmblem(
+    Canvas canvas,
+    Size size,
+    Resource resource,
+    double strength,
+  ) => emblem(canvas, size, resource);
+
   /// What stands for tokens of a kind where they are counted, wild ones where
   /// there is no [resource], and for bonuses. It is not [lit] when there are
   /// none.

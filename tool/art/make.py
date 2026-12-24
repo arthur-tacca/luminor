@@ -185,6 +185,40 @@ def lights(kind):
 lights.names = leds.KINDS
 
 
+# How wide the picture is of what the light on a card throws about, beside the
+# light (_gleamWidth in lib/ui/looks/starlight.dart), how much of it there is, and
+# how far below the strip the last of it is, as a share of the width of the card.
+GLEAM = 3.68
+GLEAMS = {'': (1.1, 0.9, 5.5), 'white': (0.65, 0.55, 4.1), 'purple': (1.3, 1.1, 6.9)}
+GONE = 0.12
+
+
+@makes
+def gleams(kind):
+    """What the light on a card throws about where it goes up and down with those
+    in the tokens: on its strip, and beyond the card at the top and the side. What
+    is under the strip is to stay as it is, so there is hardly any of it there."""
+    own = shown(kind)
+    name = f'light-{own}'
+    lamp = finish.load(raw(f'{name}-dark'))[..., 0] if own == 'black' else where(name)
+    n = 640
+    size = round(n / LIT / GLEAM)
+    lamp = grounds.placed(np.repeat(lamp[..., None], 4, axis=2).astype(np.float32), (n, n), size, (round((n - size) / 2),) * 2)[..., 3]
+    # The dark of the black one spreads as the light of any other does.
+    colours = CAST.get(own, CAST['white'])
+    a = finish.shine(np.zeros((n, n, 4)), np.clip(lamp, 0, 1).astype(np.float64), [grounds.hexed(c) for c in colours], GLEAMS.get(own, GLEAMS['']))
+    x, y = grounds.field(n, n)
+    a = a * (np.clip(1 - 2 * np.hypot(x - 0.5, y - 0.5), 0, 1) ** 1.25)[..., None]
+    foot = 0.5 + (STRIP - SYMBOL[1]) / SYMBOL[2] / GLEAM
+    a = a * grounds.smooth(foot + GONE / SYMBOL[2] / GLEAM, foot, y)[..., None]
+    if own == 'black':
+        a[..., :3] = 0
+    finish.save(a, out(f'gleam-{kind}'), 288, 90)
+
+
+gleams.names = leds.KINDS
+
+
 # ---- the robots
 
 @makes
@@ -474,6 +508,7 @@ table.names = ['table']
 ULTRAVIOLET = {
     'tokens': ['black'],
     'lights': ['black'],
+    'gleams': ['black'],
     'scenes': [name for name in scenes.names if name.endswith('-black')],
     'cards': [name for name in cards.names if name.endswith('-black')],
     'backs': [str(tier) for tier in panels.NOT_PURPLE],

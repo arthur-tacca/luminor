@@ -100,16 +100,18 @@ class LateLook extends Prototype {
 }
 
 /// A look with lights. It takes down how strong the one of each kind was
-/// whenever that was drawn, as it falls on the table and in the token, and how
-/// often a card was drawn.
+/// whenever that was drawn, as it falls on the table, in the token and on the
+/// cards, and how often a card was drawn.
 class LitLook extends Prototype {
   final Map<Resource?, List<double>> onTable = {};
   final Map<Resource?, List<double>> inTokens = {};
+  final Map<Resource?, List<double>> onCards = {};
   int cards = 0;
 
   void forget() {
     onTable.clear();
     inTokens.clear();
+    onCards.clear();
     cards = 0;
   }
 
@@ -134,6 +136,14 @@ class LitLook extends Prototype {
     Resource? resource,
     double strength,
   ) => (inTokens[resource] ??= []).add(strength);
+
+  @override
+  void litEmblem(
+    Canvas canvas,
+    Size size,
+    Resource resource,
+    double strength,
+  ) => (onCards[resource] ??= []).add(strength);
 
   @override
   void cardFace(Canvas canvas, Size size, GameCard card, double strip) {
@@ -3715,6 +3725,7 @@ void main() {
       for (final look in [...looks.skip(1), looks.first]) {
         await tapOver(tester, 'Theme: ${look.name}');
         expect(canTap(tester, 'Lights: Steady'), look.hasLights);
+        expect(canTap(tester, 'Lights on the cards too'), look.hasLights);
         if (look.hasLights) lit.add(look.name);
       }
       expect(lit, ['Starlight', 'Ultraviolet']);
@@ -3780,6 +3791,61 @@ void main() {
       }
       await wait(5);
       expect(lit.onTable.keys, unorderedEquals(kinds));
+    });
+
+    testWidgets('go up and down on the cards as well if they are to, at once '
+        'and for the next visit, and nothing else on those does', (
+      tester,
+    ) async {
+      final lit = LitLook();
+      looks.add(lit);
+      addTearDown(() => looks.remove(lit));
+      final handle = tester.ensureSemantics();
+      final playing = game(['Ann', 'Bob']);
+      final storage = await pumpApp(tester, look: 'lit', savedGame: playing);
+      storage.entries['luminor.look'] = 'lit';
+      storage.entries['luminor.game'] = saveGame(rules, playing);
+      await tester.pumpAndSettle();
+      expect(lit.onCards, isEmpty);
+      await holdCog(tester);
+      await tapThere(tester, 'Lights on the cards too');
+      expect(storage.entries['luminor.cardLights'], 'true');
+      expect(over('Lights on the cards too, chosen'), findsOneWidget);
+      expect(lit.onCards, isNotEmpty);
+      expect({for (final all in lit.onCards.values) ...all}, {1.0});
+
+      // They go with the tokens, and only they are drawn again for that.
+      await tester.pumpWidget(const SizedBox());
+      storage.entries['luminor.pulse'] = Pulse.oneByOne.name;
+      await tester.pumpWidget(await opened(storage));
+      Future<void> wait(int seconds) async {
+        for (var i = 0; i < seconds * 20; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+      }
+
+      await wait(6);
+      lit.forget();
+      await wait(10);
+      expect(lit.cards, 0);
+      expect(lit.onCards, isNotEmpty);
+      for (final MapEntry(key: kind, value: strengths) in lit.onCards.entries) {
+        expect(strengths.reduce(min), closeTo(0.5, 0.02));
+        expect(strengths.reduce(max), closeTo(1, 0.02));
+        expect(strengths.toSet(), lit.inTokens[kind]!.toSet());
+      }
+
+      await tester.pumpWidget(const SizedBox());
+      storage.entries['luminor.pulse'] = Pulse.steady.name;
+      await tester.pumpWidget(await opened(storage));
+      await tester.pumpAndSettle();
+      await holdCog(tester);
+      await tapThere(tester, 'Lights on the cards too, chosen');
+      expect(storage.entries['luminor.cardLights'], 'false');
+      lit.forget();
+      await tapOver(tester, 'Back to game');
+      expect(lit.onCards, isEmpty);
+      handle.dispose();
     });
 
     testWidgets('go one by one until something else is chosen, and are steady '

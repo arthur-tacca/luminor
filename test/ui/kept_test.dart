@@ -26,6 +26,7 @@ void main() {
     expect(last.look, isNull);
     expect(last.pulse, isNull);
     expect(last.reach, isNull);
+    expect(last.cardLights, isFalse);
   });
 
   test('what one visit keeps, the next reads back', () async {
@@ -37,6 +38,7 @@ void main() {
     await kept.keepLook('prototype');
     await kept.keepPulse('rarely');
     await kept.keepReach((least: 35, most: 90));
+    await kept.keepCardLights(true);
 
     final last = await Kept(storage, rules).read();
     expect(last.names, ['Ann', 'Bob']);
@@ -44,6 +46,7 @@ void main() {
     expect(last.look, 'prototype');
     expect(last.pulse, 'rarely');
     expect(last.reach, (least: 35, most: 90));
+    expect(last.cardLights, isTrue);
     expect(jsonEncode(last.game!.state.toJson()), jsonEncode(left().toJson()));
   });
 
@@ -59,6 +62,7 @@ void main() {
     await kept.keepLook('prototype');
     await kept.keepPulse('rarely');
     await kept.keepReach((least: 35, most: 90));
+    await kept.keepCardLights(true);
     expect(storage.entries, {
       'luminor.names': '["Ann","Bob"]',
       'luminor.avatars': '[4,0]',
@@ -66,6 +70,7 @@ void main() {
       'luminor.look': 'prototype',
       'luminor.pulse': 'rarely',
       'luminor.reach': '[35,90]',
+      'luminor.cardLights': 'true',
     });
   });
 

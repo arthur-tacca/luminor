@@ -3,10 +3,13 @@ import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 
+import '../game/game.dart';
 import 'arrangement.dart';
+import 'looks/look.dart';
 
-/// How the lights in the tokens go up and down, in a look that has lights. It
-/// is chosen where the look is.
+/// How the lights in the tokens go up and down, in a look that has lights, and
+/// those on the cards if they are to go with them. It is chosen where the look
+/// is.
 ///
 /// Which one was chosen is kept under its name here, so those are never to
 /// change.
@@ -14,8 +17,8 @@ enum Pulse {
   /// Not at all.
   steady('Steady'),
 
-  /// Only one token at a time, briefly, and then none for a good while: from 10
-  /// to 20 seconds after it began comes the next.
+  /// Only one of all there are at a time, briefly, and then none for a good
+  /// while: from 10 to 20 seconds after it began comes the next.
   rarely('Rarely'),
 
   /// Each by itself, every so often.
@@ -44,8 +47,12 @@ enum Pulse {
   static const int _kinds = wildKind + 1;
 
   /// How far up the light in the tokens of a [kind] is after so many
-  /// [seconds], from 0, when it is lowest, to 1.
-  double heightOf(int kind, double seconds) {
+  /// [seconds], from 0, when it is lowest, to 1. The cards that give that kind
+  /// go with them.
+  ///
+  /// Where there is only one at a time it goes by which one it is instead, of
+  /// all the [lights] on the table (see [Lights.strengthOf]).
+  double heightOf(int kind, double seconds, {int lights = _kinds}) {
     switch (this) {
       case steady:
         return 1;
@@ -55,7 +62,8 @@ enum Pulse {
         const every = 15.0;
         const long = 2.0;
         final turn = (seconds / every).floor();
-        if (kind != _rareOnes[turn % _rareOnes.length]) return 0;
+        final order = lights == _kinds ? _rareOnes : _rareOnesWithCards;
+        if (kind != order[turn % order.length]) return 0;
         final putOff = _chance(turn, 1) * 5;
         return _glow((seconds % every - putOff) / long - 0.5);
       case nowAndThen:
@@ -82,6 +90,9 @@ enum Pulse {
   /// Which of them it is when it is one at a time. Nobody is to see that there
   /// is an order in it.
   static const List<int> _rareOnes = [4, 1, 5, 2, 0, 3, 1, 4, 0, 5, 3, 2];
+  static const List<int> _rareOnesWithCards = [
+    12, 3, 17, 7, 0, 14, 10, 5, 9, 16, 2, 13, 6, 4, 15, 8, 1, 11, //
+  ];
 
   /// How many seconds each of them takes, where they do not go together.
   static const List<double> _paces = [4.3, 5.9, 3.7, 5.2, 6.7, 4.9];
@@ -106,8 +117,9 @@ typedef Reach = ({int least, int most});
 /// What that is until the players say something else.
 const Reach reachAtFirst = (least: 50, most: 100);
 
-/// The lights in the tokens as they go up and down. It says so whenever any of
-/// them is to be seen as it is now.
+/// The lights in the tokens as they go up and down, and those on the cards if
+/// they go with them. It says so whenever any of them is to be seen as it is
+/// now.
 ///
 /// In a browser everything on the screen is drawn again for every frame in
 /// which anything moves, and nothing else moves while the players think. So
@@ -116,9 +128,26 @@ const Reach reachAtFirst = (least: 50, most: 100);
 /// is nothing to draw. Where drawing takes long there are fewer of them. While
 /// nobody listens it stands still.
 class Lights extends ChangeNotifier {
-  Lights(this.pulse, {this._reach = reachAtFirst});
+  Lights(this.pulse, {this._reach = reachAtFirst, this._cards = false});
 
   final Pulse pulse;
+
+  /// Whether those on the cards go up and down as well. Otherwise they are
+  /// always the same, and none of this is about them.
+  bool get cards => _cards;
+  bool _cards;
+  set cards(bool cards) {
+    if (cards == _cards) return;
+    _cards = cards;
+    _seen = _now();
+    notifyListeners();
+  }
+
+  /// Which of all the lights on the table is the one on the card in that place
+  /// in the market. The first ones are those on the piles of tokens, by their
+  /// kinds.
+  static int inMarket(int tier, int slot) =>
+      wildKind + 1 + (tier - 1) * marketSize + slot;
 
   /// How far down and how far up they go.
   Reach get reach => _reach;
@@ -147,18 +176,29 @@ class Lights extends ChangeNotifier {
 
   late List<int> _seen = _now();
 
-  /// How strong the light in a token of a [kind] is. One that is [loose] is not
-  /// in its pile. There may be others of its kind then, and where only one
-  /// token at a time is to glow, that is the one on the pile.
-  double strengthOf(int kind, {bool loose = false}) =>
-      loose && pulse == Pulse.rarely ? _reach.least / 100 : _seen[kind] / 255;
+  /// How strong the light of a [kind] is, in a token or on a card. Where only
+  /// one at a time is to glow, it also matters [which] of all those on the table
+  /// it is: the top one of a pile, by its kind, or a card in the market. There
+  /// is none for a piece that is anywhere else, and that does not glow then.
+  double strengthOf(int kind, {int? which}) => pulse != Pulse.rarely
+      ? _seen[kind] / 255
+      : which == null
+      ? _reach.least / 100
+      : _seen[which] / 255;
 
-  /// All of them, out of 255.
+  /// All that go by themselves, out of 255. That is one for every kind, or for
+  /// every one on the table where there is only one at a time.
   List<int> _now() {
     final (:least, :most) = _reach;
+    final lights = pulse == Pulse.rarely && _cards
+        ? inMarket(tierCount + 1, 0)
+        : wildKind + 1;
     return [
-      for (var kind = 0; kind <= wildKind; kind++)
-        ((least + (most - least) * pulse.heightOf(kind, _time / 1000)) * 2.55)
+      for (var i = 0; i < lights; i++)
+        ((least +
+                    (most - least) *
+                        pulse.heightOf(i, _time / 1000, lights: lights)) *
+                2.55)
             .round(),
     ];
   }
@@ -204,8 +244,8 @@ class Lights extends ChangeNotifier {
     _time = time;
     if (time < _next) return;
     final now = _now();
-    for (var kind = 0; kind <= wildKind; kind++) {
-      if ((now[kind] - _seen[kind]).abs() < _step) continue;
+    for (final (i, strength) in now.indexed) {
+      if ((strength - _seen[i]).abs() < _step) continue;
       _seen = now;
       notifyListeners();
       return;
@@ -220,18 +260,21 @@ class Lights extends ChangeNotifier {
 }
 
 /// Has the lights in all the tokens in its [child] go up and down as [pulse]
-/// says.
+/// says, and with [cards] those on the cards as well.
 class Pulsing extends StatefulWidget {
   const Pulsing(
     this.pulse, {
     super.key,
     this.reach = reachAtFirst,
+    this.cards = false,
     this.onChoose,
     this.onReach,
+    this.onCards,
     required this.child,
   });
 
   final Pulse pulse;
+  final bool cards;
 
   /// How far down and up they go to begin with. After that it can be set where
   /// they are ([Lights.reach]), without anything being built again.
@@ -243,17 +286,29 @@ class Pulsing extends StatefulWidget {
   /// Is told when they have been set to go another way down or up.
   final ValueChanged<Reach>? onReach;
 
+  /// Has the lights on the cards go with them, or no longer.
+  final ValueChanged<bool>? onCards;
+
   final Widget child;
 
   static PulseScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<PulseScope>();
+
+  /// The lights that the pieces here have, or null where they have none or
+  /// those are always the same.
+  static Lights? lightsOf(BuildContext context) =>
+      lookOf(context).hasLights ? maybeOf(context)?.lights : null;
 
   @override
   State<Pulsing> createState() => _PulsingState();
 }
 
 class _PulsingState extends State<Pulsing> {
-  late Lights _lights = Lights(widget.pulse, reach: widget.reach);
+  late Lights _lights = Lights(
+    widget.pulse,
+    reach: widget.reach,
+    cards: widget.cards,
+  );
   late final AppLifecycleListener _sight;
 
   @override
@@ -269,10 +324,11 @@ class _PulsingState extends State<Pulsing> {
   void didUpdateWidget(Pulsing old) {
     super.didUpdateWidget(old);
     if (widget.reach != old.reach) _lights.reach = widget.reach;
+    _lights.cards = widget.cards;
     if (widget.pulse == old.pulse) return;
     final reach = _lights.reach;
     _lights.dispose();
-    _lights = Lights(widget.pulse, reach: reach);
+    _lights = Lights(widget.pulse, reach: reach, cards: widget.cards);
   }
 
   @override
@@ -285,26 +341,35 @@ class _PulsingState extends State<Pulsing> {
   @override
   Widget build(BuildContext context) => PulseScope(
     lights: _lights,
+    cards: widget.cards,
     onChoose: widget.onChoose,
     onReach: widget.onReach,
+    onCards: widget.onCards,
     child: widget.child,
   );
 }
 
-/// Says which lights the tokens under it have.
+/// Says which lights the pieces under it have.
 class PulseScope extends InheritedWidget {
   const PulseScope({
     super.key,
     required this.lights,
+    required this.cards,
     this.onChoose,
     this.onReach,
+    this.onCards,
     required super.child,
   });
 
   final Lights lights;
+
+  /// Whether those on the cards are among them.
+  final bool cards;
   final ValueChanged<Pulse>? onChoose;
   final ValueChanged<Reach>? onReach;
+  final ValueChanged<bool>? onCards;
 
   @override
-  bool updateShouldNotify(PulseScope old) => old.lights != lights;
+  bool updateShouldNotify(PulseScope old) =>
+      old.lights != lights || old.cards != cards;
 }

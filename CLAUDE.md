@@ -357,13 +357,17 @@ to the visual design.
   them. A tap on one gives everything that look at once, and they stay up, so
   that one can be tried after another, until "Back to game" or a tap beside
   them. What is staged stays staged. The choice is kept for the next visit.
-- A list in the top right corner of the same window says how the lights in the
+- A list at the top right of the same window says how the lights in the
   tokens go up and down, for the themes that have any. With the others it is
   faint and cannot be opened. It opens over the window, with all the ways there
   are, each with a small token of every kind that does just that. A tap on one
   of them chooses it and closes the list, and a tap anywhere else only closes
   the list. The choice goes for every theme with lights, and is kept as well.
-- Beside that list, or under it on an upright screen, is a slider with two knobs
+- Next to the list, or under it on an upright screen, is "Cards too", with a box
+  that is ticked while the lights on the cards go up and down with those in the
+  tokens. At first they do not. A tap changes it at once, and that is kept too.
+  It is faint for the themes that have no lights.
+- Beside those, or under them on an upright screen, is a slider with two knobs
   for how far down and how far up the lights go, from 0% to 100%, in steps of 5.
   The knobs are two light bulbs, each as bright as it says. Neither goes past
   the other. It works at once and is kept, and is not there for the themes that
@@ -436,21 +440,27 @@ and is meant to be fun.
   the table round it. There it is under all the pieces, so that none of them
   takes on the colour of another. The rim has no glow of its own. On the cards
   the lights glow much less, 30% of what they do on the tokens, and never
-  past the edge of the card. The symbols in the hands do not glow at all.
+  past the edge of the card, unless they are to go up and down as well. The
+  symbols in the hands do not glow at all.
 - The lights in the tokens can go up and down, and what they throw on the table
-  goes with them. The rims stay as they are, and so do the cards. At first it is
-  between 50% of their strength and all of it: between 80% and all of it nobody
-  noticed. There are seven ways to choose from (`Pulse`):
+  goes with them. The rims stay as they are. At first it is between 50% of their
+  strength and all of it: between 80% and all of it nobody noticed. There are
+  seven ways to choose from (`Pulse`):
   - "Steady": not at all. They are as bright as they are ever to be.
   - "Rarely": one token glows for two seconds, and 10 to 20 seconds after it
     began comes the next. There are never two at once. That was asked for, and
-    is to stay so.
+    is to stay so. With the lights on the cards it is one token or one card.
   - "Now and then": each glows about every 15 seconds, at a time of its own.
   - "One by one": they follow one another in the order of the resources, the
     wild one last. This is what there is until something else is chosen.
   - "In turns": every other one goes up while those between them go down.
   - "Together": all of them at once.
   - "Drifting": each at a pace of its own.
+- The lights on the cards can go with them, each like those in the tokens of
+  its colour. That is only the one in the strip along the top. The picture, with
+  whatever shines in it, the ground of the card and what it costs always stay as
+  they are. The light then glows on its strip and past the edge of the card, at
+  the top and the side, but hardly below the strip, where the picture is.
 - Whoever has asked their device for less that moves gets "Steady" at first.
 - The fronts of the cards tell what becomes of the lights. In the first tier
   they are being made (set down by a claw, welded, poured, cut from a plate),
@@ -702,6 +712,16 @@ was, for looking at the game with nothing printed on it.
   `Look.dimToken` lays over it what makes that less, while `Look.tokenLight` is
   told how strong the light on the table is to be. Only these two are drawn
   again when the lights change (`Drawn.again`).
+- Whether the lights on the cards go with them is `Lights.cards`. The `Emblem`
+  of a card is then drawn by `Look.litEmblem`, together with what it throws
+  about, and again whenever the lights change. Nothing else on the card is. In
+  Starlight what it throws about is a picture of its own (`gleam-…`), which
+  reaches beyond the card and fades out under the strip. Some of that light is
+  in the picture of the card already, and is allowed for
+  (`Starlight._onCards`): so the cards are drawn as ever while they do not go
+  with the tokens. Where only one light at a time is to glow, each on the table
+  has a number: the piles by their kinds, and then the places in the market
+  (`Lights.inMarket`).
 - `Drawn` is a widget that is drawn by the look. Whatever the drawing depends
   on besides the look and its size has to be given as `of`: it is only drawn
   again when that changes. `Still` is the same for what is behind everything
@@ -798,9 +818,10 @@ was, for looking at the game with nothing printed on it.
 - The platform only keeps pieces of text, each under a name (`Storage`).
   `Kept`, in `lib/ui/kept.dart`, is the one place that says which names
   there are and how each thing is written down: the players' names and
-  avatars, the game, which look was chosen, how its lights go, and how far.
-  Something new to keep is added there. Its tests spell the names and the forms
-  out, because players already have things kept under them.
+  avatars, the game, which look was chosen, how its lights go, how far, and
+  whether those on the cards do. Something new to keep is added there. Its tests
+  spell the names and the forms out, because players already have things kept
+  under them.
 - The game is kept with how it stood when its last turn began
   (`SavedGame`, in `lib/game/save.dart`), the two under the one name, so
   that neither is ever kept without the other. That part may be missing,

@@ -57,7 +57,17 @@ class Pictures {
   /// Draws a whole picture so that it fills [place], and says whether it was
   /// there. One of a light is given the [strength] of that, and is added to
   /// what is there, as light is.
-  bool draw(Canvas canvas, String name, Rect place, {double? strength}) {
+  ///
+  /// With a [tint] there is only as much of each colour in it as there is in
+  /// that. With a [shade] it is all of that colour, and as clear as it was.
+  bool draw(
+    Canvas canvas,
+    String name,
+    Rect place, {
+    double? strength,
+    Color? tint,
+    Color? shade,
+  }) {
     final picture = this[name];
     if (picture == null) return false;
     canvas.drawImageRect(
@@ -67,6 +77,11 @@ class Pictures {
       Paint()
         ..filterQuality = FilterQuality.medium
         ..color = Color.fromRGBO(0, 0, 0, strength ?? 1)
+        ..colorFilter = tint != null
+            ? ColorFilter.mode(tint, BlendMode.modulate)
+            : shade != null
+            ? ColorFilter.mode(shade, BlendMode.srcIn)
+            : null
         ..blendMode = strength == null ? BlendMode.srcOver : BlendMode.plus,
     );
     return true;

@@ -106,6 +106,7 @@ class CardPiece extends StatelessWidget {
     this.card,
     required this.tier,
     required this.thickness,
+    this.which,
   });
 
   /// How round the corners of a card are.
@@ -115,6 +116,9 @@ class CardPiece extends StatelessWidget {
   final int tier;
   final double thickness;
 
+  /// Which of the lights on the table is on it, as in [CardFace.which].
+  final int? which;
+
   @override
   Widget build(BuildContext context) {
     final card = this.card;
@@ -122,7 +126,7 @@ class CardPiece extends StatelessWidget {
       thickness: thickness,
       roundness: roundness,
       sideColour: lookOf(context).cardSide,
-      child: card == null ? CardBack(tier: tier) : CardFace(card),
+      child: card == null ? CardBack(tier: tier) : CardFace(card, which: which),
     );
   }
 }
@@ -194,7 +198,7 @@ class TokenPiece extends StatelessWidget {
   Widget build(BuildContext context) {
     // Null for a wild one.
     final resource = kind == wildKind ? null : Resource.values[kind];
-    final lights = covered ? null : _lightsOf(context);
+    final lights = covered ? null : Pulsing.lightsOf(context);
     return Drawn(
       (look, canvas, size) {
         final face = Offset.zero & size;
@@ -216,7 +220,7 @@ class TokenPiece extends StatelessWidget {
                 canvas,
                 size,
                 resource,
-                lights.strengthOf(kind, loose: loose),
+                lights.strengthOf(kind, which: loose ? null : kind),
               ),
               of: (kind, loose),
               again: lights,
@@ -224,11 +228,6 @@ class TokenPiece extends StatelessWidget {
     );
   }
 }
-
-/// The lights that the tokens here have, or null where they have none or those
-/// are always the same.
-Lights? _lightsOf(BuildContext context) =>
-    lookOf(context).hasLights ? Pulsing.maybeOf(context)?.lights : null;
 
 /// What the light in a token throws on the table round it, in a look that has
 /// lights. It goes where the token is, under that and any other piece.
@@ -244,13 +243,13 @@ class TokenLight extends StatelessWidget {
   Widget build(BuildContext context) {
     // Null for a wild one.
     final resource = kind == wildKind ? null : Resource.values[kind];
-    final lights = _lightsOf(context);
+    final lights = Pulsing.lightsOf(context);
     return Drawn(
       (look, canvas, size) => look.tokenLight(
         canvas,
         size,
         resource,
-        lights?.strengthOf(kind, loose: loose) ?? 1,
+        lights?.strengthOf(kind, which: loose ? null : kind) ?? 1,
       ),
       of: (kind, loose),
       again: lights,
