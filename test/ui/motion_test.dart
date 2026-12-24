@@ -323,15 +323,22 @@ void main() {
     });
     expect(sentBy(game.clearStage)[top], half(card, unseen, top));
 
-    // Reserved cards that come out to be looked at always take as long. Only
-    // the one that is staged then does not, nor when it is put back.
+    // Reserved cards that come out to be looked at, and go back, always take
+    // as long. Only the one that is staged then does not, nor when it is put
+    // back.
     expect(sentBy(() => game.showReserved(0)), {
-      const OnShow(0, 2): Motion.showFlight,
-      const OnShow(1, 2): Motion.showFlight,
+      const OnShow(0, 2): Motion.peekFlight,
+      const OnShow(1, 2): Motion.peekFlight,
     });
+    expect(sentBy(game.putAway), {
+      const HeldReserved(0, 0, 2): Motion.peekFlight,
+      const HeldReserved(0, 1, 2): Motion.peekFlight,
+    });
+    game.showReserved(0);
+    table.settle();
     expect(sentBy(() => game.stage(const StagedFromReserve(0))), {
       onStage: half(card, const OnShow(0, 2), onStage),
-      const HeldReserved(0, 0, 1): Motion.showFlight,
+      const HeldReserved(0, 0, 1): Motion.peekFlight,
     });
     expect(sentBy(game.clearStage), {
       const HeldReserved(0, 0, 2): half(
@@ -778,7 +785,7 @@ void main() {
       expect(motion.arriving(HeldReserved(0, i, 3)), 1);
     }
     // Asked for again before they are back, they turn round.
-    table.wait(Motion.showFlight ~/ 2);
+    table.wait(Motion.peekFlight ~/ 2);
     game.showReserved(game.state.current);
     expect(motion.arrivingFor(0), isEmpty);
     table.settle();
@@ -825,6 +832,7 @@ void main() {
       expect(card.from, OnDeck(2, n - i));
       expect(card.to, OffDeck(2, n - i, i, 5.0 - i));
       expect(card.begin - motion.now, Motion.dealStagger * i);
+      expect(card.end - card.begin, Motion.showFlight);
     }
     // The other decks stay as they are, and it is not a move.
     expect(table.arrangement.deckHeight(1), dealt.decks[0].length);
@@ -1195,6 +1203,10 @@ void main() {
     }
 
     game.showScores();
+    for (final sprite in motion.sprites) {
+      if (!sprite.isTravelling(motion.now)) continue;
+      expect(sprite.end - sprite.begin, Motion.showFlight);
+    }
     table.wait(ms(300));
     expect(motion.isMoving, isTrue);
     expectAllCounted();

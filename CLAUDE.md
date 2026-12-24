@@ -290,10 +290,11 @@ to the visual design.
   final round, the sign of a player who has finished and any sheet the rules
   call for wait until the last move has been carried out on the table.
 - How long everything takes is at the top of `Motion`. It was twice as fast
-  at first, which was too fast to follow. Only what goes to the staging area
-  while a move is put together, or back from it, is as fast as that again. That
-  was asked for. What the move then carries out is not, and nor are cards that
-  are only looked at.
+  at first, which was too fast to follow. Only two things are as fast as that
+  again: what goes to the staging area while a move is put together, or back
+  from it, and a player's reserved cards when they come out to be looked at and
+  go back. Both were asked for. What the move then carries out is not, and nor
+  are the scores or a deck that is looked through.
 - The further a token or a card goes, the longer it takes: about twice as long
   right across the screen as to the place next to it. That was asked for. At
   first the time was the same however far it was, and the tokens, which mostly

@@ -106,7 +106,12 @@ class Motion extends ChangeNotifier {
   /// move is only being put together.
   static const double staging = 0.5;
 
-  /// How long a card takes that is only out to be looked at, however far it is.
+  /// How long a reserved card takes when it comes out of the hand to be looked
+  /// at, and back again. However far it is, all of them get there together.
+  static const Duration peekFlight = Duration(milliseconds: 380);
+
+  /// The same for all else that is only looked at: what there are points for,
+  /// and the cards of a deck once the game is over.
   static const Duration showFlight = Duration(milliseconds: 760);
 
   /// A new card is dealt once the card it replaces is on its way.
@@ -481,10 +486,12 @@ class Motion extends ChangeNotifier {
 
   void _moveCards(Arrangement last, Arrangement next, bool moved) {
     final loose = next.looseCards;
-    Duration flightOf(Sprite card, Place to) =>
-        moved || card.to is OnStage || to is OnStage
-        ? _flight(card, to, moved)
-        : showFlight;
+    Duration flightOf(Sprite card, Place to) {
+      if (moved || card.to is OnStage || to is OnStage) {
+        return _flight(card, to, moved);
+      }
+      return card.to is OnShow || to is OnShow ? peekFlight : showFlight;
+    }
 
     // Cards that are no longer loose go into a hand or back on their deck.
     for (final id in _cards.keys.toList()) {
