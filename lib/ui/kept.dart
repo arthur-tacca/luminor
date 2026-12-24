@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../game/game.dart';
 import '../platform/storage.dart';
+import 'pulse.dart';
 
 /// What the last visit left behind.
 class LastVisit {
@@ -10,6 +11,7 @@ class LastVisit {
     this.avatars = const [],
     this.game,
     this.look,
+    this.pulse,
   });
 
   /// The names used last time, in turn order, and the avatars those players
@@ -23,6 +25,10 @@ class LastVisit {
 
   /// Which look was chosen, by its id, or null while none has been.
   final String? look;
+
+  /// How the lights in the tokens are to go up and down, by the name of the
+  /// [Pulse], or null while nothing has been chosen.
+  final String? pulse;
 }
 
 /// What is kept between visits: the players' names and avatars, the game
@@ -47,6 +53,7 @@ class Kept {
   static const String _avatarsKey = 'luminor.avatars';
   static const String _gameKey = 'luminor.game';
   static const String _lookKey = 'luminor.look';
+  static const String _pulseKey = 'luminor.pulse';
 
   /// Reads all of it. Each thing is read by itself: one that cannot be read
   /// is forgotten, and the others are read all the same.
@@ -61,6 +68,7 @@ class Kept {
       avatars: avatars,
       game: restoreGame(_rules, await _storage.read(_gameKey)),
       look: await _storage.read(_lookKey),
+      pulse: await _storage.read(_pulseKey),
     );
   }
 
@@ -94,6 +102,10 @@ class Kept {
 
   /// Keeps which look was chosen, by its id.
   Future<void> keepLook(String look) => _storage.write(_lookKey, look);
+
+  /// Keeps how the lights in the tokens are to go up and down, by the name of
+  /// the [Pulse].
+  Future<void> keepPulse(String pulse) => _storage.write(_pulseKey, pulse);
 
   /// Keeps no game any more.
   Future<void> forgetGame() => _storage.write(_gameKey, null);

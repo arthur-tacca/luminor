@@ -82,8 +82,13 @@ async function main() {
   const proxy = deployed && process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY } : undefined;
   const browser = await chromium.launch({ proxy });
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2 });
+  // The lights in the tokens are steady but for the step that is about them.
+  // The cloud environment has no graphics chip, and takes a good part of a
+  // second for each picture of the screen: lights that go up and down all the
+  // time leave the page hardly any time for what is tapped.
   const chosenBefore = (id) => {
     if (id && localStorage.getItem('luminor.look') === null) localStorage.setItem('luminor.look', JSON.stringify(id));
+    if (localStorage.getItem('luminor.pulse') === null) localStorage.setItem('luminor.pulse', JSON.stringify('steady'));
   };
   await context.addInitScript(chosenBefore, look);
   await context.addInitScript(() => {
@@ -389,16 +394,25 @@ async function main() {
     }
   };
 
-  // Holds the cog down for long enough to bring up the looks there are.
+  // Waits for something to be so, but not for ever, and says whether it is.
+  const soon = async (isSo) => {
+    for (let waited = 0; waited < 6000; waited += 100) {
+      if (await isSo()) return true;
+      await sleep(100);
+    }
+    return false;
+  };
+  // Holds the cog down for as long as it takes to bring up the looks there are.
   const holdCog = async () => {
     const cog = await find(/^Menu/);
     await page.mouse.move(cog.x, cog.y);
     await page.mouse.down();
-    await sleep(800);
+    await soon(() => find(/^Theme: /));
     await page.mouse.up();
     await sleep(400);
   };
-  const keptLook = () => page.evaluate(() => JSON.parse(localStorage.getItem('luminor.look')));
+  const stored = (name) => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), 'luminor.' + name);
+  const keptLook = () => stored('look');
 
   await page.goto(url);
   await open();
@@ -618,6 +632,39 @@ async function main() {
   const another = offered.find((label) => !/ chosen$/.test(label));
   expect(Boolean(inUse && another) && !(await labels()).includes('Undo last move') && lookBefore === look,
     `holding the cog down brings up the looks there are, and not the menu: ${offered.join(' | ')}`);
+
+  // The lights in the tokens go up and down in the way that is chosen from a
+  // list beside the looks. That can be seen, but nobody is told of it.
+  const lightsNow = async () => (await labels()).filter((label) => /^Lights: /.test(label));
+  const standsStill = async () => {
+    const one = await page.screenshot();
+    for (let i = 0; i < 2; i++) {
+      await sleep(700);
+      if (!one.equals(await page.screenshot())) return false;
+    }
+    return true;
+  };
+  const hasLights = (await find(/^Lights: /)).tappable;
+  if (hasLights) {
+    await tap(/^Lights: /);
+    await shot('8-lights');
+    const ways = await lightsNow();
+    expect(ways.length > 1 && ways.filter((label) => / chosen$/.test(label)).length === 1 && !(await labels()).includes('Back to game'),
+      `there is a list of the ways the lights can go: ${ways.join(' | ')}`);
+    await tap(/^Lights: .*, chosen$/);
+    for (const [way, moves] of [['Together', true], ['Steady', false]]) {
+      await tap(/^Lights: /);
+      await soon(() => find(exactly(`Lights: ${way}`)));
+      await tap(exactly(`Lights: ${way}`));
+      expect(await soon(async () => (await lightsNow()).join() === `Lights: ${way}` && (await labels()).includes('Back to game'))
+        && (await stored('pulse')) === way.toLowerCase(), `"${way}" can be chosen for them, and the looks are still there`);
+      await tap(/^Back to game$/);
+      await soon(async () => !(await find(/^Theme: /)));
+      await sleep(400);
+      expect((await standsStill()) !== moves, moves ? 'the lights then go up and down' : 'they then stay as they are');
+      await holdCog();
+    }
+  }
   await tap(exactly(another));
   await tap(/^Back to game$/);
   await shot('8-in-the-other-look');
@@ -627,6 +674,7 @@ async function main() {
   await sleep(300);
   await holdCog();
   expect((await labels()).includes(`${another}, chosen`), 'and is still there after a reload');
+  if (hasLights) expect((await lightsNow()).join() === 'Lights: Steady', 'and so is the way that the lights go');
   await tap(exactly(inUse.replace(/, chosen$/, '')));
   await tap(/^Back to game$/);
   expect(!(await labels()).includes('Start game') && (await labels()).some((label) => /, to play:/.test(label)),

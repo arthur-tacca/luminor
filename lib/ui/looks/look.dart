@@ -125,9 +125,27 @@ abstract class Look {
   /// The face of a token, or of a wild one where there is no [resource].
   void token(Canvas canvas, Size size, Resource? resource);
 
-  /// What the light in a token throws on the table, where a look has lights.
-  /// The token is [size] large and is drawn over this, which goes on beyond it.
-  void tokenLight(Canvas canvas, Size size, Resource? resource) {}
+  /// Whether there are lights in the tokens. They can go up and down (see
+  /// pulse.dart), and are at their strongest where nothing else is said.
+  bool get hasLights => false;
+
+  /// What the light in a token throws on the table. The token is [size] large
+  /// and is drawn over this, which goes on beyond it. The [strength] of the
+  /// light is 1 at the most.
+  void tokenLight(
+    Canvas canvas,
+    Size size,
+    Resource? resource,
+    double strength,
+  ) {}
+
+  /// Laid over the face of a token for its light to have only that [strength].
+  void dimToken(
+    Canvas canvas,
+    Size size,
+    Resource? resource,
+    double strength,
+  ) {}
 
   /// The sides of a card, and of every other card in a deck.
   Color get cardSide;
@@ -256,6 +274,7 @@ class Drawn extends StatelessWidget {
     this.draw, {
     super.key,
     this.of,
+    this.again,
     this.size = Size.zero,
     this.child,
   });
@@ -266,34 +285,44 @@ class Drawn extends StatelessWidget {
   /// only done again when this is no longer the same.
   final Object? of;
 
+  /// What says when it is to be done again all the same. As that can be often,
+  /// nothing else has to be drawn again with it.
+  final Listenable? again;
+
   final Size size;
   final Widget? child;
 
   @override
   Widget build(BuildContext context) {
     final look = lookOf(context);
-    return CustomPaint(
-      painter: _Drawing(look, look.isReady, draw, of),
+    final drawing = CustomPaint(
+      painter: _Drawing(look, look.isReady, draw, of, again),
       size: size,
       child: child,
     );
+    return again == null ? drawing : RepaintBoundary(child: drawing);
   }
 }
 
 class _Drawing extends CustomPainter {
-  _Drawing(this.look, this.isReady, this.draw, this.of);
+  _Drawing(this.look, this.isReady, this.draw, this.of, this.again)
+    : super(repaint: again);
 
   final Look look;
   final bool isReady;
   final void Function(Look look, Canvas canvas, Size size) draw;
   final Object? of;
+  final Listenable? again;
 
   @override
   void paint(Canvas canvas, Size size) => draw(look, canvas, size);
 
   @override
   bool shouldRepaint(_Drawing old) =>
-      old.look != look || old.isReady != isReady || old.of != of;
+      old.look != look ||
+      old.isReady != isReady ||
+      old.of != of ||
+      old.again != again;
 }
 
 /// Something that the look draws and that then stays as it is, however much

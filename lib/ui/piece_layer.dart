@@ -277,11 +277,11 @@ class PieceLayer extends StatelessWidget {
             _token(
               (sprite.serial, 'light'),
               poses[sprite]!,
-              TokenLight(kind: sprite.id),
+              TokenLight(kind: sprite.id, loose: sprite.to is! InPile),
             ).last,
         for (final sprite in sprites)
           if (!piled.contains(sprite))
-            ..._piece(sprite, poses[sprite]!)
+            ..._piece(sprite, poses[sprite]!, covered: !shines(sprite))
           else if (sprite == piled.last)
             ..._piece(sprite, poses[piled.first]!, cards: piled.length),
       ],
@@ -310,8 +310,14 @@ class PieceLayer extends StatelessWidget {
     child: child,
   );
 
-  /// A piece, or a pile of [cards] with that one on top.
-  List<Widget> _piece(Sprite sprite, Pose pose, {int cards = 1}) {
+  /// A piece, or a pile of [cards] with that one on top. A token may be
+  /// [covered] by another.
+  List<Widget> _piece(
+    Sprite sprite,
+    Pose pose, {
+    int cards = 1,
+    bool covered = false,
+  }) {
     switch (sprite.type) {
       case PieceType.card:
         final card = data.card(sprite.id);
@@ -335,7 +341,12 @@ class PieceLayer extends StatelessWidget {
         return _token(
           sprite.serial,
           pose,
-          TokenPiece(kind: sprite.id, thickness: layout.tokenThickness),
+          TokenPiece(
+            kind: sprite.id,
+            thickness: layout.tokenThickness,
+            covered: covered,
+            loose: sprite.to is! InPile,
+          ),
         );
       case PieceType.patron:
         return standing(

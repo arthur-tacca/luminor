@@ -7,6 +7,7 @@ import 'arrangement.dart';
 import 'controls.dart';
 import 'looks/look.dart';
 import 'pieces.dart';
+import 'pulse.dart';
 
 // The pieces as solid things on the table. Each is drawn as its top, the
 // way it looks from straight above, with its thickness going down from
@@ -172,15 +173,28 @@ class TilePiece extends StatelessWidget {
 
 /// A token: a round chip, [thickness] thick.
 class TokenPiece extends StatelessWidget {
-  const TokenPiece({super.key, required this.kind, required this.thickness});
+  const TokenPiece({
+    super.key,
+    required this.kind,
+    required this.thickness,
+    this.covered = false,
+    this.loose = false,
+  });
 
   final int kind;
   final double thickness;
+
+  /// Whether it has another on top of it, so that only its side can be seen.
+  final bool covered;
+
+  /// Whether it is away from its pile.
+  final bool loose;
 
   @override
   Widget build(BuildContext context) {
     // Null for a wild one.
     final resource = kind == wildKind ? null : Resource.values[kind];
+    final lights = covered ? null : _lightsOf(context);
     return Drawn(
       (look, canvas, size) {
         final face = Offset.zero & size;
@@ -194,24 +208,52 @@ class TokenPiece extends StatelessWidget {
       },
       of: (kind, thickness),
       size: Size.infinite,
+      // The token stays as it is, and its light is made less.
+      child: lights == null
+          ? null
+          : Drawn(
+              (look, canvas, size) => look.dimToken(
+                canvas,
+                size,
+                resource,
+                lights.strengthOf(kind, loose: loose),
+              ),
+              of: (kind, loose),
+              again: lights,
+            ),
     );
   }
 }
 
+/// The lights that the tokens here have, or null where they have none or those
+/// are always the same.
+Lights? _lightsOf(BuildContext context) =>
+    lookOf(context).hasLights ? Pulsing.maybeOf(context)?.lights : null;
+
 /// What the light in a token throws on the table round it, in a look that has
 /// lights. It goes where the token is, under that and any other piece.
 class TokenLight extends StatelessWidget {
-  const TokenLight({super.key, required this.kind});
+  const TokenLight({super.key, required this.kind, this.loose = false});
 
   final int kind;
+
+  /// Whether the token is away from its pile.
+  final bool loose;
 
   @override
   Widget build(BuildContext context) {
     // Null for a wild one.
     final resource = kind == wildKind ? null : Resource.values[kind];
+    final lights = _lightsOf(context);
     return Drawn(
-      (look, canvas, size) => look.tokenLight(canvas, size, resource),
-      of: kind,
+      (look, canvas, size) => look.tokenLight(
+        canvas,
+        size,
+        resource,
+        lights?.strengthOf(kind, loose: loose) ?? 1,
+      ),
+      of: (kind, loose),
+      again: lights,
       size: Size.infinite,
     );
   }

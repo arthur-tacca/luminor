@@ -1,0 +1,265 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/widgets.dart';
+
+import 'arrangement.dart';
+
+/// How the lights in the tokens go up and down, in a look that has lights. It
+/// is chosen where the look is.
+///
+/// Which one was chosen is kept under its name here, so those are never to
+/// change.
+enum Pulse {
+  /// Not at all.
+  steady('Steady'),
+
+  /// Only one token at a time, briefly, and then none for a good while: from 10
+  /// to 20 seconds after it began comes the next.
+  rarely('Rarely'),
+
+  /// Each by itself, every so often.
+  nowAndThen('Now and then'),
+
+  /// One after another, in the order of the resources.
+  oneByOne('One by one'),
+
+  /// Every other one goes up while those between them go down.
+  inTurns('In turns'),
+
+  /// All at once.
+  together('Together'),
+
+  /// Each at a pace of its own.
+  drifting('Drifting');
+
+  const Pulse(this.title);
+
+  /// What it is called where it is chosen.
+  final String title;
+
+  /// The one there is until another is chosen.
+  static const Pulse atFirst = oneByOne;
+
+  /// How strong a light is at the least, where it is 1 at the most.
+  static const double least = 0.8;
+
+  static const int _kinds = wildKind + 1;
+
+  /// How strong the light in the tokens of a [kind] is after so many
+  /// [seconds].
+  double strengthOf(int kind, double seconds) =>
+      least + (1 - least) * _heightOf(kind, seconds);
+
+  /// The same from 0, when it is lowest, to 1.
+  double _heightOf(int kind, double seconds) {
+    switch (this) {
+      case steady:
+        return 1;
+      case rarely:
+        // The wait is as long as [every], but for the difference between how
+        // long two of them are put off.
+        const every = 15.0;
+        const long = 2.0;
+        final turn = (seconds / every).floor();
+        if (kind != _rareOnes[turn % _rareOnes.length]) return 0;
+        final putOff = _chance(turn, 1) * 5;
+        return _glow((seconds % every - putOff) / long - 0.5);
+      case nowAndThen:
+        // Once in every so many seconds, some time in them.
+        const every = 15.0;
+        const long = 2.8;
+        final time = seconds / every + kind / _kinds;
+        final putOff = _chance(time.floor(), kind) * (every - long);
+        return _glow((time % 1 * every - putOff) / long - 0.5);
+      case oneByOne:
+        // How many places it is from the one whose turn it is, where the last
+        // is next to the first. One goes up while that before it goes down.
+        final behind = (seconds / 1.5 - kind) % _kinds;
+        return _glow(min(behind, _kinds - behind) / 3);
+      case inTurns:
+        return _breath(seconds / 5 + kind % 2 / 2);
+      case together:
+        return _breath(seconds / 5);
+      case drifting:
+        return _breath(seconds / _paces[kind] + kind / _kinds);
+    }
+  }
+
+  /// Which of them it is when it is one at a time. Nobody is to see that there
+  /// is an order in it.
+  static const List<int> _rareOnes = [4, 1, 5, 2, 0, 3, 1, 4, 0, 5, 3, 2];
+
+  /// How many seconds each of them takes, where they do not go together.
+  static const List<double> _paces = [4.3, 5.9, 3.7, 5.2, 6.7, 4.9];
+
+  /// Up and down again, once for every whole number of [turns].
+  static double _breath(double turns) => (1 + cos(2 * pi * turns)) / 2;
+
+  /// The same only once. [away] is how far off it is from being highest, as a
+  /// share of how long it takes.
+  static double _glow(double away) => _breath(min(away.abs(), 0.5));
+
+  /// Something from 0 to 1 that nobody could guess, always the same for the
+  /// same two numbers.
+  static double _chance(int a, int b) =>
+      (sin(a * 12.9898 + b * 78.233) * 43758.5453) % 1;
+}
+
+/// The lights in the tokens as they go up and down. It says so whenever any of
+/// them is to be seen as it is now.
+///
+/// In a browser everything on the screen is drawn again for every frame in
+/// which anything moves, and nothing else moves while the players think. So
+/// this does not go by the clock of the screen. The lights change in steps,
+/// which are just too small for anyone to see, and between two of those there
+/// is nothing to draw. While nobody listens it stands still.
+class Lights extends ChangeNotifier {
+  Lights(this.pulse);
+
+  final Pulse pulse;
+
+  /// How often it is looked whether there is a step to take, in milliseconds.
+  static const int _every = 33;
+
+  /// How much one of them has to have changed for that, out of 255.
+  static const int _step = 3;
+
+  /// How much time has passed for them, in milliseconds.
+  int _time = 0;
+  Timer? _timer;
+  bool _resting = false;
+
+  late List<int> _seen = _now();
+
+  /// How strong the light in a token of a [kind] is. One that is [loose] is not
+  /// in its pile. There may be others of its kind then, and where only one
+  /// token at a time is to glow, that is the one on the pile.
+  double strengthOf(int kind, {bool loose = false}) =>
+      loose && pulse == Pulse.rarely ? Pulse.least : _seen[kind] / 255;
+
+  /// All of them, out of 255.
+  List<int> _now() => [
+    for (var kind = 0; kind <= wildKind; kind++)
+      (pulse.strengthOf(kind, _time / 1000) * 255).round(),
+  ];
+
+  @override
+  void addListener(VoidCallback listener) {
+    super.addListener(listener);
+    _run();
+  }
+
+  /// Whether they are to stay as they are for a while, as nobody can see them.
+  set resting(bool resting) {
+    _resting = resting;
+    _run();
+  }
+
+  /// Goes on, or stands still.
+  void _run() {
+    if (!hasListeners || _resting || pulse == Pulse.steady) {
+      _timer?.cancel();
+      _timer = null;
+    } else if (_timer == null) {
+      final before = _time;
+      _timer = Timer.periodic(
+        const Duration(milliseconds: _every),
+        // It also counts the times that it had to leave out.
+        (timer) => _look(before + timer.tick * _every),
+      );
+    }
+  }
+
+  void _look(int time) {
+    // Whoever no longer listens is only missed here. While things move, those
+    // who do go and come again all the time.
+    _run();
+    if (_timer == null) return;
+    _time = time;
+    final now = _now();
+    for (var kind = 0; kind <= wildKind; kind++) {
+      if ((now[kind] - _seen[kind]).abs() < _step) continue;
+      _seen = now;
+      notifyListeners();
+      return;
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+}
+
+/// Has the lights in all the tokens in its [child] go up and down as [pulse]
+/// says.
+class Pulsing extends StatefulWidget {
+  const Pulsing(this.pulse, {super.key, this.onChoose, required this.child});
+
+  final Pulse pulse;
+
+  /// Has them do it in another way, from now on.
+  final ValueChanged<Pulse>? onChoose;
+
+  final Widget child;
+
+  static PulseScope? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<PulseScope>();
+
+  @override
+  State<Pulsing> createState() => _PulsingState();
+}
+
+class _PulsingState extends State<Pulsing> {
+  late Lights _lights = Lights(widget.pulse);
+  late final AppLifecycleListener _sight;
+
+  @override
+  void initState() {
+    super.initState();
+    _sight = AppLifecycleListener(
+      onHide: () => _lights.resting = true,
+      onShow: () => _lights.resting = false,
+    );
+  }
+
+  @override
+  void didUpdateWidget(Pulsing old) {
+    super.didUpdateWidget(old);
+    if (widget.pulse == old.pulse) return;
+    _lights.dispose();
+    _lights = Lights(widget.pulse);
+  }
+
+  @override
+  void dispose() {
+    _sight.dispose();
+    _lights.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => PulseScope(
+    lights: _lights,
+    onChoose: widget.onChoose,
+    child: widget.child,
+  );
+}
+
+/// Says which lights the tokens under it have.
+class PulseScope extends InheritedWidget {
+  const PulseScope({
+    super.key,
+    required this.lights,
+    this.onChoose,
+    required super.child,
+  });
+
+  final Lights lights;
+  final ValueChanged<Pulse>? onChoose;
+
+  @override
+  bool updateShouldNotify(PulseScope old) => old.lights != lights;
+}

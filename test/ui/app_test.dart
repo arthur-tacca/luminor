@@ -24,6 +24,7 @@ import 'package:luminor/ui/motion.dart';
 import 'package:luminor/ui/notices.dart';
 import 'package:luminor/ui/pieces.dart';
 import 'package:luminor/ui/player_panel.dart';
+import 'package:luminor/ui/pulse.dart';
 import 'package:luminor/ui/sheets.dart';
 import 'package:luminor/ui/solids.dart';
 import 'package:material_ui/material_ui.dart';
@@ -98,6 +99,63 @@ class LateLook extends Prototype {
   }
 }
 
+/// A look with lights. It takes down how strong the one of each kind was
+/// whenever that was drawn, as it falls on the table and in the token, and how
+/// often a card was drawn.
+class LitLook extends Prototype {
+  final Map<Resource?, List<double>> onTable = {};
+  final Map<Resource?, List<double>> inTokens = {};
+  int cards = 0;
+
+  void forget() {
+    onTable.clear();
+    inTokens.clear();
+    cards = 0;
+  }
+
+  @override
+  String get id => 'lit';
+
+  @override
+  bool get hasLights => true;
+
+  @override
+  void tokenLight(
+    Canvas canvas,
+    Size size,
+    Resource? resource,
+    double strength,
+  ) => (onTable[resource] ??= []).add(strength);
+
+  @override
+  void dimToken(
+    Canvas canvas,
+    Size size,
+    Resource? resource,
+    double strength,
+  ) => (inTokens[resource] ??= []).add(strength);
+
+  @override
+  void cardFace(Canvas canvas, Size size, GameCard card, double strip) {
+    cards++;
+    super.cardFace(canvas, size, card, strip);
+  }
+}
+
+/// The app with what [storage] holds, as it is when the page is opened.
+///
+/// The lights in the tokens are steady here unless something else has been
+/// chosen. Nothing on the table would ever come to rest otherwise, and
+/// `pumpAndSettle` would wait for that in vain.
+Future<LuminorApp> opened(MemoryStorage storage, {Immersive? immersive}) {
+  storage.entries.putIfAbsent('luminor.pulse', () => Pulse.steady.name);
+  return openApp(
+    rules: rules,
+    storage: storage,
+    immersive: immersive ?? NoImmersive(),
+  );
+}
+
 /// Opens the page as a tab of a browser does: the app if this tab has the
 /// game, and what [storage] holds is only read once it has.
 Future<void> pumpTab(
@@ -109,11 +167,7 @@ Future<void> pumpTab(
   tester.view.physicalSize = const Size(915, 412);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  Future<Widget> open() => openApp(
-    rules: rules,
-    storage: storage,
-    immersive: immersive ?? NoImmersive(),
-  );
+  Future<Widget> open() => opened(storage, immersive: immersive);
   await tester.pumpWidget(
     OneTab(
       lock: lock,
@@ -124,7 +178,9 @@ Future<void> pumpTab(
   await tester.pumpAndSettle();
 }
 
-/// Shows the app on a screen of the given size.
+/// Shows the app on a screen of the given size. The lights in the tokens are
+/// steady (see [opened]), unless they are to go in the way of [pulse], which is
+/// null where none has been chosen.
 Future<MemoryStorage> pumpApp(
   WidgetTester tester, {
   Size size = const Size(915, 412),
@@ -134,6 +190,7 @@ Future<MemoryStorage> pumpApp(
   List<String> names = const [],
   List<int> avatars = const [],
   String? look,
+  Pulse? pulse = Pulse.steady,
   MemoryStorage? storage,
 }) async {
   tester.view.physicalSize = size;
@@ -150,6 +207,7 @@ Future<MemoryStorage> pumpApp(
         avatars: avatars,
         game: savedGame == null ? null : SavedGame(savedGame, before: before),
         look: look,
+        pulse: pulse?.name,
       ),
       random: Random(4),
     ),
@@ -250,6 +308,12 @@ Future<TestGesture> hold(WidgetTester tester, Pattern label) async {
   await tester.pump(const Duration(milliseconds: 700));
   await tester.pumpAndSettle();
   return gesture;
+}
+
+/// Holds the cog down for long enough for the looks to come up.
+Future<void> holdCog(WidgetTester tester) async {
+  await (await hold(tester, 'Menu')).up();
+  await tester.pumpAndSettle();
 }
 
 /// A new game with [names], the first of them to play, and then whatever
@@ -2885,13 +2949,7 @@ void main() {
       await tapLabel(tester, 'Back to game');
       Future<void> reload() async {
         await tester.pumpWidget(const SizedBox());
-        await tester.pumpWidget(
-          await openApp(
-            rules: rules,
-            storage: storage,
-            immersive: NoImmersive(),
-          ),
-        );
+        await tester.pumpWidget(await opened(storage));
         await tester.pumpAndSettle();
       }
 
@@ -3231,12 +3289,6 @@ void main() {
     Look lookNow(WidgetTester tester) =>
         lookOf(tester.element(find.byType(Scaffold)));
 
-    /// Holds the cog down for long enough.
-    Future<void> holdCog(WidgetTester tester) async {
-      await (await hold(tester, 'Menu')).up();
-      await tester.pumpAndSettle();
-    }
-
     testWidgets('come up when the cog is held down, and the one that is '
         'tapped is there at once and for the next visit', (tester) async {
       final handle = tester.ensureSemantics();
@@ -3502,6 +3554,210 @@ void main() {
         handle.dispose();
       });
     }
+  });
+
+  group('the lights in the tokens', () {
+    /// How they go now, on the table.
+    Pulse pulseNow(WidgetTester tester) =>
+        Pulsing.maybeOf(tester.element(find.byType(Scaffold)))!.lights.pulse;
+
+    /// Taps what is labelled [label] in the window. While the lights go up and
+    /// down there is no waiting for everything to come to rest.
+    Future<void> tapThere(WidgetTester tester, Pattern label) async {
+      await tester.tap(over(label));
+      await tester.pump();
+    }
+
+    testWidgets('go up and down in the way that is chosen from a list beside '
+        'the looks, at once and for the next visit', (tester) async {
+      final handle = tester.ensureSemantics();
+      final storage = await pumpApp(tester, savedGame: game(['Ann', 'Bob']));
+      await tester.pumpAndSettle();
+      await tapLabel(tester, RegExp(r'^Supply: 4 white'));
+      await holdCog(tester);
+      expect(storage.entries.keys, isNot(contains('luminor.pulse')));
+
+      var now = Pulse.steady;
+      for (final pulse in [...Pulse.values.skip(1), Pulse.steady]) {
+        await tapThere(tester, 'Lights: ${now.title}');
+        // All the ways there are, and nothing of what the list lies over.
+        expect(spoken(tester), [
+          'Close list',
+          for (final way in Pulse.values)
+            'Lights: ${way.title}${way == now ? ', chosen' : ''}',
+        ]);
+        for (final way in Pulse.values) {
+          final choice = over(
+            'Lights: ${way.title}${way == now ? ', chosen' : ''}',
+          ).last;
+          expect(choice.hitTestable(), findsOneWidget);
+        }
+
+        await tester.tap(over('Lights: ${pulse.title}').last);
+        await tester.pump();
+        expect(pulseNow(tester), pulse);
+        expect(storage.entries['luminor.pulse'], pulse.name);
+        // The list is gone, and the looks are still there.
+        expect(over('Close list'), findsNothing);
+        expect(over('Lights: ${pulse.title}'), findsOneWidget);
+        expect(over('Theme: Ultraviolet, chosen'), findsOneWidget);
+        now = pulse;
+      }
+
+      await tapOver(tester, 'Back to game');
+      expect(find.byType(LooksSheet), findsNothing);
+      // Nothing has happened to the game.
+      expect(labelled(RegExp(r'^Ann, to play:')), findsOneWidget);
+      expect(labelled(RegExp(r'^Staged: ')), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('have a list that a tap beside it closes, and nothing else', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final storage = await pumpApp(tester, savedGame: game(['Ann', 'Bob']));
+      await tester.pumpAndSettle();
+      await holdCog(tester);
+      final look = tester.getCenter(over('Theme: Homespun'));
+      for (final beside in [
+        // On the board, on the name of the window, and on one of the looks.
+        const Offset(12, 200),
+        tester.getCenter(find.text('Theme')),
+        tester.getCenter(over('Theme: Ultraviolet, chosen')),
+      ]) {
+        await tapThere(tester, 'Lights: Steady');
+        expect(over('Close list'), findsOneWidget);
+        await tester.tapAt(beside);
+        await tester.pumpAndSettle();
+        expect(over('Close list'), findsNothing);
+        expect(find.byType(LooksSheet), findsOneWidget);
+        expect(over('Theme: Ultraviolet, chosen'), findsOneWidget);
+      }
+      expect(pulseNow(tester), Pulse.steady);
+      expect(storage.entries.keys, ['luminor.game']);
+      // The looks can be tapped again.
+      await tester.tapAt(look);
+      await tester.pumpAndSettle();
+      expect(over('Theme: Homespun, chosen'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('cannot be chosen for a look that has none', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpApp(tester, savedGame: game(['Ann', 'Bob']));
+      await tester.pumpAndSettle();
+      await holdCog(tester);
+      final lit = <String>[];
+      for (final look in [...looks.skip(1), looks.first]) {
+        await tapOver(tester, 'Theme: ${look.name}');
+        expect(canTap(tester, 'Lights: Steady'), look.hasLights);
+        if (look.hasLights) lit.add(look.name);
+      }
+      expect(lit, ['Starlight', 'Ultraviolet']);
+      handle.dispose();
+    });
+
+    testWidgets('go up and down in every token that can be seen, and nothing '
+        'else is drawn again for that', (tester) async {
+      final lit = LitLook();
+      looks.add(lit);
+      addTearDown(() => looks.remove(lit));
+      final playing = game(
+        ['Ann', 'Bob'],
+        (state) => state.copyWith(
+          supply: state.supply - Tokens(Counts([0, 4, 0, 0, 0])),
+        ),
+      );
+      await pumpApp(
+        tester,
+        look: 'lit',
+        pulse: Pulse.together,
+        savedGame: playing,
+      );
+      Future<void> wait(int seconds) async {
+        for (var i = 0; i < seconds * 20; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+      }
+
+      // The market is dealt first.
+      await wait(6);
+      expect(lit.cards, greaterThan(0));
+      lit.forget();
+      await wait(10);
+      expect(lit.cards, 0);
+      // There are none of the blue ones.
+      final kinds = {null, ...Resource.values}..remove(Resource.blue);
+      expect(lit.onTable.keys, unorderedEquals(kinds));
+      for (final kind in kinds) {
+        final strengths = lit.onTable[kind]!;
+        // Once at a time: those under another in a pile are left as they are.
+        expect(strengths.length, inInclusiveRange(10 * 5, 10 * 12));
+        expect(strengths.reduce(min), closeTo(0.8, 0.02));
+        expect(strengths.reduce(max), closeTo(1, 0.02));
+        expect(lit.inTokens[kind], strengths);
+      }
+
+      // Nobody sees them while the page is behind another.
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      lit.forget();
+      await wait(5);
+      expect(lit.onTable, isEmpty);
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await wait(5);
+      expect(lit.onTable.keys, unorderedEquals(kinds));
+    });
+
+    testWidgets('go one by one until something else is chosen, and are steady '
+        'where a device asks for less that moves', (tester) async {
+      await pumpApp(tester, pulse: null, savedGame: game(['Ann', 'Bob']));
+      expect(pulseNow(tester), Pulse.oneByOne);
+
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await tester.pump();
+      expect(pulseNow(tester), Pulse.steady);
+
+      // Whoever chooses it all the same has it.
+      await tester.pumpWidget(const SizedBox());
+      await pumpApp(
+        tester,
+        pulse: Pulse.rarely,
+        savedGame: game(['Ann', 'Bob']),
+      );
+      expect(pulseNow(tester), Pulse.rarely);
+    });
+
+    testWidgets('go as they were left when the page is opened again', (
+      tester,
+    ) async {
+      final storage = MemoryStorage({'luminor.pulse': 'drifting'});
+      await pumpTab(tester, lock: const NoGameLock(), storage: storage);
+      expect(pulseNow(tester), Pulse.drifting);
+
+      // One that there is no longer is as good as none.
+      await tester.pumpWidget(const SizedBox());
+      await pumpTab(
+        tester,
+        lock: const NoGameLock(),
+        storage: MemoryStorage({'luminor.pulse': 'disco'}),
+      );
+      expect(pulseNow(tester), Pulse.atFirst);
+    });
   });
 
   group('the final round', () {
@@ -3777,9 +4033,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.pumpWidget(const SizedBox());
-      await tester.pumpWidget(
-        await openApp(rules: rules, storage: storage, immersive: NoImmersive()),
-      );
+      await tester.pumpWidget(await opened(storage));
       for (var i = 0; i < 20; i++) {
         await tester.pump(const Duration(milliseconds: 50));
         expect(find.text(news), findsNothing);
@@ -3919,11 +4173,7 @@ void main() {
       final kept = restoreGame(rules, storage.entries['luminor.game'])!;
       expect(kept.state.current, 1);
       expect(jsonEncode(kept.before!.toJson()), jsonEncode(start.toJson()));
-      final again = await openApp(
-        rules: rules,
-        storage: storage,
-        immersive: NoImmersive(),
-      );
+      final again = await opened(storage);
       expect(again.last.game!.before, isNotNull);
 
       // Once taken back, there is nothing more to take back, after a
@@ -4922,6 +5172,9 @@ void main() {
           await (await hold(tester, RegExp(r'^Menu'))).up();
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
+          await tapOver(tester, 'Lights: Steady');
+          expect(tester.takeException(), isNull);
+          await tapOver(tester, 'Lights: Steady, chosen');
           await tapOver(tester, 'Theme: ${looks.last.name}');
           expect(tester.takeException(), isNull);
           await tapOver(tester, 'Back to game');

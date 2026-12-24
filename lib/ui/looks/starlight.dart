@@ -588,12 +588,20 @@ class Starlight extends Look {
     );
   }
 
+  @override
+  bool get hasLights => true;
+
   /// How wide the picture is of what the light in a token throws about, beside
   /// the token.
   static const double _glowWidth = 2.2;
 
   @override
-  void tokenLight(Canvas canvas, Size size, Resource? resource) {
+  void tokenLight(
+    Canvas canvas,
+    Size size,
+    Resource? resource,
+    double strength,
+  ) {
     pictures.draw(
       canvas,
       'glow-${resource?.name ?? 'wild'}',
@@ -602,7 +610,39 @@ class Starlight extends Look {
         width: size.width * _glowWidth,
         height: size.height * _glowWidth,
       ),
-      light: true,
+      strength: strength,
+    );
+  }
+
+  /// As the light goes down it takes on more of its own colour, and with it the
+  /// plate that it is set into. The rim does so less, the further out the less.
+  /// Where it shines black, some of the light comes back.
+  @override
+  void dimToken(Canvas canvas, Size size, Resource? resource, double strength) {
+    if (strength == 1) return;
+    final lost = 1 - strength;
+    final lamp = lampOf(resource);
+    final (plate, edge) = lamp.shinesBlack
+        ? (lamp.rim.withValues(alpha: lost), lamp.rim.withValues(alpha: 0))
+        : (
+            Color.lerp(
+              Color.lerp(_white, lamp.bright, lost * 1.2),
+              const Color(0xFF000000),
+              lost * 0.8,
+            )!,
+            _white,
+          );
+    final face = Offset.zero & size;
+    canvas.drawOval(
+      face,
+      Paint()
+        ..blendMode = lamp.shinesBlack ? BlendMode.srcOver : BlendMode.modulate
+        ..shader = ui.Gradient.radial(
+          face.center,
+          size.width / 2,
+          [plate, plate, edge],
+          const [0, 0.76, 1],
+        ),
     );
   }
 

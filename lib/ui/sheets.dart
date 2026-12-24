@@ -10,6 +10,7 @@ import 'controls.dart';
 import 'looks/look.dart';
 import 'looks/looks.dart';
 import 'pieces.dart';
+import 'pulse.dart';
 import 'solids.dart';
 
 /// A panel over the middle of the board, with the rest of the screen dimmed.
@@ -380,7 +381,8 @@ class _MenuSheetState extends State<MenuSheet> {
 }
 
 /// The looks there are, each shown by a few pieces drawn in it. The one that
-/// is tapped is what everything looks like from then on.
+/// is tapped is what everything looks like from then on. For those that have
+/// lights there is a list to choose from of how these go up and down.
 class LooksSheet extends StatefulWidget {
   const LooksSheet({super.key, required this.data, required this.onClose});
 
@@ -392,6 +394,9 @@ class LooksSheet extends StatefulWidget {
 }
 
 class _LooksSheetState extends State<LooksSheet> {
+  /// Whether the list for the lights is open.
+  bool _listing = false;
+
   @override
   void initState() {
     super.initState();
@@ -407,28 +412,63 @@ class _LooksSheetState extends State<LooksSheet> {
   Widget build(BuildContext context) {
     final now = lookOf(context);
     final choose = LookScope.maybeOf(context)?.onChoose;
+    final pulsing = Pulsing.maybeOf(context);
+    final pulse = pulsing?.lights.pulse ?? Pulse.steady;
+    void list(bool listing) => setState(() => _listing = listing);
     return Sheet(
       width: 0.86,
-      onDismiss: widget.onClose,
+      onDismiss: _listing ? () => list(false) : widget.onClose,
       builder: (context, unit) => LayoutBuilder(
         builder: (context, constraints) {
           // The words and the button are no larger than a sheet as narrow as
           // this one needs them. What is left goes to the looks.
           final part = min(unit, constraints.maxWidth / 75);
           final wide = constraints.maxWidth > constraints.maxHeight * 1.5;
-          return Column(
+          final window = Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SizedBox(
-                height: part * 9,
-                child: FitText(
-                  'Theme',
-                  size: part * 6.5,
-                  bold: true,
-                  alignment: Alignment.centerLeft,
+                height: part * 12,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: FitText(
+                        'Theme',
+                        size: part * 6.5,
+                        bold: true,
+                        alignment: Alignment.centerLeft,
+                      ),
+                    ),
+                    SizedBox(
+                      width: part * 48,
+                      child: BoardButton(
+                        label: 'Lights: ${pulse.title}',
+                        // A look may have none.
+                        onTap: now.hasLights ? () => list(true) : null,
+                        content: (ink, height) => Row(
+                          children: [
+                            Expanded(
+                              child: FitText(
+                                'Lights: ${pulse.title}',
+                                size: height * 0.42,
+                                colour: ink,
+                                bold: true,
+                                alignment: Alignment.centerLeft,
+                              ),
+                            ),
+                            Icon(
+                              Icons.arrow_drop_down,
+                              size: height * 0.6,
+                              color: ink,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              SizedBox(height: part * 4),
+              SizedBox(height: part * 3),
               Expanded(
                 child: _Choices(
                   gap: part * 3,
@@ -463,7 +503,124 @@ class _LooksSheetState extends State<LooksSheet> {
               ]),
             ],
           );
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              window,
+              if (_listing) ...[
+                Positioned.fill(
+                  child: BlockSemantics(
+                    child: Tappable(
+                      label: 'Close list',
+                      onTap: () => list(false),
+                      child: const SizedBox.expand(),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: 0,
+                  right: 0,
+                  width: min(constraints.maxWidth, part * 84),
+                  child: _Pulses(
+                    now: pulse,
+                    unit: part,
+                    onChoose: (pulse) {
+                      list(false);
+                      pulsing?.onChoose?.call(pulse);
+                    },
+                  ),
+                ),
+              ],
+            ],
+          );
         },
+      ),
+    );
+  }
+}
+
+/// The ways there are for the lights in the tokens to go up and down, one
+/// under another. Beside its name each has a small token of every kind, whose
+/// lights do just that.
+class _Pulses extends StatelessWidget {
+  const _Pulses({
+    required this.now,
+    required this.unit,
+    required this.onChoose,
+  });
+
+  /// The one there is now.
+  final Pulse now;
+
+  /// What everything in it is measured by. All of it is less than 90 of that
+  /// high.
+  final double unit;
+
+  final ValueChanged<Pulse> onChoose;
+
+  @override
+  Widget build(BuildContext context) => Drawn(
+    (look, canvas, size) => look.sheet(canvas, size, corner: unit * 3),
+    of: unit,
+    child: Padding(
+      padding: EdgeInsets.all(unit * 2),
+      child: Column(
+        spacing: unit,
+        children: [
+          for (final pulse in Pulse.values)
+            Tappable(
+              label: 'Lights: ${pulse.title}${pulse == now ? ', chosen' : ''}',
+              onTap: () => onChoose(pulse),
+              child: Drawn(
+                (look, canvas, size) =>
+                    look.panel(canvas, size, marked: pulse == now),
+                of: pulse == now,
+                child: Container(
+                  height: unit * 11,
+                  padding: EdgeInsets.symmetric(horizontal: unit * 3),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: FitText(
+                          pulse.title,
+                          size: unit * 4.4,
+                          bold: true,
+                          alignment: Alignment.centerLeft,
+                        ),
+                      ),
+                      SizedBox(width: unit * 3),
+                      Pulsing(pulse, child: _allTokens(unit * 4.6)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+
+  /// One of each kind in a row, each [across] wide.
+  Widget _allTokens(double across) {
+    const kinds = wildKind + 1;
+    final from = across * 1.16;
+    Widget placed(int kind, Widget child) => Positioned(
+      left: from * kind,
+      width: across,
+      height: across,
+      child: child,
+    );
+    return SizedBox(
+      width: from * (kinds - 1) + across,
+      height: across,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          for (var kind = 0; kind < kinds; kind++)
+            placed(kind, TokenLight(kind: kind)),
+          for (var kind = 0; kind < kinds; kind++)
+            placed(kind, TokenPiece(kind: kind, thickness: across * 0.12)),
+        ],
       ),
     );
   }

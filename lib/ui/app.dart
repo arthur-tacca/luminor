@@ -13,6 +13,7 @@ import 'kept.dart';
 import 'looks/look.dart';
 import 'looks/looks.dart';
 import 'notices.dart';
+import 'pulse.dart';
 import 'setup_screen.dart';
 
 /// Short commit id baked in by the deploy workflow, so a glance at the screen
@@ -129,12 +130,16 @@ class LuminorApp extends StatefulWidget {
   /// The look it opens in.
   Look get look => lookNamed(last.look);
 
+  /// How the lights in the tokens go up and down, if that has been chosen.
+  Pulse? get pulse => Pulse.values.asNameMap()[last.pulse];
+
   @override
   State<LuminorApp> createState() => _LuminorAppState();
 }
 
 class _LuminorAppState extends State<LuminorApp> {
   late Look _look = widget.look;
+  late Pulse? _pulse = widget.pulse;
 
   @override
   void initState() {
@@ -147,6 +152,13 @@ class _LuminorAppState extends State<LuminorApp> {
     widget.kept.keepLook(look.id);
     setState(() => _look = look);
     _drawAgainWhenReady();
+  }
+
+  /// Has the lights in the tokens go up and down in another way, and keeps that
+  /// for the next visit as well.
+  void _choosePulse(Pulse pulse) {
+    widget.kept.keepPulse(pulse.name);
+    setState(() => _pulse = pulse);
   }
 
   /// A look draws with what it has at once, and with all its pictures as soon
@@ -162,7 +174,16 @@ class _LuminorAppState extends State<LuminorApp> {
   Widget build(BuildContext context) => LookScope(
     look: _look,
     onChoose: _choose,
-    child: _Shell(child: _Flow(app: widget)),
+    child: Pulsing(
+      // Nothing moves by itself for those who have asked their device for less
+      // of that, unless they choose it here.
+      _pulse ??
+          (MediaQuery.maybeDisableAnimationsOf(context) ?? false
+              ? Pulse.steady
+              : Pulse.atFirst),
+      onChoose: _choosePulse,
+      child: _Shell(child: _Flow(app: widget)),
+    ),
   );
 }
 

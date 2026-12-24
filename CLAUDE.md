@@ -357,6 +357,12 @@ to the visual design.
   them. A tap on one gives everything that look at once, and they stay up, so
   that one can be tried after another, until "Back to game" or a tap beside
   them. What is staged stays staged. The choice is kept for the next visit.
+- A list in the top right corner of the same window says how the lights in the
+  tokens go up and down, for the themes that have any. With the others it is
+  faint and cannot be opened. It opens over the window, with all the ways there
+  are, each with a small token of every kind that does just that. A tap on one
+  of them chooses it and closes the list, and a tap anywhere else only closes
+  the list. The choice goes for every theme with lights, and is kept as well.
 
 ## The visual design
 
@@ -426,6 +432,21 @@ and is meant to be fun.
   takes on the colour of another. The rim has no glow of its own. On the cards
   the lights glow much less, 30% of what they do on the tokens, and never
   past the edge of the card. The symbols in the hands do not glow at all.
+- The lights in the tokens can go up and down, between 80% of their strength
+  and all of it, and what they throw on the table goes with them. It is meant
+  to be hardly noticed. The rims stay as they are, and so do the cards. There
+  are seven ways to choose from (`Pulse`):
+  - "Steady": not at all.
+  - "Rarely": one token glows for two seconds, and 10 to 20 seconds after it
+    began comes the next. There are never two at once. That was asked for, and
+    is to stay so.
+  - "Now and then": each glows about every 15 seconds, at a time of its own.
+  - "One by one": they follow one another in the order of the resources, the
+    wild one last. This is what there is until something else is chosen.
+  - "In turns": every other one goes up while those between them go down.
+  - "Together": all of them at once.
+  - "Drifting": each at a pace of its own.
+- Whoever has asked their device for less that moves gets "Steady" at first.
 - The fronts of the cards tell what becomes of the lights. In the first tier
   they are being made (set down by a claw, welded, poured, cut from a plate),
   in the second they are a part of something (a hand, an engine, a circuit
@@ -663,6 +684,17 @@ was, for looking at the game with nothing printed on it.
   (`glow-…`), which is added to what is there. How strong the lights are, on
   the tokens and on the cards, is in `make.py`, and the light on a card is in
   the picture of the card, so that it ends where that does.
+- How the lights in the tokens go up and down is in `pulse.dart`. Each way is a
+  value of `Pulse`, which says how strong the light of a kind is after so many
+  seconds and knows nothing else. A new way is one more value there, and is
+  then in the list. Its name in the code is what the choice is kept under, and
+  is never to change. `Lights` is the clock that they go by, and `Pulsing` has
+  it for all that is under it: there is one round the whole app, and one round
+  the tokens of each way in the list. A token looks for one only where the look
+  has lights (`Look.hasLights`). Its picture has the light at its strongest, and
+  `Look.dimToken` lays over it what makes that less, while `Look.tokenLight` is
+  told how strong the light on the table is to be. Only these two are drawn
+  again when the lights change (`Drawn.again`).
 - `Drawn` is a widget that is drawn by the look. Whatever the drawing depends
   on besides the look and its size has to be given as `of`: it is only drawn
   again when that changes. `Still` is the same for what is behind everything
@@ -759,10 +791,9 @@ was, for looking at the game with nothing printed on it.
 - The platform only keeps pieces of text, each under a name (`Storage`).
   `Kept`, in `lib/ui/kept.dart`, is the one place that says which names
   there are and how each thing is written down: the players' names and
-  avatars, the game, and which look was chosen. Something new to keep is added
-  there. Its tests
-  spell the names and the forms out, because players already have things kept
-  under them.
+  avatars, the game, which look was chosen, and how its lights go. Something
+  new to keep is added there. Its tests spell the names and the forms out,
+  because players already have things kept under them.
 - The game is kept with how it stood when its last turn began
   (`SavedGame`, in `lib/game/save.dart`), the two under the one name, so
   that neither is ever kept without the other. That part may be missing,
@@ -882,6 +913,21 @@ was, for looking at the game with nothing printed on it.
   never moves is a `Still`, and a look blurs nothing that is on show during a
   game: light and shade that spread are drawn as triangles whose colours fade
   (`spread` in `brushes.dart`), and any other blur is already in the pictures.
+- For the same reason nothing that goes on for ever is to be an animation, which
+  has the screen drawn 60 times a second for as long as the game is open.
+  `Lights` has a timer instead, and has something drawn only when a light has
+  changed by 3 in 255, which is still too little for anyone to see a step. That
+  comes to about 11 times a second for the liveliest ways, and once for
+  "Rarely". It stands still while there is no token on show, and while the page
+  is not.
+- While the lights go up and down, `pumpAndSettle` waits in vain for
+  everything to come to rest. So in the tests of the whole app they are steady
+  (`pumpApp`, and `opened` for what comes out of a storage), unless a test asks
+  for something else. It then has to `pump` for as long as it needs. In the
+  browser check they are steady too, but for the step that is about them. The
+  cloud environment has no graphics chip, and is so slow to draw the screen
+  that a page on which something always moves is late with everything else: a
+  press on the cog was taken for a tap.
 - To have a picture on something, draw the shape of that with the picture as
   its paint (`Pictures.on`). Cut out with a clip instead, it has rough edges
   wherever it is seen at an angle, and costs more.

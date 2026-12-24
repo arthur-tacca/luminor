@@ -207,8 +207,12 @@ void main() {
       motion.advance(const Duration(seconds: 20));
 
       /// Which lights a layer draws, each with where it is, once it is seen
-      /// that nothing it draws is under any of them.
-      Future<Map<int, Offset>> lightsOf(PieceGroup group) async {
+      /// that nothing it draws is under any of them, and that they and their
+      /// tokens are [loose] or not.
+      Future<Map<int, Offset>> lightsOf(
+        PieceGroup group, {
+        required bool loose,
+      }) async {
         await tester.pumpWidget(
           Directionality(
             textDirection: TextDirection.ltr,
@@ -236,6 +240,14 @@ void main() {
         ];
         final lights = drawn.whereType<TokenLight>().toList();
         expect(drawn.take(lights.length), lights);
+        expect(lights.map((light) => light.loose), everyElement(loose));
+        final tokens = drawn.whereType<TokenPiece>().toList();
+        expect(tokens.map((token) => token.loose), everyElement(loose));
+        // Only those are covered that have none.
+        expect([
+          for (final token in tokens)
+            if (!token.covered) token.kind,
+        ], unorderedEquals(lights.map((light) => light.kind)));
         return {
           for (final light in lights)
             light.kind: tester.getCenter(find.byWidget(light)),
@@ -251,23 +263,23 @@ void main() {
             .last,
       );
 
-      final piles = await lightsOf(PieceGroup.onTable);
+      final piles = await lightsOf(PieceGroup.onTable, loose: false);
       expect(piles.keys, unorderedEquals([0, 1, 2, 3, 4, wildKind]));
       for (final MapEntry(key: kind, value: at) in piles.entries) {
         expect((at - topOf(kind)).distance, lessThan(0.01));
       }
-      expect(await lightsOf(PieceGroup.staged), isEmpty);
-      expect(await lightsOf(PieceGroup.moving), isEmpty);
+      expect(await lightsOf(PieceGroup.staged, loose: true), isEmpty);
+      expect(await lightsOf(PieceGroup.moving, loose: true), isEmpty);
 
+      final red = Resource.red.index;
       game.pick(Resource.red);
       motion.show(Arrangement.of(game));
-      expect((await lightsOf(PieceGroup.moving)).keys, [Resource.red.index]);
+      expect((await lightsOf(PieceGroup.moving, loose: true)).keys, [red]);
       motion.advance(const Duration(seconds: 40));
-      expect((await lightsOf(PieceGroup.staged)).keys, [Resource.red.index]);
+      expect((await lightsOf(PieceGroup.staged, loose: true)).keys, [red]);
       // The pile goes on shining, from one token lower.
-      final left = await lightsOf(PieceGroup.onTable);
+      final left = await lightsOf(PieceGroup.onTable, loose: false);
       expect(left.keys, unorderedEquals(piles.keys));
-      final red = Resource.red.index;
       expect((left[red]! - topOf(red)).distance, lessThan(0.01));
       expect(left[red], isNot(piles[red]));
       expect(left[wildKind], piles[wildKind]);

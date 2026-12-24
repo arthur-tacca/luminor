@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:luminor/game/game.dart';
 import 'package:luminor/platform/storage.dart';
 import 'package:luminor/ui/kept.dart';
+import 'package:luminor/ui/pulse.dart';
 
 import '../game/data_test.dart' show shippedData;
 
@@ -23,6 +24,7 @@ void main() {
     expect(last.avatars, isEmpty);
     expect(last.game, isNull);
     expect(last.look, isNull);
+    expect(last.pulse, isNull);
   });
 
   test('what one visit keeps, the next reads back', () async {
@@ -32,11 +34,13 @@ void main() {
     await kept.keepAvatars([4, 0]);
     await kept.keepGame(left());
     await kept.keepLook('prototype');
+    await kept.keepPulse('rarely');
 
     final last = await Kept(storage, rules).read();
     expect(last.names, ['Ann', 'Bob']);
     expect(last.avatars, [4, 0]);
     expect(last.look, 'prototype');
+    expect(last.pulse, 'rarely');
     expect(jsonEncode(last.game!.state.toJson()), jsonEncode(left().toJson()));
   });
 
@@ -50,12 +54,31 @@ void main() {
     await kept.keepAvatars([4, 0]);
     await kept.keepGame(left());
     await kept.keepLook('prototype');
+    await kept.keepPulse('rarely');
     expect(storage.entries, {
       'luminor.names': '["Ann","Bob"]',
       'luminor.avatars': '[4,0]',
       'luminor.game': saveGame(rules, left()),
       'luminor.look': 'prototype',
+      'luminor.pulse': 'rarely',
     });
+  });
+
+  test('the ways that the lights can go have the names that they are kept '
+      'under', () {
+    // As above: one with another name would be forgotten.
+    expect(
+      [for (final pulse in Pulse.values) pulse.name],
+      [
+        'steady',
+        'rarely',
+        'nowAndThen',
+        'oneByOne',
+        'inTurns',
+        'together',
+        'drifting',
+      ],
+    );
   });
 
   test('the game is kept with how it stood before its last turn, under the '
@@ -116,6 +139,7 @@ void main() {
       'avatars': '[4,0]',
       'game': saveGame(rules, left()),
       'look': 'prototype',
+      'pulse': 'rarely',
     };
     final storage = MemoryStorage({...theirs});
     final kept = Kept(storage, rules);
@@ -124,11 +148,13 @@ void main() {
     expect(last.avatars, isEmpty);
     expect(last.game, isNull);
     expect(last.look, isNull);
+    expect(last.pulse, isNull);
 
     await kept.keepNames(['Cy', 'Dee']);
     await kept.keepAvatars([1, 2]);
     await kept.keepGame(left());
     await kept.keepLook('starlight');
+    await kept.keepPulse('steady');
     await kept.forgetGame();
     for (final MapEntry(:key, :value) in theirs.entries) {
       expect(storage.entries[key], value);
