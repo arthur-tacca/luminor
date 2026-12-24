@@ -37,8 +37,8 @@ enum Pulse {
   /// Each at a pace of its own.
   drifting('Drifting'),
 
-  /// Each by itself all the time, but only in the lower half of how far they
-  /// go. Every so often one goes all the way up for about a second.
+  /// Each in a quick wave of its own, but only in the lowest quarter of how far
+  /// they go. Every so often one goes all the way up for about a second.
   flickering('Flickering');
 
   const Pulse(this.title);
@@ -97,15 +97,17 @@ enum Pulse {
             : (3.7 + 3 * ((light * 0.618034 + 0.1) % 1), light * 0.7549);
         return _breath(seconds / pace + after);
       case flickering:
-        // All of them change at the same moments, so many times in a second.
-        // So they do not have to be drawn more often than the others.
-        final now = (seconds * 15).floor() / 15;
-        const long = 1.6;
-        const rise = 0.3;
-        final since = _since(light, now, long);
-        final up = (min(since, long - since) / rise).clamp(0.0, 1.0);
-        final low = _flicker(light, now) / 2;
-        return low + (1 - low) * up;
+        // It is a wave, or it would look jagged. How quick that is differs from
+        // one to the next and is never quite the same, so that it looks like a
+        // flicker all the same.
+        final pace = 1.4 + 0.6 * ((light * 0.618034 + 0.1) % 1);
+        final sway = 0.2 * sin(seconds * 2 + light);
+        final low = _breath(seconds * pace + light * 0.7549 + sway) / 4;
+        const long = 2.0;
+        const rise = 0.5;
+        final since = _since(light, seconds, long);
+        final risen = (min(since, long - since) / rise).clamp(0.0, 1.0);
+        return low + (1 - low) * _breath((1 - risen) / 2);
     }
   }
 
@@ -116,21 +118,6 @@ enum Pulse {
     const every = 15.0;
     final time = seconds / every + light / tokenKinds;
     return time % 1 * every - _chance(time.floor(), light) * (every - long);
-  }
-
-  /// Something from 0 to 1 that is never at rest, with no order in it.
-  static double _flicker(int light, double seconds) {
-    double wander(double at, int which) {
-      final from = _chance(at.floor(), which);
-      final to = _chance(at.floor() + 1, which);
-      return to + (from - to) * _breath(at % 1 / 2);
-    }
-
-    final both =
-        0.7 * wander(seconds * 4.5, light) +
-        0.3 * wander(seconds * 11, light + 500);
-    // As they are seldom far up or far down at once, that is stretched.
-    return ((both - 0.5) * 1.6 + 0.5).clamp(0.0, 1.0);
   }
 
   /// Which of them it is when it is one at a time. Nobody is to see that there
@@ -282,8 +269,9 @@ class Lights extends ChangeNotifier {
     final step = _step;
     if (_seen.entries.any((was) => (_now(was.key) - was.value).abs() >= step)) {
       // With those on the cards there is always one of so many that is quick,
-      // so there are never two steps at once after one another.
-      if (_cards) _next = time + 2 * _every;
+      // so there are never two steps at once after one another. Only a flicker
+      // is too quick for that: it would be jagged.
+      if (_cards && pulse != Pulse.flickering) _next = time + 2 * _every;
       _renew();
     }
   }

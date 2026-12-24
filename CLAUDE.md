@@ -467,9 +467,10 @@ and is meant to be fun.
   - "In turns": every other one goes up while those between them go down.
   - "Together": all of them at once.
   - "Drifting": each at a pace of its own.
-  - "Flickering": each flickers all the time, but only in the lower half of how
-    far they go. About every 15 seconds, at a time of its own, it goes all the
-    way up for a second or so. That was asked for.
+  - "Flickering": each goes up and down all the time in a quick wave, but only
+    in the lowest quarter of how far they go. About every 15 seconds, at a time
+    of its own, it goes all the way up for a second or so. That was asked for:
+    without any order in it, and twice as high, it was too jagged.
 - The lights on the cards can go up and down as well. That is only the one in
   the strip along the top. The picture, with whatever shines in it, the ground
   of the card and what it costs always stay as they are. The light then glows on
@@ -976,7 +977,8 @@ was, for looking at the game with nothing printed on it.
   see a step in that. With those on the cards there is always one of so many
   that is quick, so then it never does that two ticks in a row.
   That comes to about 15 times a second for the liveliest ways, and 3 for
-  "Rarely". It stands still while there is no token on show, and while the page
+  "Rarely". Only "Flickering" takes up to 30, as its wave would be jagged with
+  fewer. It stands still while there is no token on show, and while the page
   is not. Where the screen takes long to draw, the steps are fewer and larger,
   so that about two thirds of the time are left for everything else. A page
   that is always busy hears of a tap too late, and cannot tell a press from one.

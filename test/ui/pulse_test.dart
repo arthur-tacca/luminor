@@ -82,15 +82,15 @@ void main() {
     }
   });
 
-  test('no light ever jumps, but for those that flicker', () {
+  test('no light ever jumps', () {
     for (final pulse in Pulse.values) {
-      if (pulse == Pulse.flickering) continue;
       final times = seen(pulse, 600, cards: true);
+      final step = pulse == Pulse.flickering ? 0.14 : 0.06;
       for (var i = 1; i < times.length; i++) {
         for (var light = 0; light < looseLights; light++) {
           expect(
             (times[i][light] - times[i - 1][light]).abs(),
-            lessThan(0.06),
+            lessThan(step),
             reason: '$light at ${i / often} s, ${pulse.title}',
           );
         }
@@ -302,8 +302,8 @@ void main() {
     }
   });
 
-  test('flickering: each does so all the time in the lower half, and goes all '
-      'the way up by itself for a second or so once in a while', () {
+  test('flickering: each goes up and down in a wave in the lowest quarter, and '
+      'all the way up by itself for a second or so once in a while', () {
     const seconds = 600;
     final times = seen(Pulse.flickering, seconds, cards: true);
     final begins = <double>{};
@@ -322,23 +322,29 @@ void main() {
       }
       begins.addAll(ups.map((up) => up.$1));
 
-      // It is never at rest in between, and goes as far as it may.
-      final low = [
-        for (final strength in strengths)
-          if (strength <= 0.5) strength,
-      ];
-      expect(low.reduce(min), closeTo(0, 1e-9));
-      expect(low.reduce(max), closeTo(0.5, 1e-9));
-      for (var i = 0; i + often < low.length; i += often) {
-        final second = low.sublist(i, i + often);
-        expect(second.reduce(max) - second.reduce(min), greaterThan(0.05));
+      // In between it goes on turning round, and only where it has gone as far
+      // as it may.
+      const near = often ~/ 2;
+      var turns = 0;
+      for (var i = near; i + near < strengths.length; i++) {
+        if (strengths.sublist(i - near, i + near).reduce(max) > 0.25) continue;
+        final [before, now, after] = strengths.sublist(i - 1, i + 2);
+        if (now >= before && now > after) {
+          expect(now, greaterThan(0.24), reason: '$light at ${i / often}');
+          turns++;
+        } else if (now <= before && now < after) {
+          expect(now, lessThan(0.01), reason: '$light at ${i / often}');
+        }
       }
+      expect(turns / seconds, inInclusiveRange(1.1, 2), reason: '$light');
       // No other does the same.
       for (var other = 0; other < light; other++) {
         final apart = [
-          for (final all in times) (all[light] - all[other]).abs(),
+          for (final all in times)
+            if (max(all[light], all[other]) <= 0.25)
+              (all[light] - all[other]).abs(),
         ];
-        expect(apart.reduce((a, b) => a + b) / apart.length, greaterThan(0.1));
+        expect(apart.reduce((a, b) => a + b) / apart.length, greaterThan(0.08));
       }
     }
     expect(begins.length, greaterThan(looseLights * seconds ~/ 15 * 0.8));
@@ -401,7 +407,7 @@ void main() {
   });
 
   testWidgets('with those on the cards they are drawn 15 times a second at the '
-      'most, whatever they do', (tester) async {
+      'most, unless they flicker', (tester) async {
     for (final (pulse, reach) in [
       for (final pulse in Pulse.values)
         for (final reach in [reachAtFirst, (least: 0, most: 100)])
@@ -422,8 +428,8 @@ void main() {
       for (var i = 0; i < 20 * 60; i++) {
         await tester.pump(const Duration(microseconds: 1000000 ~/ 60));
       }
-      expect(drawn, lessThanOrEqualTo(20 * 15 + 4), reason: pulse.name);
-      if (pulse == Pulse.flickering) expect(drawn, greaterThan(20 * 13));
+      final (least, most) = pulse == Pulse.flickering ? (28, 31) : (0, 15.2);
+      expect(drawn / 20, inInclusiveRange(least, most), reason: pulse.name);
       lights.removeListener(draw);
       await tester.pump(const Duration(seconds: 1));
     }
