@@ -61,7 +61,8 @@ FACES = {'white': 1.4, 'blue': 1.15, 'green': 2.0, 'red': 1.3, 'purple': 1.55, '
 
 # How much of that is seen on the cards, where what they cost comes first: from
 # 0, which is only the light of the pictures as they were taken, to 1. On the
-# tokens there is all of it.
+# tokens there is all of it, or as little as on the cards when their lights are
+# only halfway up (_calm in lib/ui/looks/starlight.dart).
 ON_CARDS = 0.3
 
 
@@ -70,10 +71,13 @@ def where(name):
     return finish.load(raw(f'{name}-lamp'))[..., 0].astype(np.float64)
 
 
-def shine(a, lamp, kind, *amounts, **how):
+def shine(a, lamp, kind, *amounts, part=1, back=1, **how):
     """The picture [a] with the light of its [lamp] on it: how much of it there
-    is close by, further out and, if any is to go so far, a long way off."""
-    return finish.shine(a, lamp, [grounds.hexed(c) for c in CAST[kind]], amounts, gain=FACES[kind], **how)
+    is close by, further out and, if any is to go so far, a long way off. There
+    can be only a [part] of what it throws about, and its own face is then
+    nearly as it was taken."""
+    return finish.shine(a, lamp, [grounds.hexed(c) for c in CAST[kind]], [much * part for much in amounts],
+                        gain=1 + (FACES[kind] - 1) * part, back=back * part, **how)
 
 
 def gloom(name, within=False, **darkness):
@@ -127,6 +131,7 @@ def tokens(kind):
     take(name, own)
     if own == 'black':
         a = gloom(name, within=True)
+        calm = gloom(name, within=True, amount=5.0 * ON_CARDS)
     else:
         a = finish.bloom(finish.load(raw(name)), {'white': 0.32, 'wild': 0.6}.get(own, 0.7), 0.62, within=True)
         lamp = where(name)
@@ -148,8 +153,13 @@ def tokens(kind):
         # nothing where its picture ends.
         glow = glow * (np.clip((GLOW / 2 - away) / (GLOW / 2 - 0.5), 0, 1) ** FALL)[..., None]
         finish.save(glow, out(f'glow-{kind}'), 320, 90)
-        a = shine(a, lamp, own, near, far, ON_TOKEN, left=left, within=True)[beyond:-beyond, beyond:-beyond]
+        calm, a = (
+            shine(a, lamp, own, near, far, ON_TOKEN, left=left, part=part, within=True)[beyond:-beyond, beyond:-beyond]
+            for part in (ON_CARDS, 1))
     finish.save(a, out(f'token-{kind}'), 288, 90)
+    # The same with its light as it is on the cards: that is lit, and throws
+    # little about.
+    finish.save(calm, out(f'calm-{kind}'), 288, 90)
 
 
 tokens.names = [*leds.KINDS, 'wild']

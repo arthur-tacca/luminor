@@ -442,6 +442,11 @@ and is meant to be fun.
   the lights glow much less, 30% of what they do on the tokens, and never
   past the edge of the card, unless they are to go up and down as well. The
   symbols in the hands do not glow at all.
+- How strong a light is has two halves. At 50% it is as those on the cards are
+  while they stay as they are: lit itself as far as it can be, with 30% of its
+  glow. Above that only the glow grows, and below it the light itself goes dark
+  as well. That was asked for. When both went down together, there was no
+  strength at which a light looked like the ones on the cards.
 - The lights in the tokens can go up and down, and what they throw on the table
   goes with them. The rims stay as they are. At first it is between 50% of their
   strength and all of it: between 80% and all of it nobody noticed. There are
@@ -720,15 +725,19 @@ was, for looking at the game with nothing printed on it.
   has lights (`Look.hasLights`). Its picture has the light at its strongest, and
   `Look.dimToken` lays over it what makes that less, while `Look.tokenLight` is
   told how strong the light on the table is to be. Only these two are drawn
-  again when the lights change (`Drawn.again`).
+  again when the lights change (`Drawn.again`). In Starlight what is laid over
+  it is first another picture of the token (`calm-…`), with its light as it is
+  on the cards, the more of it the less the light throws about. From
+  `Starlight._calm` on down there is all of that, and the light itself is made
+  darker.
 - Whether the lights on the cards do so as well is `Lights.cards`. The `Emblem`
   of a card is then drawn by `Look.litEmblem`, together with what it throws
   about, and again whenever the lights change. Nothing else on the card is. In
   Starlight what it throws about is a picture of its own (`gleam-…`), which
   reaches beyond the card and fades out under the strip. Some of that light is
-  in the picture of the card already, and is allowed for
-  (`Starlight._onCards`): so the cards are drawn as ever while their lights stay
-  as they are.
+  in the picture of the card already (`Starlight._onCards`). So none is added to
+  that at `Starlight._calm`, and the card is then as it is where its light stays
+  as it is.
 - The lights are numbered. Those in the tokens have the numbers of their kinds.
   For the ones on the cards it is the place that counts: each in the market has
   its number, and so has each in which a card is held up to be looked at
@@ -956,9 +965,9 @@ was, for looking at the game with nothing printed on it.
 - For the same reason nothing that goes on for ever is to be an animation, which
   has the screen drawn 60 times a second for as long as the game is open.
   `Lights` has a timer instead, and has something drawn only when a light that is
-  on show has changed by a few in 255, which is still too little for anyone to
-  see a step. With those on the cards it takes half as much again, as there is
-  always one of so many that is quick.
+  on show has changed by a few in 255. As far as they go at first, nobody can
+  see a step in that. With those on the cards there is always one of so many
+  that is quick, so then it never does that two ticks in a row.
   That comes to about 15 times a second for the liveliest ways, and 3 for
   "Rarely". It stands still while there is no token on show, and while the page
   is not. Where the screen takes long to draw, the steps are fewer and larger,

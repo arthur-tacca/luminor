@@ -400,10 +400,14 @@ void main() {
     expect(drawn, isEmpty);
   });
 
-  testWidgets('however many of them flicker, they are drawn 15 times a second '
-      'at the most', (tester) async {
-    for (final reach in [reachAtFirst, (least: 0, most: 100)]) {
-      final lights = Lights(Pulse.flickering, reach: reach, cards: true);
+  testWidgets('with those on the cards they are drawn 15 times a second at the '
+      'most, whatever they do', (tester) async {
+    for (final (pulse, reach) in [
+      for (final pulse in Pulse.values)
+        for (final reach in [reachAtFirst, (least: 0, most: 100)])
+          (pulse, reach),
+    ]) {
+      final lights = Lights(pulse, reach: reach, cards: true);
       addTearDown(lights.dispose);
       var drawn = 0;
       void draw() {
@@ -418,7 +422,8 @@ void main() {
       for (var i = 0; i < 20 * 60; i++) {
         await tester.pump(const Duration(microseconds: 1000000 ~/ 60));
       }
-      expect(drawn, inInclusiveRange(20 * 13, 20 * 15 + 2));
+      expect(drawn, lessThanOrEqualTo(20 * 15 + 4), reason: pulse.name);
+      if (pulse == Pulse.flickering) expect(drawn, greaterThan(20 * 13));
       lights.removeListener(draw);
       await tester.pump(const Duration(seconds: 1));
     }
@@ -573,7 +578,7 @@ void main() {
     expect(drawn.length, inInclusiveRange(3 * 20, 5 * 50));
     for (var i = 1; i < drawn.length; i++) {
       final step = (drawn[i] - drawn[i - 1]).abs() * 255;
-      expect(step.round(), inInclusiveRange(6, 12));
+      expect(step.round(), inInclusiveRange(4, 12));
     }
     lights.removeListener(draw);
     await tester.pump(const Duration(seconds: 1));

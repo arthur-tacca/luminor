@@ -20,6 +20,7 @@ import 'package:luminor/ui/looks/prototype.dart';
 import 'package:luminor/ui/looks/starlight.dart';
 import 'package:luminor/ui/looks/ultraviolet.dart';
 import 'package:luminor/ui/pieces.dart';
+import 'package:luminor/ui/pulse.dart';
 import 'package:luminor/ui/solids.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -333,6 +334,97 @@ void main() {
           // black and grey there is as much of each.
           expect(blue - red, greaterThan(10 * colours.length), reason: key);
           expect(red - green, greaterThan(10 * colours.length), reason: key);
+        }
+      }
+    });
+  });
+
+  group('the lights of Starlight and Ultraviolet', () {
+    /// The [child] with all the lights in it that strong, in percent.
+    Widget at(int strength, Widget child) => Pulsing(
+      Pulse.steady,
+      reach: (least: 0, most: strength),
+      cards: true,
+      child: child,
+    );
+
+    /// How bright it is in all, out of what is seen from [from] to [to] away
+    /// from the middle. The token goes as far as 1.
+    double brightness(List<int> colours, [double from = 0, double to = 9]) {
+      const width = 90;
+      const height = 120;
+      var sum = 0;
+      var count = 0;
+      for (final (i, colour) in colours.indexed) {
+        final x = (i % width + 0.5) / width * 2 - 1;
+        final y = (i ~/ width + 0.5) / height * 2 - 1;
+        final away = sqrt(x * x + y * y);
+        if (away < from || away >= to) continue;
+        sum += (colour & 0xFF) + (colour >> 8 & 0xFF) + (colour >> 16 & 0xFF);
+        count++;
+      }
+      return sum / count;
+    }
+
+    /// How far apart two pictures are where they are furthest from being the
+    /// same, out of 255.
+    int apart(List<int> one, List<int> other) => [
+      for (final (i, colour) in one.indexed)
+        for (var shift = 0; shift < 32; shift += 8)
+          ((colour >> shift & 0xFF) - (other[i] >> shift & 0xFF)).abs(),
+    ].reduce(max);
+
+    testWidgets('are halfway up as they are on cards on which they stay as '
+        'they are', (tester) async {
+      final starlight = Starlight();
+      for (final look in [starlight, Ultraviolet(starlight)]) {
+        await fetchedBy(tester, look);
+        for (final resource in Resource.values) {
+          final card = data.cards.firstWhere((card) => card.bonus == resource);
+          final still = await seen(tester, look, CardFace(card));
+          Future<List<int>> lit(int strength) =>
+              seen(tester, look, at(strength, CardFace(card)));
+          expect(apart(await lit(50), still), lessThan(4));
+          for (final strength in [25, 100]) {
+            expect(apart(await lit(strength), still), greaterThan(40));
+          }
+        }
+      }
+    });
+
+    testWidgets('are lit themselves halfway up, and from there on only throw '
+        'more about', (tester) async {
+      final look = Ultraviolet(Starlight());
+      await fetchedBy(tester, look);
+      for (var kind = 0; kind <= wildKind; kind++) {
+        // For 0%, 25% and so on: the light itself, the plate that it is on, and
+        // the table.
+        final lights = <double>[];
+        final plates = <double>[];
+        final tables = <double>[];
+        for (final strength in [0, 25, 50, 75, 100]) {
+          final token = await seen(
+            tester,
+            look,
+            at(strength, TokenPiece(kind: kind, thickness: 0)),
+          );
+          lights.add(brightness(token, 0, 0.2));
+          plates.add(brightness(token, 0.6, 0.7));
+          tables.add(
+            brightness(
+              await seen(tester, look, at(strength, TokenLight(kind: kind))),
+            ),
+          );
+        }
+        expect(lights[0], lessThan(0.3 * lights[4]), reason: '$kind');
+        expect(lights[1], lessThan(0.75 * lights[2]), reason: '$kind');
+        expect(lights[2], greaterThan(0.85 * lights[4]), reason: '$kind');
+        for (var i = 1; i < 5; i++) {
+          expect(lights[i], greaterThan(0.98 * lights[i - 1]), reason: '$kind');
+          expect(plates[i], greaterThan(plates[i - 1]), reason: '$kind');
+        }
+        for (final (i, share) in [0, 0.15, 0.3, 0.65, 1].indexed) {
+          expect(tables[i] / tables[4], closeTo(share, 0.02), reason: '$kind');
         }
       }
     });

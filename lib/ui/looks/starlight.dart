@@ -83,6 +83,7 @@ class Starlight extends Look {
     for (final (robot, _) in _robots) 'avatar-$robot',
     for (final resource in Resource.values) ...[
       'token-${resource.name}',
+      'calm-${resource.name}',
       'light-${resource.name}',
       'gleam-${resource.name}',
       if (!lampOf(resource).shinesBlack) 'glow-${resource.name}',
@@ -90,6 +91,7 @@ class Starlight extends Look {
         'card-$scene-${resource.name}',
     ],
     'token-wild',
+    'calm-wild',
     'glow-wild',
     for (var tier = 1; tier <= tierCount; tier++) 'back-$tier',
     for (var patron = 1; patron <= 10; patron++) 'patron-$patron',
@@ -592,6 +594,22 @@ class Starlight extends Look {
   @override
   bool get hasLights => true;
 
+  /// How much of what a light throws about is seen on the cards, in their
+  /// pictures.
+  static const double _onCards = 0.3;
+
+  /// How strong a light is that looks as those on the cards do while they stay
+  /// as they are.
+  static const double _calm = 0.5;
+
+  /// A light goes up in two steps. First it is lit itself. When that is done it
+  /// is [_calm], and throws as little about as those on the cards. Then that
+  /// grows, and nothing else. This is how far it is with each step.
+  static ({double lit, double grown}) _stepsOf(double strength) => (
+    lit: min(1, strength / _calm),
+    grown: max(0, (strength - _calm) / (1 - _calm)),
+  );
+
   /// How wide the picture is of what the light in a token throws about, beside
   /// the token.
   static const double _glowWidth = 2.2;
@@ -603,6 +621,7 @@ class Starlight extends Look {
     Resource? resource,
     double strength,
   ) {
+    final (:lit, :grown) = _stepsOf(strength);
     pictures.draw(
       canvas,
       'glow-${resource?.name ?? 'wild'}',
@@ -611,24 +630,33 @@ class Starlight extends Look {
         width: size.width * _glowWidth,
         height: size.height * _glowWidth,
       ),
-      strength: strength,
+      strength: _onCards * lit + (1 - _onCards) * grown,
     );
   }
 
-  /// As the light goes down it takes on more of its own colour, and with it the
-  /// plate that it is set into. The rim does so less, the further out the less.
-  /// Where it shines black, some of the light comes back.
+  /// The less the light throws about, the more there is over the token of
+  /// another picture of it, in which that is as little as on the cards.
+  ///
+  /// As the light itself goes down it takes on more of its own colour, and with
+  /// it the plate that it is set into. The rim does so less, the further out the
+  /// less. Where it shines black, some of the light comes back.
   @override
   void dimToken(Canvas canvas, Size size, Resource? resource, double strength) {
     if (strength == 1) return;
+    final (:lit, :grown) = _stepsOf(strength);
+    final face = Offset.zero & size;
+    if (pictures.on('calm-${resource?.name ?? 'wild'}', face)
+        case final calm?) {
+      canvas.drawOval(face, calm..color = _night.withValues(alpha: 1 - grown));
+    }
+    if (lit == 1) return;
     final lamp = lampOf(resource);
     final (plate, edge) = lamp.shinesBlack
         ? (
-            lamp.rim.withValues(alpha: (1 - strength) * 0.75),
+            lamp.rim.withValues(alpha: (1 - lit) * 0.75),
             lamp.rim.withValues(alpha: 0),
           )
-        : (_leftOf(lamp, strength), _white);
-    final face = Offset.zero & size;
+        : (_leftOf(lamp, lit), _white);
     canvas.drawOval(
       face,
       Paint()
@@ -642,11 +670,12 @@ class Starlight extends Look {
     );
   }
 
-  /// How much there still is of each colour in a light that is only so strong.
-  static Color _leftOf(Lamp lamp, double strength) => Color.lerp(
-    Color.lerp(_white, lamp.bright, (1 - strength) * 1.2),
+  /// How much there still is of each colour in a light that is only so far
+  /// [lit].
+  static Color _leftOf(Lamp lamp, double lit) => Color.lerp(
+    Color.lerp(_white, lamp.bright, (1 - lit) * 1.2),
     const Color(0xFF000000),
-    (1 - strength) * 0.8,
+    (1 - lit) * 0.8,
   )!;
 
   /// The lamps on the rim go on down the side, as the stripes of a chip do.
@@ -715,12 +744,10 @@ class Starlight extends Look {
   /// on the card stays as it is.
   static const double _gleamWidth = 3.68;
 
-  /// How strong the light is that is in the pictures of the cards already.
-  static const double _onCards = 0.3;
-
   /// What it throws about is added to what there is of that in the picture of
   /// the card, and some of that is covered up where there is to be less. One that
-  /// shines black has its dark come and go instead.
+  /// shines black has its dark come and go instead. So one that is [_calm] is
+  /// just what it is where the lights on the cards stay as they are.
   @override
   void litEmblem(Canvas canvas, Size size, Resource resource, double strength) {
     final lamp = lampOf(resource);
@@ -730,14 +757,14 @@ class Starlight extends Look {
       width: size.width * _gleamWidth,
       height: size.height * _gleamWidth,
     );
-    final more = (strength - _onCards) / (1 - _onCards);
+    final (:lit, :grown) = _stepsOf(strength);
     if (lamp.shinesBlack) {
-      final dark = _night.withValues(alpha: strength);
+      final dark = _night.withValues(alpha: grown);
       pictures.draw(canvas, gleam, around, shade: dark);
-    } else if (more >= 0) {
-      pictures.draw(canvas, gleam, around, strength: more);
+    } else if (lit == 1) {
+      pictures.draw(canvas, gleam, around, strength: grown);
     } else {
-      final cover = _night.withValues(alpha: 0.5 * (1 - strength / _onCards));
+      final cover = _night.withValues(alpha: 0.5 * (1 - lit));
       pictures.draw(canvas, gleam, around, shade: cover);
     }
     emblem(
@@ -745,10 +772,8 @@ class Starlight extends Look {
       size,
       resource,
       lamp.shinesBlack
-          ? _white.withValues(alpha: 0.25 + 0.75 * strength)
-          // There is no plate that goes dark with it, as there is on a token,
-          // so it would look as if it was off long before it is.
-          : _leftOf(lamp, sqrt(strength)),
+          ? _white.withValues(alpha: 0.25 + 0.75 * lit)
+          : _leftOf(lamp, lit),
     );
   }
 

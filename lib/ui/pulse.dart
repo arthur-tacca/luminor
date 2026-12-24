@@ -201,10 +201,8 @@ class Lights extends ChangeNotifier {
   static const int _every = 33;
 
   /// How much one of them has to have changed for that, out of 255. It is more
-  /// where they go far, as they are quicker then, and with those on the cards,
-  /// as there is always one of so many that is quick.
-  int get _step =>
-      max(3, (_reach.most - _reach.least) * 255 ~/ (_cards ? 2000 : 3000));
+  /// where they go far, as they are quicker then.
+  int get _step => max(3, (_reach.most - _reach.least) * 255 ~/ 3000);
 
   /// How much time has passed for them, in milliseconds.
   int _time = 0;
@@ -283,6 +281,9 @@ class Lights extends ChangeNotifier {
     if (time < _next) return;
     final step = _step;
     if (_seen.entries.any((was) => (_now(was.key) - was.value).abs() >= step)) {
+      // With those on the cards there is always one of so many that is quick,
+      // so there are never two steps at once after one another.
+      if (_cards) _next = time + 2 * _every;
       _renew();
     }
   }
