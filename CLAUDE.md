@@ -924,8 +924,8 @@ was, for looking at the game with nothing printed on it.
   has the screen drawn 60 times a second for as long as the game is open.
   `Lights` has a timer instead, and has something drawn only when a light has
   changed by a few in 255, which is still too little for anyone to see a step.
-  That comes to 10 to 20 times a second for the liveliest ways, and one or two
-  for "Rarely". It stands still while there is no token on show, and while the page
+  That comes to about 15 times a second for the liveliest ways, and 3 for
+  "Rarely". It stands still while there is no token on show, and while the page
   is not. Where the screen takes long to draw, the steps are fewer and larger,
   so that about two thirds of the time are left for everything else. A page
   that is always busy hears of a tap too late, and cannot tell a press from one.
