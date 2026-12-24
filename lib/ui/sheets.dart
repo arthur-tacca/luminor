@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:material_ui/material_ui.dart';
 
 import '../game/game.dart';
@@ -415,6 +416,11 @@ class _LooksSheetState extends State<LooksSheet> {
     final pulsing = Pulsing.maybeOf(context);
     final pulse = pulsing?.lights.pulse ?? Pulse.steady;
     void list(bool listing) => setState(() => _listing = listing);
+    // Its room is kept where there are no lights, so that nothing moves when
+    // one look is tried after another.
+    Widget reach(double part) => pulsing != null && now.hasLights
+        ? _ReachSlider(pulsing: pulsing, unit: part)
+        : const SizedBox.expand();
     return Sheet(
       width: 0.86,
       onDismiss: _listing ? () => list(false) : widget.onClose,
@@ -431,7 +437,8 @@ class _LooksSheetState extends State<LooksSheet> {
                 height: part * 12,
                 child: Row(
                   children: [
-                    Expanded(
+                    SizedBox(
+                      width: part * 25,
                       child: FitText(
                         'Theme',
                         size: part * 6.5,
@@ -439,8 +446,14 @@ class _LooksSheetState extends State<LooksSheet> {
                         alignment: Alignment.centerLeft,
                       ),
                     ),
+                    Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(horizontal: part * 3),
+                        child: wide ? reach(part) : null,
+                      ),
+                    ),
                     SizedBox(
-                      width: part * 48,
+                      width: part * (wide ? 48 : 44),
                       child: BoardButton(
                         label: 'Lights: ${pulse.title}',
                         // A look may have none.
@@ -469,6 +482,10 @@ class _LooksSheetState extends State<LooksSheet> {
                 ),
               ),
               SizedBox(height: part * 3),
+              if (!wide) ...[
+                SizedBox(height: part * 12, child: reach(part)),
+                SizedBox(height: part * 3),
+              ],
               Expanded(
                 child: _Choices(
                   gap: part * 3,
@@ -523,6 +540,7 @@ class _LooksSheetState extends State<LooksSheet> {
                   width: min(constraints.maxWidth, part * 84),
                   child: _Pulses(
                     now: pulse,
+                    reach: pulsing?.lights.reach ?? reachAtFirst,
                     unit: part,
                     onChoose: (pulse) {
                       list(false);
@@ -539,18 +557,162 @@ class _LooksSheetState extends State<LooksSheet> {
   }
 }
 
+/// How far down and how far up the lights in the tokens go. It is a slider with
+/// two knobs, which are light bulbs, each as bright as it says.
+class _ReachSlider extends StatefulWidget {
+  const _ReachSlider({required this.pulsing, required this.unit});
+
+  final PulseScope pulsing;
+  final double unit;
+
+  @override
+  State<_ReachSlider> createState() => _ReachSliderState();
+}
+
+class _ReachSliderState extends State<_ReachSlider> {
+  /// It goes in steps of so many percent.
+  static const int _step = 5;
+
+  /// Whether the knob that is being moved is the upper one, once that is known.
+  bool? _upper;
+
+  Reach get _reach => widget.pulsing.lights.reach;
+
+  /// Moves one of the knobs, as far as the other.
+  void _move(int to, {required bool upper}) {
+    final (:least, :most) = _reach;
+    final reach = upper
+        ? (least: least, most: to.clamp(least, 100))
+        : (least: to.clamp(0, most), most: most);
+    if (reach == _reach) return;
+    setState(() => widget.pulsing.lights.reach = reach);
+    widget.pulsing.onReach?.call(reach);
+  }
+
+  /// Whether the upper knob is the nearer. While both are in the same place
+  /// that depends on which way the finger goes.
+  bool? _isUpper(int at) {
+    final (:least, :most) = _reach;
+    if (least == most) return at == most ? null : at > most;
+    return (most - at).abs() <= (at - least).abs();
+  }
+
+  void _follow(int at) {
+    _upper ??= _isUpper(at);
+    if (_upper case final upper?) _move(at, upper: upper);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final unit = widget.unit;
+    final (:least, :most) = _reach;
+    Widget figure(int percent) => SizedBox(
+      width: unit * 13,
+      child: FitText('$percent%', size: unit * 4.6, bold: true),
+    );
+    return Row(
+      children: [
+        figure(least),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final Size(:width, :height) = constraints.biggest;
+              final across = unit * 9;
+              final length = width - across;
+              double at(int percent) => across / 2 + length * percent / 100;
+              int percentAt(Offset place) =>
+                  ((place.dx - across / 2) / length * 100 / _step).round() *
+                  _step;
+              final line = unit * 2.6;
+              Widget track(double from, double to, {required bool marked}) =>
+                  Positioned(
+                    left: from,
+                    width: to - from,
+                    top: (height - line) / 2,
+                    height: line,
+                    child: Drawn(
+                      (look, canvas, size) =>
+                          look.panel(canvas, size, marked: marked),
+                      of: marked,
+                    ),
+                  );
+              Widget knob(int percent, {required bool upper}) => Positioned(
+                left: at(percent) - across / 2,
+                width: across,
+                top: (height - across) / 2,
+                height: across,
+                child: Semantics(
+                  container: true,
+                  slider: true,
+                  label: 'Lights at their ${upper ? 'brightest' : 'dimmest'}',
+                  value: '$percent%',
+                  increasedValue: '${min(percent + _step, 100)}%',
+                  decreasedValue: '${max(percent - _step, 0)}%',
+                  onIncrease: () => _move(percent + _step, upper: upper),
+                  onDecrease: () => _move(percent - _step, upper: upper),
+                  child: Pulsing(
+                    Pulse.steady,
+                    reach: (least: percent, most: percent),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      clipBehavior: Clip.none,
+                      children: [
+                        const TokenLight(kind: wildKind),
+                        TokenPiece(kind: wildKind, thickness: across * 0.12),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                excludeFromSemantics: true,
+                dragStartBehavior: DragStartBehavior.down,
+                onTapUp: (tap) {
+                  _upper = null;
+                  _follow(percentAt(tap.localPosition));
+                },
+                onHorizontalDragStart: (drag) {
+                  _upper = null;
+                  _follow(percentAt(drag.localPosition));
+                },
+                onHorizontalDragUpdate: (drag) =>
+                    _follow(percentAt(drag.localPosition)),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    track(0, width, marked: false),
+                    track(at(least), at(most), marked: true),
+                    knob(least, upper: false),
+                    knob(most, upper: true),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+        figure(most),
+      ],
+    );
+  }
+}
+
 /// The ways there are for the lights in the tokens to go up and down, one
 /// under another. Beside its name each has a small token of every kind, whose
 /// lights do just that.
 class _Pulses extends StatelessWidget {
   const _Pulses({
     required this.now,
+    required this.reach,
     required this.unit,
     required this.onChoose,
   });
 
   /// The one there is now.
   final Pulse now;
+
+  /// How far down and up the lights go, here as in the game.
+  final Reach reach;
 
   /// What everything in it is measured by. All of it is less than 90 of that
   /// high.
@@ -589,7 +751,11 @@ class _Pulses extends StatelessWidget {
                         ),
                       ),
                       SizedBox(width: unit * 3),
-                      Pulsing(pulse, child: _allTokens(unit * 4.6)),
+                      Pulsing(
+                        pulse,
+                        reach: reach,
+                        child: _allTokens(unit * 4.6),
+                      ),
                     ],
                   ),
                 ),

@@ -25,6 +25,7 @@ void main() {
     expect(last.game, isNull);
     expect(last.look, isNull);
     expect(last.pulse, isNull);
+    expect(last.reach, isNull);
   });
 
   test('what one visit keeps, the next reads back', () async {
@@ -35,12 +36,14 @@ void main() {
     await kept.keepGame(left());
     await kept.keepLook('prototype');
     await kept.keepPulse('rarely');
+    await kept.keepReach((least: 35, most: 90));
 
     final last = await Kept(storage, rules).read();
     expect(last.names, ['Ann', 'Bob']);
     expect(last.avatars, [4, 0]);
     expect(last.look, 'prototype');
     expect(last.pulse, 'rarely');
+    expect(last.reach, (least: 35, most: 90));
     expect(jsonEncode(last.game!.state.toJson()), jsonEncode(left().toJson()));
   });
 
@@ -55,13 +58,29 @@ void main() {
     await kept.keepGame(left());
     await kept.keepLook('prototype');
     await kept.keepPulse('rarely');
+    await kept.keepReach((least: 35, most: 90));
     expect(storage.entries, {
       'luminor.names': '["Ann","Bob"]',
       'luminor.avatars': '[4,0]',
       'luminor.game': saveGame(rules, left()),
       'luminor.look': 'prototype',
       'luminor.pulse': 'rarely',
+      'luminor.reach': '[35,90]',
     });
+  });
+
+  test('how far the lights go is forgotten where it makes no sense', () async {
+    for (final written in [
+      '[90,35]',
+      '[-1,50]',
+      '[0,101]',
+      '[50]',
+      'x',
+      '[]',
+    ]) {
+      final storage = MemoryStorage({'luminor.reach': written});
+      expect((await Kept(storage, rules).read()).reach, isNull);
+    }
   });
 
   test('the ways that the lights can go have the names that they are kept '

@@ -41,18 +41,11 @@ enum Pulse {
   /// The one there is until another is chosen.
   static const Pulse atFirst = oneByOne;
 
-  /// How strong a light is at the least, where it is 1 at the most.
-  static const double least = 0.8;
-
   static const int _kinds = wildKind + 1;
 
-  /// How strong the light in the tokens of a [kind] is after so many
-  /// [seconds].
-  double strengthOf(int kind, double seconds) =>
-      least + (1 - least) * _heightOf(kind, seconds);
-
-  /// The same from 0, when it is lowest, to 1.
-  double _heightOf(int kind, double seconds) {
+  /// How far up the light in the tokens of a [kind] is after so many
+  /// [seconds], from 0, when it is lowest, to 1.
+  double heightOf(int kind, double seconds) {
     switch (this) {
       case steady:
         return 1;
@@ -106,6 +99,13 @@ enum Pulse {
       (sin(a * 12.9898 + b * 78.233) * 43758.5453) % 1;
 }
 
+/// How strong the lights are when they are lowest and when they are highest,
+/// both in percent of all that they have.
+typedef Reach = ({int least, int most});
+
+/// What that is until the players say something else.
+const Reach reachAtFirst = (least: 50, most: 100);
+
 /// The lights in the tokens as they go up and down. It says so whenever any of
 /// them is to be seen as it is now.
 ///
@@ -116,15 +116,26 @@ enum Pulse {
 /// is nothing to draw. Where drawing takes long there are fewer of them. While
 /// nobody listens it stands still.
 class Lights extends ChangeNotifier {
-  Lights(this.pulse);
+  Lights(this.pulse, {this._reach = reachAtFirst});
 
   final Pulse pulse;
+
+  /// How far down and how far up they go.
+  Reach get reach => _reach;
+  Reach _reach;
+  set reach(Reach reach) {
+    if (reach == _reach) return;
+    _reach = reach;
+    _seen = _now();
+    notifyListeners();
+  }
 
   /// How often it is looked whether there is a step to take, in milliseconds.
   static const int _every = 33;
 
-  /// How much one of them has to have changed for that, out of 255.
-  static const int _step = 3;
+  /// How much one of them has to have changed for that, out of 255. It is more
+  /// where they go far, as they are quicker then.
+  int get _step => max(3, (_reach.most - _reach.least) * 255 ~/ 3000);
 
   /// How much time has passed for them, in milliseconds.
   int _time = 0;
@@ -140,13 +151,17 @@ class Lights extends ChangeNotifier {
   /// in its pile. There may be others of its kind then, and where only one
   /// token at a time is to glow, that is the one on the pile.
   double strengthOf(int kind, {bool loose = false}) =>
-      loose && pulse == Pulse.rarely ? Pulse.least : _seen[kind] / 255;
+      loose && pulse == Pulse.rarely ? _reach.least / 100 : _seen[kind] / 255;
 
   /// All of them, out of 255.
-  List<int> _now() => [
-    for (var kind = 0; kind <= wildKind; kind++)
-      (pulse.strengthOf(kind, _time / 1000) * 255).round(),
-  ];
+  List<int> _now() {
+    final (:least, :most) = _reach;
+    return [
+      for (var kind = 0; kind <= wildKind; kind++)
+        ((least + (most - least) * pulse.heightOf(kind, _time / 1000)) * 2.55)
+            .round(),
+    ];
+  }
 
   @override
   void addListener(VoidCallback listener) {
@@ -207,12 +222,26 @@ class Lights extends ChangeNotifier {
 /// Has the lights in all the tokens in its [child] go up and down as [pulse]
 /// says.
 class Pulsing extends StatefulWidget {
-  const Pulsing(this.pulse, {super.key, this.onChoose, required this.child});
+  const Pulsing(
+    this.pulse, {
+    super.key,
+    this.reach = reachAtFirst,
+    this.onChoose,
+    this.onReach,
+    required this.child,
+  });
 
   final Pulse pulse;
 
+  /// How far down and up they go to begin with. After that it can be set where
+  /// they are ([Lights.reach]), without anything being built again.
+  final Reach reach;
+
   /// Has them do it in another way, from now on.
   final ValueChanged<Pulse>? onChoose;
+
+  /// Is told when they have been set to go another way down or up.
+  final ValueChanged<Reach>? onReach;
 
   final Widget child;
 
@@ -224,7 +253,7 @@ class Pulsing extends StatefulWidget {
 }
 
 class _PulsingState extends State<Pulsing> {
-  late Lights _lights = Lights(widget.pulse);
+  late Lights _lights = Lights(widget.pulse, reach: widget.reach);
   late final AppLifecycleListener _sight;
 
   @override
@@ -239,9 +268,11 @@ class _PulsingState extends State<Pulsing> {
   @override
   void didUpdateWidget(Pulsing old) {
     super.didUpdateWidget(old);
+    if (widget.reach != old.reach) _lights.reach = widget.reach;
     if (widget.pulse == old.pulse) return;
+    final reach = _lights.reach;
     _lights.dispose();
-    _lights = Lights(widget.pulse);
+    _lights = Lights(widget.pulse, reach: reach);
   }
 
   @override
@@ -255,6 +286,7 @@ class _PulsingState extends State<Pulsing> {
   Widget build(BuildContext context) => PulseScope(
     lights: _lights,
     onChoose: widget.onChoose,
+    onReach: widget.onReach,
     child: widget.child,
   );
 }
@@ -265,11 +297,13 @@ class PulseScope extends InheritedWidget {
     super.key,
     required this.lights,
     this.onChoose,
+    this.onReach,
     required super.child,
   });
 
   final Lights lights;
   final ValueChanged<Pulse>? onChoose;
+  final ValueChanged<Reach>? onReach;
 
   @override
   bool updateShouldNotify(PulseScope old) => old.lights != lights;

@@ -12,6 +12,7 @@ class LastVisit {
     this.game,
     this.look,
     this.pulse,
+    this.reach,
   });
 
   /// The names used last time, in turn order, and the avatars those players
@@ -29,6 +30,9 @@ class LastVisit {
   /// How the lights in the tokens are to go up and down, by the name of the
   /// [Pulse], or null while nothing has been chosen.
   final String? pulse;
+
+  /// How far down and up they are to go, or null while that has not been set.
+  final Reach? reach;
 }
 
 /// What is kept between visits: the players' names and avatars, the game
@@ -54,6 +58,7 @@ class Kept {
   static const String _gameKey = 'luminor.game';
   static const String _lookKey = 'luminor.look';
   static const String _pulseKey = 'luminor.pulse';
+  static const String _reachKey = 'luminor.reach';
 
   /// Reads all of it. Each thing is read by itself: one that cannot be read
   /// is forgotten, and the others are read all the same.
@@ -69,6 +74,12 @@ class Kept {
       game: restoreGame(_rules, await _storage.read(_gameKey)),
       look: await _storage.read(_lookKey),
       pulse: await _storage.read(_pulseKey),
+      reach: switch (await _list(_reachKey, (part) => (part as num).toInt())) {
+        [final least, final most]
+            when 0 <= least && least <= most && most <= 100 =>
+          (least: least, most: most),
+        _ => null,
+      },
     );
   }
 
@@ -106,6 +117,10 @@ class Kept {
   /// Keeps how the lights in the tokens are to go up and down, by the name of
   /// the [Pulse].
   Future<void> keepPulse(String pulse) => _storage.write(_pulseKey, pulse);
+
+  /// Keeps how far down and up they are to go.
+  Future<void> keepReach(Reach reach) =>
+      _storage.write(_reachKey, jsonEncode([reach.least, reach.most]));
 
   /// Keeps no game any more.
   Future<void> forgetGame() => _storage.write(_gameKey, null);

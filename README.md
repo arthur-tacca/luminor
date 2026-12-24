@@ -38,7 +38,8 @@ dart run tool/simulate.dart    # thousands of games between simple computer play
   Bramble (woodland prints) and Prototype (the original plain pieces).
   Each theme is a subclass of `Look` listed in `looks.dart`. The list beside
   them says how the lights in the tokens of Ultraviolet and Starlight go up
-  and down, if at all; the ways there are for that are in `pulse.dart`.
+  and down, if at all, and the slider how far. The ways there are for that are
+  in `pulse.dart`.
 - `lib/platform/` is what differs between browsers and devices: full screen,
   and what is kept between visits.
 - `assets/data/` holds the cards, the patrons and the set-up for each number

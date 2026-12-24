@@ -181,7 +181,9 @@ class _LuminorAppState extends State<LuminorApp> {
           (MediaQuery.maybeDisableAnimationsOf(context) ?? false
               ? Pulse.steady
               : Pulse.atFirst),
+      reach: widget.last.reach ?? reachAtFirst,
       onChoose: _choosePulse,
+      onReach: widget.kept.keepReach,
       child: _Shell(child: _Flow(app: widget)),
     ),
   );

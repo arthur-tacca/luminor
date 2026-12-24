@@ -623,7 +623,10 @@ class Starlight extends Look {
     final lost = 1 - strength;
     final lamp = lampOf(resource);
     final (plate, edge) = lamp.shinesBlack
-        ? (lamp.rim.withValues(alpha: lost), lamp.rim.withValues(alpha: 0))
+        ? (
+            lamp.rim.withValues(alpha: lost * 0.75),
+            lamp.rim.withValues(alpha: 0),
+          )
         : (
             Color.lerp(
               Color.lerp(_white, lamp.bright, lost * 1.2),

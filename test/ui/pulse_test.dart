@@ -7,13 +7,13 @@ import 'package:luminor/ui/pulse.dart';
 /// How often in a second the lights are looked at here.
 const int often = 30;
 
-/// How strong the lights of all kinds are at each of those times, for so many
+/// How far up the lights of all kinds are at each of those times, for so many
 /// [seconds].
 List<List<double>> seen(Pulse pulse, int seconds) => [
   for (var i = 0; i < seconds * often; i++)
     [
       for (var kind = 0; kind <= wildKind; kind++)
-        pulse.strengthOf(kind, i / often),
+        pulse.heightOf(kind, i / often),
     ],
 ];
 
@@ -24,8 +24,8 @@ List<(double, double)> glowsOf(int kind, List<List<double>> times) {
   final glows = <(double, double)>[];
   int? begun;
   for (var i = 1; i < times.length; i++) {
-    final was = times[i - 1][kind] > Pulse.least + 1e-9;
-    final now = times[i][kind] > Pulse.least + 1e-9;
+    final was = times[i - 1][kind] > 1e-9;
+    final now = times[i][kind] > 1e-9;
     if (now && !was) begun = i - 1;
     if (was && !now && begun != null) glows.add((begun / often, i / often));
   }
@@ -54,19 +54,18 @@ class HandTimer implements Timer {
 }
 
 void main() {
-  test('every light stays between four fifths of its strength and all of it, '
-      'and unless it is steady it goes all the way', () {
+  test('unless it is steady, every light goes all the way down and up', () {
     for (final pulse in Pulse.values) {
       final times = seen(pulse, 200);
       for (var kind = 0; kind <= wildKind; kind++) {
         final strengths = [for (final all in times) all[kind]]..sort();
         final reason = '$kind, ${pulse.title}';
-        expect(strengths.first, greaterThanOrEqualTo(0.8 - 1e-9));
+        expect(strengths.first, greaterThanOrEqualTo(-1e-9));
         expect(strengths.last, lessThanOrEqualTo(1 + 1e-9));
-        expect(strengths.last, closeTo(1, 0.002), reason: reason);
+        expect(strengths.last, closeTo(1, 0.01), reason: reason);
         expect(
           strengths.first,
-          closeTo(pulse == Pulse.steady ? 1 : 0.8, 0.002),
+          closeTo(pulse == Pulse.steady ? 1 : 0, 0.01),
           reason: reason,
         );
       }
@@ -80,7 +79,7 @@ void main() {
         for (var kind = 0; kind <= wildKind; kind++) {
           expect(
             (times[i][kind] - times[i - 1][kind]).abs(),
-            lessThan(0.012),
+            lessThan(0.06),
             reason: '$kind at ${i / often} s, ${pulse.title}',
           );
         }
@@ -93,7 +92,7 @@ void main() {
     final times = seen(Pulse.rarely, 3600);
     for (final all in times) {
       expect(
-        all.where((strength) => strength > Pulse.least + 1e-9).length,
+        all.where((strength) => strength > 1e-9).length,
         lessThanOrEqualTo(1),
       );
     }
@@ -144,7 +143,7 @@ void main() {
       if (order.isEmpty || order.last != strongest) order.add(strongest);
       // While one goes up the one before goes down, and the rest are low.
       expect(
-        all.where((strength) => strength > Pulse.least + 1e-9).length,
+        all.where((strength) => strength > 1e-9).length,
         lessThanOrEqualTo(3),
       );
     }
@@ -159,7 +158,7 @@ void main() {
       expect(all[2], closeTo(all[0], 1e-9));
       expect(all[4], closeTo(all[0], 1e-9));
       for (final other in [1, 3, 5]) {
-        expect(all[0] + all[other], closeTo(1.8, 1e-9));
+        expect(all[0] + all[other], closeTo(1, 1e-9));
       }
     }
   });
@@ -179,7 +178,7 @@ void main() {
         final apart = times.map((all) => (all[a] - all[b]).abs());
         expect(
           apart.reduce((a, b) => a > b ? a : b),
-          greaterThan(0.15),
+          greaterThan(0.75),
           reason: '$a and $b',
         );
       }
@@ -194,7 +193,7 @@ void main() {
       'less often than a screen is, and stand still while nobody listens', (
     tester,
   ) async {
-    final lights = Lights(Pulse.together);
+    final lights = Lights(Pulse.together, reach: (least: 80, most: 100));
     addTearDown(lights.dispose);
     final drawn = <double>[];
     void draw() => drawn.add(lights.strengthOf(0));
@@ -228,6 +227,14 @@ void main() {
     await wait(3);
     expect(drawn, isNotEmpty);
 
+    // They can be set to go further, and go on from where they are.
+    lights.reach = (least: 10, most: 60);
+    drawn.clear();
+    await wait(10);
+    expect(drawn.length, inInclusiveRange(10 * 5, 10 * 25));
+    expect(drawn.reduce((a, b) => a < b ? a : b), closeTo(0.1, 0.02));
+    expect(drawn.reduce((a, b) => a > b ? a : b), closeTo(0.6, 0.02));
+
     lights.removeListener(draw);
     drawn.clear();
     await wait(3);
@@ -244,7 +251,8 @@ void main() {
       var tick = 0;
       runZoned(
         () {
-          final lights = Lights(Pulse.oneByOne)..addListener(() => drawn++);
+          final lights = Lights(Pulse.oneByOne, reach: (least: 80, most: 100))
+            ..addListener(() => drawn++);
           while (tick * 33 < 60000) {
             // Nothing else is done while the screen is drawn. The timer goes
             // off after that, and says how often it would have by then.
@@ -284,6 +292,10 @@ void main() {
     await tester.pump(const Duration(seconds: 30));
     expect(drawn, 0);
     expect(lights.strengthOf(3), 1);
+    // They are as strong as they are ever to be.
+    lights.reach = (least: 20, most: 40);
+    expect(drawn, 1);
+    expect(lights.strengthOf(3), closeTo(0.4, 0.01));
   });
 
   testWidgets('where they glow rarely, a token that is away from its pile does '
@@ -304,7 +316,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 1000 ~/ often));
     }
     expect(inPiles.reduce((a, b) => a > b ? a : b), closeTo(1, 0.02));
-    expect(away, {Pulse.least});
+    expect(away, {reachAtFirst.least / 100});
     lights.removeListener(draw);
     await tester.pump(const Duration(seconds: 1));
 

@@ -3643,6 +3643,69 @@ void main() {
       handle.dispose();
     });
 
+    for (final size in const [Size(780, 360), Size(412, 915)]) {
+      testWidgets('go as far down and up as the knobs of a slider say, at once '
+          'and for the next visit: $size', (tester) async {
+        final handle = tester.ensureSemantics();
+        final storage = await pumpApp(
+          tester,
+          size: size,
+          savedGame: game(['Ann', 'Bob']),
+        );
+        await tester.pumpAndSettle();
+        await holdCog(tester);
+        final low = over('Lights at their dimmest');
+        final high = over('Lights at their brightest');
+        Reach now() =>
+            Pulsing.maybeOf(tester.element(find.byType(Scaffold)))!
+                .lights
+                .reach;
+        expect(now(), reachAtFirst);
+        expect(storage.entries.keys, isNot(contains('luminor.reach')));
+
+        /// Drags from one place to another, as slowly as a finger does.
+        Future<void> drag(Offset from, Offset to) async {
+          final finger = await tester.startGesture(from);
+          for (var i = 1; i <= 10; i++) {
+            await finger.moveTo(Offset.lerp(from, to, i / 10)!);
+            await tester.pump();
+          }
+          await finger.up();
+          await tester.pumpAndSettle();
+        }
+
+        // From one end to the other is as far as both knobs are apart twice.
+        final half = tester.getCenter(high) - tester.getCenter(low);
+        await drag(tester.getCenter(low), tester.getCenter(low) - half * 0.6);
+        expect(now(), (least: 20, most: 100));
+        await drag(tester.getCenter(high), tester.getCenter(high) - half * 0.5);
+        expect(now(), (least: 20, most: 75));
+        expect(storage.entries['luminor.reach'], '[20,75]');
+        // Neither goes past the other, and from there each goes its own way.
+        await drag(tester.getCenter(low), tester.getCenter(low) + half * 3);
+        expect(now(), (least: 75, most: 75));
+        await drag(tester.getCenter(low), tester.getCenter(low) - half * 3);
+        expect(now(), (least: 0, most: 75));
+        // A tap brings the nearer one there.
+        await tester.tapAt(tester.getCenter(high) + half * 0.3);
+        await tester.pumpAndSettle();
+        expect(now(), (least: 0, most: 90));
+
+        // Another way for them to go leaves that as it is.
+        await tapThere(tester, 'Lights: Steady');
+        await tester.tap(over('Lights: Together').last);
+        await tester.pump();
+        expect(now(), (least: 0, most: 90));
+        await tapThere(tester, 'Lights: Together');
+        await tester.tap(over('Lights: Steady').last);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(await opened(storage));
+        await tester.pumpAndSettle();
+        expect(now(), (least: 0, most: 90));
+        handle.dispose();
+      });
+    }
+
     testWidgets('cannot be chosen for a look that has none', (tester) async {
       final handle = tester.ensureSemantics();
       await pumpApp(tester, savedGame: game(['Ann', 'Bob']));
@@ -3693,8 +3756,8 @@ void main() {
       for (final kind in kinds) {
         final strengths = lit.onTable[kind]!;
         // Once at a time: those under another in a pile are left as they are.
-        expect(strengths.length, inInclusiveRange(10 * 5, 10 * 12));
-        expect(strengths.reduce(min), closeTo(0.8, 0.02));
+        expect(strengths.length, inInclusiveRange(10 * 5, 10 * 20));
+        expect(strengths.reduce(min), closeTo(0.5, 0.02));
         expect(strengths.reduce(max), closeTo(1, 0.02));
         expect(lit.inTokens[kind], strengths);
       }

@@ -363,6 +363,11 @@ to the visual design.
   are, each with a small token of every kind that does just that. A tap on one
   of them chooses it and closes the list, and a tap anywhere else only closes
   the list. The choice goes for every theme with lights, and is kept as well.
+- Beside that list, or under it on an upright screen, is a slider with two knobs
+  for how far down and how far up the lights go, from 0% to 100%, in steps of 5.
+  The knobs are two light bulbs, each as bright as it says. Neither goes past
+  the other. It works at once and is kept, and is not there for the themes that
+  have no lights.
 
 ## The visual design
 
@@ -432,11 +437,11 @@ and is meant to be fun.
   takes on the colour of another. The rim has no glow of its own. On the cards
   the lights glow much less, 30% of what they do on the tokens, and never
   past the edge of the card. The symbols in the hands do not glow at all.
-- The lights in the tokens can go up and down, between 80% of their strength
-  and all of it, and what they throw on the table goes with them. It is meant
-  to be hardly noticed. The rims stay as they are, and so do the cards. There
-  are seven ways to choose from (`Pulse`):
-  - "Steady": not at all.
+- The lights in the tokens can go up and down, and what they throw on the table
+  goes with them. The rims stay as they are, and so do the cards. At first it is
+  between 50% of their strength and all of it: between 80% and all of it nobody
+  noticed. There are seven ways to choose from (`Pulse`):
+  - "Steady": not at all. They are as bright as they are ever to be.
   - "Rarely": one token glows for two seconds, and 10 to 20 seconds after it
     began comes the next. There are never two at once. That was asked for, and
     is to stay so.
@@ -685,12 +690,14 @@ was, for looking at the game with nothing printed on it.
   the tokens and on the cards, is in `make.py`, and the light on a card is in
   the picture of the card, so that it ends where that does.
 - How the lights in the tokens go up and down is in `pulse.dart`. Each way is a
-  value of `Pulse`, which says how strong the light of a kind is after so many
+  value of `Pulse`, which says how far up the light of a kind is after so many
   seconds and knows nothing else. A new way is one more value there, and is
   then in the list. Its name in the code is what the choice is kept under, and
-  is never to change. `Lights` is the clock that they go by, and `Pulsing` has
-  it for all that is under it: there is one round the whole app, and one round
-  the tokens of each way in the list. A token looks for one only where the look
+  is never to change. `Lights` is the clock that they go by, and knows how far
+  down and up they go (`Lights.reach`), which the slider sets there and then.
+  `Pulsing` has it for all that is under it: there is one round the whole app,
+  one round the tokens of each way in the list, and one round each knob of the
+  slider. A token looks for one only where the look
   has lights (`Look.hasLights`). Its picture has the light at its strongest, and
   `Look.dimToken` lays over it what makes that less, while `Look.tokenLight` is
   told how strong the light on the table is to be. Only these two are drawn
@@ -791,9 +798,9 @@ was, for looking at the game with nothing printed on it.
 - The platform only keeps pieces of text, each under a name (`Storage`).
   `Kept`, in `lib/ui/kept.dart`, is the one place that says which names
   there are and how each thing is written down: the players' names and
-  avatars, the game, which look was chosen, and how its lights go. Something
-  new to keep is added there. Its tests spell the names and the forms out,
-  because players already have things kept under them.
+  avatars, the game, which look was chosen, how its lights go, and how far.
+  Something new to keep is added there. Its tests spell the names and the forms
+  out, because players already have things kept under them.
 - The game is kept with how it stood when its last turn began
   (`SavedGame`, in `lib/game/save.dart`), the two under the one name, so
   that neither is ever kept without the other. That part may be missing,
@@ -916,9 +923,9 @@ was, for looking at the game with nothing printed on it.
 - For the same reason nothing that goes on for ever is to be an animation, which
   has the screen drawn 60 times a second for as long as the game is open.
   `Lights` has a timer instead, and has something drawn only when a light has
-  changed by 3 in 255, which is still too little for anyone to see a step. That
-  comes to about 11 times a second for the liveliest ways, and once for
-  "Rarely". It stands still while there is no token on show, and while the page
+  changed by a few in 255, which is still too little for anyone to see a step.
+  That comes to 10 to 20 times a second for the liveliest ways, and one or two
+  for "Rarely". It stands still while there is no token on show, and while the page
   is not. Where the screen takes long to draw, the steps are fewer and larger,
   so that about two thirds of the time are left for everything else. A page
   that is always busy hears of a tap too late, and cannot tell a press from one.
