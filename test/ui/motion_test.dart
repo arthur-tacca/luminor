@@ -169,7 +169,7 @@ void main() {
     // Staging is not a move of the game.
     expect(table.motion.isResolving, isFalse);
 
-    table.wait(Motion.tokenFlight ~/ 2);
+    table.wait(Motion.tokenStaging ~/ 2);
     expect(moving.single.progress(table.motion.now), closeTo(0.5, 0.01));
     table.settle();
     table.expectAtRest();
@@ -178,7 +178,7 @@ void main() {
   test('a token sent back before it has arrived turns round where it is', () {
     final table = Table(newGame(2));
     table.game.pick(Resource.white);
-    table.wait(Motion.tokenFlight ~/ 2);
+    table.wait(Motion.tokenStaging ~/ 2);
     table.game.putBack(0);
 
     final token = table.tokens(white).singleWhere((s) => s.from != s.to);
@@ -219,6 +219,104 @@ void main() {
     expect(staged(Resource.black.index).to, const AmongStaged(0, 1));
     table.settle();
     table.expectAtRest();
+  });
+
+  test('what is picked up for a move or put back is about twice as fast as '
+      'what the move carries out, and as what is only looked at', () {
+    final dealt = newGame(2);
+    final deck = dealt.decks[1];
+    final table = Table(
+      dealt
+          .copyWith(decks: [dealt.decks[0], deck.sublist(2), dealt.decks[2]])
+          .withCurrentPlayer(
+            dealt.currentPlayer.copyWith(reserved: deck.take(2).toList()),
+          ),
+    );
+    final game = table.game;
+    final motion = table.motion;
+
+    /// How long each piece that [action] sends off is on its way, by where it
+    /// goes, and how long it is until the last of them is there.
+    (Map<Place, Duration>, Duration) sentBy(void Function() action) {
+      action();
+      final now = motion.now;
+      final moving = motion.sprites.where((s) => s.isTravelling(now)).toList();
+      expect(moving, isNotEmpty);
+      final last = moving
+          .map((s) => s.end - now)
+          .reduce((a, b) => a > b ? a : b);
+      table.settle();
+      table.expectAtRest();
+      return ({for (final s in moving) s.to: s.end - s.begin}, last);
+    }
+
+    for (final (quick, slow) in [
+      (Motion.tokenStaging, Motion.tokenFlight),
+      (Motion.stagingStagger, Motion.tokenStagger),
+      (Motion.cardStaging, Motion.cardFlight),
+    ]) {
+      expect(quick.inMilliseconds / slow.inMilliseconds, closeTo(0.5, 0.1));
+    }
+
+    // Tokens, one at a time there and all together back.
+    final three = [Resource.white, Resource.green, Resource.red];
+    for (final r in three) {
+      final (flights, last) = sentBy(() => game.pick(r));
+      expect(flights.values, [Motion.tokenStaging]);
+      expect(last, Motion.tokenStaging);
+    }
+    final (back, last) = sentBy(game.clearStage);
+    expect(back.values, List.filled(3, Motion.tokenStaging));
+    expect(last, Motion.tokenStaging + Motion.stagingStagger * 2);
+
+    // A card out of the market with the wild token that comes with it, another
+    // in its place, and the top of a deck.
+    var (flights, _) = sentBy(() => game.stage(const StagedFromMarket(3, 0)));
+    expect(flights, {
+      const OnStage(0, faceUp: true): Motion.cardStaging,
+      const WithStaged(0): Motion.tokenStaging,
+    });
+    (flights, _) = sentBy(() => game.stage(const StagedFromMarket(3, 1)));
+    expect(flights, {
+      const OnStage(0, faceUp: true): Motion.cardStaging,
+      const InMarket(3, 0): Motion.cardStaging,
+    });
+    (flights, _) = sentBy(() => game.stage(const StagedFromDeck(1)));
+    expect(flights, {
+      const OnStage(0, faceUp: false): Motion.cardStaging,
+      const InMarket(3, 1): Motion.cardStaging,
+    });
+    (flights, _) = sentBy(game.clearStage);
+    expect(flights[OnDeck(1, dealt.decks[0].length)], Motion.cardStaging);
+
+    // Reserved cards come out to be looked at as they always did. Only the one
+    // that is staged then is quicker, and so it is when it is put back.
+    (flights, _) = sentBy(() => game.showReserved(0));
+    expect(flights.values, List.filled(2, Motion.cardFlight));
+    (flights, _) = sentBy(() => game.stage(const StagedFromReserve(0)));
+    expect(flights, {
+      const OnStage(0, faceUp: true): Motion.cardStaging,
+      const HeldReserved(0, 0, 1): Motion.cardFlight,
+    });
+    (flights, _) = sentBy(game.clearStage);
+    expect(flights, {const HeldReserved(0, 0, 2): Motion.cardStaging});
+
+    // Whatever a move carries out takes as long as ever, and so does taking it
+    // back.
+    three.forEach(game.pick);
+    table.settle();
+    (flights, _) = sentBy(table.take);
+    expect(flights.values, List.filled(3, Motion.tokenFlight));
+    (flights, _) = sentBy(game.undo);
+    expect(flights.values, List.filled(3, Motion.tokenFlight));
+    game.stage(const StagedFromMarket(3, 0));
+    table.settle();
+    (flights, _) = sentBy(table.reserve);
+    expect(flights, {
+      const HeldReserved(0, 2, 3): Motion.cardFlight,
+      const HeldTokens(0, wildKind): Motion.tokenFlight,
+      const InMarket(3, 0): Motion.dealFlight,
+    });
   });
 
   test('of two tokens alike, the one that was tapped goes back', () {
@@ -505,12 +603,12 @@ void main() {
     table.game.stage(const StagedFromDeck(2));
     expect(table.card(top).from, OnDeck(2, start.decks[1].length));
     expect(table.card(top).to, const OnStage(0, faceUp: false));
-    table.wait(Motion.cardFlight ~/ 2);
+    table.wait(Motion.cardStaging ~/ 2);
 
     table.game.clearStage();
     expect(motion.returningToDeck(2), 1);
     expect(table.card(top).to, OnDeck(2, start.decks[1].length));
-    table.wait(Motion.cardFlight ~/ 2);
+    table.wait(Motion.cardStaging ~/ 2);
 
     // Staged again while still on its way back: it turns round once more.
     table.game.stage(const StagedFromDeck(2));

@@ -4888,7 +4888,7 @@ void main() {
       final spot = tester.getRect(labelled('Staged: white token'));
       expect(spot.right, lessThan(pile.left));
 
-      await tester.pump(Motion.tokenFlight ~/ 2);
+      await tester.pump(Motion.tokenStaging ~/ 2);
       final midway = tokensOnTable(tester);
       expect(midway, hasLength(24));
       final moved = [

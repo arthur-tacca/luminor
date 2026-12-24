@@ -85,9 +85,17 @@ class Sprite {
 /// lands, not when it sets off. [arriving] and [settingOff] say how many
 /// pieces are still to come or still to go.
 class Motion extends ChangeNotifier {
+  /// How long a token and a card are on their way, and how long after one
+  /// another several tokens set off.
   static const Duration tokenFlight = Duration(milliseconds: 680);
   static const Duration tokenStagger = Duration(milliseconds: 100);
   static const Duration cardFlight = Duration(milliseconds: 760);
+
+  /// The same for what goes to the staging area or back from it while a move is
+  /// only being put together.
+  static const Duration tokenStaging = Duration(milliseconds: 340);
+  static const Duration stagingStagger = Duration(milliseconds: 50);
+  static const Duration cardStaging = Duration(milliseconds: 380);
 
   /// A new card is dealt once the card it replaces is on its way.
   static const Duration dealDelay = Duration(milliseconds: 560);
@@ -351,6 +359,10 @@ class Motion extends ChangeNotifier {
   ) {
     final pile = _piles[kind];
     final staged = _staged[kind];
+    // Unless a move is made, they only go to the staging area and back.
+    final (flight, stagger) = moved
+        ? (tokenFlight, tokenStagger)
+        : (tokenStaging, stagingStagger);
     final givers = <int>[];
     final takers = <int>[];
     void tally(int holder, int change) {
@@ -387,7 +399,7 @@ class Motion extends ChangeNotifier {
       } else {
         token = _sprite(PieceType.token, kind, HeldTokens(giver, kind));
       }
-      final delay = tokenStagger * sent++;
+      final delay = stagger * sent++;
       if (taker == _supply) {
         pile.add(token);
         delays[token] = delay;
@@ -399,7 +411,7 @@ class Motion extends ChangeNotifier {
           token,
           HeldTokens(taker, kind),
           delay: delay,
-          flight: tokenFlight,
+          flight: flight,
           resolving: moved,
         );
         token.leaving = true;
@@ -428,7 +440,7 @@ class Motion extends ChangeNotifier {
         token,
         place,
         delay: delay ?? Duration.zero,
-        flight: tokenFlight,
+        flight: flight,
         resolving: moved && delay != null,
       );
     }
@@ -451,6 +463,11 @@ class Motion extends ChangeNotifier {
 
   void _moveCards(Arrangement last, Arrangement next, bool moved) {
     final loose = next.looseCards;
+    // One that is only looked at takes as long as one that a move sends off.
+    Duration flightOf(Sprite card, Place to) =>
+        !moved && (card.to is OnStage || to is OnStage)
+        ? cardStaging
+        : cardFlight;
 
     // Cards that are no longer loose go into a hand or back on their deck.
     for (final id in _cards.keys.toList()) {
@@ -464,7 +481,13 @@ class Motion extends ChangeNotifier {
           _apart(order + passed.ceil()) * (passed.ceil() - 1),
         _ => Duration.zero,
       };
-      _send(card, to, delay: delay, flight: cardFlight, resolving: moved);
+      _send(
+        card,
+        to,
+        delay: delay,
+        flight: flightOf(card, to),
+        resolving: moved,
+      );
       card.leaving = true;
       card.counted =
           to is HeldCards && last.state.players[to.player].cards.contains(id);
@@ -512,7 +535,13 @@ class Motion extends ChangeNotifier {
       final delay = onDeck && place is OffDeck
           ? dealStagger * place.order
           : Duration.zero;
-      _send(card, place, delay: delay, flight: cardFlight, resolving: moved);
+      _send(
+        card,
+        place,
+        delay: delay,
+        flight: flightOf(card, place),
+        resolving: moved,
+      );
     });
   }
 
