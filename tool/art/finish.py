@@ -107,15 +107,42 @@ def shine(a, lamp, colours, amounts=(0.6, 0.9), left=1.0, gain=1.0, back=1.0, ti
     return out
 
 
-def gloom(a, lamp, frame, amount=5.0, spread=(0.03, 0.07, 0.13), within=False):
+def glare(a, lamp, colour, veil=1.0):
+    """The picture [a] with its [lamp] too bright to look at. No part of a screen
+    can be brighter than white, so that is what it goes, where it is brightest
+    already and in its middle, and keeps its [colour] towards its edge. Some of
+    its light lies like a [veil] over what is right beside it."""
+    size = math.sqrt(lamp.sum() / math.pi)
+    alpha = np.clip(a[..., 3:], 0, 1)
+    own = even(np.where(alpha > 1e-4, a[..., :3] / np.maximum(alpha, 1e-4), 0))
+    # The brightest parts of its face are the whitest: the small lights, the
+    # tubes, the filament. That spills over to what is between them.
+    white = own.min(axis=2)
+    least, most = np.quantile(white[lamp > 0.5], (0.35, 0.97))
+    hot = np.clip((white - least) / max(most - least, 1e-3), 0, 1) * lamp
+    spilt = sum(blur(hot[..., None], size * s)[..., 0] * k for s, k in ((0.1, 0.86), (0.3, 1.15)))
+    middle = np.clip(2 * fallen(lamp, size * 0.45) - 0.9, 0, 1) ** 1.3
+    heat = (3.5 * hot + spilt + 1.6 * middle) * lamp
+    beside = 2.4 * veil * fallen(lamp, size * 0.28) * (1 - lamp)
+    colour = even(np.asarray(colour))
+    light = heat[..., None] * (0.55 + 0.45 * colour) + beside[..., None] * colour
+    out = a.copy()
+    out[..., :3] = seen(1 - (1 - np.clip(own, 0, 1)) * np.exp(-light)) * alpha
+    return out
+
+
+def gloom(a, lamp, frame, amount=5.0, spread=(0.03, 0.07, 0.13), within=False, deep=0.0):
     """The dark that a black light gives off: it spreads from where the [lamp]
     is seen, as light does from any other, and takes the light from what is
     there. Where nothing is, it lies as a shade over whatever comes behind.
-    The [frame] of the lamp is mostly spared, or its shape could not be seen."""
+    The [frame] of the lamp is mostly spared, or its shape could not be seen.
+    When it is [deep], little is left of that, and nothing of what there is to
+    be seen in the lamp itself."""
     size = max(a.shape[:2])
     spill = sum(blur(lamp[..., None], size * s) * k for s, k in zip(spread, (0.55, 0.65, 0.75)))[..., 0]
     # The lamp itself stays the darkest.
     dark = (1 - np.exp(-spill * amount)) * 0.96 * (1 - np.clip(lamp + 0.8 * frame, 0, 1))
+    dark = np.maximum(dark, deep * np.clip(lamp + 0.6 * frame, 0, 1))
     out = a.copy()
     out[..., :3] *= (1 - dark)[..., None]
     if not within:

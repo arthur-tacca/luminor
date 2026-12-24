@@ -80,11 +80,21 @@ def shine(a, lamp, kind, *amounts, part=1, back=1, **how):
                         gain=1 + (FACES[kind] - 1) * part, back=back * part, **how)
 
 
+def glare(a, lamp, kind):
+    """The same with the light at its brightest, when it burns white. The white
+    one is that before, so it has to be seen from what is beside it."""
+    return finish.glare(a, lamp, grounds.hexed(CAST[kind][0]), veil=1.6 if kind == 'white' else 1)
+
+
 def gloom(name, within=False, **darkness):
     """The picture that was taken of a black light, with the dark that it
     throws about."""
     seen = finish.load(raw(f'{name}-dark'))
     return finish.gloom(finish.load(raw(name)), seen[..., 0], seen[..., 1], within=within, **darkness)
+
+
+# How a black light is at its brightest, which is its darkest.
+DARKEST = dict(amount=7.0, deep=0.9)
 
 
 # ---- the tokens
@@ -130,7 +140,7 @@ def tokens(kind):
     name = f'token-{own}'
     take(name, own)
     if own == 'black':
-        a = gloom(name, within=True)
+        a = gloom(name, within=True, **DARKEST)
         calm = gloom(name, within=True, amount=5.0 * ON_CARDS)
     else:
         a = finish.bloom(finish.load(raw(name)), {'white': 0.32, 'wild': 0.6}.get(own, 0.7), 0.62, within=True)
@@ -154,11 +164,11 @@ def tokens(kind):
         glow = glow * (np.clip((GLOW / 2 - away) / (GLOW / 2 - 0.5), 0, 1) ** FALL)[..., None]
         finish.save(glow, out(f'glow-{kind}'), 320, 90)
         calm, a = (
-            shine(a, lamp, own, near, far, ON_TOKEN, left=left, part=part, within=True)[beyond:-beyond, beyond:-beyond]
-            for part in (ON_CARDS, 1))
+            shine(a, lamp, own, near, far, ON_TOKEN, left=left, part=part, within=True) for part in (ON_CARDS, 1))
+        calm, a = (one[beyond:-beyond, beyond:-beyond] for one in (calm, glare(a, lamp, own)))
     finish.save(a, out(f'token-{kind}'), 288, 90)
-    # The same with its light as it is on the cards: that is lit, and throws
-    # little about.
+    # The same with its light as it is on the cards: that is lit, but does not
+    # burn, and throws little about.
     finish.save(calm, out(f'calm-{kind}'), 288, 90)
 
 
@@ -183,13 +193,16 @@ def lights(kind):
     name = f'light-{own}'
     take(name, own)
     if own == 'black':
-        a = gloom(name, spread=(0.02, 0.04, 0.075))
+        a, bright = (gloom(name, spread=(0.02, 0.04, 0.075), **how) for how in ({}, DARKEST))
     else:
         a = finish.bloom(finish.load(raw(name)), 0.5 if own == 'white' else 0.8, 0.6, spread=(0.02, 0.04, 0.075))
         # Its frame is in its light as well. What that is on the card round it is
         # in the picture of the card.
-        a = grounds.mix(a, shine(a, where(name), own, *ON_STRIP.get(own, ON_STRIP['']), within=True), ON_CARDS)
+        lit = shine(a, where(name), own, *ON_STRIP.get(own, ON_STRIP['']), within=True)
+        a, bright = grounds.mix(a, lit, ON_CARDS), glare(lit, where(name), own)
     finish.save(a, out(f'light-{kind}'), 224, 90)
+    # The same at its brightest, for where the lights on the cards go up and down.
+    finish.save(bright, out(f'bright-{kind}'), 224, 90)
 
 
 lights.names = leds.KINDS

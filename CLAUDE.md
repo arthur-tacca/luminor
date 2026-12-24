@@ -443,10 +443,16 @@ and is meant to be fun.
   past the edge of the card, unless they are to go up and down as well. The
   symbols in the hands do not glow at all.
 - How strong a light is has two halves. At 50% it is as those on the cards are
-  while they stay as they are: lit itself as far as it can be, with 30% of its
-  glow. Above that only the glow grows, and below it the light itself goes dark
-  as well. That was asked for. When both went down together, there was no
-  strength at which a light looked like the ones on the cards.
+  while they stay as they are: lit, with 30% of its glow. Below that it goes
+  dark. Above it the glow grows and the light itself burns ever brighter: at
+  100% it is white in its middle, and has its colour towards the edge and in
+  its glow. All of that was asked for. When the light and its glow only went up
+  and down together, there was no strength at which one looked like those on
+  the cards.
+- What burns white is what is brightest in a light already: the rows of small
+  lights, the tubes, the filament. A light that is white all over has lost its
+  shape and its colour. The white one cannot get any brighter, so it lights up
+  what is right beside it, and the black one gets as dark as can be.
 - The lights in the tokens can go up and down, and what they throw on the table
   goes with them. The rims stay as they are. At first it is between 50% of their
   strength and all of it: between 80% and all of it nobody noticed. There are
@@ -727,7 +733,7 @@ was, for looking at the game with nothing printed on it.
   told how strong the light on the table is to be. Only these two are drawn
   again when the lights change (`Drawn.again`). In Starlight what is laid over
   it is first another picture of the token (`calm-…`), with its light as it is
-  on the cards, the more of it the less the light throws about. From
+  on the cards, the more of it the less strong the light is. From
   `Starlight._calm` on down there is all of that, and the light itself is made
   darker.
 - Whether the lights on the cards do so as well is `Lights.cards`. The `Emblem`
@@ -737,7 +743,8 @@ was, for looking at the game with nothing printed on it.
   reaches beyond the card and fades out under the strip. Some of that light is
   in the picture of the card already (`Starlight._onCards`). So none is added to
   that at `Starlight._calm`, and the card is then as it is where its light stays
-  as it is.
+  as it is. From there on up there is ever more of a brighter picture of the
+  light over it (`bright-…`).
 - The lights are numbered. Those in the tokens have the numbers of their kinds.
   For the ones on the cards it is the place that counts: each in the market has
   its number, and so has each in which a card is held up to be looked at

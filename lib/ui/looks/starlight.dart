@@ -85,6 +85,7 @@ class Starlight extends Look {
       'token-${resource.name}',
       'calm-${resource.name}',
       'light-${resource.name}',
+      'bright-${resource.name}',
       'gleam-${resource.name}',
       if (!lampOf(resource).shinesBlack) 'glow-${resource.name}',
       for (final scene in _scenes.expand((tier) => tier))
@@ -602,9 +603,10 @@ class Starlight extends Look {
   /// as they are.
   static const double _calm = 0.5;
 
-  /// A light goes up in two steps. First it is lit itself. When that is done it
-  /// is [_calm], and throws as little about as those on the cards. Then that
-  /// grows, and nothing else. This is how far it is with each step.
+  /// A light goes up in two steps. First it is lit. When that is done it is
+  /// [_calm], and throws as little about as those on the cards. Then it grows:
+  /// it throws ever more about, and burns ever brighter itself, until it is
+  /// white in its middle. This is how far it is with each step.
   static ({double lit, double grown}) _stepsOf(double strength) => (
     lit: min(1, strength / _calm),
     grown: max(0, (strength - _calm) / (1 - _calm)),
@@ -634,8 +636,8 @@ class Starlight extends Look {
     );
   }
 
-  /// The less the light throws about, the more there is over the token of
-  /// another picture of it, in which that is as little as on the cards.
+  /// The less far the light has grown, the more there is over the token of
+  /// another picture of it, in which that is as it is on the cards.
   ///
   /// As the light itself goes down it takes on more of its own colour, and with
   /// it the plate that it is set into. The rim does so less, the further out the
@@ -723,13 +725,16 @@ class Starlight extends Look {
   /// is left to its glow.
   static const double _lit = 0.74;
 
+  /// With its glow, where the light itself is [size] large.
+  static Rect _withGlow(Size size) => Rect.fromCenter(
+    center: size.center(Offset.zero),
+    width: size.width / _lit,
+    height: size.height / _lit,
+  );
+
   @override
   void emblem(Canvas canvas, Size size, Resource resource, [Color? left]) {
-    final place = Rect.fromCenter(
-      center: size.center(Offset.zero),
-      width: size.width / _lit,
-      height: size.height / _lit,
-    );
+    final place = _withGlow(size);
     if (pictures.draw(canvas, 'light-${resource.name}', place, tint: left)) {
       return;
     }
@@ -774,6 +779,13 @@ class Starlight extends Look {
       lamp.shinesBlack
           ? _white.withValues(alpha: 0.25 + 0.75 * lit)
           : _leftOf(lamp, lit),
+    );
+    if (grown == 0) return;
+    pictures.draw(
+      canvas,
+      'bright-${resource.name}',
+      _withGlow(size),
+      tint: _white.withValues(alpha: grown),
     );
   }
 

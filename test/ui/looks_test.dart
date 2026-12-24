@@ -392,7 +392,7 @@ void main() {
       }
     });
 
-    testWidgets('are lit themselves halfway up, and from there on only throw '
+    testWidgets('are lit halfway up, and from there on burn brighter and throw '
         'more about', (tester) async {
       final look = Ultraviolet(Starlight());
       await fetchedBy(tester, look);
@@ -416,11 +416,13 @@ void main() {
             ),
           );
         }
-        expect(lights[0], lessThan(0.3 * lights[4]), reason: '$kind');
-        expect(lights[1], lessThan(0.75 * lights[2]), reason: '$kind');
-        expect(lights[2], greaterThan(0.85 * lights[4]), reason: '$kind');
+        final [off, _, halfway, _, most] = lights;
+        expect(off, lessThan(0.3 * most), reason: '$kind');
+        expect(halfway - off, greaterThan(0.6 * (most - off)), reason: '$kind');
+        // There is not much more to a white one. Nothing is brighter than that.
+        expect(most, greaterThan(halfway + 10), reason: '$kind');
         for (var i = 1; i < 5; i++) {
-          expect(lights[i], greaterThan(0.98 * lights[i - 1]), reason: '$kind');
+          expect(lights[i], greaterThan(lights[i - 1]), reason: '$kind');
           expect(plates[i], greaterThan(plates[i - 1]), reason: '$kind');
         }
         for (final (i, share) in [0, 0.15, 0.3, 0.65, 1].indexed) {
