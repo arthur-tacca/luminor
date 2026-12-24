@@ -85,7 +85,7 @@ async function main() {
   // The lights in the tokens are steady but for the step that is about them.
   // The cloud environment has no graphics chip, and takes a good part of a
   // second for each picture of the screen: lights that go up and down all the
-  // time leave the page hardly any time for what is tapped.
+  // time would hold everything up.
   const chosenBefore = (id) => {
     if (id && localStorage.getItem('luminor.look') === null) localStorage.setItem('luminor.look', JSON.stringify(id));
     if (localStorage.getItem('luminor.pulse') === null) localStorage.setItem('luminor.pulse', JSON.stringify('steady'));

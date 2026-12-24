@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:luminor/ui/arrangement.dart';
 import 'package:luminor/ui/pulse.dart';
@@ -28,6 +30,27 @@ List<(double, double)> glowsOf(int kind, List<List<double>> times) {
     if (was && !now && begun != null) glows.add((begun / often, i / often));
   }
   return glows;
+}
+
+/// A timer that goes off when it is told to.
+class HandTimer implements Timer {
+  HandTimer(this._goesOff);
+
+  final void Function(Timer timer) _goesOff;
+
+  @override
+  int tick = 0;
+
+  @override
+  bool isActive = true;
+
+  void goOff(int tick) {
+    this.tick = tick;
+    _goesOff(this);
+  }
+
+  @override
+  void cancel() => isActive = false;
 }
 
 void main() {
@@ -209,6 +232,48 @@ void main() {
     drawn.clear();
     await wait(3);
     expect(drawn, isEmpty);
+  });
+
+  test('where the screen takes long to draw they take fewer steps, and leave '
+      'most of the time to everything else', () {
+    /// How often they are drawn in a minute, and for how many milliseconds, on
+    /// a device that takes so many for it.
+    (int, int) minuteOn(int slow) {
+      late HandTimer timer;
+      var drawn = 0;
+      var tick = 0;
+      runZoned(
+        () {
+          final lights = Lights(Pulse.oneByOne)..addListener(() => drawn++);
+          while (tick * 33 < 60000) {
+            // Nothing else is done while the screen is drawn. The timer goes
+            // off after that, and says how often it would have by then.
+            final before = drawn;
+            timer.goOff(++tick);
+            if (drawn > before) tick += slow ~/ 33;
+          }
+          lights.dispose();
+        },
+        zoneSpecification: ZoneSpecification(
+          createPeriodicTimer: (self, parent, zone, period, goesOff) {
+            expect(period, const Duration(milliseconds: 33));
+            return timer = HandTimer(goesOff);
+          },
+        ),
+      );
+      return (drawn, drawn * slow);
+    }
+
+    final (often, _) = minuteOn(8);
+    expect(often, inInclusiveRange(60 * 9, 60 * 13));
+    // A slow phone still has nearly as many.
+    final (fewer, _) = minuteOn(40);
+    expect(fewer, inInclusiveRange(60 * 6, 60 * 9));
+    for (final slow in [100, 200, 400, 1000]) {
+      final (drawn, busy) = minuteOn(slow);
+      expect(drawn, greaterThan(15), reason: '$slow ms');
+      expect(busy, lessThan(60000 * 0.36), reason: '$slow ms');
+    }
   });
 
   testWidgets('steady lights never are', (tester) async {

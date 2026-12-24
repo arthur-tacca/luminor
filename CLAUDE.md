@@ -919,15 +919,17 @@ was, for looking at the game with nothing printed on it.
   changed by 3 in 255, which is still too little for anyone to see a step. That
   comes to about 11 times a second for the liveliest ways, and once for
   "Rarely". It stands still while there is no token on show, and while the page
-  is not.
+  is not. Where the screen takes long to draw, the steps are fewer and larger,
+  so that about two thirds of the time are left for everything else. A page
+  that is always busy hears of a tap too late, and cannot tell a press from one.
+  Without that, a slow device could not even have been brought to steady its
+  lights, as holding down the cog only got the menu.
 - While the lights go up and down, `pumpAndSettle` waits in vain for
   everything to come to rest. So in the tests of the whole app they are steady
   (`pumpApp`, and `opened` for what comes out of a storage), unless a test asks
   for something else. It then has to `pump` for as long as it needs. In the
-  browser check they are steady too, but for the step that is about them. The
-  cloud environment has no graphics chip, and is so slow to draw the screen
-  that a page on which something always moves is late with everything else: a
-  press on the cog was taken for a tap.
+  browser check they are steady too, but for the step that is about them, as
+  the cloud environment has no graphics chip and is very slow to draw anything.
 - To have a picture on something, draw the shape of that with the picture as
   its paint (`Pictures.on`). Cut out with a clip instead, it has rough edges
   wherever it is seen at an angle, and costs more.

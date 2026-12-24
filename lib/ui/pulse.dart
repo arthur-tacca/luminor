@@ -113,7 +113,8 @@ enum Pulse {
 /// which anything moves, and nothing else moves while the players think. So
 /// this does not go by the clock of the screen. The lights change in steps,
 /// which are just too small for anyone to see, and between two of those there
-/// is nothing to draw. While nobody listens it stands still.
+/// is nothing to draw. Where drawing takes long there are fewer of them. While
+/// nobody listens it stands still.
 class Lights extends ChangeNotifier {
   Lights(this.pulse);
 
@@ -127,6 +128,9 @@ class Lights extends ChangeNotifier {
 
   /// How much time has passed for them, in milliseconds.
   int _time = 0;
+
+  /// The time before which there is to be no other step.
+  int _next = 0;
   Timer? _timer;
   bool _resting = false;
 
@@ -176,7 +180,14 @@ class Lights extends ChangeNotifier {
     // who do go and come again all the time.
     _run();
     if (_timer == null) return;
+    // This comes late when the screen has taken long to draw. It is then left
+    // alone for twice as long, so that a slow device has time for whatever the
+    // players do. Holding down the cog is the way to steady lights, and even
+    // that cannot be told from a tap by a page that is always busy.
+    final late = time - _time - _every;
+    if (late > 0) _next = time + 2 * late;
     _time = time;
+    if (time < _next) return;
     final now = _now();
     for (var kind = 0; kind <= wildKind; kind++) {
       if ((now[kind] - _seen[kind]).abs() < _step) continue;
