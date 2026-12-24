@@ -109,8 +109,8 @@ enum Pulse {
         // quicker than others, and none is always equally quick, so that it
         // looks like a flicker all the same.
         final many = waves ?? seconds * flickerAtFirst / 10;
-        final pace = 0.82 + 0.36 * ((light * 0.618034 + 0.1) % 1);
-        final sway = 0.2 * sin(many * 1.2 + light);
+        final pace = 0.91 + 0.18 * ((light * 0.618034 + 0.1) % 1);
+        final sway = 0.1 * sin(many * 1.2 + light);
         final low = _breath(many * pace + light * 0.7549 + sway) / 4;
         const long = 2.0;
         const rise = 0.5;

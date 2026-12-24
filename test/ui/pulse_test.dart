@@ -369,7 +369,7 @@ void main() {
           expect(now, lessThan(0.01), reason: '$light at ${i / often}');
         }
       }
-      expect(turns / seconds, inInclusiveRange(1.1, 2), reason: '$light');
+      expect(turns / seconds, inInclusiveRange(1.2, 1.7), reason: '$light');
       // No other does the same.
       for (var other = 0; other < light; other++) {
         final apart = [
@@ -413,10 +413,18 @@ void main() {
           if (about.any((all) => all[light] > 0.26)) continue;
           waves++;
           ticks += ups[i] - ups[i - 1];
+          // Nor is a single one much shorter or longer. Where it begins and
+          // where it ends can each be told to a tick.
+          final tick = 0.033 * flicker / 10;
+          expect(
+            (ups[i] - ups[i - 1]) * tick,
+            inInclusiveRange(1 / 1.21 - 2 * tick, 1 / 0.79 + 2 * tick),
+            reason: '$light at ${ups[i] * 0.033} s, $flicker',
+          );
         }
         paces.add(waves / (ticks * 0.033) / (flicker / 10));
       }
-      expect(paces, everyElement(inInclusiveRange(0.75, 1.25)));
+      expect(paces, everyElement(inInclusiveRange(0.9, 1.1)));
       expect(
         paces.reduce((a, b) => a + b) / paces.length,
         closeTo(1, 0.03),
