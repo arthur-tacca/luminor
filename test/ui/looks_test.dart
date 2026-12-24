@@ -271,7 +271,7 @@ void main() {
           (card) => card.bonus == resource && card.cost[Resource.black] == 0,
         ),
       ),
-      'light of $resource': Emblem(resource, size: 90),
+      'light of $resource': Emblem(resource, size: 90, light: 0),
       'symbol of $resource': TokenDot(resource, size: 90),
       'bonus of $resource': BonusChip(
         resource: resource,

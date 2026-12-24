@@ -364,8 +364,8 @@ to the visual design.
   of them chooses it and closes the list, and a tap anywhere else only closes
   the list. The choice goes for every theme with lights, and is kept as well.
 - Next to the list, or under it on an upright screen, is "Cards too", with a box
-  that is ticked while the lights on the cards go up and down with those in the
-  tokens. At first they do not. A tap changes it at once, and that is kept too.
+  that is ticked while the lights on the cards go up and down as well as those in
+  the tokens. At first they do not. A tap changes it at once, and that is kept too.
   It is faint for the themes that have no lights.
 - Beside those, or under them on an upright screen, is a slider with two knobs
   for how far down and how far up the lights go, from 0% to 100%, in steps of 5.
@@ -456,11 +456,17 @@ and is meant to be fun.
   - "In turns": every other one goes up while those between them go down.
   - "Together": all of them at once.
   - "Drifting": each at a pace of its own.
-- The lights on the cards can go with them, each like those in the tokens of
-  its colour. That is only the one in the strip along the top. The picture, with
-  whatever shines in it, the ground of the card and what it costs always stay as
-  they are. The light then glows on its strip and past the edge of the card, at
-  the top and the side, but hardly below the strip, where the picture is.
+- The lights on the cards can go up and down as well. That is only the one in
+  the strip along the top. The picture, with whatever shines in it, the ground
+  of the card and what it costs always stay as they are. The light then glows on
+  its strip and past the edge of the card, at the top and the side, but hardly
+  below the strip, where the picture is.
+- Each card does that at a time of its own. That was asked for: they are not to
+  go with the others of their colour, nor with the tokens of it. The tokens do
+  what they would without the cards. With "One by one" the market has a round of
+  its own beside that of the tokens, along the rows and back again. With "In
+  turns" no two cards are alike that are beside or above each other. Only with
+  "Together" do all of them go at once.
 - Whoever has asked their device for less that moves gets "Steady" at first.
 - The fronts of the cards tell what becomes of the lights. In the first tier
   they are being made (set down by a claw, welded, poured, cut from a plate),
@@ -700,8 +706,8 @@ was, for looking at the game with nothing printed on it.
   the tokens and on the cards, is in `make.py`, and the light on a card is in
   the picture of the card, so that it ends where that does.
 - How the lights in the tokens go up and down is in `pulse.dart`. Each way is a
-  value of `Pulse`, which says how far up the light of a kind is after so many
-  seconds and knows nothing else. A new way is one more value there, and is
+  value of `Pulse`, which says how far up the light with some number is after so
+  many seconds and knows nothing else. A new way is one more value there, and is
   then in the list. Its name in the code is what the choice is kept under, and
   is never to change. `Lights` is the clock that they go by, and knows how far
   down and up they go (`Lights.reach`), which the slider sets there and then.
@@ -712,16 +718,19 @@ was, for looking at the game with nothing printed on it.
   `Look.dimToken` lays over it what makes that less, while `Look.tokenLight` is
   told how strong the light on the table is to be. Only these two are drawn
   again when the lights change (`Drawn.again`).
-- Whether the lights on the cards go with them is `Lights.cards`. The `Emblem`
+- Whether the lights on the cards do so as well is `Lights.cards`. The `Emblem`
   of a card is then drawn by `Look.litEmblem`, together with what it throws
   about, and again whenever the lights change. Nothing else on the card is. In
   Starlight what it throws about is a picture of its own (`gleam-…`), which
   reaches beyond the card and fades out under the strip. Some of that light is
   in the picture of the card already, and is allowed for
-  (`Starlight._onCards`): so the cards are drawn as ever while they do not go
-  with the tokens. Where only one light at a time is to glow, each on the table
-  has a number: the piles by their kinds, and then the places in the market
-  (`Lights.inMarket`).
+  (`Starlight._onCards`): so the cards are drawn as ever while their lights stay
+  as they are.
+- The lights are numbered. Those in the tokens have the numbers of their kinds.
+  For the ones on the cards it is the place that counts: each in the market has
+  its number, and so has each in which a card is held up to be looked at
+  (`Place.light`). A card takes the one it has along when it is staged or goes
+  into a hand (`Sprite.light`), so that it does not flicker.
 - `Drawn` is a widget that is drawn by the look. Whatever the drawing depends
   on besides the look and its size has to be given as `of`: it is only drawn
   again when that changes. `Still` is the same for what is behind everything
@@ -943,8 +952,10 @@ was, for looking at the game with nothing printed on it.
   (`spread` in `brushes.dart`), and any other blur is already in the pictures.
 - For the same reason nothing that goes on for ever is to be an animation, which
   has the screen drawn 60 times a second for as long as the game is open.
-  `Lights` has a timer instead, and has something drawn only when a light has
-  changed by a few in 255, which is still too little for anyone to see a step.
+  `Lights` has a timer instead, and has something drawn only when a light that is
+  on show has changed by a few in 255, which is still too little for anyone to
+  see a step. With those on the cards it takes half as much again, as there is
+  always one of so many that is quick.
   That comes to about 15 times a second for the liveliest ways, and 3 for
   "Rarely". It stands still while there is no token on show, and while the page
   is not. Where the screen takes long to draw, the steps are fewer and larger,

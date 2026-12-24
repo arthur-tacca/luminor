@@ -10,7 +10,8 @@ import 'arrangement.dart';
 class Sprite {
   Sprite._(this.serial, this.type, this.id, Place place)
     : from = place,
-      to = place;
+      _to = place,
+      light = place.light;
 
   /// Tells this sprite from every other, for as long as the game is shown.
   final int serial;
@@ -20,7 +21,17 @@ class Sprite {
   final int id;
 
   Place from;
-  Place to;
+
+  Place get to => _to;
+  Place _to;
+  set to(Place to) {
+    _to = to;
+    light = to.light ?? light;
+  }
+
+  /// The number of the light on a card: that of the last place that had one.
+  /// So it does not flicker when the card is staged or goes into a hand.
+  int? light;
 
   /// When it sets off and when it arrives, by the clock of [Motion].
   Duration begin = Duration.zero;

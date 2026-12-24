@@ -100,12 +100,12 @@ class LateLook extends Prototype {
 }
 
 /// A look with lights. It takes down how strong the one of each kind was
-/// whenever that was drawn, as it falls on the table, in the token and on the
-/// cards, and how often a card was drawn.
+/// whenever that was drawn, as it falls on the table and in the token, how
+/// strong all those on the cards were, and how often a card was drawn.
 class LitLook extends Prototype {
   final Map<Resource?, List<double>> onTable = {};
   final Map<Resource?, List<double>> inTokens = {};
-  final Map<Resource?, List<double>> onCards = {};
+  final List<double> onCards = [];
   int cards = 0;
 
   void forget() {
@@ -143,7 +143,7 @@ class LitLook extends Prototype {
     Size size,
     Resource resource,
     double strength,
-  ) => (onCards[resource] ??= []).add(strength);
+  ) => onCards.add(strength);
 
   @override
   void cardFace(Canvas canvas, Size size, GameCard card, double strip) {
@@ -3812,9 +3812,9 @@ void main() {
       expect(storage.entries['luminor.cardLights'], 'true');
       expect(over('Lights on the cards too, chosen'), findsOneWidget);
       expect(lit.onCards, isNotEmpty);
-      expect({for (final all in lit.onCards.values) ...all}, {1.0});
+      expect(lit.onCards.toSet(), {1.0});
 
-      // They go with the tokens, and only they are drawn again for that.
+      // Each does so at a time of its own, and only they are drawn again.
       await tester.pumpWidget(const SizedBox());
       storage.entries['luminor.pulse'] = Pulse.oneByOne.name;
       await tester.pumpWidget(await opened(storage));
@@ -3828,11 +3828,16 @@ void main() {
       lit.forget();
       await wait(10);
       expect(lit.cards, 0);
-      expect(lit.onCards, isNotEmpty);
-      for (final MapEntry(key: kind, value: strengths) in lit.onCards.entries) {
-        expect(strengths.reduce(min), closeTo(0.5, 0.02));
-        expect(strengths.reduce(max), closeTo(1, 0.02));
-        expect(strengths.toSet(), lit.inTokens[kind]!.toSet());
+      const cards = tierCount * marketSize;
+      expect(lit.onCards.length, greaterThan(10 * 5 * cards));
+      expect(lit.onCards.length % cards, 0);
+      expect(lit.onCards.reduce(min), closeTo(0.5, 0.02));
+      expect(lit.onCards.reduce(max), closeTo(1, 0.03));
+      for (var i = 0; i < lit.onCards.length; i += cards) {
+        final now = lit.onCards.sublist(i, i + cards)..sort();
+        // One is up, and those before and after it are on their way.
+        expect(now.last, greaterThan(0.8));
+        expect(now[cards - 4], closeTo(0.5, 0.01));
       }
 
       await tester.pumpWidget(const SizedBox());

@@ -106,7 +106,7 @@ class CardPiece extends StatelessWidget {
     this.card,
     required this.tier,
     required this.thickness,
-    this.which,
+    this.light,
   });
 
   /// How round the corners of a card are.
@@ -116,8 +116,8 @@ class CardPiece extends StatelessWidget {
   final int tier;
   final double thickness;
 
-  /// Which of the lights on the table is on it, as in [CardFace.which].
-  final int? which;
+  /// The number of the light on it, as in [CardFace.light].
+  final int? light;
 
   @override
   Widget build(BuildContext context) {
@@ -126,7 +126,7 @@ class CardPiece extends StatelessWidget {
       thickness: thickness,
       roundness: roundness,
       sideColour: lookOf(context).cardSide,
-      child: card == null ? CardBack(tier: tier) : CardFace(card, which: which),
+      child: card == null ? CardBack(tier: tier) : CardFace(card, light: light),
     );
   }
 }
@@ -220,7 +220,7 @@ class TokenPiece extends StatelessWidget {
                 canvas,
                 size,
                 resource,
-                lights.strengthOf(kind, which: loose ? null : kind),
+                lights.strengthOf(kind, loose: loose),
               ),
               of: (kind, loose),
               again: lights,
@@ -249,7 +249,7 @@ class TokenLight extends StatelessWidget {
         canvas,
         size,
         resource,
-        lights?.strengthOf(kind, which: loose ? null : kind) ?? 1,
+        lights?.strengthOf(kind, loose: loose) ?? 1,
       ),
       of: (kind, loose),
       again: lights,

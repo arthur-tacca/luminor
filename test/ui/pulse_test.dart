@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:luminor/game/game.dart';
@@ -9,18 +10,22 @@ import 'package:luminor/ui/pulse.dart';
 const int often = 30;
 
 /// How far up the lights of all kinds are at each of those times, for so many
-/// [seconds], or all the [lights] on the table.
-List<List<double>> seen(
-  Pulse pulse,
-  int seconds, {
-  int lights = wildKind + 1,
-}) => [
+/// [seconds], or with those on the [cards] in the market after them.
+List<List<double>> seen(Pulse pulse, int seconds, {bool cards = false}) => [
   for (var i = 0; i < seconds * often; i++)
     [
-      for (var light = 0; light < lights; light++)
-        pulse.heightOf(light, i / often, lights: lights),
+      for (var light = 0; light < (cards ? looseLights : marketLights); light++)
+        pulse.heightOf(light, i / often, cards: cards),
     ],
 ];
+
+/// The most that two [lights] are ever apart in [seconds].
+double apart(Pulse pulse, (int, int) lights, int seconds) => [
+  for (var i = 0; i < seconds * often; i++)
+    (pulse.heightOf(lights.$1, i / often) -
+            pulse.heightOf(lights.$2, i / often))
+        .abs(),
+].reduce(max);
 
 /// When the light of a [kind] glows in [times], from when to when in seconds,
 /// where it is low in between. What has begun before or goes on after that is
@@ -61,10 +66,10 @@ class HandTimer implements Timer {
 void main() {
   test('unless it is steady, every light goes all the way down and up', () {
     for (final pulse in Pulse.values) {
-      final times = seen(pulse, 200);
-      for (var kind = 0; kind <= wildKind; kind++) {
-        final strengths = [for (final all in times) all[kind]]..sort();
-        final reason = '$kind, ${pulse.title}';
+      final times = seen(pulse, 400, cards: true);
+      for (var light = 0; light < looseLights; light++) {
+        final strengths = [for (final all in times) all[light]]..sort();
+        final reason = '$light, ${pulse.title}';
         expect(strengths.first, greaterThanOrEqualTo(-1e-9));
         expect(strengths.last, lessThanOrEqualTo(1 + 1e-9));
         expect(strengths.last, closeTo(1, 0.01), reason: reason);
@@ -79,26 +84,90 @@ void main() {
 
   test('no light ever jumps', () {
     for (final pulse in Pulse.values) {
-      final times = seen(pulse, 600);
+      final times = seen(pulse, 600, cards: true);
       for (var i = 1; i < times.length; i++) {
-        for (var kind = 0; kind <= wildKind; kind++) {
+        for (var light = 0; light < looseLights; light++) {
           expect(
-            (times[i][kind] - times[i - 1][kind]).abs(),
+            (times[i][light] - times[i - 1][light]).abs(),
             lessThan(0.06),
-            reason: '$kind at ${i / often} s, ${pulse.title}',
+            reason: '$light at ${i / often} s, ${pulse.title}',
           );
         }
       }
     }
   });
 
-  for (final (lights, all) in [
-    (wildKind + 1, 'the tokens'),
-    (wildKind + 1 + tierCount * marketSize, 'the tokens and the cards'),
+  test('the lights on the cards in the market are numbered after those in the '
+      'tokens, each next to the one before it, and all others after them', () {
+    final places = {
+      for (var tier = 1; tier <= tierCount; tier++)
+        for (var slot = 0; slot < marketSize; slot++)
+          InMarket(tier, slot).light: InMarket(tier, slot),
+    };
+    expect(
+      places.keys,
+      unorderedEquals([
+        for (var light = marketLights; light < looseLights; light++) light,
+      ]),
+    );
+    for (var light = marketLights + 1; light < looseLights; light++) {
+      final InMarket(:tier, :slot) = places[light]!;
+      final before = places[light - 1]!;
+      expect((tier - before.tier).abs() + (slot - before.slot).abs(), 1);
+    }
+
+    // Of the others, no two that are out at the same time are alike.
+    const spread = ScoreSpread([]);
+    for (final out in <List<Place>>[
+      [for (var i = 0; i < reserveLimit; i++) OnShow(i, reserveLimit)],
+      [for (var i = 0; i < 36; i++) OffDeck(1, 36 - i, i, 1)],
+      [
+        for (var player = 0; player < 4; player++)
+          for (var group = 0; group < ScoreSpread.patrons; group++)
+            for (var i = 0; i < 9; i++) OnScores(player, group, i, spread),
+      ],
+    ]) {
+      final lights = [for (final place in out) place.light!];
+      expect(lights.toSet(), hasLength(out.length));
+      expect(lights, everyElement(greaterThanOrEqualTo(looseLights)));
+    }
+    // It takes the one that it has along to the staging area and into a hand.
+    expect(const OnStage(0, faceUp: true).light, isNull);
+    expect(const HeldReserved(0, 0, 1).light, isNull);
+  });
+
+  test('the tokens go as they do without the cards, and no two cards go '
+      'together, unless all do or it is every other one', () {
+    for (final pulse in [Pulse.nowAndThen, Pulse.oneByOne, Pulse.drifting]) {
+      for (var i = 0; i < 60; i++) {
+        for (var kind = 0; kind <= wildKind; kind++) {
+          expect(
+            pulse.heightOf(kind, i * 0.7, cards: true),
+            pulse.heightOf(kind, i * 0.7),
+          );
+        }
+      }
+      // Those in the market, and any that are out to be looked at.
+      for (var one = marketLights; one < looseLights + 5; one++) {
+        for (var other = 0; other < one; other++) {
+          expect(
+            apart(pulse, (one, other), 120),
+            greaterThan(other < marketLights ? 0.4 : 0.8),
+            reason: '$one and $other, ${pulse.title}',
+          );
+        }
+      }
+    }
+  });
+
+  for (final (cards, all) in [
+    (false, 'the tokens'),
+    (true, 'the tokens and the cards'),
   ]) {
     test('rarely: no more than one of $all glows, briefly, and the next begins '
         '10 to 20 seconds after it did', () {
-      final times = seen(Pulse.rarely, 3600, lights: lights);
+      final lights = cards ? looseLights : marketLights;
+      final times = seen(Pulse.rarely, 3600, cards: cards);
       for (final all in times) {
         expect(
           all.where((strength) => strength > 1e-9).length,
@@ -163,6 +232,29 @@ void main() {
     }
   });
 
+  test('one by one: so are the cards in the market, along the rows and back, '
+      'each while no token is', () {
+    final times = seen(Pulse.oneByOne, 60, cards: true);
+    final order = <int>[];
+    for (final all in times) {
+      final cards = all.sublist(marketLights);
+      final strongest = cards.reduce(max);
+      final light = cards.indexOf(strongest);
+      if (order.isEmpty || order.last != light) order.add(light);
+      expect(
+        cards.where((strength) => strength > 1e-9).length,
+        lessThanOrEqualTo(3),
+      );
+      if (strongest > 0.99) {
+        expect(all.take(marketLights).reduce(max), lessThan(0.9));
+      }
+    }
+    expect(order.length, greaterThan(38));
+    for (final (i, light) in order.skip(1).indexed) {
+      expect(light, (order.first + i + 1) % (tierCount * marketSize));
+    }
+  });
+
   test('in turns: every other one is as far up as those between are down', () {
     for (final all in seen(Pulse.inTurns, 20)) {
       expect(all[2], closeTo(all[0], 1e-9));
@@ -171,10 +263,24 @@ void main() {
         expect(all[0] + all[other], closeTo(1, 1e-9));
       }
     }
+    // In the market that goes for those beside and those above each other.
+    for (final all in seen(Pulse.inTurns, 20, cards: true)) {
+      double at(int tier, int slot) => all[InMarket(tier, slot).light];
+      for (var tier = 1; tier <= tierCount; tier++) {
+        for (var slot = 0; slot < marketSize; slot++) {
+          if (slot > 0) {
+            expect(at(tier, slot) + at(tier, slot - 1), closeTo(1, 1e-9));
+          }
+          if (tier > 1) {
+            expect(at(tier, slot) + at(tier - 1, slot), closeTo(1, 1e-9));
+          }
+        }
+      }
+    }
   });
 
   test('together: all of them are the same', () {
-    for (final all in seen(Pulse.together, 20)) {
+    for (final all in seen(Pulse.together, 20, cards: true)) {
       for (final strength in all) {
         expect(strength, closeTo(all.first, 1e-9));
       }
@@ -261,8 +367,16 @@ void main() {
       var tick = 0;
       runZoned(
         () {
-          final lights = Lights(Pulse.oneByOne, reach: (least: 80, most: 100))
-            ..addListener(() => drawn++);
+          final lights = Lights(Pulse.oneByOne, reach: (least: 80, most: 100));
+          void draw() {
+            drawn++;
+            for (var kind = 0; kind <= wildKind; kind++) {
+              lights.strengthOf(kind);
+            }
+          }
+
+          lights.addListener(draw);
+          draw();
           while (tick * 33 < 60000) {
             // Nothing else is done while the screen is drawn. The timer goes
             // off after that, and says how often it would have by then.
@@ -316,12 +430,13 @@ void main() {
     final away = <double>{};
     void draw() {
       for (var kind = 0; kind <= wildKind; kind++) {
-        inPiles.add(lights.strengthOf(kind, which: kind));
-        away.add(lights.strengthOf(kind));
+        inPiles.add(lights.strengthOf(kind));
+        away.add(lights.strengthOf(kind, loose: true));
       }
     }
 
     lights.addListener(draw);
+    draw();
     for (var i = 0; i < 60 * often; i++) {
       await tester.pump(const Duration(milliseconds: 1000 ~/ often));
     }
@@ -333,7 +448,7 @@ void main() {
     final others = Lights(Pulse.oneByOne);
     addTearDown(others.dispose);
     for (var kind = 0; kind <= wildKind; kind++) {
-      expect(others.strengthOf(kind, which: kind), others.strengthOf(kind));
+      expect(others.strengthOf(kind, loose: true), others.strengthOf(kind));
     }
   });
 
@@ -343,26 +458,20 @@ void main() {
     (tester) async {
       final lights = Lights(Pulse.rarely);
       addTearDown(lights.dispose);
-      final slots = [
-        for (var tier = 1; tier <= tierCount; tier++)
-          for (var slot = 0; slot < marketSize; slot++)
-            Lights.inMarket(tier, slot),
-      ];
-      // They come after the piles, and no two are the same.
-      expect(slots, [
-        for (var i = 0; i < tierCount * marketSize; i++) wildKind + 1 + i,
-      ]);
       final glowed = <int>{};
+      final others = <double>{};
       void draw() {
         final now = [
-          for (var i = 0; i <= (lights.cards ? slots.last : wildKind); i++)
-            if (lights.strengthOf(0, which: i) > 0.9) i,
+          for (var light = 0; light < looseLights; light++)
+            if (lights.strengthOf(light) > 0.9) light,
         ];
         if (now.length > 1) fail('$now glow at once');
         glowed.addAll(now);
+        others.add(lights.strengthOf(looseLights));
       }
 
       lights.addListener(draw);
+      draw();
       Future<void> wait(int seconds) async {
         for (var i = 0; i < seconds * often; i++) {
           await tester.pump(const Duration(milliseconds: 1000 ~/ often));
@@ -371,10 +480,35 @@ void main() {
 
       await wait(120);
       expect(glowed, isNotEmpty);
-      expect(glowed.intersection(slots.toSet()), isEmpty);
+      expect(glowed.where((light) => light >= marketLights), isEmpty);
       lights.cards = true;
       await wait(300);
-      expect(glowed, containsAll(slots));
+      expect(glowed, hasLength(looseLights));
+      // No other card ever does.
+      expect(others.single, closeTo(0.5, 0.01));
     },
   );
+
+  testWidgets('it only goes by the lights that are on show when they are to be '
+      'drawn again', (tester) async {
+    final lights = Lights(Pulse.nowAndThen, cards: true);
+    addTearDown(lights.dispose);
+    final drawn = <double>[];
+    void draw() => drawn.add(lights.strengthOf(looseLights + 1));
+
+    lights.addListener(draw);
+    draw();
+    for (var i = 0; i < 60 * often; i++) {
+      await tester.pump(const Duration(milliseconds: 1000 ~/ often));
+    }
+    // One light glows four times or so in a minute, and all the way.
+    expect(drawn.reduce(max), closeTo(1, 0.03));
+    expect(drawn.length, inInclusiveRange(3 * 20, 5 * 50));
+    for (var i = 1; i < drawn.length; i++) {
+      final step = (drawn[i] - drawn[i - 1]).abs() * 255;
+      expect(step.round(), inInclusiveRange(6, 12));
+    }
+    lights.removeListener(draw);
+    await tester.pump(const Duration(seconds: 1));
+  });
 }

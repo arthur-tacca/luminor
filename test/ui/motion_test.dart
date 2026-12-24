@@ -529,6 +529,52 @@ void main() {
     );
   });
 
+  test('the light on a card is that of its place in the market or among those '
+      'on show, and goes along when it is staged and into a hand', () {
+    final start = newGame(2);
+    final table = Table(start);
+    final motion = table.motion;
+    final game = table.game;
+    final seen = <int>{};
+    for (var tier = 1; tier <= tierCount; tier++) {
+      for (final (slot, id) in start.market[tier - 1].indexed) {
+        final light = table.card(id!).light!;
+        expect(light, InMarket(tier, slot).light);
+        seen.add(light);
+      }
+    }
+    expect(seen, hasLength(tierCount * marketSize));
+
+    final id = start.market[1][2]!;
+    final light = const InMarket(2, 2).light;
+    game.stage(const StagedFromMarket(2, 2));
+    expect(table.card(id).light, light);
+    table.settle();
+    expect(table.card(id).light, light);
+    table.reserve();
+    expect(table.card(id).to, isA<HeldReserved>());
+    expect(table.card(id).light, light);
+    // The one that is dealt there has it from the start.
+    final dealt = game.state.market[1][2]!;
+    expect(table.card(dealt).to, const InMarket(2, 2));
+    expect(table.card(dealt).light, light);
+    table.settle();
+
+    // It has another when it comes out of the hand to be looked at.
+    for (final r in [Resource.white, Resource.green, Resource.red]) {
+      game.pick(r);
+    }
+    table.take();
+    table.settle();
+    game.showReserved(game.state.current);
+    expect(table.card(id).light, const OnShow(0, 1).light);
+    table.settle();
+    game.stage(const StagedFromReserve(0));
+    table.settle();
+    expect(table.card(id).light, const OnShow(0, 1).light);
+    expect(motion.isMoving, isFalse);
+  });
+
   test('a player\'s reserved cards come out to be looked at and go back, and '
       'the one that is picked is staged', () {
     final dealt = newGame(2);

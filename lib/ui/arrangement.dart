@@ -11,6 +11,12 @@ const int wildKind = 5;
 int tokensOfKind(Tokens tokens, int kind) =>
     kind == wildKind ? tokens.wild : tokens.colours[Resource.values[kind]];
 
+/// The lights that a look can have are numbered. The first ones are those in
+/// the tokens, by their kinds. After them come the ones on the cards in the
+/// market, and then those on cards that are out anywhere else.
+const int marketLights = tokenKinds;
+const int looseLights = marketLights + tierCount * marketSize;
+
 /// The kinds of loose piece.
 enum PieceType { card, token, patron }
 
@@ -21,6 +27,11 @@ sealed class Place {
 
   /// What tells this place from the others of its kind.
   List<Object?> get parts;
+
+  /// The number of the light on a card here. Two that are next to each other
+  /// are never alike in whether it is even, and wherever they can be they are
+  /// numbered in their order. Null where a card keeps the light that it had.
+  int? get light => null;
 
   @override
   bool operator ==(Object other) {
@@ -60,6 +71,14 @@ class InMarket extends Place {
 
   @override
   List<Object?> get parts => [tier, slot];
+
+  /// Along the rows and back again, from the far one on.
+  @override
+  int get light {
+    final row = tierCount - tier;
+    final along = row.isEven ? slot : marketSize - 1 - slot;
+    return marketLights + row * marketSize + along;
+  }
 }
 
 /// The card in the staging area of [player], the player to move.
@@ -83,6 +102,9 @@ class OnShow extends Place {
 
   @override
   List<Object?> get parts => [index, count];
+
+  @override
+  int get light => looseLights + index;
 }
 
 /// Off the deck of [tier], which is being looked through. Its cards go one
@@ -103,6 +125,9 @@ class OffDeck extends Place {
 
   @override
   List<Object?> get parts => [tier, height, order, passed];
+
+  @override
+  int get light => looseLights + order;
 }
 
 /// Held up over the table next to the hand of [player], for everyone to see
@@ -121,6 +146,10 @@ class OnScores extends Place {
 
   @override
   List<Object?> get parts => [player, group, index, spread];
+
+  /// There are hardly ever more than nine in a group.
+  @override
+  int get light => looseLights + (player * tierCount + group) * 9 + index;
 }
 
 /// How much every player has that scores, in each group: how many cards of

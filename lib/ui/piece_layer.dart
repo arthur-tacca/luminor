@@ -7,7 +7,6 @@ import 'arrangement.dart';
 import 'board_layout.dart';
 import 'camera.dart';
 import 'motion.dart';
-import 'pulse.dart';
 import 'solids.dart';
 
 /// A solid thing on the table, as the two widgets that draw it in a
@@ -336,10 +335,7 @@ class PieceLayer extends StatelessWidget {
             card: pose.turned < 0.5 ? card : null,
             tier: card.tier,
             thickness: thickness,
-            which: switch (sprite.to) {
-              InMarket(:final tier, :final slot) => Lights.inMarket(tier, slot),
-              _ => null,
-            },
+            light: sprite.light,
           ),
         );
       case PieceType.token:
