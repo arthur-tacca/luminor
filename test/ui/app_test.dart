@@ -3338,7 +3338,13 @@ void main() {
       handle.dispose();
     });
 
-    for (final size in [const Size(780, 360), const Size(412, 915)]) {
+    for (final size in const [
+      Size(780, 360),
+      Size(412, 915),
+      Size(640, 360),
+      Size(1024, 768),
+      Size(1280, 800),
+    ]) {
       testWidgets('fit in balanced rows with every choice tappable at $size', (
         tester,
       ) async {
@@ -3712,6 +3718,103 @@ void main() {
         await tester.pumpWidget(await opened(storage));
         await tester.pumpAndSettle();
         expect(now(), (least: 0, most: 90));
+        handle.dispose();
+      });
+    }
+
+    for (final size in const [
+      Size(780, 360),
+      Size(412, 915),
+      Size(1024, 768),
+      Size(768, 1024),
+    ]) {
+      testWidgets('flicker as quickly as a slider says that is there while '
+          'they do, at once and for the next visit: $size', (tester) async {
+        final handle = tester.ensureSemantics();
+        final storage = await pumpApp(
+          tester,
+          size: size,
+          savedGame: game(['Ann', 'Bob']),
+        );
+        await tester.pumpAndSettle();
+        await holdCog(tester);
+        final knob = over('Flicker');
+        int now() =>
+            Pulsing.maybeOf(tester.element(find.byType(Scaffold)))!
+                .lights
+                .flicker;
+        String said() => tester.getSemantics(knob).value;
+        Future<void> choose(Pulse from, Pulse to) async {
+          await tapThere(tester, 'Lights: ${from.title}');
+          await tester.tap(over('Lights: ${to.title}').last);
+          await tester.pump();
+        }
+
+        expect(knob, findsNothing);
+        await choose(Pulse.steady, Pulse.flickering);
+        expect(knob.hitTestable(), findsOneWidget);
+        expect(now(), flickerAtFirst);
+        expect(said(), '1.7 Hz');
+        expect(find.text('1.7 Hz'), findsOneWidget);
+        expect(storage.entries.keys, isNot(contains('luminor.flicker')));
+
+        // All the looks can still be chosen, and are large enough to be told
+        // apart. Nothing moves when it is one that has no lights.
+        List<Rect> samples() => [
+          for (final look in looks)
+            tester.getRect(over(RegExp('^Theme: ${look.name}')).hitTestable()),
+        ];
+        final before = samples();
+        for (final sample in before) {
+          expect(sample.height, greaterThan(50));
+          expect(sample.overlaps(tester.getRect(knob)), isFalse);
+        }
+        await tapThere(tester, 'Theme: Prototype');
+        expect(knob, findsNothing);
+        expect(samples(), before);
+        await tapThere(tester, 'Theme: ${defaultLook.name}');
+        expect(knob, findsOneWidget);
+
+        // It follows the finger, and is at its end when that goes beyond.
+        final from = tester.getCenter(knob);
+        final finger = await tester.startGesture(from);
+        await finger.moveBy(const Offset(-30, 0));
+        await tester.pump();
+        expect(now(), inExclusiveRange(slowestFlicker, flickerAtFirst));
+        await finger.moveTo(Offset(0, from.dy));
+        await tester.pump();
+        expect(now(), slowestFlicker);
+        expect(said(), '0.5 Hz');
+        final start = tester.getCenter(knob);
+        await finger.moveTo(Offset(size.width, from.dy));
+        await tester.pump();
+        expect(now(), quickestFlicker);
+        expect(said(), '5.0 Hz');
+        final end = tester.getCenter(knob);
+        await finger.up();
+        await tester.pump();
+        expect(storage.entries['luminor.flicker'], '50');
+
+        // A tap brings it there, and it can be moved by steps as well.
+        await tester.tapAt(Offset.lerp(start, end, 2 / 3)!);
+        await tester.pump();
+        expect(now(), 35);
+        tester.semantics.decrease(find.semantics.byLabel('Flicker'));
+        await tester.pump();
+        expect(now(), 34);
+        expect(said(), '3.4 Hz');
+
+        // It is left as it is while they go another way, and until the next
+        // visit.
+        await choose(Pulse.flickering, Pulse.together);
+        expect(knob, findsNothing);
+        await choose(Pulse.together, Pulse.flickering);
+        expect(said(), '3.4 Hz');
+        await choose(Pulse.flickering, Pulse.steady);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(await opened(storage));
+        await tester.pumpAndSettle();
+        expect(now(), 34);
         handle.dispose();
       });
     }

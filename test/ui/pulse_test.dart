@@ -63,6 +63,39 @@ class HandTimer implements Timer {
   void cancel() => isActive = false;
 }
 
+/// How strong each of the [lights] is whenever it is looked whether they are to
+/// be drawn again, for so many [seconds], with what [before] does to them just
+/// before that.
+List<List<double>> drawnBy(
+  Lights lights,
+  int seconds, {
+  void Function(double seconds)? before,
+}) {
+  late HandTimer timer;
+  return runZoned(
+    () {
+      lights.addListener(() {});
+      final times = [
+        for (var tick = 1; tick * 33 < seconds * 1000; tick++)
+          () {
+            before?.call(tick * 0.033);
+            timer.goOff(tick);
+            return [
+              for (var light = 0; light < looseLights; light++)
+                lights.strengthOf(light),
+            ];
+          }(),
+      ];
+      lights.dispose();
+      return times;
+    },
+    zoneSpecification: ZoneSpecification(
+      createPeriodicTimer: (self, parent, zone, period, goesOff) =>
+          timer = HandTimer(goesOff),
+    ),
+  );
+}
+
 void main() {
   test('unless it is steady, every light goes all the way down and up', () {
     for (final pulse in Pulse.values) {
@@ -350,6 +383,72 @@ void main() {
     expect(begins.length, greaterThan(looseLights * seconds ~/ 15 * 0.8));
   });
 
+  test('flickering: they are as quick as is asked for, each a little quicker '
+      'or slower than that', () {
+    for (final flicker in [slowestFlicker, flickerAtFirst, quickestFlicker]) {
+      final times = drawnBy(
+        Lights(
+          Pulse.flickering,
+          reach: (least: 0, most: 100),
+          flicker: flicker,
+          cards: true,
+        ),
+        120,
+      );
+      final paces = <double>[];
+      for (var light = 0; light < looseLights; light++) {
+        // Once in every wave it comes up through the middle of it.
+        final ups = [
+          for (var i = 1; i < times.length; i++)
+            if (times[i - 1][light] < 0.125 && times[i][light] >= 0.125) i,
+        ];
+        var waves = 0;
+        var ticks = 0;
+        for (var i = 1; i < ups.length; i++) {
+          // But for those about the time that it goes all the way up.
+          final about = times.sublist(
+            max(0, ups[i - 1] - 15),
+            min(times.length, ups[i] + 15),
+          );
+          if (about.any((all) => all[light] > 0.26)) continue;
+          waves++;
+          ticks += ups[i] - ups[i - 1];
+        }
+        paces.add(waves / (ticks * 0.033) / (flicker / 10));
+      }
+      expect(paces, everyElement(inInclusiveRange(0.75, 1.25)));
+      expect(
+        paces.reduce((a, b) => a + b) / paces.length,
+        closeTo(1, 0.03),
+        reason: '$flicker',
+      );
+    }
+  });
+
+  test('flickering: they go on from where they are when it is changed how '
+      'quick they are', () {
+    final lights = Lights(
+      Pulse.flickering,
+      reach: (least: 0, most: 100),
+      cards: true,
+    );
+    final times = drawnBy(
+      lights,
+      60,
+      before: (seconds) =>
+          lights.flicker = slowestFlicker + (seconds * 5).floor() % 6,
+    );
+    for (var i = 1; i < times.length; i++) {
+      for (var light = 0; light < looseLights; light++) {
+        expect(
+          (times[i][light] - times[i - 1][light]).abs(),
+          lessThan(0.14),
+          reason: '$light at ${i * 0.033} s',
+        );
+      }
+    }
+  });
+
   // A test fails if anything is still ticking at its end. None of the lights
   // here are disposed of before that, so they have to have stopped by
   // themselves.
@@ -408,12 +507,13 @@ void main() {
 
   testWidgets('with those on the cards they are drawn 15 times a second at the '
       'most, unless they flicker', (tester) async {
-    for (final (pulse, reach) in [
+    for (final (pulse, reach, flicker) in [
       for (final pulse in Pulse.values)
         for (final reach in [reachAtFirst, (least: 0, most: 100)])
-          (pulse, reach),
+          (pulse, reach, flickerAtFirst),
+      (Pulse.flickering, reachAtFirst, quickestFlicker),
     ]) {
-      final lights = Lights(pulse, reach: reach, cards: true);
+      final lights = Lights(pulse, reach: reach, flicker: flicker, cards: true);
       addTearDown(lights.dispose);
       var drawn = 0;
       void draw() {

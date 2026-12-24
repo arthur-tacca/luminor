@@ -416,13 +416,17 @@ class _LooksSheetState extends State<LooksSheet> {
     final pulsing = Pulsing.maybeOf(context);
     final pulse = pulsing?.lights.pulse ?? Pulse.steady;
     void list(bool listing) => setState(() => _listing = listing);
-    // Its room is kept where there are no lights, so that nothing moves when
-    // one look is tried after another.
-    Widget reach(double part) => pulsing != null && now.hasLights
-        ? _ReachSlider(pulsing: pulsing, unit: part)
-        : const SizedBox.expand();
     // A look may have none.
     final lit = now.hasLights;
+    // The room of the sliders is kept then, so that nothing moves when one look
+    // is tried after another.
+    Widget reach(double part) => pulsing != null && lit
+        ? _ReachSlider(pulsing: pulsing, unit: part)
+        : const SizedBox.expand();
+    final flickers = pulse == Pulse.flickering;
+    Widget flicker(double part) => pulsing != null && lit
+        ? _FlickerSlider(pulsing: pulsing, unit: part)
+        : const SizedBox.expand();
     final cards = pulsing?.cards ?? false;
     Widget button(
       String label,
@@ -466,13 +470,28 @@ class _LooksSheetState extends State<LooksSheet> {
           // The words and the button are no larger than a sheet as narrow as
           // this one needs them. What is left goes to the looks.
           final part = min(unit, constraints.maxWidth / 75);
-          final wide = constraints.maxWidth > constraints.maxHeight * 1.5;
+          final across = constraints.maxWidth / part;
+          // On an upright screen everything has a line of its own. Otherwise
+          // both buttons are beside the title, if need be smaller. The first
+          // slider is between them where it can be long enough there.
+          final upright = constraints.maxHeight > constraints.maxWidth * 1.5;
+          final wide = across > 155;
+          final share = upright ? 1.0 : min(1.0, (across - 27) / 76);
+          Widget line(double height, Widget child, {double left = 0}) =>
+              SizedBox(
+                height: part * height,
+                child: Padding(
+                  padding: EdgeInsets.only(left: part * left),
+                  child: child,
+                ),
+              );
+          final gap = SizedBox(height: part * 3);
           final window = Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(
-                height: part * 12,
-                child: Row(
+              line(
+                12,
+                Row(
                   children: [
                     SizedBox(
                       width: part * 22,
@@ -489,32 +508,32 @@ class _LooksSheetState extends State<LooksSheet> {
                         child: wide ? reach(part) : null,
                       ),
                     ),
-                    SizedBox(width: part * 44, child: ways),
-                    if (wide) ...[
+                    SizedBox(width: part * 44 * share, child: ways),
+                    if (!upright) ...[
                       SizedBox(width: part * 2),
-                      SizedBox(width: part * 32, child: cardsToo),
+                      SizedBox(width: part * 32 * share, child: cardsToo),
                     ],
                   ],
                 ),
               ),
-              SizedBox(height: part * 3),
-              if (!wide) ...[
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: SizedBox(
-                    width: part * 44,
-                    height: part * 12,
-                    child: cardsToo,
-                  ),
-                ),
-                SizedBox(height: part * 3),
-                SizedBox(height: part * 12, child: reach(part)),
-                SizedBox(height: part * 3),
+              if (upright) ...[
+                gap,
+                line(12, cardsToo, left: across - 44),
+                gap,
+                line(12, reach(part)),
+                if (flickers) ...[gap, line(12, flicker(part))],
+              ] else ...[
+                if (!wide) ...[
+                  SizedBox(height: part * 2),
+                  line(11, reach(part)),
+                ],
+                if (flickers) line(11, flicker(part), left: wide ? 25 : 0),
               ],
+              gap,
               Expanded(
                 child: _Choices(
                   gap: part * 3,
-                  shape: wide ? 1.8 : 1,
+                  shape: upright ? 1 : 1.8,
                   balanceRows: true,
                   choices: [
                     for (final look in looks)
@@ -566,6 +585,7 @@ class _LooksSheetState extends State<LooksSheet> {
                   child: _Pulses(
                     now: pulse,
                     reach: pulsing?.lights.reach ?? reachAtFirst,
+                    flicker: pulsing?.lights.flicker ?? flickerAtFirst,
                     unit: part,
                     onChoose: (pulse) {
                       list(false);
@@ -631,96 +651,220 @@ class _ReachSliderState extends State<_ReachSlider> {
   Widget build(BuildContext context) {
     final unit = widget.unit;
     final (:least, :most) = _reach;
-    Widget figure(int percent) => SizedBox(
-      width: unit * 13,
-      child: FitText('$percent%', size: unit * 4.6, bold: true),
+    _Knob knob(int percent, {required bool upper}) => (
+      label: 'Lights at their ${upper ? 'brightest' : 'dimmest'}',
+      at: percent,
+      onMove: (to) => _move(to, upper: upper),
+      lit: (bulb) => Pulsing(
+        Pulse.steady,
+        reach: (least: percent, most: percent),
+        child: bulb,
+      ),
     );
     return Row(
       spacing: unit * 1.5,
       children: [
-        figure(least),
+        _SliderFigure('$least%', unit: unit),
         Expanded(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final Size(:width, :height) = constraints.biggest;
-              final across = unit * 9;
-              final length = width - across;
-              double at(int percent) => across / 2 + length * percent / 100;
-              int percentAt(Offset place) =>
-                  ((place.dx - across / 2) / length * 100 / _step).round() *
-                  _step;
-              final line = unit * 2.6;
-              Widget track(double from, double to, {required bool marked}) =>
-                  Positioned(
-                    left: from,
-                    width: to - from,
-                    top: (height - line) / 2,
-                    height: line,
-                    child: Drawn(
-                      (look, canvas, size) =>
-                          look.panel(canvas, size, marked: marked),
-                      of: marked,
-                    ),
-                  );
-              Widget knob(int percent, {required bool upper}) => Positioned(
-                left: at(percent) - across / 2,
-                width: across,
-                top: (height - across) / 2,
-                height: across,
-                child: Semantics(
-                  container: true,
-                  slider: true,
-                  label: 'Lights at their ${upper ? 'brightest' : 'dimmest'}',
-                  value: '$percent%',
-                  increasedValue: '${min(percent + _step, 100)}%',
-                  decreasedValue: '${max(percent - _step, 0)}%',
-                  onIncrease: () => _move(percent + _step, upper: upper),
-                  onDecrease: () => _move(percent - _step, upper: upper),
-                  child: Pulsing(
-                    Pulse.steady,
-                    reach: (least: percent, most: percent),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      clipBehavior: Clip.none,
-                      children: [
-                        const TokenLight(kind: wildKind),
-                        TokenPiece(kind: wildKind, thickness: across * 0.12),
-                      ],
-                    ),
-                  ),
-                ),
-              );
-              return GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                excludeFromSemantics: true,
-                dragStartBehavior: DragStartBehavior.down,
-                onTapUp: (tap) {
-                  _upper = null;
-                  _follow(percentAt(tap.localPosition));
-                },
-                onHorizontalDragStart: (drag) {
-                  _upper = null;
-                  _follow(percentAt(drag.localPosition));
-                },
-                onHorizontalDragUpdate: (drag) =>
-                    _follow(percentAt(drag.localPosition)),
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    track(0, width, marked: false),
-                    track(at(least), at(most), marked: true),
-                    knob(least, upper: false),
-                    knob(most, upper: true),
-                  ],
-                ),
-              );
+          child: _Slider(
+            unit: unit,
+            least: 0,
+            most: 100,
+            step: _step,
+            say: (percent) => '$percent%',
+            marked: (least, most),
+            knobs: [knob(least, upper: false), knob(most, upper: true)],
+            onTouch: (at, {required first}) {
+              if (first) _upper = null;
+              _follow(at);
             },
           ),
         ),
-        figure(most),
+        _SliderFigure('$most%', unit: unit),
       ],
     );
   }
+}
+
+/// How quickly the lights flicker. The bulb on it does so with all the others.
+class _FlickerSlider extends StatefulWidget {
+  const _FlickerSlider({required this.pulsing, required this.unit});
+
+  final PulseScope pulsing;
+  final double unit;
+
+  @override
+  State<_FlickerSlider> createState() => _FlickerSliderState();
+}
+
+class _FlickerSliderState extends State<_FlickerSlider> {
+  void _move(int to) {
+    final lights = widget.pulsing.lights;
+    final flicker = to.clamp(slowestFlicker, quickestFlicker);
+    if (flicker == lights.flicker) return;
+    setState(() => lights.flicker = flicker);
+    widget.pulsing.onFlicker?.call(flicker);
+  }
+
+  static String _say(int flicker) => '${(flicker / 10).toStringAsFixed(1)} Hz';
+
+  @override
+  Widget build(BuildContext context) {
+    final unit = widget.unit;
+    final flicker = widget.pulsing.lights.flicker;
+    return Row(
+      spacing: unit * 1.5,
+      children: [
+        _SliderFigure(_say(flicker), unit: unit),
+        Expanded(
+          child: _Slider(
+            unit: unit,
+            least: slowestFlicker,
+            most: quickestFlicker,
+            step: 1,
+            say: _say,
+            marked: (slowestFlicker, flicker),
+            knobs: [
+              (
+                label: 'Flicker',
+                at: flicker,
+                onMove: _move,
+                lit: (bulb) => bulb,
+              ),
+            ],
+            onTouch: (at, {required first}) => _move(at),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// What a slider is set to, beside it.
+class _SliderFigure extends StatelessWidget {
+  const _SliderFigure(this.text, {required this.unit});
+
+  final String text;
+  final double unit;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: unit * 13,
+    child: FitText(text, size: unit * 4.6, bold: true),
+  );
+}
+
+/// A knob of a slider: what a screen reader calls it, where it is, what moves
+/// it to another place, and how the light bulb that it is gets its light.
+typedef _Knob = ({
+  String label,
+  int at,
+  ValueChanged<int> onMove,
+  Widget Function(Widget bulb) lit,
+});
+
+/// A line with light bulbs on it, which can be dragged along it.
+class _Slider extends StatelessWidget {
+  const _Slider({
+    required this.unit,
+    required this.least,
+    required this.most,
+    required this.step,
+    required this.say,
+    required this.marked,
+    required this.knobs,
+    required this.onTouch,
+  });
+
+  /// What everything on it is measured by.
+  final double unit;
+
+  /// From where to where it goes, in which steps, and what those are called.
+  final int least;
+  final int most;
+  final int step;
+  final String Function(int at) say;
+
+  /// The part of it that is marked.
+  final (int, int) marked;
+  final List<_Knob> knobs;
+
+  /// Is told where a finger is on it, and whether it has only just come down.
+  final void Function(int at, {required bool first}) onTouch;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final Size(:width, :height) = constraints.biggest;
+      final across = unit * 9;
+      final length = width - across;
+      double placeOf(int at) =>
+          across / 2 + length * (at - least) / (most - least);
+      void touch(Offset place, {bool first = false}) {
+        final share = (place.dx - across / 2) / length;
+        final steps = (share * (most - least) / step).round();
+        onTouch(least + steps * step, first: first);
+      }
+
+      final line = unit * 2.6;
+      Widget track(double from, double to, {required bool marked}) =>
+          Positioned(
+            left: from,
+            width: to - from,
+            top: (height - line) / 2,
+            height: line,
+            child: Drawn(
+              (look, canvas, size) => look.panel(canvas, size, marked: marked),
+              of: marked,
+            ),
+          );
+      Widget placed(_Knob knob) => Positioned(
+        left: placeOf(knob.at) - across / 2,
+        width: across,
+        top: (height - across) / 2,
+        height: across,
+        child: Semantics(
+          container: true,
+          slider: true,
+          label: knob.label,
+          value: say(knob.at),
+          increasedValue: say(min(knob.at + step, most)),
+          decreasedValue: say(max(knob.at - step, least)),
+          onIncrease: () => knob.onMove(knob.at + step),
+          onDecrease: () => knob.onMove(knob.at - step),
+          child: knob.lit(
+            Stack(
+              fit: StackFit.expand,
+              clipBehavior: Clip.none,
+              children: [
+                const TokenLight(kind: wildKind),
+                TokenPiece(kind: wildKind, thickness: across * 0.12),
+              ],
+            ),
+          ),
+        ),
+      );
+      // At its end it is marked as far as the line goes, beyond where a knob can
+      // be.
+      final from = marked.$1 == least ? 0.0 : placeOf(marked.$1);
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        dragStartBehavior: DragStartBehavior.down,
+        onTapUp: (tap) => touch(tap.localPosition, first: true),
+        onHorizontalDragStart: (drag) => touch(drag.localPosition, first: true),
+        onHorizontalDragUpdate: (drag) => touch(drag.localPosition),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            track(0, width, marked: false),
+            track(from, placeOf(marked.$2), marked: true),
+            for (final knob in knobs) placed(knob),
+          ],
+        ),
+      );
+    },
+  );
 }
 
 /// The ways there are for the lights in the tokens to go up and down, one
@@ -730,6 +874,7 @@ class _Pulses extends StatelessWidget {
   const _Pulses({
     required this.now,
     required this.reach,
+    required this.flicker,
     required this.unit,
     required this.onChoose,
   });
@@ -737,8 +882,10 @@ class _Pulses extends StatelessWidget {
   /// The one there is now.
   final Pulse now;
 
-  /// How far down and up the lights go, here as in the game.
+  /// How far down and up the lights go, and how quickly they flicker, here as
+  /// in the game.
   final Reach reach;
+  final int flicker;
 
   /// What everything in it is measured by. All of it is less than 90 of that
   /// high.
@@ -780,6 +927,7 @@ class _Pulses extends StatelessWidget {
                       Pulsing(
                         pulse,
                         reach: reach,
+                        flicker: flicker,
                         child: _allTokens(unit * 4.6),
                       ),
                     ],

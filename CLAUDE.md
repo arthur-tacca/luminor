@@ -367,11 +367,16 @@ to the visual design.
   that is ticked while the lights on the cards go up and down as well as those in
   the tokens. At first they do not. A tap changes it at once, and that is kept too.
   It is faint for the themes that have no lights.
-- Beside those, or under them on an upright screen, is a slider with two knobs
-  for how far down and how far up the lights go, from 0% to 100%, in steps of 5.
-  The knobs are two light bulbs, each as bright as it says. Neither goes past
-  the other. It works at once and is kept, and is not there for the themes that
-  have no lights.
+- Beside those, or under them where it would be too short there, is a slider with
+  two knobs for how far down and how far up the lights go, from 0% to 100%, in
+  steps of 5. The knobs are two light bulbs, each as bright as it says. Neither
+  goes past the other. It works at once and is kept, and is not there for the
+  themes that have no lights.
+- While they are "Flickering" there is another slider under that one, for how
+  quickly they do: from 0.5 to 5 Hz, in steps of 0.1. Its knob is a light bulb
+  that flickers with them. It works at once and is kept as well. A theme that has
+  no lights has neither of the two, but leaves the room for them, so that nothing
+  moves when one theme is tried after another.
 
 ## The visual design
 
@@ -470,7 +475,9 @@ and is meant to be fun.
   - "Flickering": each goes up and down all the time in a quick wave, but only
     in the lowest quarter of how far they go. About every 15 seconds, at a time
     of its own, it goes all the way up for a second or so. That was asked for:
-    without any order in it, and twice as high, it was too jagged.
+    without any order in it, and twice as high, it was too jagged. There are 1.7
+    waves a second until something else is set. Each light is a little quicker or
+    slower than that, and never quite the same for long.
 - The lights on the cards can go up and down as well. That is only the one in
   the strip along the top. The picture, with whatever shines in it, the ground
   of the card and what it costs always stay as they are. The light then glows on
@@ -725,10 +732,13 @@ was, for looking at the game with nothing printed on it.
   many seconds and knows nothing else. A new way is one more value there, and is
   then in the list. Its name in the code is what the choice is kept under, and
   is never to change. `Lights` is the clock that they go by, and knows how far
-  down and up they go (`Lights.reach`), which the slider sets there and then.
+  down and up they go (`Lights.reach`) and how quickly they flicker
+  (`Lights.flicker`), which the sliders set there and then. It counts the waves
+  of a flicker as they come and tells `Pulse` how many there were, so that none
+  of them jumps when it is changed how quick they are.
   `Pulsing` has it for all that is under it: there is one round the whole app,
-  one round the tokens of each way in the list, and one round each knob of the
-  slider. A token looks for one only where the look
+  one round the tokens of each way in the list, and one round each knob that
+  says how far they go. A token looks for one only where the look
   has lights (`Look.hasLights`). Its picture has the light at its strongest, and
   `Look.dimToken` lays over it what makes that less, while `Look.tokenLight` is
   told how strong the light on the table is to be. Only these two are drawn
@@ -847,10 +857,10 @@ was, for looking at the game with nothing printed on it.
 - The platform only keeps pieces of text, each under a name (`Storage`).
   `Kept`, in `lib/ui/kept.dart`, is the one place that says which names
   there are and how each thing is written down: the players' names and
-  avatars, the game, which look was chosen, how its lights go, how far, and
-  whether those on the cards do. Something new to keep is added there. Its tests
-  spell the names and the forms out, because players already have things kept
-  under them.
+  avatars, the game, which look was chosen, how its lights go, how far, how
+  quickly they flicker, and whether those on the cards do. Something new to keep
+  is added there. Its tests spell the names and the forms out, because players
+  already have things kept under them.
 - The game is kept with how it stood when its last turn began
   (`SavedGame`, in `lib/game/save.dart`), the two under the one name, so
   that neither is ever kept without the other. That part may be missing,

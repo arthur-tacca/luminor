@@ -189,9 +189,11 @@ class _LuminorAppState extends State<LuminorApp> {
               ? Pulse.steady
               : Pulse.atFirst),
       reach: widget.last.reach ?? reachAtFirst,
+      flicker: widget.last.flicker ?? flickerAtFirst,
       cards: _cardLights,
       onChoose: _choosePulse,
       onReach: widget.kept.keepReach,
+      onFlicker: widget.kept.keepFlicker,
       onCards: _chooseCardLights,
       child: _Shell(child: _Flow(app: widget)),
     ),

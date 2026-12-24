@@ -26,6 +26,7 @@ void main() {
     expect(last.look, isNull);
     expect(last.pulse, isNull);
     expect(last.reach, isNull);
+    expect(last.flicker, isNull);
     expect(last.cardLights, isFalse);
   });
 
@@ -38,6 +39,7 @@ void main() {
     await kept.keepLook('prototype');
     await kept.keepPulse('rarely');
     await kept.keepReach((least: 35, most: 90));
+    await kept.keepFlicker(23);
     await kept.keepCardLights(true);
 
     final last = await Kept(storage, rules).read();
@@ -46,6 +48,7 @@ void main() {
     expect(last.look, 'prototype');
     expect(last.pulse, 'rarely');
     expect(last.reach, (least: 35, most: 90));
+    expect(last.flicker, 23);
     expect(last.cardLights, isTrue);
     expect(jsonEncode(last.game!.state.toJson()), jsonEncode(left().toJson()));
   });
@@ -62,6 +65,7 @@ void main() {
     await kept.keepLook('prototype');
     await kept.keepPulse('rarely');
     await kept.keepReach((least: 35, most: 90));
+    await kept.keepFlicker(23);
     await kept.keepCardLights(true);
     expect(storage.entries, {
       'luminor.names': '["Ann","Bob"]',
@@ -70,6 +74,7 @@ void main() {
       'luminor.look': 'prototype',
       'luminor.pulse': 'rarely',
       'luminor.reach': '[35,90]',
+      'luminor.flicker': '23',
       'luminor.cardLights': 'true',
     });
   });
@@ -85,6 +90,13 @@ void main() {
     ]) {
       final storage = MemoryStorage({'luminor.reach': written});
       expect((await Kept(storage, rules).read()).reach, isNull);
+    }
+  });
+
+  test('so is how quickly they flicker', () async {
+    for (final written in ['4', '51', '1.7', '-17', 'x', '']) {
+      final storage = MemoryStorage({'luminor.flicker': written});
+      expect((await Kept(storage, rules).read()).flicker, isNull);
     }
   });
 

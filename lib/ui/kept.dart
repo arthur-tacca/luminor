@@ -13,6 +13,7 @@ class LastVisit {
     this.look,
     this.pulse,
     this.reach,
+    this.flicker,
     this.cardLights = false,
   });
 
@@ -34,6 +35,10 @@ class LastVisit {
 
   /// How far down and up they are to go, or null while that has not been set.
   final Reach? reach;
+
+  /// How quickly they are to flicker, in tenths of a hertz, or null while that
+  /// has not been set.
+  final int? flicker;
 
   /// Whether the lights on the cards are to go with them.
   final bool cardLights;
@@ -63,6 +68,7 @@ class Kept {
   static const String _lookKey = 'luminor.look';
   static const String _pulseKey = 'luminor.pulse';
   static const String _reachKey = 'luminor.reach';
+  static const String _flickerKey = 'luminor.flicker';
   static const String _cardLightsKey = 'luminor.cardLights';
 
   /// Reads all of it. Each thing is read by itself: one that cannot be read
@@ -83,6 +89,12 @@ class Kept {
         [final least, final most]
             when 0 <= least && least <= most && most <= 100 =>
           (least: least, most: most),
+        _ => null,
+      },
+      flicker: switch (int.tryParse(await _storage.read(_flickerKey) ?? '')) {
+        final flicker?
+            when slowestFlicker <= flicker && flicker <= quickestFlicker =>
+          flicker,
         _ => null,
       },
       cardLights: await _storage.read(_cardLightsKey) == 'true',
@@ -127,6 +139,10 @@ class Kept {
   /// Keeps how far down and up they are to go.
   Future<void> keepReach(Reach reach) =>
       _storage.write(_reachKey, jsonEncode([reach.least, reach.most]));
+
+  /// Keeps how quickly they are to flicker, in tenths of a hertz.
+  Future<void> keepFlicker(int flicker) =>
+      _storage.write(_flickerKey, '$flicker');
 
   /// Keeps whether the lights on the cards are to go with them.
   Future<void> keepCardLights(bool cardLights) =>

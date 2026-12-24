@@ -55,7 +55,15 @@ enum Pulse {
   ///
   /// The tokens do what they would without the cards. Only where there is one
   /// at a time does it matter whether the [cards] have their turns as well.
-  double heightOf(int light, double seconds, {bool cards = false}) {
+  ///
+  /// How quick a flicker is can change while it goes on. So that goes by how
+  /// many [waves] it has had until then, and not by the time alone.
+  double heightOf(
+    int light,
+    double seconds, {
+    bool cards = false,
+    double? waves,
+  }) {
     switch (this) {
       case steady:
         return 1;
@@ -97,12 +105,13 @@ enum Pulse {
             : (3.7 + 3 * ((light * 0.618034 + 0.1) % 1), light * 0.7549);
         return _breath(seconds / pace + after);
       case flickering:
-        // It is a wave, or it would look jagged. How quick that is differs from
-        // one to the next and is never quite the same, so that it looks like a
-        // flicker all the same.
-        final pace = 1.4 + 0.6 * ((light * 0.618034 + 0.1) % 1);
-        final sway = 0.2 * sin(seconds * 2 + light);
-        final low = _breath(seconds * pace + light * 0.7549 + sway) / 4;
+        // It is a wave, or it would look jagged. Some of them are a little
+        // quicker than others, and none is always equally quick, so that it
+        // looks like a flicker all the same.
+        final many = waves ?? seconds * flickerAtFirst / 10;
+        final pace = 0.82 + 0.36 * ((light * 0.618034 + 0.1) % 1);
+        final sway = 0.2 * sin(many * 1.2 + light);
+        final low = _breath(many * pace + light * 0.7549 + sway) / 4;
         const long = 2.0;
         const rise = 0.5;
         final since = _since(light, seconds, long);
@@ -150,6 +159,12 @@ typedef Reach = ({int least, int most});
 /// What that is until the players say something else.
 const Reach reachAtFirst = (least: 50, most: 100);
 
+/// How quick a flicker is, in tenths of a hertz: at its slowest, at its
+/// quickest, and until the players say something else.
+const int slowestFlicker = 5;
+const int quickestFlicker = 50;
+const int flickerAtFirst = 17;
+
 /// The lights in the tokens as they go up and down, and those on the cards if
 /// they do so as well. It says so whenever any of them is to be seen as it is
 /// now.
@@ -161,7 +176,12 @@ const Reach reachAtFirst = (least: 50, most: 100);
 /// is nothing to draw. Where drawing takes long there are fewer of them. While
 /// nobody listens it stands still.
 class Lights extends ChangeNotifier {
-  Lights(this.pulse, {this._reach = reachAtFirst, this._cards = false});
+  Lights(
+    this.pulse, {
+    this._reach = reachAtFirst,
+    this.flicker = flickerAtFirst,
+    this._cards = false,
+  });
 
   final Pulse pulse;
 
@@ -184,6 +204,10 @@ class Lights extends ChangeNotifier {
     _renew();
   }
 
+  /// How quickly they flicker, in tenths of a hertz. When that is changed they
+  /// go on from where they are.
+  int flicker;
+
   /// How often it is looked whether there is a step to take, in milliseconds.
   static const int _every = 33;
 
@@ -193,6 +217,9 @@ class Lights extends ChangeNotifier {
 
   /// How much time has passed for them, in milliseconds.
   int _time = 0;
+
+  /// How many waves a flicker has had in that time.
+  double _waves = 0;
 
   /// The time before which there is to be no other step.
   int _next = 0;
@@ -215,7 +242,12 @@ class Lights extends ChangeNotifier {
 
   int _now(int light) {
     final (:least, :most) = _reach;
-    final height = pulse.heightOf(light, _time / 1000, cards: _cards);
+    final height = pulse.heightOf(
+      light,
+      _time / 1000,
+      cards: _cards,
+      waves: _waves,
+    );
     return ((least + (most - least) * height) * 2.55).round();
   }
 
@@ -264,6 +296,7 @@ class Lights extends ChangeNotifier {
     // that cannot be told from a tap by a page that is always busy.
     final late = time - _time - _every;
     if (late > 0) _next = time + 2 * late;
+    _waves += (time - _time) / 1000 * flicker / 10;
     _time = time;
     if (time < _next) return;
     final step = _step;
@@ -290,9 +323,11 @@ class Pulsing extends StatefulWidget {
     this.pulse, {
     super.key,
     this.reach = reachAtFirst,
+    this.flicker = flickerAtFirst,
     this.cards = false,
     this.onChoose,
     this.onReach,
+    this.onFlicker,
     this.onCards,
     required this.child,
   });
@@ -300,15 +335,20 @@ class Pulsing extends StatefulWidget {
   final Pulse pulse;
   final bool cards;
 
-  /// How far down and up they go to begin with. After that it can be set where
-  /// they are ([Lights.reach]), without anything being built again.
+  /// How far down and up they go to begin with, and how quickly they flicker.
+  /// After that it can be set where they are ([Lights.reach] and
+  /// [Lights.flicker]), without anything being built again.
   final Reach reach;
+  final int flicker;
 
   /// Has them do it in another way, from now on.
   final ValueChanged<Pulse>? onChoose;
 
   /// Is told when they have been set to go another way down or up.
   final ValueChanged<Reach>? onReach;
+
+  /// Is told when they have been set to flicker more quickly or slowly.
+  final ValueChanged<int>? onFlicker;
 
   /// Has the lights on the cards go up and down as well, or no longer.
   final ValueChanged<bool>? onCards;
@@ -331,6 +371,7 @@ class _PulsingState extends State<Pulsing> {
   late Lights _lights = Lights(
     widget.pulse,
     reach: widget.reach,
+    flicker: widget.flicker,
     cards: widget.cards,
   );
   late final AppLifecycleListener _sight;
@@ -348,11 +389,17 @@ class _PulsingState extends State<Pulsing> {
   void didUpdateWidget(Pulsing old) {
     super.didUpdateWidget(old);
     if (widget.reach != old.reach) _lights.reach = widget.reach;
+    if (widget.flicker != old.flicker) _lights.flicker = widget.flicker;
     _lights.cards = widget.cards;
     if (widget.pulse == old.pulse) return;
-    final reach = _lights.reach;
+    final Lights(:reach, :flicker, :cards) = _lights;
     _lights.dispose();
-    _lights = Lights(widget.pulse, reach: reach, cards: widget.cards);
+    _lights = Lights(
+      widget.pulse,
+      reach: reach,
+      flicker: flicker,
+      cards: cards,
+    );
   }
 
   @override
@@ -368,6 +415,7 @@ class _PulsingState extends State<Pulsing> {
     cards: widget.cards,
     onChoose: widget.onChoose,
     onReach: widget.onReach,
+    onFlicker: widget.onFlicker,
     onCards: widget.onCards,
     child: widget.child,
   );
@@ -381,6 +429,7 @@ class PulseScope extends InheritedWidget {
     required this.cards,
     this.onChoose,
     this.onReach,
+    this.onFlicker,
     this.onCards,
     required super.child,
   });
@@ -391,6 +440,7 @@ class PulseScope extends InheritedWidget {
   final bool cards;
   final ValueChanged<Pulse>? onChoose;
   final ValueChanged<Reach>? onReach;
+  final ValueChanged<int>? onFlicker;
   final ValueChanged<bool>? onCards;
 
   @override
