@@ -35,7 +35,11 @@ enum Pulse {
   together('Together'),
 
   /// Each at a pace of its own.
-  drifting('Drifting');
+  drifting('Drifting'),
+
+  /// Each by itself all the time, but only in the lower half of how far they
+  /// go. Every so often one goes all the way up for about a second.
+  flickering('Flickering');
 
   const Pulse(this.title);
 
@@ -66,12 +70,8 @@ enum Pulse {
         final putOff = _chance(turn, 1) * 5;
         return _glow((seconds % every - putOff) / long - 0.5);
       case nowAndThen:
-        // Once in every so many seconds, some time in them.
-        const every = 15.0;
         const long = 2.8;
-        final time = seconds / every + light / tokenKinds;
-        final putOff = _chance(time.floor(), light) * (every - long);
-        return _glow((time % 1 * every - putOff) / long - 0.5);
+        return _glow(_since(light, seconds, long) / long - 0.5);
       case oneByOne:
         // The cards in the market have a round of their own beside that of the
         // tokens, and so have those that are out anywhere else. They are half a
@@ -96,7 +96,41 @@ enum Pulse {
             ? (_paces[light], light / tokenKinds)
             : (3.7 + 3 * ((light * 0.618034 + 0.1) % 1), light * 0.7549);
         return _breath(seconds / pace + after);
+      case flickering:
+        // All of them change at the same moments, so many times in a second.
+        // So they do not have to be drawn more often than the others.
+        final now = (seconds * 15).floor() / 15;
+        const long = 1.6;
+        const rise = 0.3;
+        final since = _since(light, now, long);
+        final up = (min(since, long - since) / rise).clamp(0.0, 1.0);
+        final low = _flicker(light, now) / 2;
+        return low + (1 - low) * up;
     }
+  }
+
+  /// How many seconds ago a [light] began to go up that does so once in every
+  /// 15 seconds, some time in them, and for so [long]. Before it does, that is
+  /// less than none.
+  static double _since(int light, double seconds, double long) {
+    const every = 15.0;
+    final time = seconds / every + light / tokenKinds;
+    return time % 1 * every - _chance(time.floor(), light) * (every - long);
+  }
+
+  /// Something from 0 to 1 that is never at rest, with no order in it.
+  static double _flicker(int light, double seconds) {
+    double wander(double at, int which) {
+      final from = _chance(at.floor(), which);
+      final to = _chance(at.floor() + 1, which);
+      return to + (from - to) * _breath(at % 1 / 2);
+    }
+
+    final both =
+        0.7 * wander(seconds * 4.5, light) +
+        0.3 * wander(seconds * 11, light + 500);
+    // As they are seldom far up or far down at once, that is stretched.
+    return ((both - 0.5) * 1.6 + 0.5).clamp(0.0, 1.0);
   }
 
   /// Which of them it is when it is one at a time. Nobody is to see that there

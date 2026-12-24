@@ -445,7 +445,7 @@ and is meant to be fun.
 - The lights in the tokens can go up and down, and what they throw on the table
   goes with them. The rims stay as they are. At first it is between 50% of their
   strength and all of it: between 80% and all of it nobody noticed. There are
-  seven ways to choose from (`Pulse`):
+  eight ways to choose from (`Pulse`):
   - "Steady": not at all. They are as bright as they are ever to be.
   - "Rarely": one token glows for two seconds, and 10 to 20 seconds after it
     began comes the next. There are never two at once. That was asked for, and
@@ -456,6 +456,9 @@ and is meant to be fun.
   - "In turns": every other one goes up while those between them go down.
   - "Together": all of them at once.
   - "Drifting": each at a pace of its own.
+  - "Flickering": each flickers all the time, but only in the lower half of how
+    far they go. About every 15 seconds, at a time of its own, it goes all the
+    way up for a second or so. That was asked for.
 - The lights on the cards can go up and down as well. That is only the one in
   the strip along the top. The picture, with whatever shines in it, the ground
   of the card and what it costs always stay as they are. The light then glows on

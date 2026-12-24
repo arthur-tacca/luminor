@@ -101,6 +101,7 @@ void main() {
         'inTurns',
         'together',
         'drifting',
+        'flickering',
       ],
     );
   });

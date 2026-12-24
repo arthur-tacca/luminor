@@ -753,7 +753,7 @@ class _Pulses extends StatelessWidget {
     child: Padding(
       padding: EdgeInsets.all(unit * 2),
       child: Column(
-        spacing: unit,
+        spacing: unit * 0.7,
         children: [
           for (final pulse in Pulse.values)
             Tappable(
@@ -764,7 +764,7 @@ class _Pulses extends StatelessWidget {
                     look.panel(canvas, size, marked: pulse == now),
                 of: pulse == now,
                 child: Container(
-                  height: unit * 11,
+                  height: unit * 9.8,
                   padding: EdgeInsets.symmetric(horizontal: unit * 3),
                   child: Row(
                     children: [

@@ -82,8 +82,9 @@ void main() {
     }
   });
 
-  test('no light ever jumps', () {
+  test('no light ever jumps, but for those that flicker', () {
     for (final pulse in Pulse.values) {
+      if (pulse == Pulse.flickering) continue;
       final times = seen(pulse, 600, cards: true);
       for (var i = 1; i < times.length; i++) {
         for (var light = 0; light < looseLights; light++) {
@@ -301,6 +302,48 @@ void main() {
     }
   });
 
+  test('flickering: each does so all the time in the lower half, and goes all '
+      'the way up by itself for a second or so once in a while', () {
+    const seconds = 600;
+    final times = seen(Pulse.flickering, seconds, cards: true);
+    final begins = <double>{};
+    for (var light = 0; light < looseLights; light++) {
+      final strengths = [for (final all in times) all[light]];
+      // From when to when it is all the way up, or as good as that.
+      final ups = glowsOf(0, [
+        for (final strength in strengths) [max(0, strength - 0.99)],
+      ]);
+      expect(
+        ups.length,
+        inInclusiveRange(seconds ~/ 15 - 2, seconds ~/ 15 + 1),
+      );
+      for (final (from, to) in ups) {
+        expect(to - from, closeTo(1, 0.15), reason: '$light at $from');
+      }
+      begins.addAll(ups.map((up) => up.$1));
+
+      // It is never at rest in between, and goes as far as it may.
+      final low = [
+        for (final strength in strengths)
+          if (strength <= 0.5) strength,
+      ];
+      expect(low.reduce(min), closeTo(0, 1e-9));
+      expect(low.reduce(max), closeTo(0.5, 1e-9));
+      for (var i = 0; i + often < low.length; i += often) {
+        final second = low.sublist(i, i + often);
+        expect(second.reduce(max) - second.reduce(min), greaterThan(0.05));
+      }
+      // No other does the same.
+      for (var other = 0; other < light; other++) {
+        final apart = [
+          for (final all in times) (all[light] - all[other]).abs(),
+        ];
+        expect(apart.reduce((a, b) => a + b) / apart.length, greaterThan(0.1));
+      }
+    }
+    expect(begins.length, greaterThan(looseLights * seconds ~/ 15 * 0.8));
+  });
+
   // A test fails if anything is still ticking at its end. None of the lights
   // here are disposed of before that, so they have to have stopped by
   // themselves.
@@ -355,6 +398,30 @@ void main() {
     drawn.clear();
     await wait(3);
     expect(drawn, isEmpty);
+  });
+
+  testWidgets('however many of them flicker, they are drawn 15 times a second '
+      'at the most', (tester) async {
+    for (final reach in [reachAtFirst, (least: 0, most: 100)]) {
+      final lights = Lights(Pulse.flickering, reach: reach, cards: true);
+      addTearDown(lights.dispose);
+      var drawn = 0;
+      void draw() {
+        drawn++;
+        for (var light = 0; light < looseLights; light++) {
+          lights.strengthOf(light);
+        }
+      }
+
+      lights.addListener(draw);
+      draw();
+      for (var i = 0; i < 20 * 60; i++) {
+        await tester.pump(const Duration(microseconds: 1000000 ~/ 60));
+      }
+      expect(drawn, inInclusiveRange(20 * 13, 20 * 15 + 2));
+      lights.removeListener(draw);
+      await tester.pump(const Duration(seconds: 1));
+    }
   });
 
   test('where the screen takes long to draw they take fewer steps, and leave '
