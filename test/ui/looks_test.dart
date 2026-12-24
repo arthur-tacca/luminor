@@ -125,6 +125,7 @@ void main() {
 
         // A missing or undecodable asset is otherwise silently replaced by
         // its fallback, even after the look has finished loading.
+        expect(look.pictureNames.toSet(), inFolderOf(look.id));
         for (final name in look.pictureNames) {
           expect(look.pictures[name], isNotNull, reason: name);
         }

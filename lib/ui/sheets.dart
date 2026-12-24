@@ -120,10 +120,16 @@ class _Buttons extends StatelessWidget {
 /// have the same [shape], their width over their height, and are [gap] apart
 /// where there is room for it.
 class _Choices extends StatelessWidget {
-  const _Choices({required this.gap, this.shape = 1, required this.choices});
+  const _Choices({
+    required this.gap,
+    this.shape = 1,
+    this.balanceRows = false,
+    required this.choices,
+  });
 
   final double gap;
   final double shape;
+  final bool balanceRows;
   final List<Widget> choices;
 
   @override
@@ -141,6 +147,12 @@ class _Choices extends StatelessWidget {
           (room.height - (rows - 1) * gap) / rows * shape,
         );
         if (fits > width) (perRow, width) = (across, fits);
+      }
+      // When height limits the size, several column counts can tie. Keep
+      // the same number of rows but avoid leaving a single sample on its own.
+      if (balanceRows) {
+        final rows = (count / perRow).ceil();
+        perRow = (count / rows).ceil();
       }
       // A hair less, so that they fit however it is rounded.
       width = max(0, width - 0.01);
@@ -396,12 +408,14 @@ class _LooksSheetState extends State<LooksSheet> {
     final now = lookOf(context);
     final choose = LookScope.maybeOf(context)?.onChoose;
     return Sheet(
+      width: 0.86,
       onDismiss: widget.onClose,
       builder: (context, unit) => LayoutBuilder(
         builder: (context, constraints) {
           // The words and the button are no larger than a sheet as narrow as
           // this one needs them. What is left goes to the looks.
           final part = min(unit, constraints.maxWidth / 75);
+          final wide = constraints.maxWidth > constraints.maxHeight * 1.5;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -417,8 +431,9 @@ class _LooksSheetState extends State<LooksSheet> {
               SizedBox(height: part * 4),
               Expanded(
                 child: _Choices(
-                  gap: part * 6,
-                  shape: 1.1,
+                  gap: part * 3,
+                  shape: wide ? 1.8 : 1,
+                  balanceRows: true,
                   choices: [
                     for (final look in looks)
                       Tappable(
@@ -468,8 +483,12 @@ class _LookSample extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final w = constraints.maxWidth;
-      final edge = w * 0.03;
-      Widget token(int kind) => TokenPiece(kind: kind, thickness: w * 0.03);
+      final h = constraints.maxHeight;
+      final wide = w > h * 1.5;
+      final edge = h * 0.035;
+      final cardWidth = h * (wide ? 0.45 : 0.4);
+      final avatar = h * (wide ? 0.5 : 0.31);
+      final token = h * (wide ? 0.36 : 0.24);
       return Drawn(
         (look, canvas, size) => look.panel(canvas, size, marked: chosen),
         of: chosen,
@@ -485,42 +504,45 @@ class _LookSample extends StatelessWidget {
                   child: Stack(
                     children: [
                       Positioned(
-                        left: w * 0.08,
-                        top: w * 0.07,
-                        width: w * 0.4,
-                        height: w * 0.4 / cardShape,
+                        left: h * 0.07,
+                        top: h * (wide ? 0.045 : 0.075),
+                        width: cardWidth,
+                        height: cardWidth / cardShape,
                         child: CardPiece(
                           card: card,
                           tier: card.tier,
-                          thickness: w * 0.012,
+                          thickness: h * 0.012,
                         ),
                       ),
                       Positioned(
-                        left: w * 0.57,
-                        top: w * 0.07,
-                        width: w * 0.27,
-                        height: w * 0.27,
+                        left: h * (wide ? 0.59 : 0.54),
+                        top: h * (wide ? 0.1 : 0.05),
+                        width: avatar,
+                        height: avatar,
                         child: const AvatarDisc(avatar: 0),
                       ),
                       for (final (i, kind) in const [3, wildKind].indexed)
                         Positioned(
-                          left: w * (0.53 + 0.17 * i),
-                          top: w * (0.39 + 0.03 * i),
-                          width: w * 0.2,
-                          height: w * 0.2,
-                          child: token(kind),
+                          left: h * (wide ? 1.14 + 0.18 * i : 0.49 + 0.18 * i),
+                          top: h * (wide ? 0.09 + 0.17 * i : 0.4 + 0.03 * i),
+                          width: token,
+                          height: token,
+                          child: TokenPiece(
+                            kind: kind,
+                            thickness: token * 0.12,
+                          ),
                         ),
                       Positioned(
                         left: edge,
                         right: edge,
                         bottom: edge,
-                        height: w * 0.13,
+                        height: h * 0.2,
                         child: Builder(
                           // What is behind everything can be a busy picture,
                           // so there is a line round the letters.
                           builder: (context) => FitText(
                             look.name,
-                            size: w * 0.095,
+                            size: h * (wide ? 0.18 : 0.14),
                             outline: look.ground,
                             bold: true,
                           ),

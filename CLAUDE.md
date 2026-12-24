@@ -12,11 +12,9 @@ The design has three parts, and each has a section of its own below:
 - "The table" is how the table and the hands are laid out on the screen, and how
   the players use them. It is settled too.
 - "The visual design" is how everything looks, within that layout and those
-  ways of using it. It comes in themes: Starlight, a board of lights over a
-  planet at night; Ultraviolet, which is the same with a purple light in the
-  place of the black one, and is what a first visit gets; Homespun, a game that
-  somebody has sewn; and Prototype, the dummy style that there was before all of
-  them. There may be more of them later, all with the same layout.
+  ways of using it. The six themes share the same layout. A first visit gets
+  Ultraviolet. The other choices are Starlight, Homespun, Afterglow, Bramble
+  and Prototype.
 
 ## Working agreement
 
@@ -528,6 +526,20 @@ theme that is light.
   they were cut out with scissors. As with those of Starlight, only the Latin
   ones are in the file.
 
+### Afterglow and Bramble
+
+Afterglow has glass LED tokens and a filament bulb for the wild token. Its
+cards progress from making the lights to fitting them in parts and finally
+to whole robots. Bramble has stamped wooden counters, a golden acorn and
+woodcuts of plants, creatures and woodland homes.
+
+Both use `IllustratedLook`. Each has twelve portraits on one sheet, four
+across. The ten patron tiles use a fixed selection of those portraits,
+independent of the players. Two sheets of card illustrations have three
+rows each, one per tier, with three pictures in a row. The look colours
+the print for the resource, and the same card always has the same picture.
+The backdrop has a separate version for upright screens.
+
 ### Prototype
 
 The dummy style that there was while the game was being made. It is kept as it
@@ -647,7 +659,7 @@ was, for looking at the game with nothing printed on it.
   just been chosen are still on their way. Everything is drawn again when they
   come. The tests of the whole app have them there from the start, and those of
   single pieces go without.
-- The pictures of the looks are made by the scripts in `tool/art`, out of
+- The pictures of Starlight, Ultraviolet and Homespun are made in `tool/art`, out of
   models that are written down in Python and rendered with Blender. The pictures
   themselves are in the repository, so that is only needed for changing one.
   `make.py` makes those of Starlight and Ultraviolet, and `homespun.py` those of

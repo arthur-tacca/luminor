@@ -3251,14 +3251,15 @@ void main() {
       expect(over('Theme: Ultraviolet, chosen'), findsOneWidget);
       expect(storage.entries.keys, isNot(contains('luminor.look')));
 
-      await tapOver(tester, 'Theme: Prototype');
-      expect(lookNow(tester).name, 'Prototype');
-      expect(storage.entries['luminor.look'], 'prototype');
-      // They stay, for trying one after another.
-      expect(over('Theme: Prototype, chosen'), findsOneWidget);
-      await tapOver(tester, 'Theme: Starlight');
-      expect(lookNow(tester).name, 'Starlight');
-      expect(storage.entries['luminor.look'], 'starlight');
+      // The picker stays open while each choice is tried, including
+      // returning to the default. Only the current one is marked.
+      for (final look in [...looks.skip(1), defaultLook]) {
+        await tapOver(tester, 'Theme: ${look.name}');
+        expect(lookNow(tester), same(look));
+        expect(storage.entries['luminor.look'], look.id);
+        expect(over('Theme: ${look.name}, chosen'), findsOneWidget);
+        expect(over(RegExp(r'^Theme: .*, chosen$')), findsOneWidget);
+      }
       await tapOver(tester, 'Theme: Prototype');
 
       await tapOver(tester, 'Back to game');
@@ -3274,6 +3275,27 @@ void main() {
       expect(find.byType(LooksSheet), findsNothing);
       handle.dispose();
     });
+
+    for (final size in [const Size(780, 360), const Size(412, 915)]) {
+      testWidgets('fit in balanced rows with every choice tappable at $size', (
+        tester,
+      ) async {
+        await pumpApp(tester, size: size, savedGame: game(['Ann', 'Bob']));
+        await tester.pumpAndSettle();
+        await holdCog(tester);
+        final columns = size.width > size.height ? 3 : 2;
+        final rows = <double, int>{};
+        for (final look in looks) {
+          final label =
+              'Theme: ${look.name}${look == defaultLook ? ', chosen' : ''}';
+          final choice = over(label);
+          expect(choice.hitTestable(), findsOneWidget);
+          final y = tester.getCenter(choice).dy;
+          rows.update(y, (n) => n + 1, ifAbsent: () => 1);
+        }
+        expect(rows.values, everyElement(columns));
+      });
+    }
 
     testWidgets('are put away by a tap beside them', (tester) async {
       final handle = tester.ensureSemantics();
