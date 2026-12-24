@@ -12,6 +12,7 @@ import 'package:luminor/ui/avatars.dart';
 import 'package:luminor/ui/board_layout.dart';
 import 'package:luminor/ui/looks/afterglow.dart';
 import 'package:luminor/ui/looks/bramble.dart';
+import 'package:luminor/ui/looks/brushes.dart';
 import 'package:luminor/ui/looks/homespun.dart';
 import 'package:luminor/ui/looks/illustrated.dart';
 import 'package:luminor/ui/looks/look.dart';
@@ -541,6 +542,40 @@ void main() {
     unawaited(late_.readyOrLate.then((_) => waited = true));
     await tester.pump();
     expect(waited, isTrue);
+  });
+
+  test('a light spreads evenly round the ends of something thin', () async {
+    const place = Rect.fromLTWH(30, 30, 80, 8);
+    const scale = 4;
+    final recorder = ui.PictureRecorder();
+    // It is asked to be rounder there than it can be.
+    spread(
+      Canvas(recorder)..scale(scale.toDouble()),
+      rounded(place, 9),
+      12,
+      const Color(0xFFFFFFFF),
+      strength: 1,
+    );
+    const wide = 140 * scale;
+    final picture = await recorder.endRecording().toImage(wide, 68 * scale);
+    final bytes = (await picture.toByteData())!;
+    int lightAt(Offset at) {
+      final Offset(:dx, :dy) = at * scale.toDouble();
+      return bytes.getUint8((dy.floor() * wide + dx.floor()) * 4 + 3);
+    }
+
+    // It is the same wherever it has come as far.
+    final light = lightAt(place.topCenter.translate(0, -5));
+    expect(light, inInclusiveRange(60, 120));
+    for (var angle = 0; angle <= 180; angle += 15) {
+      final up = Offset.fromDirection(-angle * pi / 180, 4 + 5);
+      final end = up.dx < 0 ? place.left + 4 : place.right - 4;
+      expect(
+        lightAt(Offset(end, place.center.dy) + up),
+        closeTo(light, 10),
+        reason: '$angle degrees',
+      );
+    }
   });
 
   testWidgets('what stays as it is is only drawn again when something about '

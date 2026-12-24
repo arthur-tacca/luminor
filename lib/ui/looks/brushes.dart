@@ -40,9 +40,11 @@ void spread(
   const rings = 5;
   const turns = 6;
   const around = 4 * (turns + 1);
+  // What is thin is no rounder at its ends than that lets it be.
+  final round = min(shape.blRadiusX, shape.shortestSide / 2);
   // From a little inside, where the shape will cover it.
-  final corner = max(0.0, shape.blRadiusX - 1);
-  final middle = shape.outerRect.deflate(shape.blRadiusX);
+  final corner = max(0.0, round - 1);
+  final middle = shape.outerRect.deflate(round);
   final corners = [
     middle.bottomRight,
     middle.bottomLeft,
