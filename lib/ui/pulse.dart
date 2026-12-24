@@ -38,7 +38,8 @@ enum Pulse {
   drifting('Drifting'),
 
   /// Each in a quick wave of its own, but only in the lowest quarter of how far
-  /// they go. Every so often one goes all the way up for about a second.
+  /// they go. Every so often one goes all the way up and down again, which takes
+  /// a second in all.
   flickering('Flickering');
 
   const Pulse(this.title);
@@ -112,8 +113,8 @@ enum Pulse {
         final pace = 0.91 + 0.18 * ((light * 0.618034 + 0.1) % 1);
         final sway = 0.1 * sin(many * 1.2 + light);
         final low = _breath(many * pace + light * 0.7549 + sway) / 4;
-        const long = 2.0;
-        const rise = 0.5;
+        const long = 1.0;
+        const rise = 0.25;
         final since = _since(light, seconds, long);
         final risen = (min(since, long - since) / rise).clamp(0.0, 1.0);
         return low + (1 - low) * _breath((1 - risen) / 2);

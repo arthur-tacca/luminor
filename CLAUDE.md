@@ -477,11 +477,12 @@ and is meant to be fun.
   - "Drifting": each at a pace of its own.
   - "Flickering": each goes up and down all the time in a quick wave, but only
     in the lowest quarter of how far they go. About every 15 seconds, at a time
-    of its own, it goes all the way up for a second or so. That was asked for:
-    without any order in it, and twice as high, it was too jagged. There are 1.7
-    waves a second until something else is set. Each light is up to 9% quicker or
-    slower than that, and never the same for long: it goes up to 12% beyond its own
-    pace and back. That was asked for. At first both were twice as much.
+    of its own, it goes all the way up and down again, which takes a second in
+    all. That was asked for: at first it took two, and the wave had no order in it
+    and was twice as high, which was too jagged. There are 1.7 waves a second
+    until something else is set. Each light is up to 9% quicker or slower than
+    that, and never the same for long: it goes up to 12% beyond its own pace and
+    back. That was asked for. At first both were twice as much.
 - The lights on the cards can go up and down as well. That is only the one in
   the strip along the top. The picture, with whatever shines in it, the ground
   of the card and what it costs always stay as they are. The light then glows on

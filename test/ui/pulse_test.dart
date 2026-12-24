@@ -42,6 +42,12 @@ List<(double, double)> glowsOf(int kind, List<List<double>> times) {
   return glows;
 }
 
+/// Whether a flickering [light] goes all the way up at [from] or [to], between
+/// them or within half a second of them, all in steps of [times].
+bool goesUpAbout(List<List<double>> times, int light, int from, int to) => times
+    .sublist(max(0, from - often ~/ 2), min(times.length, to + often ~/ 2))
+    .any((all) => all[light] > 0.26);
+
 /// A timer that goes off when it is told to.
 class HandTimer implements Timer {
   HandTimer(this._goesOff);
@@ -118,7 +124,7 @@ void main() {
   test('no light ever jumps', () {
     for (final pulse in Pulse.values) {
       final times = seen(pulse, 600, cards: true);
-      final step = pulse == Pulse.flickering ? 0.14 : 0.06;
+      final step = pulse == Pulse.flickering ? 0.22 : 0.06;
       for (var i = 1; i < times.length; i++) {
         for (var light = 0; light < looseLights; light++) {
           expect(
@@ -336,7 +342,7 @@ void main() {
   });
 
   test('flickering: each goes up and down in a wave in the lowest quarter, and '
-      'all the way up by itself for a second or so once in a while', () {
+      'all the way up by itself for a second once in a while', () {
     const seconds = 600;
     final times = seen(Pulse.flickering, seconds, cards: true);
     final begins = <double>{};
@@ -351,9 +357,22 @@ void main() {
         inInclusiveRange(seconds ~/ 15 - 2, seconds ~/ 15 + 1),
       );
       for (final (from, to) in ups) {
-        expect(to - from, closeTo(1, 0.15), reason: '$light at $from');
+        expect(to - from, closeTo(0.55, 0.07), reason: '$light at $from');
       }
       begins.addAll(ups.map((up) => up.$1));
+      // All of it takes a second. Where it begins and where it ends cannot be
+      // seen while it is still among the waves.
+      final out = glowsOf(0, [
+        for (final strength in strengths) [max(0, strength - 0.25)],
+      ]);
+      expect(out.length, inInclusiveRange(ups.length - 1, ups.length + 1));
+      for (final (from, to) in out) {
+        expect(
+          to - from,
+          inInclusiveRange(0.8, 1.05),
+          reason: '$light at $from',
+        );
+      }
 
       // In between it goes on turning round, and only where it has gone as far
       // as it may.
@@ -406,11 +425,7 @@ void main() {
         var ticks = 0;
         for (var i = 1; i < ups.length; i++) {
           // But for those about the time that it goes all the way up.
-          final about = times.sublist(
-            max(0, ups[i - 1] - 15),
-            min(times.length, ups[i] + 15),
-          );
-          if (about.any((all) => all[light] > 0.26)) continue;
+          if (goesUpAbout(times, light, ups[i - 1], ups[i])) continue;
           waves++;
           ticks += ups[i] - ups[i - 1];
           // Nor is a single one much shorter or longer. Where it begins and
@@ -448,9 +463,10 @@ void main() {
     );
     for (var i = 1; i < times.length; i++) {
       for (var light = 0; light < looseLights; light++) {
+        if (goesUpAbout(times, light, i - 1, i)) continue;
         expect(
           (times[i][light] - times[i - 1][light]).abs(),
-          lessThan(0.14),
+          lessThan(0.07),
           reason: '$light at ${i * 0.033} s',
         );
       }
