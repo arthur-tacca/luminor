@@ -100,6 +100,10 @@ class _Shell extends StatelessWidget {
           brightness: look.brightness,
         ),
       ),
+      // Whoever reads small letters badly can have a phone set all of them
+      // larger. Here words and figures are as large as the room that the layout
+      // gives them, and larger ones would only spoil that.
+      builder: (_, app) => MediaQuery.withNoTextScaling(child: app!),
       home: Scaffold(backgroundColor: look.ground, body: child),
     );
   }

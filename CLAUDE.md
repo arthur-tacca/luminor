@@ -361,6 +361,8 @@ to the visual design.
   screen is offered where the invitation to it is made, and nowhere else. The
   menu of the game does not offer it: the button beside the cog is the way to
   it.
+- How large words and figures are goes by the screen alone. That somebody has
+  larger letters set on their phone changes nothing.
 - Holding the cog down, instead of tapping it, brings up the themes there are.
   That is a back door, and nothing in the game says that it is there. Each
   theme is shown by a few pieces that are drawn in it, and has its name under

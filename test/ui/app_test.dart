@@ -5250,6 +5250,48 @@ void main() {
     });
   });
 
+  testWidgets('letters that are set larger on the device change nothing', (
+    tester,
+  ) async {
+    final device = tester.platformDispatcher;
+    addTearDown(device.clearTextScaleFactorTestValue);
+
+    /// Where all that is written is, on the set-up screen and in the game, on
+    /// a device whose letters are so many times as large as they are at first.
+    Future<List<String>> written(double times) async {
+      device.textScaleFactorTestValue = times;
+      final lines = <String>[];
+      for (final playing in [
+        null,
+        game(['Ann', 'Bob']),
+      ]) {
+        await tester.pumpWidget(const SizedBox());
+        await pumpApp(tester, savedGame: playing);
+        await tester.pumpAndSettle();
+        for (final element
+            in find
+                .byWidgetPredicate((w) => w is RichText || w is TextField)
+                .evaluate()) {
+          final box = element.renderObject! as RenderBox;
+          final words = switch (element.widget) {
+            RichText(:final text) => text.toPlainText(),
+            _ => 'name box',
+          };
+          lines.add(
+            '$words '
+            '${MatrixUtils.transformRect(box.getTransformTo(null), Offset.zero & box.size)}',
+          );
+        }
+      }
+      return lines;
+    }
+
+    final asEver = await written(1);
+    expect(asEver, hasLength(greaterThan(60)));
+    expect(await written(1.3), asEver);
+    expect(await written(2), asEver);
+  });
+
   group('nothing overflows', () {
     const sizes = [
       Size(640, 360),
