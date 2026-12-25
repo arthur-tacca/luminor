@@ -417,36 +417,55 @@ title.names = ['title']
 
 @makes
 def icons(name):
-    """The icon of the game, which goes into `web/icons`: the bulb in a cell of
-    the board that is lit. The light is that of the board in Ultraviolet, which
-    is what a first visit gets."""
+    """The icon of the game: the bulb in a cell of the board that is lit. The
+    light is that of the board in Ultraviolet, which is what a first visit gets.
+    It goes into `web/icons`, but for the one of the Android app."""
     begin(160, (1536, 1536) if name == 'tab' else (1024, 1024))
     over_plate()
     # Its foot is lighter than on the token, or it would be lost when small.
     g = leds.bulb(foot=paint('#e0ab52', rough=0.3, coat=1.0))
-    if name == 'phone':
+    if name != 'tab':
         panels.lit_cell(0.76)
-    large = {'phone': 0.62, 'tab': 0.87}[name]
+    large = {'phone': 0.62, 'app': 0.62, 'tab': 0.87}[name]
     g.scale, g.location = (large,) * 3, (-0.086 * large, 0, 0.1)
-    camera((0, 0, 5), ortho=2.0)
+    camera((0, 0, 5), ortho=2.0 * (BEYOND if name == 'app' else 1))
     shoot(raw(f'icon-{name}'))
     a = finish.bloom(finish.load(raw(f'icon-{name}')), 0.8, 0.6)
-    folder = os.path.join(bench.folder, bench.look, 'icons') if bench.draft else os.path.join(ROOT, 'web', 'icons')
+    folder = ('android', 'app', 'src', 'main', 'res', 'mipmap-xxxhdpi') if name == 'app' else ('web', 'icons')
+    folder = os.path.join(bench.folder, bench.look, 'icons') if bench.draft else os.path.join(ROOT, *folder)
     os.makedirs(folder, exist_ok=True)
-    {'phone': for_phone, 'tab': for_tab}[name](a, os.path.join(folder, 'Icon-'))
+    make, start = {'phone': (for_phone, 'Icon-'), 'app': (for_app, 'ic_launcher'), 'tab': (for_tab, 'Icon-')}[name]
+    make(a, os.path.join(folder, start))
+
+
+# Of a picture that it cuts to shape, a browser is sure to show the middle 80%,
+# and Android only 66 parts in 108. So the picture for the app goes on for longer.
+BEYOND = 0.8 / (66 / 108)
+
+
+def rounded(a):
+    """With its corners rounded already, for wherever nothing is cut."""
+    size, r = a.shape[0], 0.2
+    x, y = grounds.field(size, size)
+    cx, cy = np.maximum(np.abs(x - 0.5) - (0.5 - r), 0), np.maximum(np.abs(y - 0.5) - (0.5 - r), 0)
+    return a * grounds.smooth(r, r - 2 / size, np.hypot(cx, cy))[..., None]
 
 
 def for_phone(a, path):
     """For the screen of a phone, which cuts it to a shape of its own: the cell
-    keeps clear of the edges, and dark ones go on to them. One has its corners
-    rounded already, for wherever nothing is cut."""
-    size, r = a.shape[0], 0.2
-    x, y = grounds.field(size, size)
-    cx, cy = np.maximum(np.abs(x - 0.5) - (0.5 - r), 0), np.maximum(np.abs(y - 0.5) - (0.5 - r), 0)
-    clear = grounds.smooth(r, r - 2 / size, np.hypot(cx, cy))[..., None]
+    keeps clear of the edges, and dark ones go on to them."""
     for s in (192, 512):
         finish.save(a, f'{path}maskable-{s}.png', s)
-        finish.save(a * clear, f'{path}{s}.png', s)
+        finish.save(rounded(a), f'{path}{s}.png', s)
+
+
+def for_app(a, path):
+    """For the Android app: the same, and for phones from before Android 8, which
+    cut nothing, the middle of it."""
+    size = a.shape[0]
+    edge = round(size * (1 - 1 / BEYOND) / 2)
+    finish.save(a, f'{path}_foreground.webp', 432, 90)
+    finish.save(rounded(a[edge:size - edge, edge:size - edge]), f'{path}.webp', 192, 90)
 
 
 def for_tab(a, path):
@@ -476,7 +495,7 @@ def for_tab(a, path):
         finish.save(picture.reshape(s, k, s, k, 4).mean(axis=(1, 3)), f'{path}tab-aqua-{s}.png')
 
 
-icons.names = ['phone', 'tab']
+icons.names = ['phone', 'app', 'tab']
 
 
 # ---- what is behind the table

@@ -1,0 +1,148 @@
+# Builds the Android app, signs it and publishes it as a release, for it to be
+# put on a phone from there. Only runs when it is asked to: on the Actions tab,
+# "Release the Android app", then "Run workflow".
+#
+# Needs the repository secret ANDROID_SIGNING_KEY. It is a text of a few lines,
+# of which the last two count:
+#   password=<the password of the keystore, and of the key in it>
+#   keystore=<the keystore, a PKCS #12 file, in base64>
+name: Release the Android app
+
+on:
+  workflow_dispatch: # only the "Run workflow" button
+
+# Read-only by default; the job below that needs more asks for it.
+permissions:
+  contents: read
+
+# One at a time, so that the newest release is always the last to be asked for.
+concurrency:
+  group: release-android
+  cancel-in-progress: false
+
+env:
+  # The SHA-256 fingerprint of the certificate that goes with the signing key.
+  # It is no secret. It is registered with Google together with the name of the
+  # app, and a phone only takes an update that is signed with the same key.
+  CERTIFICATE: 33363fd489ee557b6041119d513e5303d49dc4a8dd94bf7be677d3964fc701ca
+
+jobs:
+  # Everything after this takes a while, so the key is looked at before it.
+  key:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Look at the signing key
+        env:
+          SIGNING_KEY: ${{ secrets.ANDROID_SIGNING_KEY }}
+        run: |
+          stop() { echo "::error::$1"; exit 1; }
+          # However its lines were broken when it was pasted.
+          words() { printf '%s' "$SIGNING_KEY" | tr -s '[:space:]' '\n'; }
+          umask 077
+          cd "$RUNNER_TEMP"
+          export PASSWORD="$(words | sed -n 's/^password=//p')"
+          [ -n "$PASSWORD" ] && words | grep -q '^keystore=' ||
+            stop "The secret ANDROID_SIGNING_KEY is not there, or some of its text is missing."
+          echo "::add-mask::$PASSWORD"
+          words | sed -n '/^keystore=/,$ { s/^keystore=//; p; }' | base64 -d > keystore &&
+            openssl pkcs12 -in keystore -passin env:PASSWORD -nokeys -out certificate ||
+            stop "What is in the secret ANDROID_SIGNING_KEY cannot be opened. Was all of its text pasted?"
+          openssl x509 -in certificate -noout -fingerprint -sha256 | tr -d : | grep -qiF "=$CERTIFICATE" ||
+            stop "The key in the secret ANDROID_SIGNING_KEY is not the one that is registered with Google."
+
+  # This runs code from many places, so it gets to see no secrets. What comes
+  # out of it is signed with a key that is only good for trying things out.
+  build:
+    needs: key
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Choose Java 21
+        # The machine comes with several, and has another one set.
+        run: |
+          [ -x "$JAVA_HOME_21_X64/bin/java" ] || { echo "::error::There is no Java 21 here any more."; exit 1; }
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+
+      - name: Set up Flutter
+        # Third-party action, so pinned to an exact commit (the one behind v2.23.0).
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          channel: stable
+          flutter-version-file: pubspec.yaml # reads "environment: flutter:"
+          cache: true
+
+      - name: Get dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Test
+        run: flutter test
+
+      - name: Build
+        run: |
+          # --target-platform        the two kinds of processor that phones and tablets have
+          # --build-number           has to go up with every release: a phone does not go back
+          # --dart-define=BUILD_SHA  shown on screen, to tell which commit is installed
+          flutter build apk --release --target-platform android-arm,android-arm64 \
+            --build-number="$GITHUB_RUN_NUMBER" \
+            --dart-define=BUILD_SHA="${GITHUB_SHA::7}"
+
+      - name: Hand it over
+        uses: actions/upload-artifact@v7
+        with:
+          name: app
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  # This has the signing key, like the first one. So neither runs anything but
+  # what the machine comes with.
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # create the release
+    steps:
+      - name: Take it over
+        uses: actions/download-artifact@v8
+        with:
+          name: app
+
+      - name: Sign
+        env:
+          SIGNING_KEY: ${{ secrets.ANDROID_SIGNING_KEY }}
+        run: |
+          words() { printf '%s' "$SIGNING_KEY" | tr -s '[:space:]' '\n'; }
+          umask 077
+          keystore="$RUNNER_TEMP/keystore"
+          export PASSWORD="$(words | sed -n 's/^password=//p')"
+          echo "::add-mask::$PASSWORD"
+          words | sed -n '/^keystore=/,$ { s/^keystore=//; p; }' | base64 -d > "$keystore"
+
+          tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          "$tools/apksigner" sign --ks "$keystore" --ks-pass env:PASSWORD --out luminor.apk app-release.apk
+          rm "$keystore"
+
+          # What a phone will go by is looked up in the app itself.
+          "$tools/apksigner" verify --print-certs luminor.apk | tee certificates
+          grep -qF "certificate SHA-256 digest: $CERTIFICATE" certificates || {
+            echo "::error::The app is signed, but not with the key that is registered with Google."
+            exit 1
+          }
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "android-$GITHUB_RUN_NUMBER" luminor.apk \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --title "Luminor for Android, release $GITHUB_RUN_NUMBER" \
+            --notes "Built from ${GITHUB_SHA::7}, for phones and tablets with Android 7 or later. Download \`luminor.apk\` on the device and open it. It takes the place of the release that is installed, and the game in progress stays."

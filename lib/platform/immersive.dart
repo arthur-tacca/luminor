@@ -10,6 +10,9 @@ import 'immersive_stub.dart'
 /// taking up room, and may be held upright. Going full screen has to be asked
 /// for by the user tapping something, which is why the app opens with an
 /// invitation to do so.
+///
+/// The Android app has both from the start, and so has nothing to offer: see
+/// `MainActivity` and the manifest in `android/`.
 abstract class Immersive implements Listenable {
   factory Immersive() => platform.createImmersive();
 

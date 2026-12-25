@@ -6,6 +6,8 @@ are no accounts and no network play.
 
 **Current build:** https://arthur-tacca.github.io/luminor/
 
+**Android app:** https://github.com/arthur-tacca/luminor/releases/latest/download/luminor.apk
+
 Players collect tokens of five resources, spend them on cards that make later
 cards cheaper, attract patrons, and race to 15 points. The resources are lights
 of the future, the cards show what is built with them, and the players are
@@ -42,6 +44,7 @@ dart run tool/simulate.dart    # thousands of games between simple computer play
   the slider how far. The ways there are for that are in `pulse.dart`.
 - `lib/platform/` is what differs between browsers and devices: full screen,
   and what is kept between visits.
+- `android/` is what makes an Android app of it.
 - `assets/data/` holds the cards, the patrons and the set-up for each number
   of players, as small tables that can be edited by hand.
 - `assets/looks/` holds the pictures and fonts. Afterglow and Bramble use
@@ -56,3 +59,10 @@ dart run tool/simulate.dart    # thousands of games between simple computer play
 Every push to `main` runs `.github/workflows/deploy-pages.yml`, which analyzes,
 tests and builds the web app and publishes it to GitHub Pages. The set-up
 screen shows the id of the commit it was built from.
+
+The Android app is only released when that is asked for: on the Actions tab,
+"Release the Android app", then "Run workflow". This tests, builds and signs it
+and publishes `luminor.apk` as a [release](https://github.com/arthur-tacca/luminor/releases).
+To install it or go on to a newer one, open that file on the phone. It is
+registered with Google for a few phones only, and others may refuse it: Android
+is beginning to do that with apps that are not registered for everybody.

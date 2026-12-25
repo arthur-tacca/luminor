@@ -2,9 +2,9 @@
 
 A pass-and-play digital board game in Flutter/Dart for two to four players. It
 is fully local: no networking, only pointer input and a little non-critical
-local storage. The web build is the development target for now; an Android
-build comes once the game is substantially complete. Expansions to the base
-game are planned for later.
+local storage. It is developed as a web page, and there is an Android app of it
+as well, which is the same game built for the phone itself. Expansions to the
+base game are planned for later.
 
 The design has three parts, and each has a section of its own below:
 
@@ -361,6 +361,10 @@ to the visual design.
   screen is offered where the invitation to it is made, and nowhere else. The
   menu of the game does not offer it: the button beside the cog is the way to
   it.
+- The Android app fills the screen from the start and is always on its side,
+  either way up. So it has neither that invitation nor that button. Going back,
+  in the way that Android has for it, leaves the app from anywhere in it. The
+  game is kept, as ever.
 - How large words and figures are goes by the screen alone. That somebody has
   larger letters set on their phone changes nothing.
 - Holding the cog down, instead of tapping it, brings up the themes there are.
@@ -688,6 +692,10 @@ was, for looking at the game with nothing printed on it.
   this is a phone or tablet, its browser can go full screen, and the page is
   not full screen. The invitation and the button in the corner both go by
   it.
+- In the Android app it never is (`NoImmersive`). There the bars at the edges of
+  the screen are put away by `MainActivity`, and the manifest is what keeps it
+  on its side. Those two are all that is the app's alone: nothing in `lib/` asks
+  whether it is in the app.
 - The button for full screen in the corner is each screen's own. The set-up
   screen and the avatars are handed what makes the page full screen
   (`onFullScreen`), or nothing while that is not on offer, so that they know
@@ -923,6 +931,21 @@ was, for looking at the game with nothing printed on it.
   the browser check also opens the page as a phone would, for the invitation
   to full screen and the button for it. That is a phone only in what the
   page is told: no real one is tried.
+- The Android app is drawn by another engine (Impeller) than the page is in a
+  browser (Skia). After a change to how a look draws, have a test make pictures
+  of the same screens with `flutter test --enable-impeller` and without. They are
+  to be the same but for the edges, which may be off by a fraction of a point.
+- After a change to what is in `android/`, or another version of Flutter or of a
+  package, try a release build of the app in an emulator: whether it fills the
+  screen, what the keyboard does, and whether the game is still there after the
+  app has been ended. Try it with a camera let into the screen as well, which
+  `cmd overlay enable com.android.internal.display.cutout.emulation.tall` gives
+  it. The cloud environment can fetch the Android SDK, from
+  `dl.google.com`, and all that is needed for that, but has no hardware support
+  for it. It works all the same, only very slowly: with Android 11
+  (`system-images;android-30;default;x86_64`), `ANDROID_I_WANT_MY_TCG=yes` in the
+  environment and `-accel off -cores 1`, and a build of the app that is for
+  `android-x64` alone, in a copy of the project with that in its `abiFilters`.
 
 ## Build and deploy
 
@@ -934,6 +957,23 @@ was, for looking at the game with nothing printed on it.
 - Flutter is pinned to an exact version in `pubspec.yaml`, which the workflow
   reads. The `luminor` cloud environment's setup script installs the same
   version, so the two have to be changed together.
+- The Android app is released by `.github/workflows/release-android.yml`. That
+  only runs when it is asked to, by "Run workflow" on the Actions tab, so what is
+  on the players' phones stays as it is however much is pushed. The cloud
+  environment may not press that button, so whoever asks for a release has to do
+  it. The newest release is always at
+  https://github.com/arthur-tacca/luminor/releases/latest/download/luminor.apk.
+- Android knows the app by its name, `io.github.arthur_tacca.luminor`, and by the
+  key that it is signed with. Both are registered with Google, for the few phones
+  that have been let in there, as Android is beginning to refuse what is not.
+  Neither is ever to change: a phone would not take the new app for the same one.
+- The key is in the repository secret `ANDROID_SIGNING_KEY`. Only two jobs have
+  it, one that looks at it before anything is built and one that signs the app
+  with it, and those run nothing that comes from elsewhere. Nothing is released
+  that is signed with any other key.
+- An app that is built anywhere else has another key. A phone does not take that
+  in the place of the released one unless that is removed first, with the game
+  that it keeps. So give it another `applicationId` before it goes on a phone.
 
 ## Things to keep in mind
 
@@ -1029,6 +1069,15 @@ was, for looking at the game with nothing printed on it.
   is ever held down now, and it does what it does as soon as it has been held
   for long enough. Should something else be, whatever the press switches on
   must also be switched off by the move that ends its purpose.
+- What the app keeps goes through a package that looks for its Java classes by
+  their names (`shared_preferences_android`), and a release build leaves out all
+  that nothing seems to use. So whether something is kept can only be told from
+  a release build, not from one for debugging.
+- Gradle fetches much from Maven Central when it builds the app for the first
+  time, and that may turn the cloud environment away for asking too often (429).
+  Google has a copy: name
+  `https://maven-central.storage-download.googleapis.com/maven2/` as a repository
+  before it, in an init script outside the project.
 - Nor count on hearing of a press in time. A slow device may hear that a finger
   came down only after it was lifted, and Flutter then takes that for a tap. So
   the cog goes by when the two happened as well (`_Holdable` in

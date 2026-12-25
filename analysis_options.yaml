@@ -8,4 +8,5 @@ analyzer:
   # not analyzed.
   exclude:
     - build/**
+    - android/**
     - web/**

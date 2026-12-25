@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The dark that the page of the web build has too, until there is something to show. -->
+    <color name="ground">#070916</color>
+
+    <!-- What is behind the game, from the moment that it is started. Android puts the icon in the
+         middle of it for as long as nothing is drawn yet. -->
+    <style name="Ground" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@color/ground</item>
+        <!-- The table goes on past a camera that is let into the screen. What there is to read or
+             to tap keeps clear of that, as it does in a browser (SafeArea). It has to be said here:
+             said any later, a part of the screen is black until it has finished turning. -->
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+</resources>
