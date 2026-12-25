@@ -46,9 +46,9 @@ class _Words extends StatelessWidget {
       Text(words, style: TextStyle(fontSize: 22, color: lookOf(context).words));
 }
 
-/// A button on such a screen. Each is the same size, so that two stand
-/// squarely one under the other. What the screen asks for is [strong], and
-/// the way past it is not, so that the first is the one that stands out.
+/// A button on such a screen. Each is the same size, so that they stand
+/// squarely one under another. What the screen asks for is [strong], and
+/// nothing else is, so that the first is the one that stands out.
 class _Button extends StatelessWidget {
   const _Button({
     required this.label,
@@ -94,15 +94,22 @@ class OpenElsewhere extends StatelessWidget {
 /// set-up screen or the game, if full screen is left. That stays as it is
 /// underneath, and nothing of it can be tapped or is read out meanwhile.
 /// The invitation can be turned down.
+///
+/// It is the first thing to be seen of the game on such a device. So this is
+/// where the Android app is offered as well, where there is a use for it.
 class FullScreenInvitation extends StatelessWidget {
   const FullScreenInvitation({
     super.key,
     required this.onAccept,
     required this.onDecline,
+    this.onInstall,
   });
 
   final VoidCallback onAccept;
   final VoidCallback onDecline;
+
+  /// Fetches the Android app, to be installed. Null where that is not on offer.
+  final VoidCallback? onInstall;
 
   @override
   Widget build(BuildContext context) {
@@ -118,6 +125,10 @@ class FullScreenInvitation extends StatelessWidget {
             _Button(label: 'Full screen', strong: true, onTap: onAccept),
             const SizedBox(height: 10),
             _Button(label: 'Continue', onTap: onDecline),
+            if (onInstall case final onTap?) ...[
+              const SizedBox(height: 10),
+              _Button(label: 'Install app', onTap: onTap),
+            ],
           ],
         ),
       ),

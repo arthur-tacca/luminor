@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../game/game.dart';
+import '../platform/android_app.dart';
 import '../platform/game_lock.dart';
 import '../platform/immersive.dart';
 import '../platform/storage.dart';
@@ -28,12 +29,14 @@ Future<LuminorApp> openApp({
   required Rules rules,
   required Storage storage,
   required Immersive immersive,
+  AndroidApp androidApp = const NoAndroidApp(),
 }) async {
   final kept = Kept(storage, rules);
   return LuminorApp(
     rules: rules,
     kept: kept,
     immersive: immersive,
+    androidApp: androidApp,
     last: await kept.read(),
   );
 }
@@ -115,6 +118,7 @@ class LuminorApp extends StatefulWidget {
     required this.rules,
     required this.kept,
     required this.immersive,
+    this.androidApp = const NoAndroidApp(),
     this.last = const LastVisit(),
     this.random,
   });
@@ -124,6 +128,7 @@ class LuminorApp extends StatefulWidget {
   /// Where the names, the avatars and the game are kept between visits.
   final Kept kept;
   final Immersive immersive;
+  final AndroidApp androidApp;
 
   /// What the last visit left behind, for this one to start from.
   final LastVisit last;
@@ -305,11 +310,13 @@ class _FlowState extends State<_Flow> {
   /// game laid out upright, and a computer is not invited at all.
   Widget? _invitation() {
     if (!_immersive.offersFullScreen || _playingInWindow) return null;
+    final androidApp = widget.app.androidApp;
     return FullScreenInvitation(
       // A browser only goes full screen in answer to a tap, and has to be
       // asked while the tap is being handled.
       onAccept: _immersive.enter,
       onDecline: () => setState(() => _playingInWindow = true),
+      onInstall: androidApp.isOffered ? androidApp.download : null,
     );
   }
 

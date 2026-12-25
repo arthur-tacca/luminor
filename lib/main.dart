@@ -2,6 +2,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
 
 import 'game/game.dart';
+import 'platform/android_app.dart';
 import 'platform/game_lock.dart';
 import 'platform/immersive.dart';
 import 'platform/storage.dart';
@@ -30,6 +31,7 @@ Future<void> main() async {
       rules: Rules(data),
       storage: DeviceStorage(),
       immersive: Immersive(),
+      androidApp: AndroidApp(),
     );
     // Nothing is shown before there are pictures to show it with.
     await app.look.readyOrLate;

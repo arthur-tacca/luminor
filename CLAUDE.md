@@ -352,6 +352,12 @@ to the visual design.
   device to be turned and nothing says how the game is best played: held
   upright, it is laid out upright, and going full screen is what turns it on
   its side.
+- In a browser on Android, the invitation offers the Android app as well: "Install
+  app" is one more plain button of that size, under the others and as far from
+  them as they are from each other. It has the browser download the newest
+  release and does nothing else, so that the invitation is still there to go on
+  from. That was asked for, so that whoever is given the address of the page
+  finds the app there too. It is offered nowhere else.
 - On a phone or tablet, every screen has a small button for full screen in
   its top right corner, for as long as the page is not full screen. It is
   beyond the button that starts a game on the set-up screen, beyond the one
@@ -696,6 +702,11 @@ was, for looking at the game with nothing printed on it.
   the screen are put away by `MainActivity`, and the manifest is what keeps it
   on its side. Those two are all that is the app's alone: nothing in `lib/` asks
   whether it is in the app.
+- The invitation is also where a page offers the app. Whether it does is
+  `AndroidApp.isOffered`, which goes by the page being in a browser on Android.
+  `AndroidApp.download` opens the address of the newest release in a frame that
+  is not seen. So the page goes nowhere, and a phone that has the app of GitHub
+  on it does not open that instead.
 - The button for full screen in the corner is each screen's own. The set-up
   screen and the avatars are handed what makes the page full screen
   (`onFullScreen`), or nothing while that is not on offer, so that they know
@@ -876,10 +887,11 @@ was, for looking at the game with nothing printed on it.
   (`BoardButton`). `pieces.dart` has only
   what belongs to the game: the faces of the cards, the tokens and the patron
   tiles, and each of them put into words for a screen reader.
-- `lib/platform/` holds what depends on the browser or device: full screen,
-  what is kept between visits, and the lock that keeps the game to one tab
-  (`GameLock`). The browser gives that lock to one tab and hands it on when
-  the tab is closed. `OneTab` shows the app in the tab that has it.
+- `lib/platform/` holds what depends on the browser or device: full screen, the
+  offer of the Android app, what is kept between visits, and the lock that keeps
+  the game to one tab (`GameLock`). The browser gives that lock to one tab and
+  hands it on when the tab is closed. `OneTab` shows the app in the tab that has
+  it.
 - The platform only keeps pieces of text, each under a name (`Storage`).
   `Kept`, in `lib/ui/kept.dart`, is the one place that says which names
   there are and how each thing is written down: the players' names and
@@ -929,8 +941,9 @@ was, for looking at the game with nothing printed on it.
   test with `tester.view.viewInsets`, and in the browser check, which makes
   the visible part of the page shorter the way a keyboard does. At its end
   the browser check also opens the page as a phone would, for the invitation
-  to full screen and the button for it. That is a phone only in what the
-  page is told: no real one is tried.
+  to full screen, the button for it and the offer of the Android app, which it
+  does not really fetch. That is a phone only in what the page is told: no real
+  one is tried.
 - The Android app is drawn by another engine (Impeller) than the page is in a
   browser (Skia). After a change to how a look draws, have a test make pictures
   of the same screens with `flutter test --enable-impeller` and without. They are
@@ -962,7 +975,8 @@ was, for looking at the game with nothing printed on it.
   on the players' phones stays as it is however much is pushed. The cloud
   environment may not press that button, so whoever asks for a release has to do
   it. The newest release is always at
-  https://github.com/arthur-tacca/luminor/releases/latest/download/luminor.apk.
+  https://github.com/arthur-tacca/luminor/releases/latest/download/luminor.apk,
+  which is where the page has it from as well (`AndroidApp.address`).
 - Android knows the app by its name, `io.github.arthur_tacca.luminor`, and by the
   key that it is signed with. Both are registered with Google, for the few phones
   that have been let in there, as Android is beginning to refuse what is not.

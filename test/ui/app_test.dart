@@ -6,6 +6,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:luminor/game/game.dart';
+import 'package:luminor/platform/android_app.dart';
 import 'package:luminor/platform/game_lock.dart';
 import 'package:luminor/platform/immersive.dart';
 import 'package:luminor/platform/storage.dart';
@@ -58,6 +59,17 @@ class FakeHandheld extends ChangeNotifier implements Immersive {
     isActive = false;
     notifyListeners();
   }
+}
+
+/// The Android app where it is on offer. It counts how often it was asked for.
+class FakeAndroidApp implements AndroidApp {
+  int downloads = 0;
+
+  @override
+  bool get isOffered => true;
+
+  @override
+  void download() => downloads++;
 }
 
 /// A computer whose browser can go full screen.
@@ -202,6 +214,7 @@ Future<MemoryStorage> pumpApp(
   String? look,
   Pulse? pulse = Pulse.steady,
   MemoryStorage? storage,
+  AndroidApp androidApp = const NoAndroidApp(),
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -212,6 +225,7 @@ Future<MemoryStorage> pumpApp(
       rules: rules,
       kept: Kept(store, rules),
       immersive: immersive ?? NoImmersive(),
+      androidApp: androidApp,
       last: LastVisit(
         names: names,
         avatars: avatars,
@@ -4661,6 +4675,106 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('offers the Android app where there is a use for it: that is '
+        'downloaded, and nothing else happens', (tester) async {
+      final handle = tester.ensureSemantics();
+      final device = FakeHandheld();
+      final app = FakeAndroidApp();
+      final storage = await pumpApp(tester, immersive: device, androidApp: app);
+      expect(spoken(tester), [
+        'Luminor',
+        'Full screen',
+        'Continue',
+        'Install app',
+      ]);
+
+      await tapLabel(tester, 'Install app');
+      expect(app.downloads, 1);
+      // The invitation is still there, to go on from while that comes.
+      expectInvitation(true);
+      expect(device.entered, 0);
+      expect(storage.entries, isEmpty);
+      // It can be asked for again, should it have failed.
+      await tapLabel(tester, 'Install app');
+      expect(app.downloads, 2);
+
+      // Past the invitation there is nothing of it.
+      await tapLabel(tester, 'Continue');
+      expectInvitation(false);
+      expect(labelled('Install app'), findsNothing);
+      expect(labelled('Start game'), findsOneWidget);
+      expect(app.downloads, 2);
+      handle.dispose();
+    });
+
+    testWidgets('offers it again when full screen is left, over a game too', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final device = FakeHandheld();
+      final app = FakeAndroidApp();
+      await pumpApp(
+        tester,
+        immersive: device,
+        androidApp: app,
+        savedGame: game(['Ann', 'Bob']),
+      );
+      await tapOver(tester, 'Full screen');
+      expect(labelled('Install app'), findsNothing);
+      device.leave();
+      await tester.pumpAndSettle();
+      await tapLabel(tester, 'Install app');
+      expect(app.downloads, 1);
+      await tapLabel(tester, 'Continue');
+      expect(labelled(RegExp(r'^Ann, to play:')), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('has the button for the Android app under the others, of '
+        'their size, as far apart as they are and not filled in', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpApp(
+        tester,
+        immersive: FakeHandheld(),
+        androidApp: FakeAndroidApp(),
+      );
+      final accept = tester.getRect(over('Full screen'));
+      final decline = tester.getRect(over('Continue'));
+      final app = tester.getRect(over('Install app'));
+      expect(app.width, closeTo(decline.width, 0.01));
+      expect(app.height, closeTo(decline.height, 0.01));
+      expect(app.left, closeTo(decline.left, 0.01));
+      expect(
+        app.top - decline.bottom,
+        closeTo(decline.top - accept.bottom, 0.01),
+      );
+      final button = tester.widget<BoardButton>(
+        find.ancestor(
+          of: find.text('Install app'),
+          matching: find.byType(BoardButton),
+        ),
+      );
+      expect(button.strong, isFalse);
+      handle.dispose();
+    });
+
+    testWidgets('a page that makes no invitation offers no app either', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      // One is full screen already, and the other is a computer.
+      for (final device in [FakeHandheld()..isActive = true, FakeComputer()]) {
+        await tester.pumpWidget(const SizedBox());
+        await pumpApp(tester, immersive: device, androidApp: FakeAndroidApp());
+        expectInvitation(false);
+        expect(labelled('Install app'), findsNothing);
+        expect(labelled('Start game'), findsOneWidget);
+      }
+      handle.dispose();
+    });
+
     for (final size in const [
       Size(640, 360),
       Size(915, 412),
@@ -4671,12 +4785,26 @@ void main() {
       testWidgets('fits the screen: '
           '${size.width.round()}x${size.height.round()}', (tester) async {
         final handle = tester.ensureSemantics();
-        await pumpApp(tester, size: size, immersive: FakeHandheld());
         final screen = Offset.zero & size;
-        for (final label in ['Full screen', 'Continue']) {
-          final at = tester.getRect(labelled(label));
-          expect(screen.contains(at.topLeft), isTrue);
-          expect(screen.contains(at.bottomRight), isTrue);
+        for (final app in [const NoAndroidApp(), FakeAndroidApp()]) {
+          await tester.pumpWidget(const SizedBox());
+          await pumpApp(
+            tester,
+            size: size,
+            immersive: FakeHandheld(),
+            androidApp: app,
+          );
+          for (final label in [
+            'Full screen',
+            'Continue',
+            if (app.isOffered) 'Install app',
+          ]) {
+            final at = tester.getRect(labelled(label));
+            expect(screen.contains(at.topLeft), isTrue);
+            expect(screen.contains(at.bottomRight), isTrue);
+            // And is large enough for a finger.
+            expect(at.height, greaterThan(32), reason: label);
+          }
         }
         expect(tester.takeException(), isNull);
         handle.dispose();

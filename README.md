@@ -43,7 +43,7 @@ dart run tool/simulate.dart    # thousands of games between simple computer play
   and down, if at all, "Cards too" whether those on the cards do as well, and
   the slider how far. The ways there are for that are in `pulse.dart`.
 - `lib/platform/` is what differs between browsers and devices: full screen,
-  and what is kept between visits.
+  the offer of the Android app, and what is kept between visits.
 - `android/` is what makes an Android app of it.
 - `assets/data/` holds the cards, the patrons and the set-up for each number
   of players, as small tables that can be edited by hand.
@@ -63,6 +63,7 @@ screen shows the id of the commit it was built from.
 The Android app is only released when that is asked for: on the Actions tab,
 "Release the Android app", then "Run workflow". This tests, builds and signs it
 and publishes `luminor.apk` as a [release](https://github.com/arthur-tacca/luminor/releases).
+The web app offers the newest one to phones and tablets with Android as it opens.
 To install it or go on to a newer one, open that file on the phone. It is
 registered with Google for a few phones only, and others may refuse it: Android
 is beginning to do that with apps that are not registered for everybody.

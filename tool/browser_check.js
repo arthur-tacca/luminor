@@ -885,8 +885,9 @@ async function main() {
     'when the first tab is closed the second carries on by itself, with the game as it was left');
   if (shots) await other.screenshot({ path: path.join(shots, `15-second-tab-carries-on-${tag}.png`) });
 
-  // ---- on a phone: the invitation to full screen, and past it a small
-  // button for full screen in the top right corner of every screen
+  // ---- on a phone: the invitation to full screen, with the Android app on
+  // offer under it, and past it a small button for full screen in the top
+  // right corner of every screen
   {
     const phone = await browser.newContext({ ...devices['Pixel 7 landscape'] });
     await phone.addInitScript(chosenBefore, look);
@@ -911,9 +912,23 @@ async function main() {
     const snap = async (name) => { if (shots) await held.screenshot({ path: path.join(shots, `${name}-${tag}.png`) }); };
 
     const invited = (await labels(held)).join(' | ');
-    expect(invited === 'Luminor | Full screen | Continue',
-      `a phone is first invited to go full screen, and shown nothing else: ${invited}`);
+    expect(invited === 'Luminor | Full screen | Continue | Install app',
+      `a phone is first invited to go full screen, and shown nothing else but the offer of the Android app: ${invited}`);
     await snap('16-phone-invitation');
+    // The app is not really fetched: something is given out in its place.
+    const app = 'https://github.com/arthur-tacca/luminor/releases/latest/download/luminor.apk';
+    await phone.route(app, (route) => route.fulfill({
+      contentType: 'application/vnd.android.package-archive',
+      headers: { 'Content-Disposition': 'attachment; filename=luminor.apk' },
+      body: 'the app',
+    }));
+    const [download] = await Promise.all([
+      held.waitForEvent('download', { timeout: 8000 }).catch(() => null),
+      touch(/^Install app$/),
+    ]);
+    expect(download !== null && download.url() === app && download.suggestedFilename() === 'luminor.apk',
+      'the app is downloaded at a touch');
+    expect(held.url() === url && (await labels(held)).join(' | ') === invited, 'and the page stays as it is meanwhile');
     await touch(/^Continue$/);
     const corner = await find(/^Full screen$/, held);
     expect(corner !== null && corner.x > size.width * 0.8 && corner.y < size.height * 0.3
@@ -953,6 +968,25 @@ async function main() {
     expect((await labels(held)).some((label) => /^Theme: .*, chosen$/.test(label)), 'a finger held on the cog brings up the looks there are');
     await snap('20-phone-looks');
     await phone.close();
+  }
+
+  // ---- on a tablet that is not an Android one, which has no use for the app
+  {
+    const tablet = await browser.newContext({ ...devices['iPad (gen 7) landscape'] });
+    await tablet.addInitScript(chosenBefore, look);
+    await tablet.addInitScript(() => {
+      // Flutter goes by this as well as by what the browser says it is.
+      Object.defineProperty(navigator, 'platform', { get: () => 'iPad' });
+      window.firstFrame = false;
+      window.addEventListener('flutter-first-frame', () => { window.firstFrame = true; });
+    });
+    const held = await tablet.newPage();
+    held.on('pageerror', (error) => problems.push('page error on the tablet: ' + error.message.slice(0, 300)));
+    await held.goto(url);
+    await open(held);
+    const invited = (await labels(held)).join(' | ');
+    expect(invited === 'Luminor | Full screen | Continue', `an iPad is invited too, and not offered the Android app: ${invited}`);
+    await tablet.close();
   }
 
   expect(loaded.every((kind) => kind === (forceJs ? 'js' : 'wasm')) && loaded.length > 0,
