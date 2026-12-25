@@ -13,6 +13,7 @@ import 'game_controller.dart';
 import 'looks/look.dart';
 import 'motion.dart';
 import 'over_table.dart';
+import 'pictured.dart';
 import 'piece_layer.dart';
 import 'pieces.dart';
 import 'player_panel.dart';
@@ -149,27 +150,14 @@ class _GameScreenState extends State<GameScreen>
       inGame: true,
       child: SafeArea(
         child: ListenableBuilder(
-          listenable: Listenable.merge([_game, widget.immersive, _motion]),
+          listenable: Listenable.merge([_game, widget.immersive]),
           builder: (context, _) => LayoutBuilder(
             builder: (context, constraints) {
               final state = _game.state;
               final layout = _layoutFor(constraints.biggest, state);
-              final arrangement = Arrangement.of(_game);
-              PieceLayer pieces(PieceGroup group) => PieceLayer(
-                motion: _motion,
-                layout: layout,
-                data: _rules.data,
-                group: group,
-              );
-              // From the bottom upwards: the table, the places on it that
-              // can be tapped, and the pieces that lie still there; then
-              // the staging area with what lies in it, and for a moment the
-              // news that the final round has begun. All of that is dimmed
-              // while there is something to look at over the table, which
-              // comes next, but the hands are not. Then the pieces on
-              // their way, and over everything a sheet if there is one. The
-              // hands and the buttons are flat on the screen, beside the
-              // table.
+              // From the bottom upwards: the table, the places on it that can
+              // be tapped, and what goes by where the pieces are at the moment.
+              // Only that is built again when one of them sets off or arrives.
               return Stack(
                 children: [
                   Positioned.fill(child: TableSurface(layout: layout)),
@@ -184,54 +172,74 @@ class _GameScreenState extends State<GameScreen>
                       transform: layout.camera.matrix,
                       child: Stack(
                         clipBehavior: Clip.none,
-                        children: _places(state, layout, arrangement),
+                        children: _places(state, layout),
                       ),
                     ),
                   ),
                   ..._cornerButtons(layout, constraints.biggest),
+                  // There is much in it that remembers something from one
+                  // moment to the next. How many buttons come before it can
+                  // change, and without a key of its own all of that would
+                  // begin afresh when it does.
                   Positioned.fill(
-                    child: _decks(layout, arrangement, open: false),
-                  ),
-                  Positioned.fill(child: pieces(PieceGroup.onTable)),
-                  ..._counts(layout),
-                  Positioned.fill(
-                    child: StagingArea(
-                      game: _game,
-                      layout: layout,
-                      atRest: !_motion.isResolving,
-                      mover: _mover(state),
+                    key: const ValueKey('over the places'),
+                    child: ListenableBuilder(
+                      listenable: _motion,
+                      builder: (context, _) => _overPlaces(state, layout),
                     ),
                   ),
-                  Positioned.fill(child: pieces(PieceGroup.staged)),
-                  // These two remember something from one moment to the next.
-                  // How many things come before them changes, with the piles
-                  // and the buttons in the corner, and without a key of
-                  // their own they would begin afresh whenever it does.
-                  Positioned.fromRect(
-                    key: const ValueKey('final round'),
-                    rect: layout.view,
-                    child: FinalRoundNotice(
-                      state: state,
-                      atRest: !_motion.isResolving,
-                    ),
-                  ),
-                  Positioned.fill(
-                    key: const ValueKey('over the table'),
-                    child: OverTable(game: _game, layout: layout),
-                  ),
-                  ..._hands(state, layout, arrangement),
-                  Positioned.fill(
-                    child: _decks(layout, arrangement, open: true),
-                  ),
-                  Positioned.fill(child: pieces(PieceGroup.onShow)),
-                  Positioned.fill(child: pieces(PieceGroup.moving)),
-                  ?_sheet(state),
                 ],
               );
             },
           ),
         ),
       ),
+    );
+  }
+
+  /// All that lies over the places that can be tapped.
+  ///
+  /// From the bottom upwards, that is the pieces that lie still on the table;
+  /// then the staging area with what lies in it, and for a moment the news that
+  /// the final round has begun. All of that is dimmed while there is something
+  /// to look at over the table, which comes next, but the hands are not. Then
+  /// the pieces on their way, and over everything a sheet if there is one. The
+  /// hands and the buttons are flat on the screen, beside the table.
+  Widget _overPlaces(GameState state, BoardLayout layout) {
+    final arrangement = Arrangement.of(_game);
+    PieceLayer pieces(PieceGroup group) => PieceLayer(
+      motion: _motion,
+      layout: layout,
+      data: _rules.data,
+      group: group,
+    );
+    return Stack(
+      children: [
+        Positioned.fill(child: _decks(layout, arrangement, open: false)),
+        Positioned.fill(child: pieces(PieceGroup.onTable)),
+        Positioned.fill(child: Stack(children: _counts(layout))),
+        Positioned.fill(
+          child: StagingArea(
+            game: _game,
+            layout: layout,
+            atRest: !_motion.isResolving,
+            mover: _mover(state),
+          ),
+        ),
+        Positioned.fill(child: pieces(PieceGroup.staged)),
+        Positioned.fromRect(
+          rect: layout.view,
+          child: FinalRoundNotice(state: state, atRest: !_motion.isResolving),
+        ),
+        Positioned.fill(
+          child: OverTable(game: _game, layout: layout),
+        ),
+        ..._hands(state, layout, arrangement),
+        Positioned.fill(child: _decks(layout, arrangement, open: true)),
+        Positioned.fill(child: pieces(PieceGroup.onShow)),
+        Positioned.fill(child: pieces(PieceGroup.moving)),
+        ?_sheet(state),
+      ],
     );
   }
 
@@ -244,14 +252,11 @@ class _GameScreenState extends State<GameScreen>
   /// The places on the table that can be tapped or are announced, where
   /// they are on the table. The pieces themselves are drawn over them and
   /// let taps through.
-  List<Widget> _places(
-    GameState state,
-    BoardLayout layout,
-    Arrangement arrangement,
-  ) {
+  List<Widget> _places(GameState state, BoardLayout layout) {
     const nothing = SizedBox.expand();
     final look = lookOf(context);
     final data = _rules.data;
+    final arrangement = Arrangement.of(_game);
     final acting = _game.canStage;
     final picked = _game.picked;
     final line = arrangement.patronLine;
@@ -435,7 +440,10 @@ class _GameScreenState extends State<GameScreen>
     BoardLayout layout,
     Arrangement arrangement,
   ) {
-    final staged = _game.stagedCard;
+    final stagedSlot = switch (_game.stagedCard) {
+      StagedFromReserve(:final index) => index,
+      _ => null,
+    };
     // The player to move taps their hand to get their reserved cards out, and
     // when the game is over any hand can be tapped for that. Whatever is out
     // is put back by a tap on any hand, so that a second tap where the first
@@ -445,23 +453,34 @@ class _GameScreenState extends State<GameScreen>
         : _game.canShowReserved(player)
         ? () => _game.showReserved(player)
         : null;
+    Widget hand(int i, HandView view) => Lasting(
+      // Including what a tap on it does.
+      of: (
+        (i, layout, state, view),
+        (stagedSlot, _game.reservedOf, _game.isLooking),
+        _game.canShowReserved(i),
+      ),
+      builder: () => Pictured(
+        // What marks a hand can go a little beyond it.
+        region: (Offset.zero & layout.panels[i].size).inflate(12),
+        child: PlayerPanel(
+          rules: _rules,
+          state: state,
+          index: i,
+          avatar: widget.avatars[i],
+          layout: layout.hand,
+          view: view,
+          stagedSlot: i == state.current ? stagedSlot : null,
+          showing: i == _game.reservedOf,
+          onTap: tap(i),
+        ),
+      ),
+    );
     return [
       for (var i = 0; i < state.players.length; i++)
         Positioned.fromRect(
           rect: layout.panels[i],
-          child: PlayerPanel(
-            rules: _rules,
-            state: state,
-            index: i,
-            avatar: widget.avatars[i],
-            layout: layout.hand,
-            view: _handView(state, arrangement, i),
-            stagedSlot: i == state.current && staged is StagedFromReserve
-                ? staged.index
-                : null,
-            showing: i == _game.reservedOf,
-            onTap: tap(i),
-          ),
+          child: hand(i, _handView(state, arrangement, i)),
         ),
     ];
   }
@@ -547,17 +566,21 @@ class _GameScreenState extends State<GameScreen>
             for (var tier = tierCount; tier >= 1; tier--)
               if (arrangement.deckHeight(tier) - _motion.returningToDeck(tier)
                   case final height when height > 0 && isOpen(tier) == open)
-                ...standing(
+                lying(
                   key: ('deck', tier),
-                  camera: layout.camera,
-                  pose: Pose(layout.decks[tier - 1].center),
-                  size: layout.card,
-                  thickness: layout.deckThickness(height),
-                  round: false,
-                  roundness: CardPiece.roundness,
-                  child: DeckPile(
-                    tier: tier,
+                  of: (layout, height),
+                  things: () => standing(
+                    key: ('deck', tier),
+                    camera: layout.camera,
+                    pose: Pose(layout.decks[tier - 1].center),
+                    size: layout.card,
                     thickness: layout.deckThickness(height),
+                    round: false,
+                    roundness: CardPiece.roundness,
+                    child: DeckPile(
+                      tier: tier,
+                      thickness: layout.deckThickness(height),
+                    ),
                   ),
                 ),
           ],
@@ -589,7 +612,12 @@ class _GameScreenState extends State<GameScreen>
                 height: size,
               ),
               child: IgnorePointer(
-                child: ExcludeSemantics(child: CountBadge(count)),
+                child: ExcludeSemantics(
+                  child: Lasting(
+                    of: (count, size),
+                    builder: () => Pictured(child: CountBadge(count)),
+                  ),
+                ),
               ),
             );
           }(),

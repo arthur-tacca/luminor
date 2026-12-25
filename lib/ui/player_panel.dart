@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../game/game.dart';
@@ -42,6 +43,28 @@ class HandView {
   /// The reserved cards in the fan, by their ids, and whether each is there
   /// yet or still on its way.
   final List<({int id, bool landed})> reserved;
+
+  @override
+  bool operator ==(Object other) =>
+      other is HandView &&
+      other.marked == marked &&
+      other.finished == finished &&
+      other.place == place &&
+      other.tokens == tokens &&
+      other.bonuses == bonuses &&
+      other.points == points &&
+      listEquals(other.reserved, reserved);
+
+  @override
+  int get hashCode => Object.hash(
+    marked,
+    finished,
+    place,
+    tokens,
+    bonuses,
+    points,
+    Object.hashAll(reserved),
+  );
 }
 
 /// One player's hand: their avatar with their name over it and their reserved

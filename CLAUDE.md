@@ -800,6 +800,20 @@ was, for looking at the game with nothing printed on it.
   on besides the look and its size has to be given as `of`: it is only drawn
   again when that changes. `Still` is the same for what is behind everything
   that moves, the backdrop and the table: it is drawn once, into a picture.
+- What stays as it is for a while is a picture as well (`Pictured`), which is
+  made again when anything in it is to look otherwise. There is one of each hand,
+  deck and number at a pile, and one for each card, tile and pile of tokens that
+  lies still, with its shadow and its sides (`lying`). A card or a tile that is
+  moving has one of its face alone, as its sides and its shadow never look the
+  same for two frames. What has a light that goes up and down is in none
+  (`varies`, in `PieceLayer`), as it would have to be made all the time.
+- It is a layer that makes such a picture, as that hears of everything that
+  changes in it. `Opacity` and `RepaintBoundary` have what is in them drawn again
+  by itself, and whatever is above them is never told. No label shows whether a
+  picture is up to date, so only a test that looks at the pixels can tell.
+- `Lasting` goes round most of what is pictured. What is in it is not even built
+  again before what it is made from has changed. All of that has to be given as
+  `of`.
 - A look draws with pictures (`Pictures`), and has to do without any of them.
   `main` waits for them before it shows anything, but not for ever
   (`Look.readyOrLate`). A network may lose one, and those of a look that has
@@ -1034,11 +1048,13 @@ was, for looking at the game with nothing printed on it.
   is not playing has a name box too, faint like the rest of that row, which
   cannot be typed in and is not read out. A test that counts the boxes has
   to ask for those that can be hit.
-- What is on the game screen is one long list, and how many things are in it
-  changes: a pile that is empty has no number, and the corner has two buttons
-  or three. Flutter tells the things in it apart by their place in the list,
-  so one further on that remembers something (`FinalRoundNotice`, the choice
-  in `OverTable`) begins afresh when that changes, unless it has a key.
+- Flutter tells the things in a list apart by their place in it. One that
+  remembers something begins afresh when there are more or fewer before it than
+  there were, unless it has a key. On the game screen the corner has two buttons
+  or three, so what comes after them has one (`_overPlaces`). In there nothing
+  comes or goes before `FinalRoundNotice` and the choice in `OverTable`, which do
+  remember something. It is also all that is built again when a piece sets off or
+  arrives.
 - Never rely on text being narrow. Build rows from parts that shrink (`FitText`,
   `FittedBox`, `Expanded`). The widget tests use a font much wider than the real
   one and fail on any overflow, at every screen size and number of players.
@@ -1047,6 +1063,10 @@ was, for looking at the game with nothing printed on it.
   in the first and JavaScript numbers in the second, so game logic must not
   rely on integer overflow, on values beyond 2^53, or on `is int` / `is double`
   checks.
+- Firefox could be given the WebAssembly build as well (`wasmAllowList`), but the
+  game was a good deal slower with it when that was tried, on a computer without a
+  graphics chip. The code itself is quicker then, but Firefox takes long to hand
+  over each frame (`transferToImageBitmap`), which the other build does without.
 - A browser keeps the icon that it has for an address for a long time. When the
   ones for its tab are changed, give them other names as well (`make.py` and
   `web/index.html`), or whoever has been here before goes on seeing the old one.
@@ -1055,9 +1075,12 @@ was, for looking at the game with nothing printed on it.
   `tool/browser_check.js` reports such requests.
 - In a browser the whole screen is drawn again for every frame in which
   anything moves, and on a phone that is most of the work there is. So what
-  never moves is a `Still`, and a look blurs nothing that is on show during a
-  game: light and shade that spread are drawn as triangles whose colours fade
-  (`spread` in `brushes.dart`), and any other blur is already in the pictures.
+  never moves is a `Still`, what stays as it is for a while a `Pictured`, and a
+  look blurs nothing that is on show during a game: light and shade that spread
+  are drawn as triangles whose colours fade (`spread` in `brushes.dart`), and any
+  other blur is already in the pictures. Only the shadows of the pieces are
+  blurred as they move. Pictures of those would be right for no more than one
+  height and one place, and would save next to nothing.
 - For the same reason nothing that goes on for ever is to be an animation, which
   has the screen drawn 60 times a second for as long as the game is open.
   `Lights` has a timer instead, and has something drawn only when a light that is

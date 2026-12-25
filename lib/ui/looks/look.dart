@@ -1,9 +1,8 @@
-import 'dart:ui' as ui;
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../game/game.dart';
 import '../board_layout.dart';
+import '../pictured.dart';
 import 'looks.dart';
 
 /// How letters and figures are drawn: their colour, and the colour of a line
@@ -325,7 +324,9 @@ class _Drawing extends CustomPainter {
   final Listenable? again;
 
   @override
-  void paint(Canvas canvas, Size size) => draw(look, canvas, size);
+  void paint(Canvas canvas, Size size) {
+    if (!size.isEmpty) draw(look, canvas, size);
+  }
 
   @override
   bool shouldRepaint(_Drawing old) =>
@@ -337,12 +338,7 @@ class _Drawing extends CustomPainter {
 
 /// Something that the look draws and that then stays as it is, however much
 /// moves in front of it. It fills the room it is given.
-///
-/// In a browser everything on the screen is drawn again for every frame in
-/// which anything moves. So this is made into a picture the first time, as
-/// large as it is on the screen, and that is all there is to draw from then
-/// on.
-class Still extends StatefulWidget {
+class Still extends StatelessWidget {
   const Still(this.draw, {super.key, this.of});
 
   final void Function(Look look, Canvas canvas, Size size) draw;
@@ -351,56 +347,7 @@ class Still extends StatefulWidget {
   final Object? of;
 
   @override
-  State<Still> createState() => _StillState();
-}
-
-class _StillState extends State<Still> {
-  ui.Image? _picture;
-  Object? _isOf;
-
-  @override
-  void dispose() {
-    _picture?.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final look = lookOf(context);
-    final sharpness = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1;
-    return RepaintBoundary(
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final size = constraints.biggest;
-          final of = (look, look.isReady, widget.of, size, sharpness);
-          if (_isOf != of) {
-            _picture?.dispose();
-            _picture = _drawn(look, size, sharpness);
-            _isOf = of;
-          }
-          return RawImage(
-            image: _picture,
-            width: size.width,
-            height: size.height,
-            fit: BoxFit.fill,
-            filterQuality: FilterQuality.none,
-          );
-        },
-      ),
-    );
-  }
-
-  ui.Image? _drawn(Look look, Size size, double sharpness) {
-    if (size.isEmpty) return null;
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder)..scale(sharpness);
-    widget.draw(look, canvas, size);
-    final drawing = recorder.endRecording();
-    final picture = drawing.toImageSync(
-      (size.width * sharpness).round(),
-      (size.height * sharpness).round(),
-    );
-    drawing.dispose();
-    return picture;
-  }
+  Widget build(BuildContext context) => Pictured(
+    child: Drawn(draw, of: of, size: Size.infinite),
+  );
 }

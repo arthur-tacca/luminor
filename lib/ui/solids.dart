@@ -6,6 +6,7 @@ import '../game/game.dart';
 import 'arrangement.dart';
 import 'controls.dart';
 import 'looks/look.dart';
+import 'pictured.dart';
 import 'pieces.dart';
 import 'pulse.dart';
 
@@ -46,6 +47,7 @@ class Slab extends StatelessWidget {
     required this.roundness,
     required this.sideColour,
     this.lineColour,
+    this.inAir = false,
     required this.child,
   });
 
@@ -60,12 +62,17 @@ class Slab extends StatelessWidget {
   /// other card.
   final Color? lineColour;
 
+  /// Whether it is moving. The top is then a picture, as that only goes along,
+  /// while what is seen of the sides changes all the time.
+  final bool inAir;
+
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    return CustomPaint(painter: _SlabPainter(this), child: child);
-  }
+  Widget build(BuildContext context) => CustomPaint(
+    painter: _SlabPainter(this),
+    child: inAir ? Pictured(child: child) : child,
+  );
 }
 
 class _SlabPainter extends CustomPainter {
@@ -107,6 +114,7 @@ class CardPiece extends StatelessWidget {
     required this.tier,
     required this.thickness,
     this.light,
+    this.inAir = false,
   });
 
   /// How round the corners of a card are.
@@ -119,6 +127,9 @@ class CardPiece extends StatelessWidget {
   /// The number of the light on it, as in [CardFace.light].
   final int? light;
 
+  /// As in [Slab.inAir].
+  final bool inAir;
+
   @override
   Widget build(BuildContext context) {
     final card = this.card;
@@ -126,6 +137,7 @@ class CardPiece extends StatelessWidget {
       thickness: thickness,
       roundness: roundness,
       sideColour: lookOf(context).cardSide,
+      inAir: inAir,
       child: card == null ? CardBack(tier: tier) : CardFace(card, light: light),
     );
   }
@@ -156,7 +168,12 @@ class DeckPile extends StatelessWidget {
 
 /// A patron tile: thicker than a card.
 class TilePiece extends StatelessWidget {
-  const TilePiece({super.key, required this.patron, required this.thickness});
+  const TilePiece({
+    super.key,
+    required this.patron,
+    required this.thickness,
+    this.inAir = false,
+  });
 
   /// How round the corners of a tile are.
   static const double roundness = 0.12;
@@ -164,12 +181,16 @@ class TilePiece extends StatelessWidget {
   final Patron patron;
   final double thickness;
 
+  /// As in [Slab.inAir].
+  final bool inAir;
+
   @override
   Widget build(BuildContext context) {
     return Slab(
       thickness: thickness,
       roundness: roundness,
       sideColour: lookOf(context).tileSide,
+      inAir: inAir,
       child: PatronTile(patron),
     );
   }

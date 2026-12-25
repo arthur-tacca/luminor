@@ -187,6 +187,9 @@ class Lights extends ChangeNotifier {
 
   final Pulse pulse;
 
+  /// Whether they go up and down at all.
+  bool get vary => pulse != Pulse.steady;
+
   /// Whether those on the cards go up and down as well. Otherwise they are
   /// always the same, and none of this is about them.
   bool get cards => _cards;
@@ -274,7 +277,7 @@ class Lights extends ChangeNotifier {
 
   /// Goes on, or stands still.
   void _run() {
-    if (!hasListeners || _resting || pulse == Pulse.steady) {
+    if (!hasListeners || _resting || !vary) {
       _timer?.cancel();
       _timer = null;
     } else if (_timer == null) {

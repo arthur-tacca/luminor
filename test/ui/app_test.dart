@@ -28,6 +28,7 @@ import 'package:luminor/ui/player_panel.dart';
 import 'package:luminor/ui/pulse.dart';
 import 'package:luminor/ui/sheets.dart';
 import 'package:luminor/ui/solids.dart';
+import 'package:luminor/ui/table_surface.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../game/data_test.dart' show shippedData;
@@ -1477,6 +1478,38 @@ void main() {
     await tester.pumpAndSettle();
     expect(labelled(RegExp(r'^Bob, to play')), findsOneWidget);
     expectCount(2, "at the beginning of Bob's turn");
+    handle.dispose();
+  });
+
+  testWidgets('while a move is carried out only the hands that it changes are '
+      'built again, and the table never is', (tester) async {
+    final handle = tester.ensureSemantics();
+    await pumpApp(tester, savedGame: game(['Ann', 'Bob', 'Cleo', 'Dora']));
+    await tester.pumpAndSettle();
+    for (final colour in ['white', 'blue', 'green']) {
+      await tapLabel(tester, RegExp('^Supply: \\d+ $colour'));
+    }
+    await tester.tap(labelled('Take'));
+    await tester.pump();
+
+    List<Widget> hands() => [...tester.widgetList(find.byType(PlayerPanel))];
+    Widget table() => tester.widget(find.byType(TableSurface));
+    final onTable = table();
+    final built = [0, 0, 0, 0];
+    var last = hands();
+    while (tester.hasRunningAnimations) {
+      await tester.pump(const Duration(milliseconds: 16));
+      final now = hands();
+      for (final (i, hand) in now.indexed) {
+        if (!identical(hand, last[i])) built[i]++;
+      }
+      last = now;
+      expect(table(), same(onTable));
+    }
+    // Hers is for each token that lands. With the last of them the turn passes
+    // on, which is all that changes his.
+    expect(tokensIn(tester, 0), 3);
+    expect(built, [3, 1, 0, 0]);
     handle.dispose();
   });
 

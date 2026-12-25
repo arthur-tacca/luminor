@@ -7,6 +7,8 @@ import 'arrangement.dart';
 import 'board_layout.dart';
 import 'camera.dart';
 import 'motion.dart';
+import 'pictured.dart';
+import 'pulse.dart';
 import 'solids.dart';
 
 /// A solid thing on the table, as the two widgets that draw it in a
@@ -160,6 +162,40 @@ Matrix4 _between(Matrix4 lying, Matrix4 held, double facing, Size size) {
   return mixed;
 }
 
+/// Things that stay as they are for a while, as one widget in the same [Stack]:
+/// a single picture of all that [things] has from [standing]. It is only made
+/// again when [of], which is all that it goes by, is no longer the same.
+Widget lying({
+  required Object key,
+  required Object of,
+  required List<Widget> Function() things,
+}) => Positioned.fill(
+  key: ValueKey((key, 'lying')),
+  child: Lasting(
+    of: of,
+    builder: () {
+      final drawn = things();
+      return Pictured(
+        region: drawn.map(_seen).reduce((a, b) => a.expandToInclude(b)),
+        child: Stack(clipBehavior: Clip.none, children: drawn),
+      );
+    },
+  ),
+);
+
+/// The part of the screen in which one of the widgets from [standing] is seen.
+Rect _seen(Widget drawn) {
+  final Positioned(:width!, :height!, :child) = drawn as Positioned;
+  final Transform(:transform, child: thing) = child as Transform;
+  // A shadow goes on for some way beyond its outline. That is also enough for
+  // the sides of the thing itself, down to the edge that it stands on.
+  final beyond = thing is CastShadow ? 3 * thing.blur : 0.0;
+  return MatrixUtils.transformRect(
+    transform,
+    (Offset.zero & Size(width, height)).inflate(beyond),
+  );
+}
+
 /// Which of the loose pieces a layer draws.
 enum PieceGroup {
   /// Those lying still on the table.
@@ -180,10 +216,11 @@ enum PieceGroup {
 ///
 /// They are separate layers because they are redrawn at different times and
 /// lie at different heights. The pieces lying still change only when one
-/// sets off or arrives. Those on show lie over the table once it has been
-/// dimmed, and cards off a deck can be moved by a finger there. Those on
-/// their way are redrawn at every tick of the clock, and always on top:
-/// whatever is in the air passes over what lies still.
+/// sets off or arrives, and are pictures until then: one for each card and
+/// tile, and one for each pile of tokens. Those on show lie over the table once
+/// it has been dimmed, and cards off a deck can be moved by a finger there.
+/// Those on their way are redrawn at every tick of the clock, and always on
+/// top: whatever is in the air passes over what lies still.
 class PieceLayer extends StatelessWidget {
   const PieceLayer({
     super.key,
@@ -202,15 +239,16 @@ class PieceLayer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final lights = Pulsing.lightsOf(context);
     return IgnorePointer(
       child: ExcludeSemantics(
         child: RepaintBoundary(
           child: _moving || group == PieceGroup.onShow
               ? ListenableBuilder(
                   listenable: motion.ticks,
-                  builder: (context, _) => _pieces(),
+                  builder: (context, _) => _pieces(lights),
                 )
-              : _pieces(),
+              : _pieces(lights),
         ),
       ),
     );
@@ -226,7 +264,7 @@ class PieceLayer extends StatelessWidget {
         };
   }
 
-  Widget _pieces() {
+  Widget _pieces(Lights? lights) {
     final now = motion.now;
     final sprites = [
       for (final sprite in motion.sprites)
@@ -267,6 +305,34 @@ class PieceLayer extends StatelessWidget {
       InPile(:final kind, :final level) when !_moving => level == tops[kind],
       _ => sprite.type == PieceType.token,
     };
+    // What stays as it is for a while is in a picture, one for each place. That is
+    // all but the lights that go up and down, and what is on its way or moved by
+    // a finger.
+    bool varies(Sprite sprite) =>
+        lights != null &&
+        lights.vary &&
+        (sprite.type == PieceType.card ? lights.cards : shines(sprite));
+    Object? pictureOf(Sprite sprite) => switch (sprite.to) {
+      _ when _moving || varies(sprite) => null,
+      InPile(:final kind) => kind,
+      _ when piled.contains(sprite) => 'piled',
+      OffDeck(:final passed) when passed != passed.roundToDouble() => null,
+      final place => place,
+    };
+    final pictures = <Object, List<Sprite>>{};
+    for (final sprite in sprites) {
+      (pictures[pictureOf(sprite) ?? sprite] ??= []).add(sprite);
+    }
+    List<Widget> drawn(Sprite sprite) => !piled.contains(sprite)
+        ? _piece(
+            sprite,
+            poses[sprite]!,
+            covered: !shines(sprite),
+            inAir: pictureOf(sprite) == null && !varies(sprite),
+          )
+        : sprite == piled.last
+        ? _piece(sprite, poses[piled.first]!, cards: piled.length)
+        : const [];
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -279,11 +345,15 @@ class PieceLayer extends StatelessWidget {
               poses[sprite]!,
               TokenLight(kind: sprite.id, loose: sprite.to is! InPile),
             ).last,
-        for (final sprite in sprites)
-          if (!piled.contains(sprite))
-            ..._piece(sprite, poses[sprite]!, covered: !shines(sprite))
-          else if (sprite == piled.last)
-            ..._piece(sprite, poses[piled.first]!, cards: piled.length),
+        for (final MapEntry(key: place, value: there) in pictures.entries)
+          if (place is Sprite)
+            ...drawn(place)
+          else
+            lying(
+              key: place,
+              of: (layout, [for (final piece in there) piece.serial].join(' ')),
+              things: () => [for (final piece in there) ...drawn(piece)],
+            ),
       ],
     );
   }
@@ -311,16 +381,20 @@ class PieceLayer extends StatelessWidget {
   );
 
   /// A piece, or a pile of [cards] with that one on top. A token may be
-  /// [covered] by another.
+  /// [covered] by another. One that is [inAir] has a new place all the time, but
+  /// is not built again for that.
   List<Widget> _piece(
     Sprite sprite,
     Pose pose, {
     int cards = 1,
     bool covered = false,
+    bool inAir = false,
   }) {
     switch (sprite.type) {
       case PieceType.card:
         final card = data.card(sprite.id);
+        // The face of a card lying face down is not drawn at all.
+        final face = pose.turned < 0.5 ? card : null;
         final thickness = layout.deckThickness(cards);
         return standing(
           key: sprite.serial,
@@ -330,12 +404,15 @@ class PieceLayer extends StatelessWidget {
           thickness: thickness,
           round: false,
           roundness: CardPiece.roundness,
-          // The face of a card lying face down is not drawn at all.
-          child: CardPiece(
-            card: pose.turned < 0.5 ? card : null,
-            tier: card.tier,
-            thickness: thickness,
-            light: sprite.light,
+          child: Lasting(
+            of: (face, thickness, sprite.light, inAir),
+            builder: () => CardPiece(
+              card: face,
+              tier: card.tier,
+              thickness: thickness,
+              light: sprite.light,
+              inAir: inAir,
+            ),
           ),
         );
       case PieceType.token:
@@ -358,9 +435,13 @@ class PieceLayer extends StatelessWidget {
           thickness: layout.patronThickness,
           round: false,
           roundness: TilePiece.roundness,
-          child: TilePiece(
-            patron: data.patron(sprite.id),
-            thickness: layout.patronThickness,
+          child: Lasting(
+            of: (layout, inAir),
+            builder: () => TilePiece(
+              patron: data.patron(sprite.id),
+              thickness: layout.patronThickness,
+              inAir: inAir,
+            ),
           ),
         );
     }

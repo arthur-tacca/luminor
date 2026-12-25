@@ -7,7 +7,9 @@ import 'package:luminor/ui/arrangement.dart';
 import 'package:luminor/ui/board_layout.dart';
 import 'package:luminor/ui/game_controller.dart';
 import 'package:luminor/ui/motion.dart';
+import 'package:luminor/ui/pictured.dart';
 import 'package:luminor/ui/piece_layer.dart';
+import 'package:luminor/ui/pulse.dart';
 import 'package:luminor/ui/solids.dart';
 
 import '../game/data_test.dart' show shippedData;
@@ -283,6 +285,105 @@ void main() {
       expect((left[red]! - topOf(red)).distance, lessThan(0.01));
       expect(left[red], isNot(piles[red]));
       expect(left[wildKind], piles[wildKind]);
+    });
+
+    testWidgets('what lies still is one picture for each place, but for the '
+        'lights that go up and down, on $name', (tester) async {
+      final game = GameController(
+        rules,
+        rules.newGame(names: ['A', 'B', 'C', 'D'], random: Random(1)),
+      );
+      final motion = Motion((_, _, _) => 0)..show(Arrangement.of(game));
+      addTearDown(motion.dispose);
+      addTearDown(game.dispose);
+      motion.advance(const Duration(seconds: 20));
+
+      /// The pieces that a layer draws by themselves, and those in pictures.
+      Future<({List<Widget> alone, List<Widget> pictured})> piecesOf(
+        PieceGroup group, {
+        Pulse pulse = Pulse.steady,
+        bool cards = false,
+      }) async {
+        await tester.pumpWidget(
+          Pulsing(
+            pulse,
+            cards: cards,
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: PieceLayer(
+                motion: motion,
+                layout: layout,
+                data: rules.data,
+                group: group,
+              ),
+            ),
+          ),
+        );
+        final pieces = find
+            .byWidgetPredicate(
+              (widget) =>
+                  widget is TokenPiece ||
+                  widget is CardPiece ||
+                  widget is TilePiece,
+            )
+            .evaluate();
+        bool isPictured(Element piece) =>
+            piece.findAncestorWidgetOfExactType<Pictured>() != null;
+        return (
+          alone: [
+            for (final piece in pieces)
+              if (!isPictured(piece)) piece.widget,
+          ],
+          pictured: [
+            for (final piece in pieces)
+              if (isPictured(piece)) piece.widget,
+          ],
+        );
+      }
+
+      const market = tierCount * marketSize;
+      const piles = wildKind + 1;
+      final steady = await piecesOf(PieceGroup.onTable);
+      expect(steady.alone, isEmpty);
+      expect(find.byType(Pictured), findsNWidgets(market + piles + 5));
+
+      // The token on top of each pile, and whatever is under it stays.
+      final lit = await piecesOf(PieceGroup.onTable, pulse: Pulse.together);
+      expect(lit.alone, hasLength(piles));
+      expect(
+        lit.alone,
+        everyElement(
+          isA<TokenPiece>().having((token) => token.covered, 'covered', false),
+        ),
+      );
+      expect(lit.pictured, hasLength(steady.pictured.length - piles));
+      final all = await piecesOf(
+        PieceGroup.onTable,
+        pulse: Pulse.together,
+        cards: true,
+      );
+      expect(all.alone.whereType<CardPiece>(), hasLength(market));
+      expect(all.pictured.whereType<CardPiece>(), isEmpty);
+
+      // On its way a card has a picture of its face, and one again of all of it
+      // where it comes to rest.
+      game.stage(const StagedFromMarket(1, 2));
+      motion
+        ..show(Arrangement.of(game))
+        ..advance(const Duration(seconds: 20, milliseconds: 30));
+      final onItsWay = await piecesOf(PieceGroup.moving);
+      expect(onItsWay.alone.whereType<CardPiece>(), hasLength(1));
+      expect(
+        find.descendant(
+          of: find.byType(CardPiece),
+          matching: find.byType(Pictured),
+        ),
+        findsOneWidget,
+      );
+      motion.advance(const Duration(seconds: 40));
+      final staged = await piecesOf(PieceGroup.staged);
+      expect(staged.pictured.whereType<CardPiece>(), hasLength(1));
+      expect(staged.alone, isEmpty);
     });
 
     test('a card sent back while it is turning over does not jump, on '

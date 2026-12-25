@@ -604,7 +604,7 @@ void main() {
 
     await show();
     expect(drawn, 1);
-    expect(tester.getSize(find.byType(RawImage)), const Size(80, 40));
+    expect(tester.getSize(find.byType(CustomPaint)), const Size(80, 40));
     await show();
     await show();
     expect(drawn, 1);
