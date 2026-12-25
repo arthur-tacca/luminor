@@ -948,6 +948,12 @@ was, for looking at the game with nothing printed on it.
   browser (Skia). After a change to how a look draws, have a test make pictures
   of the same screens with `flutter test --enable-impeller` and without. They are
   to be the same but for the edges, which may be off by a fraction of a point.
+- No test is compiled the way that the Android app is, and the compiler makes a
+  mistake that only shows there (`tokensOfKind`). So after a change to how the
+  pieces move, or another version of Flutter, play some games in a release build
+  for Linux as well. That is compiled like the app, and takes neither a phone nor
+  an emulator: make it in a copy of the project, after
+  `flutter create --platforms linux .` there, and start it with `xvfb-run`.
 - After a change to what is in `android/`, or another version of Flutter or of a
   package, try a release build of the app in an emulator: whether it fills the
   screen, what the keyboard does, and whether the game is still there after the

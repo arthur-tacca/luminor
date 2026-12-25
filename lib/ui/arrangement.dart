@@ -8,6 +8,13 @@ const int tokenKinds = 6;
 const int wildKind = 5;
 
 /// How many tokens of one kind there are among [tokens].
+///
+/// This is not to be made a part of what calls it, as the compiler of the
+/// Android app would do (that of Dart 3.14.3). It then has the resource looked
+/// up before the check for the wild kind, for which there is none, and goes on
+/// with whatever lies there instead. A build for Linux crashes on that. No test
+/// can tell, as those are compiled in another way.
+@pragma('vm:never-inline')
 int tokensOfKind(Tokens tokens, int kind) =>
     kind == wildKind ? tokens.wild : tokens.colours[Resource.values[kind]];
 
