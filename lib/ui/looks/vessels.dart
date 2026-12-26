@@ -13,8 +13,8 @@ import 'look.dart';
 import 'pictures.dart';
 
 /// What [Plunder] and [Bazaar] have in common. Their tokens are no chips. Each
-/// is a vessel that stands on the table: it has the shape of its resource, and
-/// is full of what the players are after.
+/// is a vessel that stands on the table, beside the others of its kind: it has
+/// the shape of its resource, and is full of what the players are after.
 ///
 /// All the pictures are made by the scripts in tool/art. What is drawn here is
 /// what has to fit whatever size it gets: the edge of the table, the panels, the
@@ -49,7 +49,16 @@ abstract class VesselLook extends Look {
     return 'card-${these[card.id % these.length]}-${card.bonus.name}';
   }
 
-  static String _kindOf(Resource? resource) => resource?.name ?? 'wild';
+  /// The picture of a token. There are three of each kind, which are turned a
+  /// little further to one side or to the other.
+  static String _tokenOf(Resource? resource, int which) =>
+      'token-${resource?.name ?? 'wild'}'
+      '${const ['', '-1', '-2'][which % 3]}';
+
+  /// How much further that is, in degrees to the left (TURNS in
+  /// tool/art/vessels.py).
+  static int _turnOf(Resource? resource, int which) =>
+      [0, 14, resource == null ? -7 : -17][which % 3];
 
   @override
   Future<void> load() => pictures.fetch([
@@ -65,8 +74,7 @@ abstract class VesselLook extends Look {
     'frame-marked',
     for (final (face, _) in faces) 'avatar-$face',
     for (final kind in [...Resource.values, null])
-      for (final part in const ['vessel', 'nested', 'cargo'])
-        '$part-${_kindOf(kind)}',
+      for (var which = 0; which < 3; which++) _tokenOf(kind, which),
     for (final resource in Resource.values) ...[
       'emblem-${resource.name}',
       for (final scene in scenes.expand((tier) => tier))
@@ -186,9 +194,9 @@ abstract class VesselLook extends Look {
       bay(canvas, patron, round, unit, null);
     }
     for (var kind = 0; kind < tokenKinds; kind++) {
-      ring(
+      mark(
         canvas,
-        layout.piles[kind].center,
+        layout.pileToken(kind, 0).center,
         layout.token,
         kind == wildKind ? null : Resource.values[kind],
       );
@@ -211,8 +219,8 @@ abstract class VesselLook extends Look {
     Color? colour,
   );
 
-  /// Where a pile of tokens goes, for when there are none.
-  void ring(Canvas canvas, Offset at, double token, Resource? kind);
+  /// Where the last of a kind of token stands, for when there are none.
+  void mark(Canvas canvas, Offset at, double token, Resource? kind);
 
   // ---- the tokens
 
@@ -223,6 +231,9 @@ abstract class VesselLook extends Look {
 
   @override
   double tokenRise(Resource? resource) => resource == null ? wildRise : rise;
+
+  @override
+  bool get inClusters => true;
 
   /// The outline of the wild token.
   Path wildOutline(Rect face);
@@ -238,10 +249,18 @@ abstract class VesselLook extends Look {
   };
 
   @override
-  Path tokenOutline(Size size, Resource? resource) {
+  Path tokenOutline(Size size, Resource? resource, int which) {
     final face = Offset.zero & size;
+    return turned(
+      _outlineOf(resource, face),
+      -_turnOf(resource, which),
+      face.center,
+    );
+  }
+
+  Path _outlineOf(Resource? resource, Rect face) {
     if (resource == null) return wildOutline(face);
-    final r = size.shortestSide / 2 * _sizes[resource]!;
+    final r = face.width / 2 * _sizes[resource]!;
     if (resource != Resource.white) {
       return shapeOf(resource, Rect.fromCircle(center: face.center, radius: r));
     }
@@ -263,26 +282,15 @@ abstract class VesselLook extends Look {
   }
 
   @override
-  void standingToken(
-    Canvas canvas,
-    Size size,
-    Resource? resource, {
-    required bool nested,
-    required bool covered,
-  }) {
+  void standingToken(Canvas canvas, Size size, Resource? resource, int which) {
     final w = size.width;
     // How far the pictures go (ROOM in tool/art/vessels.py).
     final place = Rect.fromLTWH(-0.25 * w, -0.175 * w, 1.4 * w, 1.55 * w);
-    final kind = _kindOf(resource);
-    if (pictures.draw(canvas, '${nested ? 'nested' : 'vessel'}-$kind', place)) {
-      if (!covered) pictures.draw(canvas, 'cargo-$kind', place);
-      return;
-    }
+    if (pictures.draw(canvas, _tokenOf(resource, which), place)) return;
     final ware = wareOf(resource);
-    final outline = tokenOutline(size, resource);
+    final outline = tokenOutline(size, resource, which);
     canvas.drawPath(outline, Paint()..color = finish.vessel);
     canvas.drawPath(outline, stroke(w * 0.03, finish.edgeDeep));
-    if (covered) return;
     canvas.save();
     canvas.translate(w * 0.12, w * 0.12);
     canvas.scale(0.76);

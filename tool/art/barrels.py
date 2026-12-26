@@ -2,10 +2,12 @@
 pirates carry off, and for the wild one a chest of doubloons. There are a few large
 things in each, as they are to be told apart where a barrel is 6 mm across.
 """
+from PIL import ImageFont
+
 from vessels import *
 
 # The colour of the painted hoop of each.
-HOOP = {'white': '#f6f2e6', 'blue': '#2453e0', 'green': '#22a045', 'red': '#d81e2a', 'black': '#1b1b20'}
+HOOP = {'white': '#f6f2e6', 'blue': '#2453e0', 'green': '#22a045', 'red': '#d81e2a'}
 HIGH, WALL = 0.98, 0.085
 MIDDLE = 0.5 * HIGH
 
@@ -23,8 +25,16 @@ def oak():
     return mat('oak', lambda: shaded(wood(3, '#8a5427', '#cf9a5a', 'z', 0.55, 0.12)))
 
 
+def pale_oak():
+    return mat('pale oak', lambda: shaded(wood(3, '#a8703a', '#e6b878', 'z', 0.55, 0.12)))
+
+
 def iron():
     return mat('iron', lambda: nodes('iron', Base_Color=rgb('#4b4e56'), Metallic=0.85, Roughness=0.38)[0])
+
+
+def jet():
+    return mat('jet', lambda: nodes('jet', Base_Color=rgb('#020203'), Roughness=0.5, Specular_IOR_Level=0.22)[0])
 
 
 def hoop(line, z0, z1, thick, m):
@@ -34,23 +44,53 @@ def hoop(line, z0, z1, thick, m):
 
 
 def barrel(line, kind):
+    """The black one has nothing but black hoops, on paler wood than the others, so that
+    they are seen to be black."""
+    black = kind == 'black'
     outer = [(inwards(z), z) for z in np.linspace(0.0, HIGH, 12)]
     outer[-1] = (inwards(HIGH) + 0.002, HIGH - 0.018)
     top = inwards(HIGH)
     section = outer + [(top + 0.016, HIGH), (top + WALL - 0.02, HIGH), (top + WALL, HIGH - 0.022), (inwards(0.4) + WALL, 0.4), (inwards(0.08) + WALL, 0.08)]
-    walls(line, round(line.total / 0.37), section, oak(), 0.028, seed=KINDS.index(kind) + 3)
+    walls(line, round(line.total / 0.37), section, pale_oak() if black else oak(), 0.028, seed=KINDS.index(kind) + 3)
     # No light comes through between the staves.
     core = mat('core', lambda: paint('#1d1108', rough=0.95, coat=0))
     up, down = np.linspace(0.02, HIGH - 0.05, 7), np.linspace(HIGH - 0.05, 0.02, 7)
     band(line, [(inwards(z) + 0.035, z) for z in up] + [(inwards(z) + 0.05, z) for z in down], core)
-    hoop(line, 0.82 * HIGH, 0.925 * HIGH, 0.02, iron())
-    hoop(line, 0.51 * HIGH, 0.64 * HIGH, 0.022, paint(HOOP[kind], rough=0.32, coat=0.5))
-    hoop(line, 0.18 * HIGH, 0.32 * HIGH, 0.022, iron())
+    other = jet() if black else iron()
+    hoop(line, 0.82 * HIGH, 0.925 * HIGH, 0.02, other)
+    hoop(line, 0.51 * HIGH, 0.64 * HIGH, 0.0275 if black else 0.022, other if black else paint(HOOP[kind], rough=0.32, coat=0.5))
+    hoop(line, 0.18 * HIGH, 0.32 * HIGH, 0.022, other)
     floor_(line, 0.14, 0.12, paint('#2b190d', rough=0.95, coat=0))
 
 
-# ---- what is in them. Each is told the outline, and leaves its things about the
-# origin. The rim is at HIGH.
+# ---- what is in them. Each is told the outline and from where it is seen, and leaves
+# its things about the origin. The rim is at HIGH.
+
+class Sight:
+    """From where a barrel is looked at. Some of what is in them is laid for that, as a
+    label is to be read and what lies higher is seen further off."""
+
+    def __init__(self, eye):
+        self.eye = Vector(eye).normalized()
+        self.up = (Vector((0, 1, 0)) - self.eye * self.eye.y).normalized()
+        self.right = self.up.cross(self.eye)
+
+    def at(self, x, y, above):
+        """The place that is seen [x] to the right of the middle of the rim and [y] up
+        from it, and is so far [above] the rim."""
+        p = self.right * x + self.up * y
+        p += self.eye * ((above - p.z) / self.eye.z)
+        return Vector((p.x, p.y, HIGH + above))
+
+
+# On the table, and on a card, which shows it from straight above.
+TABLE, ABOVE = Sight((-0.2, -0.47, 0.87)), Sight((0, 0, 1))
+
+
+def put(made, where):
+    for o in made:
+        o.matrix_world = where @ o.matrix_basis
+
 
 def placed(o, got, size=1.0, pick=None):
     laid(o, [(at, q, size) for w, at, q in got if pick is None or w == pick])
@@ -62,47 +102,117 @@ def aslant(kind):
     return lambda x, y: (x * math.cos(t) - y * math.sin(t), x * math.sin(t) + y * math.cos(t))
 
 
-def nacre(near, far, film):
-    m, n, l, b = nodes('pearl', Roughness=0.12, Coat_Weight=1.0, Coat_Roughness=0.04, Thin_Film_Thickness=film, Thin_Film_IOR=1.7)
+def half_nut(r, seed):
+    """Half a coconut, open above, with thick white flesh and the hairs of its husk all
+    round. It was cracked and not sawn, so its edge is uneven."""
+    rnd = random.Random(seed)
+    waves = [(k, rnd.uniform(0, TAU), rnd.uniform(0.5, 1) / k ** 0.75) for k in (2, 3, 5, 8, 13, 19)]
+    broken = lambda a: sum(m * np.sin(k * a + w) for k, w, m in waves)
+    a = np.linspace(0, TAU, 420, endpoint=False)
+
+    def bowl(profile, tones, m):
+        """The third number of each point of the profile says how much it is of the edge."""
+        q = np.array(profile, float)
+        A, R = np.meshgrid(a, q[:, 0], indexing='ij')
+        edge = np.broadcast_to(q[:, 2], A.shape)
+        out = R * (1 + 0.012 * broken(a + 1.3)[:, None] * edge)
+        up = q[:, 1] + broken(a)[:, None] * 0.03 * edge
+        o = net(np.stack([out * np.cos(A), out * np.sin(A), up], -1)[::-1], np.broadcast_to(np.array(tones), A.shape + (3,)), m, (True, False))
+        import bmesh
+        b = bmesh.new()
+        b.from_mesh(o.data)
+        bmesh.ops.remove_doubles(b, verts=b.verts, dist=1e-4)
+        b.to_mesh(o.data)
+        b.free()
+        return o
+
+    # The shell: hairy outside, and thin.
+    down = np.radians(np.linspace(-90, 0, 40))
+    line = [(r * math.cos(t), r * math.sin(t), max(0, 1 + t / 0.5)) for t in down] + [(r * 0.985, 0.03, 1), (r * 0.94, 0.034, 1), (r * 0.925, 0.0, 1)]
+    husk = mat('husk', lambda: grained('#3a1c0b', '#8f5a30', (2.2, 2.2, 13), 1.0, 0.85, spread=(0.3, 0.72), deep=0.08))
+    shell = bowl(line, [lin('#5a3316')] * len(line), husk)
+    # The flesh: as thick as a finger, and only darker where it is deep.
+    inner = r * 0.66
+    down = np.radians(np.linspace(4, 90, 40))
+    line = [(r * 0.93, -0.03, 1), (r * 0.928, 0.035, 1), (r * 0.9, 0.058, 1), (inner + 0.05, 0.05, 1), (inner + 0.016, 0.034, 0.9)]
+    line += [(inner * math.cos(t), -0.78 * inner * math.sin(t), max(0, 0.7 - t)) for t in down]
+    deep = [0] * 5 + [np.clip((t - 0.1) / 1.1, 0, 1) ** 0.9 for t in down]
+    flesh = bowl(line, [lin('#ffffff') * (1 - k) + lin('#b9bdb6') * k for k in deep], mat('flesh', lambda: toned(0.62, 0.0, bump=(16, 0.12))))
+    hairs = []
+    for _ in range(260):
+        t, low = rnd.uniform(0, TAU), math.radians(rnd.uniform(-58, 3))
+        p = np.array([math.cos(t), math.sin(t)])
+        side = np.array([-p[1], p[0]]) * rnd.uniform(-0.5, 0.5)
+        long, z = rnd.uniform(0.07, 0.16), r * math.sin(low)
+        foot = p * r * math.cos(low)
+        hairs.append([(*foot, z, 1)] + [(*(foot + (p + side * k) * long * k * 0.7), z + long * k * rnd.uniform(-0.3, 0.75), 1 - 0.7 * k) for k in (0.5, 1.0)])
+    return [shell, flesh, strands(hairs, paint('#754721', rough=0.9, coat=0), 0.013, smooth=False)]
+
+
+def coconuts(line, sight):
+    """Three halves, all with the white side up."""
+    h = 0.2
+    for t, seed, turn, tip in ((76, 3, 20, -4), (196, 5, 140, -6), (-44, 8, 250, -6)):
+        out = 0.45 if seed == 3 else 0.48
+        x, y = out * math.cos(math.radians(t)), out * math.sin(math.radians(t))
+        if sight is TABLE:
+            x, y = (a - s * h for a, s in zip((x, y), SEEN['white']))
+        else:
+            tip = -28
+        put(half_nut(0.74, seed), Matrix.Translation((x, y, HIGH + h)) @ Matrix.Rotation(math.radians(tip), 4, 'X') @ Matrix.Scale(0.42 / 0.74, 4) @ Matrix.Rotation(math.radians(turn), 4, 'Z'))
+    floor_(line, inwards(HIGH - 0.45) + WALL + 0.01, HIGH - 0.45, paint('#24150b', rough=0.95, coat=0))
+
+
+# A stout bottle, from the middle of its foot up to that of its mouth.
+BOTTLE = [(0, 0.0), (0.36, 0.0), (0.435, 0.03), (0.465, 0.1), (0.47, 0.2), (0.47, 0.82), (0.455, 0.93), (0.4, 1.05), (0.3, 1.16), (0.205, 1.25), (0.17, 1.32), (0.162, 1.39), (0.162, 1.5), (0.206, 1.51), (0.218, 1.55), (0.206, 1.6), (0.155, 1.61), (0.0, 1.61)]
+
+
+def blue_glass():
+    """Lighter at its edges, where it is thin."""
+    m, n, l, b = nodes('blue glass', Roughness=0.07, Coat_Weight=1.0, Coat_Roughness=0.03, Transmission_Weight=0.35, IOR=1.45)
     face, ramp = n.new('ShaderNodeLayerWeight'), n.new('ShaderNodeValToRGB')
-    face.inputs['Blend'].default_value = 0.42
-    for e, at, c in zip(ramp.color_ramp.elements, (0.12, 0.85), (near, far)):
+    face.inputs['Blend'].default_value = 0.35
+    for e, at, c in zip(ramp.color_ramp.elements, (0.1, 0.9), ('#1a45e8', '#7fb0ff')):
         e.position, e.color = at, rgb(c)
     l.new(face.outputs['Facing'], ramp.inputs[0])
     l.new(ramp.outputs[0], b.inputs['Base Color'])
     return m
 
 
-def pearls(line):
-    r = random.Random(2)
-    mats = [nacre(*c) for c in (('#fdf8ef', '#a8979c', 400), ('#fbe9e2', '#a78c97', 480), ('#f2f6fb', '#8f98ab', 330))]
-    radii = [r.uniform(0.1575, 0.1855) for _ in range(46)]
-    got = [g for g in pour(opening(line, 0.005), [(i, a, None, None) for i, a in enumerate(radii)], floor=0.24, seed=5) if g[1].z < HIGH + 0.18]
-    for k, m in enumerate(mats):
-        laid(ball(1, (0, 0, -9), m), [(at, q, radii[i]) for i, at, q in got if i % 3 == k])
+def bottle():
+    """Of rum, with a cork, a cord round its neck, and a label that says so at its front."""
+    made = [lathe(BOTTLE, (0, 0, 0), mat('blue glass', blue_glass), steps=128),
+            rod(0.138, 0.2, (0, 0, 1.63), mat('cork', lambda: grained('#b98a52', '#e2bd85', (7, 7, 7), 0.4, 0.8, spread=(0.3, 0.7))), round=0.025)]
+    made += [ring(0.168, 0.028, (0, 0, z), mat('cord', lambda: grained('#a37a3f', '#e3c184', (3, 3, 30), 0.6, 0.85))) for z in (1.35, 1.4, 1.45)]
+    half, low, high, far = math.radians(80), 0.23, 0.77, 0.4755
+    a, z = np.meshgrid(np.linspace(-half, half, 260), np.linspace(low, high, 180), indexing='ij')
+    n, reach = 900, 0.5
+    im = Image.new('L', (n, n), 0)
+    font = ImageFont.truetype(os.path.join(bench.ROOT, 'assets', 'looks', 'plunder', 'cutlass-bold.ttf'), 318)
+    ImageDraw.Draw(im).text((n / 2, n / 2), 'RUM', font=font, fill=255, anchor='mm')
+    # It is stretched towards the sides, so that it looks flat from in front.
+    x, y = far * np.sin(a), z - (low + high) / 2
+    place = lambda v: np.clip(((v / reach + 1) * n / 2).astype(int), 0, n - 1)
+    ink = (np.asarray(im).astype(np.float32) / 255)[place(-y), place(x)][..., None]
+    tones = lin('#f9efd6') * (1 - ink) + lin('#1a1420') * ink
+    line = np.abs(np.abs(y) - (high - low) / 2 + 0.035) < 0.013
+    tones = np.where(line[..., None], lin('#c08a34'), tones)
+    made.append(net(np.stack([x, -far * np.cos(a), z], -1), tones, mat('label', lambda: toned(0.6, 0.1))))
+    return made
 
 
-def anchor(k):
-    """Upright, about two of [k] high, round the origin."""
-    arms = circle(0.62 * k, 0, -0.12 * k).difference(circle(0.42 * k, 0, -0.12 * k)).intersection(rect(-1, -1, 1, -0.2 * k))
-    return unary_union([rect(-0.075 * k, -0.7 * k, 0.075 * k, 0.4 * k), rect(-0.34 * k, 0.17 * k, 0.34 * k, 0.32 * k),
-                        circle(0.2 * k, 0, 0.52 * k).difference(circle(0.085 * k, 0, 0.52 * k)), arms])
-
-
-def indigo(line):
-    """Cakes of the dye, each stamped with an anchor in a frame."""
-    size = (0.46, 0.34, 0.23)
-    mats = [worn(grained(a, b, (5, 5, 5), 0.25, 0.62, spread=(0.3, 0.75), deep=0.02), '#8fb0ff') for a, b in (('#1531c8', '#2f5cff'), ('#1d3dd6', '#416dff'), ('#1029ae', '#2850f2'))]
-    cakes = [box(size, (0, 0, -9), m, 0.04, segments=6) for m in mats]
-    got = [g for g in pour(opening(line, 0.005), [(i % 3, 0.24, hull(cakes[0]), None) for i in range(24)], floor=0.15, seed=3, frames=200) if g[1].z < HIGH + 0.2]
-    for k, o in enumerate(cakes):
-        placed(o, got, pick=k)
-    a, b = size[0] * 0.37, size[1] * 0.35
-    mark = unary_union([rect(-a, -b, a, b).difference(rect(-a + 0.02, -b + 0.02, a - 0.02, b - 0.02)), anchor(b * 0.9)])
-    for z in (size[2] / 2 - 0.006, -size[2] / 2 - 0.006):
-        for o in solid(mark, 0.012, (0, 0, -9), paint('#7da2ff', rough=0.7, coat=0), 0.001):
-            o.data.transform(Matrix.Translation((0, 0, z)))
-            placed(o, got)
+def rum(line, sight):
+    """Two bottles, whose labels look at whoever looks."""
+    straw(line, HIGH - 0.32)
+    if sight is TABLE:
+        feet, rise, size = ((sight.at(-0.5, -0.47, -0.02), 66), (sight.at(0.18, -0.38, -0.02), 57)), math.radians(27), 0.71
+    else:
+        feet, rise, size = ((sight.at(-0.5, -0.66, 0.1), 84), (sight.at(0.28, -0.54, 0.1), 71)), math.radians(5), 0.8
+    for foot, way in feet:
+        way = math.radians(way)
+        axis = Vector((math.cos(way) * math.cos(rise), math.sin(way) * math.cos(rise), math.sin(rise)))
+        back = (axis * sight.eye.dot(axis) - sight.eye).normalized()
+        put(bottle(), Matrix.Translation(foot) @ Matrix((back.cross(axis), back, axis)).transposed().to_4x4() @ Matrix.Scale(size, 4))
 
 
 def lime_skin(i):
@@ -130,7 +240,7 @@ def lime_face():
     return im
 
 
-def limes(line):
+def limes(line, sight):
     """Laid by hand: whole ones, and two that are cut in front."""
     big = 0.29
     fruit = [lathe([(a * big, z * big) for a, z in LIME], (0, 0, -9), lime_skin(i), steps=48) for i in range(3)]
@@ -206,7 +316,7 @@ def apple(big, i=0):
     return fruit, stalk, leaf
 
 
-def apples(line):
+def apples(line, sight):
     big, r, at_ = 0.36, random.Random(5), aslant('red')
     kinds = [apple(big, i) for i in range(3)]
     straw(line, HIGH - 0.42)
@@ -219,13 +329,76 @@ def apples(line):
         laid(leaf, [(at + turn.to_matrix() @ Vector((0.02, 0.0, big * 0.98)), (turn[0] + 0.32, turn[1], turn[2] + (0.4, 2.6, 4.6, 1.2)[i]), 1)])
 
 
-def shot(line):
-    """Cannonballs, two of them on six others."""
-    m = grained('#17171b', '#3b3b44', (3, 3, 3), 0.2, 0.26, metal=0.6, coat=0.45, spread=(0.25, 0.85), deep=0.02)
-    straw(line, HIGH - 0.4)
-    big, at = 0.262, aslant('black')
-    laid(ball(big, (0, 0, -9), m), [((*at(u, v), HIGH - 0.12), (0, 0, 0), 1) for u in (-0.53, 0, 0.53) for v in (-0.25, 0.25)]
-         + [((*at(u, 0), HIGH - 0.12 + big * 1.35), (0, 0, 0), 1) for u in (-0.265, 0.265)])
+def bed(line, z):
+    """Short pale straw, close together, for what is black to be seen on."""
+    r = random.Random(4)
+    floor_(line, inwards(z) + WALL + 0.01, z - 0.04, paint('#d8b668', rough=0.95, coat=0))
+    room = opening(line, 0.02)
+    x0, y0, x1, y1 = room.bounds
+    for tone in ('#fff0c2', '#f2d38c', '#e2bb66'):
+        lines = []
+        while len(lines) < 330:
+            x, y, a, long = r.uniform(x0, x1), r.uniform(y0, y1), r.uniform(0, math.pi), r.uniform(0.07, 0.19)
+            p, q = ((x + s * long * math.cos(a), y + s * long * math.sin(a)) for s in (-1, 1))
+            if room.contains(Point(p)) and room.contains(Point(q)):
+                lines.append([(*p, z + r.uniform(-0.03, 0.05)), (x + r.uniform(-0.02, 0.02), y + r.uniform(-0.02, 0.02), z + r.uniform(0, 0.09)), (*q, z + r.uniform(-0.03, 0.05))])
+        strands(lines, paint(tone, rough=0.6, coat=0.1), 0.014)
+
+
+def shone(sight):
+    """Black iron with a bright light on one side of it. All that there is between nearly
+    black and a pale grey is on every ball, so that it is seen to be round. That is painted
+    on, as real light would make the whole of it a little grey."""
+    m, n, l, b = nodes('shone', Base_Color=rgb('#030304'), Roughness=0.6, Specular_IOR_Level=0.0, Emission_Strength=1.0)
+    way = n.new('ShaderNodeNewGeometry')
+
+    def towards(v):
+        o = n.new('ShaderNodeVectorMath')
+        o.operation = 'DOT_PRODUCT'
+        o.inputs[1].default_value = v.normalized()
+        l.new(way.outputs['Normal'], o.inputs[0])
+        return o.outputs['Value']
+
+    def ramp(of, stops):
+        o = n.new('ShaderNodeValToRGB')
+        while len(o.color_ramp.elements) < len(stops):
+            o.color_ramp.elements.new(0.5)
+        for e, (at, c) in zip(o.color_ramp.elements, stops):
+            e.position, e.color = at, rgb(c)
+        l.new(of, o.inputs[0])
+        return o.outputs[0]
+
+    def mixed(how, x, y):
+        o = n.new('ShaderNodeMix')
+        o.data_type, o.blend_type = 'RGBA', how
+        o.inputs['Factor'].default_value = 1
+        l.new(x, o.inputs[6])
+        l.new(y, o.inputs[7])
+        return o.outputs[2]
+
+    # As many steps as there can be, or they are seen.
+    stops = []
+    for k in range(30):
+        v = 13 + 195 * (k / 29) ** 3.5
+        stops.append((0.28 + 0.72 * k / 29, '#%02x%02x%02x' % tuple(round(v * s + a) for s, a in ((0.955, 0), (0.975, 0), (1.02, 1)))))
+    bright = ramp(towards(sight.eye - sight.right * 0.42 + sight.up * 0.5), stops)
+    # On the other side there is a little light from what is round it, only at the edge.
+    face, near = n.new('ShaderNodeLayerWeight'), n.new('ShaderNodeAmbientOcclusion')
+    face.inputs['Blend'].default_value, near.inputs['Distance'].default_value = 0.5, 0.22
+    edge = mixed('MULTIPLY', ramp(face.outputs['Facing'], ((0.5, '#000000'), (0.9, '#555b6e'))),
+                 ramp(towards(sight.right * 0.8 - sight.up * 0.6), ((0.1, '#000000'), (0.8, '#ffffff'))))
+    l.new(mixed('MULTIPLY', mixed('LIGHTEN', bright, edge), near.outputs['Color']), b.inputs['Emission Color'])
+    return m
+
+
+def shot(line, sight):
+    """Three large cannonballs: two, and one on them in front."""
+    bed(line, HIGH - 0.09)
+    big, low, at = 0.385, 0.13, aslant('black')
+    x, y = (-0.12, -0.31) if sight is TABLE else (0, -0.3)
+    places = [(-0.39, 0.12, low), (0.39, 0.12, low)]
+    places.append((x, y, low + max(math.sqrt(4 * big * big - math.hypot(x - u, y - v) ** 2) for u, v, _ in places)))
+    laid(ball(big, (0, 0, -9), shone(sight)), [((*at(u, v), HIGH + z), (0, 0, 0), 1) for u, v, z in places])
 
 
 # ---- the wild one
@@ -250,17 +423,19 @@ def coin(far, thick, draft=False):
     face = gaussian_filter(mask(affinity.scale(skull(), 0.58 * far, 0.58 * far, origin=(0, 0)), n, far), n / 220)
     z = thick / 2 + far * (0.1 * face + 0.075 * np.clip((d - far * 0.86) / (far * 0.03), 0, 1) - 0.03 * np.clip((d - far * 0.955) / (far * 0.04), 0, 1))
     keep = d < far * 0.997
-    struck = mat('struck', lambda: shaded(nodes('struck', Base_Color=(1, 1, 1, 1), Metallic=1.0, Roughness=0.27)[0]))
+    # Not as much of a mirror as gold is, or it would be as dark as what is round it.
+    gold = {'Metallic': 0.85, 'Roughness': 0.34}
+    struck = mat('struck', lambda: shaded(nodes('struck', Base_Color=(1, 1, 1, 1), **gold)[0]))
     up, down = relief(z, far, struck, (0, 0, -9), keep=keep), relief(z, far, struck, (0, 0, -9), keep=keep)
     light = np.clip(face * 1.4 + np.clip((d - far * 0.85) / (far * 0.02), 0, 1), 0, 1)[..., None]
-    tone = lin('#ffc23a') * light + lin('#b8690c') * (1 - light)
+    tone = lin('#ffdc68') * light + lin('#eaa124') * (1 - light)
     for o in (up, down):
         a = o.data.color_attributes.new('tone', 'FLOAT_COLOR', 'POINT')
         c = np.ones((n * n, 4), np.float32)
         c[:, :3] = tone.reshape(-1, 3)
         a.data.foreach_set('color', c.ravel())
     down.data.transform(Matrix.Rotation(math.pi, 4, 'X'))
-    side = lathe([(far * 0.985, -thick / 2 - far * 0.045), (far, -thick / 2), (far, thick / 2), (far * 0.985, thick / 2 + far * 0.045)], (0, 0, -9), brass('#f7b52c', 0.25))
+    side = lathe([(far * 0.985, -thick / 2 - far * 0.045), (far, -thick / 2), (far, thick / 2), (far * 0.985, thick / 2 + far * 0.045)], (0, 0, -9), mat('edge', lambda: nodes('edge', Base_Color=rgb('#ffc53d'), **gold)[0]))
     return up, down, side
 
 
@@ -312,7 +487,7 @@ def stacked(got, far, thick, above, most=0.17):
 CHEST = (0.95, 0.62, 0.62, -0.32)
 
 
-def chest(kind=None):
+def chest():
     w, d, h, y = CHEST
     dark = mat('chest', lambda: shaded(wood(8, '#4d2412', '#8e4b22', 'x', 0.5, 0.2)))
     box_ = Outline([(-w, y - d), (w, y - d), (w, y + d), (-w, y + d)])
@@ -388,24 +563,17 @@ def doubloons(draft=False):
         placed(o, got)
 
 
-FULL_OF = {'white': pearls, 'blue': indigo, 'green': limes, 'red': apples, 'black': shot}
+FULL_OF = {'white': coconuts, 'blue': rum, 'green': limes, 'red': apples, 'black': shot}
 
 # The strength of the light of the sky that they are seen in.
 SKY = 0.62
 
 
-def vessel(kind, draft=False):
+def vessel(kind, sight=TABLE, draft=False):
     if kind == 'wild':
-        w, d, h, y = CHEST
-        around = [(-w, y - d), (w, y - d), (w, y + d), (-w, y + d)]
-        # One that stands in another is only seen over the edge of that.
-        shell = collected(lambda: band(Outline(around), [(-0.035, 0.0), (-0.035, h + 0.012), (0.06, h + 0.012), (0.06, 0.0)], None))
-        filled = collected(lambda: (lid(), doubloons(draft)))
-        return Vessel(collected(chest), filled, shell, h)
+        return Vessel(collected(lambda: (chest(), lid(), doubloons(draft))), CHEST[2])
     line = outline_of(kind)
-    zs = np.linspace(0.0, HIGH - 0.02, 16)
-    shell = collected(lambda: band(line, [(inwards(z) + 0.002, z) for z in zs] + [(inwards(z) + 0.07, z) for z in zs[::-1]], None))
-    return Vessel(collected(barrel, line, kind), collected(FULL_OF[kind], line), shell, HIGH)
+    return Vessel(collected(lambda: (barrel(line, kind), FULL_OF[kind](line, sight))), HIGH)
 
 
 def casks():

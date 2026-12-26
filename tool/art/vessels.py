@@ -1,6 +1,6 @@
 """What the barrels of Plunder and the baskets of Bazaar have in common: they have
-the shapes of the resources, stand in one another in a pile, and are drawn by the
-game as if they were painted on the table.
+the shapes of the resources, stand side by side, and are drawn by the game as if they
+were painted on the table.
 
 A token is 2 units across, and a vessel stands on z = 0.
 """
@@ -15,9 +15,11 @@ KINDS = ['white', 'blue', 'green', 'red', 'black', 'wild']
 # other's way.
 SIZE = {'white': 1.16, 'blue': 1.12, 'green': 1.14, 'red': 1.16, 'black': 1.13}
 
-# How high the next vessel in a pile stands above the one that it is in: as high as
-# a flat token is thick (tokenThickness in lib/ui/board_layout.dart).
-PITCH = 0.18
+# How much further each of the pictures of a token has it turned, in degrees. In the
+# game they stand side by side, and nobody has put them down all alike (`_turnOf` in
+# lib/ui/looks/vessels.dart). With its lid open a chest has no room to be turned so far.
+TURNS = {kind: (0, 14, -7 if kind == 'wild' else -17) for kind in KINDS}
+TOKENS = [kind + (f'-{i}' if i else '') for kind in KINDS for i in range(3)]
 
 # From where the game sees each kind of token on the table, on whatever screen: how
 # far to the left and towards the viewer a point of the table is seen that is one
@@ -181,30 +183,15 @@ def lit(sky=('#dcecff', '#cdb492'), strength=0.62, sun=2.7, warm='#fff0d6', soft
 
 
 class Vessel:
-    """One of a kind, about the origin: what it is [made] of, what it is [filled] with
-    and all that is outside of it as a [shell] without gaps. Its rim is [high] above
-    the table. One that it stands in is wider than it by [loose], where they would go
-    through each other otherwise."""
+    """One of a kind with all that is in it, about the origin: what it is [made] of, to
+    be copied. Its rim is [high] above the table."""
 
-    def __init__(self, made, filled, shell, high, loose=1.0):
-        self.made, self.filled, self.shell, self.high, self.loose = made, filled, shell, high, loose
+    def __init__(self, made, high):
+        self.made, self.high = made, high
 
-    def stand(self, part):
-        """Puts it on the table for a picture of one [part] of it. All the rest is
-        there as well, for its light and its shade, but only hides what is behind.
-
-        "vessel" is all of it with nothing in it, "nested" the same when it stands
-        in another one, and "cargo" what it is filled with."""
-        if part == 'cargo':
-            copied(self.filled, Matrix())
-            unseen = copied(self.made, Matrix())
-        else:
-            copied(self.made, Matrix())
-            # Of another one that it stands in no more than its sides are in the way.
-            lower = Matrix.Translation((0, 0, -PITCH)) @ Matrix.Diagonal((self.loose, self.loose, 1, 1))
-            unseen = copied(self.made + self.shell, lower) if part == 'nested' else []
-        for o in unseen:
-            o.is_holdout = True
+    def stand(self, turn=0):
+        """Puts it on the table, turned by so many degrees."""
+        copied(self.made, Matrix.Rotation(math.radians(turn), 4, 'Z'))
 
 
 # The part of the level of the rim that a picture of a vessel shows: to the left and

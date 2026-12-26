@@ -128,7 +128,7 @@ def bazaar():
             at, r = ((x0 + x1) / 2, (y0 + y1) / 2 + 0.005), 0.60 * (y1 - y0)
             areas.append(circle(r, *at))
             bowl = baskets.vessel('wild')
-            copied(bowl.made + bowl.filled, Matrix.Translation((*at, 0.02)) @ Matrix.Scale(r, 4))
+            copied(bowl.made, Matrix.Translation((*at, 0.02)) @ Matrix.Scale(r, 4))
             continue
         areas.append(a)
         solid(a.buffer(0.016), 0.075, (0, 0, 0.06), gilt, 0.012)

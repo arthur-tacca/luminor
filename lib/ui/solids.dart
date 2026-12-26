@@ -204,7 +204,7 @@ class TokenPiece extends StatelessWidget {
     required this.kind,
     required this.thickness,
     this.rise = 0,
-    this.nested = false,
+    this.which = 0,
     this.covered = false,
     this.loose = false,
   });
@@ -216,8 +216,8 @@ class TokenPiece extends StatelessWidget {
   /// the table.
   final double rise;
 
-  /// Whether it stands in another one, if it is something taller than a chip.
-  final bool nested;
+  /// A number that it has to itself ([Look.standingToken]).
+  final int which;
 
   /// Whether it has another on top of it, so that only its side can be seen.
   final bool covered;
@@ -236,13 +236,7 @@ class TokenPiece extends StatelessWidget {
         if (rise > 0) {
           canvas.save();
           canvas.transform(Matrix4.translationValues(0, 0, rise).storage);
-          look.standingToken(
-            canvas,
-            size,
-            resource,
-            nested: nested,
-            covered: covered,
-          );
+          look.standingToken(canvas, size, resource, which);
           canvas.restore();
           return;
         }
@@ -255,7 +249,7 @@ class TokenPiece extends StatelessWidget {
         );
         look.token(canvas, size, resource);
       },
-      of: (kind, thickness, nested, covered),
+      of: (kind, thickness, which),
       size: Size.infinite,
       // The token stays as it is, and its light is made less.
       child: lights == null

@@ -87,7 +87,7 @@ class _GameScreenState extends State<GameScreen>
   Duration _clock = Duration.zero;
 
   BoardLayout? _layout;
-  (Size, int)? _laidOutFor;
+  (Size, int, bool)? _laidOutFor;
 
   GameController get _game => widget.controller;
   Rules get _rules => _game.rules;
@@ -133,14 +133,18 @@ class _GameScreenState extends State<GameScreen>
   BoardLayout _layoutFor(Size size, GameState state) {
     // Besides the scores and the menu there may be one for full screen.
     final cornerCount = widget.immersive.offersFullScreen ? 3 : 2;
+    final inClusters = lookOf(context).inClusters;
     final layout = _layout;
-    if (layout != null && _laidOutFor == (size, cornerCount)) return layout;
-    _laidOutFor = (size, cornerCount);
+    final laidOutFor = (size, cornerCount, inClusters);
+    if (layout != null && _laidOutFor == laidOutFor) return layout;
+    _laidOutFor = laidOutFor;
+    final setup = _rules.data.setupFor(state.players.length);
     return _layout = BoardLayout(
       size,
       playerCount: state.players.length,
-      patronCount: _rules.data.setupFor(state.players.length).patrons,
+      patronCount: setup.patrons,
       cornerCount: cornerCount,
+      inClusters: inClusters ? setup : null,
     );
   }
 
@@ -260,14 +264,20 @@ class _GameScreenState extends State<GameScreen>
     final acting = _game.canStage;
     final picked = _game.picked;
     final line = arrangement.patronLine;
-    // A pile is tapped where it is seen, and a high one is seen some way
-    // beyond where it stands.
-    Rect pile(int kind) => Rect.fromLTRB(
-      layout.piles[kind].left,
-      layout.piles[kind].top - layout.token * 0.25,
-      layout.piles[kind].right,
-      layout.piles[kind].bottom,
-    );
+    // Two kinds of token may stand in the gaps of each other, so what is tapped is
+    // not always as simple as a box.
+    Widget supply(int kind, {required Tappable child}) {
+      final reach = layout.reach(kind);
+      final box = reach.getBounds();
+      return Positioned.fromRect(
+        rect: box,
+        child: ClipPath(
+          clipper: _Reach(reach.shift(-box.topLeft)),
+          clipBehavior: Clip.none,
+          child: child,
+        ),
+      );
+    }
 
     return [
       for (var tier = 1; tier <= tierCount; tier++) ...[
@@ -310,8 +320,8 @@ class _GameScreenState extends State<GameScreen>
         ),
 
       for (final r in Resource.values)
-        Positioned.fromRect(
-          rect: pile(r.index),
+        supply(
+          r.index,
           child: Tappable(
             label:
                 'Supply: ${state.supply.colours[r]} ${look.wordFor(r)}'
@@ -322,8 +332,8 @@ class _GameScreenState extends State<GameScreen>
             child: nothing,
           ),
         ),
-      Positioned.fromRect(
-        rect: pile(wildKind),
+      supply(
+        wildKind,
         child: Tappable(
           label:
               'Supply: ${state.supply.wild} wild'
@@ -591,7 +601,8 @@ class _GameScreenState extends State<GameScreen>
 
   /// The numbers on the supply piles: how many tokens lie in each, unless
   /// it is empty. They are labels, not part of the table: each stands
-  /// upright at the far left of the top of its pile.
+  /// upright at the far left of the top of its pile, or at the edge of its
+  /// cluster.
   List<Widget> _counts(BoardLayout layout) {
     final camera = layout.camera;
     final look = lookOf(context);
@@ -599,15 +610,17 @@ class _GameScreenState extends State<GameScreen>
       for (var kind = 0; kind < tokenKinds; kind++)
         if (_motion.lyingInPile(kind) case final count when count > 0)
           () {
-            final top = layout.pileToken(kind, count - 1);
             final rise = look.tokenRise(
               kind == wildKind ? null : Resource.values[kind],
             );
-            final height = count * layout.tokenThickness + rise * layout.token;
-            final corner = top.center - Offset(0.33, 0.33) * top.width;
+            final (corner, height) = layout.countAt(
+              kind,
+              count,
+              rise * layout.token,
+            );
             final size = max(
               13.0,
-              top.width * camera.scaleAt(corner, height) * 0.42,
+              layout.token * camera.scaleAt(corner, height) * 0.42,
             );
             return Positioned.fromRect(
               rect: Rect.fromCenter(
@@ -678,4 +691,17 @@ class _GameScreenState extends State<GameScreen>
       onClose: close,
     );
   }
+}
+
+/// What of a widget can be hit: all that is in the [path], and nothing else.
+class _Reach extends CustomClipper<Path> {
+  const _Reach(this.path);
+
+  final Path path;
+
+  @override
+  Path getClip(Size size) => path;
+
+  @override
+  bool shouldReclip(_Reach old) => old.path != path;
 }

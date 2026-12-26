@@ -247,26 +247,19 @@ class Bazaar extends VesselLook {
     );
   }
 
-  /// A round mat with the shape of what belongs there woven into it.
+  /// The shape of what belongs there, printed on the cloth.
   @override
-  void ring(Canvas canvas, Offset at, double token, Resource? kind) {
-    final ware = wareOf(kind);
-    final r = token / 2;
-    canvas.drawCircle(at, r * 1.24, Paint()..color = _border);
-    final thin = max(0.8, token * 0.026);
-    canvas.drawCircle(at, r * 1.2, stroke(thin, _thread));
-    canvas.drawCircle(
-      at,
-      r * 1.07,
-      stroke(thin, ware.pale.withValues(alpha: 0.85)),
-    );
-    final face = Rect.fromCircle(center: at, radius: r * 0.8);
+  void mark(Canvas canvas, Offset at, double token, Resource? kind) {
+    final face = Rect.fromCircle(center: at, radius: token * 0.42);
     final shape = kind == null ? wildOutline(face) : shapeOf(kind, face);
     canvas.drawPath(
       shape,
-      Paint()..color = ware.painted.withValues(alpha: 0.8),
+      Paint()..color = wareOf(kind).painted.withValues(alpha: 0.7),
     );
-    canvas.drawPath(shape, stroke(thin, ware.pale.withValues(alpha: 0.7)));
+    canvas.drawPath(
+      shape,
+      stroke(max(0.8, token * 0.026), _thread.withValues(alpha: 0.8)),
+    );
   }
 
   // ---- the tokens

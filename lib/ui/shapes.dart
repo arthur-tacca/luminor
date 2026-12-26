@@ -80,9 +80,12 @@ Path shapeOf(Resource? resource, Rect box) {
 
 /// The [upright] shape of [resource] at its tilt, turned about [centre].
 Path tilted(Path upright, Resource? resource, Offset centre) =>
-    upright.transform(
-      (Matrix4.translationValues(centre.dx, centre.dy, 0)
-            ..rotateZ(tiltOf(resource) * pi / 180)
-            ..multiply(Matrix4.translationValues(-centre.dx, -centre.dy, 0)))
-          .storage,
-    );
+    turned(upright, tiltOf(resource), centre);
+
+/// A [path] turned about [centre] by so many [degrees] to the right.
+Path turned(Path path, num degrees, Offset centre) => path.transform(
+  (Matrix4.translationValues(centre.dx, centre.dy, 0)
+        ..rotateZ(degrees * pi / 180)
+        ..multiply(Matrix4.translationValues(-centre.dx, -centre.dy, 0)))
+      .storage,
+);

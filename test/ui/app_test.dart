@@ -3493,6 +3493,40 @@ void main() {
       expect(late_.drewHandsWith, everyElement(isTrue));
     });
 
+    testWidgets('one with clusters has every token taken by a tap on it, where '
+        'the clusters go into each other as well', (tester) async {
+      final handle = tester.ensureSemantics();
+      final look = looks.firstWhere((look) => look.inClusters);
+      await pumpApp(
+        tester,
+        look: look.id,
+        size: const Size(780, 360),
+        savedGame: game(['Ann', 'Bob', 'Cy', 'Di']),
+      );
+      await tester.pumpAndSettle();
+      for (final resource in Resource.values) {
+        final tokens = find.byWidgetPredicate(
+          (widget) => widget is TokenPiece && widget.kind == resource.index,
+        );
+        final places = [
+          for (final token in tokens.evaluate())
+            tester.getCenter(find.byWidget(token.widget)),
+        ];
+        expect(places, hasLength(7));
+        for (final at in places) {
+          await tester.tapAt(at);
+          await tester.pumpAndSettle();
+          expect(
+            labelled('Staged: ${look.wordFor(resource)} token'),
+            findsOneWidget,
+            reason: '$resource at $at',
+          );
+          await tapLabel(tester, 'Cancel move');
+        }
+      }
+      handle.dispose();
+    });
+
     /// Where all the pieces, the symbols and what can be tapped are, each
     /// with what it is.
     List<String> laidOut(WidgetTester tester) {
@@ -3527,8 +3561,9 @@ void main() {
       Size(412, 915),
       Size(1280, 800),
     ]) {
-      testWidgets('everything is in the same place in all of them, and is '
-          'called the same but for a colour that is another: '
+      testWidgets('everything is in the same place in all of them, but for the '
+          'table where the tokens are in clusters, and is called the same but '
+          'for a colour that is another: '
           '${size.width.round()}x${size.height.round()}', (tester) async {
         final handle = tester.ensureSemantics();
         final playing = game(['Ann', 'Bob', 'Cy'], (state) {
@@ -3626,6 +3661,16 @@ void main() {
         for (final MapEntry(:key, :value) in as_.entries) {
           expect(value, hasLength(greaterThan(3)), reason: key);
         }
+
+        /// What of that is not on the table, nor as large as what is there: the
+        /// hands, and all that is read out.
+        List<String> besideTable(List<String> screen) => [
+          for (final line in screen)
+            if (!line.contains(' Rect.fromLTRB(') ||
+                line.startsWith(RegExp('PlayerPanel|AvatarDisc')))
+              line,
+        ];
+        Map<String, List<String>>? inClusters;
         for (final look in looks.skip(1)) {
           String called(String line) => Resource.values.fold(
             line,
@@ -3634,13 +3679,24 @@ void main() {
           );
           final screens = await screensOf(look);
           for (final MapEntry(:key, :value) in as_.entries) {
-            expect(
-              screens[key],
-              value.map(called),
-              reason: '$key, in ${look.name}',
-            );
+            final reason = '$key, in ${look.name}';
+            if (look.inClusters) {
+              expect(
+                besideTable(screens[key]!),
+                besideTable(value).map(called),
+                reason: reason,
+              );
+            } else {
+              expect(screens[key], value.map(called), reason: reason);
+            }
+          }
+          // They are all in the same place in every one that has clusters.
+          if (look.inClusters) {
+            expect(screens, inClusters ??= screens);
+            expect(screens['the game'], isNot(as_['the game']));
           }
         }
+        expect(inClusters, isNotNull);
         handle.dispose();
       });
     }

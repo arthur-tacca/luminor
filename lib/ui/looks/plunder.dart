@@ -11,7 +11,7 @@ import 'vessels.dart';
 /// A game of pirates, on the deck of a ship.
 ///
 /// The resources are barrels, each in the shape of its resource and full of what
-/// is worth stealing: pearls, indigo, limes, apples and cannonballs. The wild
+/// is worth stealing: coconuts, rum, limes, apples and cannonballs. The wild
 /// token is a chest of doubloons, which buy anything in any port. The cards show
 /// what a pirate needs, lying on a chart, then what a ship needs, and then what
 /// there is out at sea. The players are captains of every kind, each in a
@@ -253,34 +253,13 @@ class Plunder extends VesselLook {
     );
   }
 
-  /// The shape of what belongs there, in paint, with a ring of rope round it.
+  /// The shape of what belongs there, in paint.
   @override
-  void ring(Canvas canvas, Offset at, double token, Resource? kind) {
-    final ware = wareOf(kind);
-    final r = token / 2;
-    final round = rounded(
-      Rect.fromCircle(center: at, radius: r * 1.2),
-      r * 1.2,
-    );
-    canvas.drawRRect(round, Paint()..color = const Color(0x2E1A0C04));
-    cord(
-      canvas,
-      round,
-      max(1.6, token * 0.07),
-      const Color(0xFF9A7644),
-      const Color(0xFFEBD6A6),
-      finish.shade,
-    );
-    final shape = kind == null
-        ? wildOutline(Rect.fromCircle(center: at, radius: r * 0.8))
-        : shapeOf(kind, Rect.fromCircle(center: at, radius: r * 0.8));
+  void mark(Canvas canvas, Offset at, double token, Resource? kind) {
+    final face = Rect.fromCircle(center: at, radius: token * 0.42);
     canvas.drawPath(
-      shape,
-      Paint()..color = ware.painted.withValues(alpha: 0.72),
-    );
-    canvas.drawPath(
-      shape,
-      stroke(max(0.8, token * 0.03), ware.edge.withValues(alpha: 0.7)),
+      kind == null ? wildOutline(face) : shapeOf(kind, face),
+      Paint()..color = wareOf(kind).painted.withValues(alpha: 0.6),
     );
   }
 

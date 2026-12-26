@@ -38,19 +38,18 @@ def begin(samples, size):
 
 @makes
 def tokens(name):
-    """A part of a token as it is seen on the table: the basket itself, one that
-    stands in another, or what is in it."""
-    part, kind = name.split('-')
+    """A basket with what is in it, as it is seen on the table."""
+    kind, _, which = name.partition('-')
     begin(96, (1000, 1000))
     # Brass has the colour of what it mirrors, and would be green under a blue sky.
-    sky = {'sky': ('#ffe2b0', '#6b3a1c')} if kind == 'wild' and part != 'cargo' else {}
+    sky = {'sky': ('#ffe2b0', '#6b3a1c')} if kind == 'wild' else {}
     vessels.lit(strength=baskets.SKY, **sky)
     v = baskets.vessel(kind)
-    v.stand(part)
-    vessels.painted(kind, v.high, raw(name), out(name), 320)
+    v.stand(vessels.TURNS[kind][int(which or 0)])
+    vessels.painted(kind, v.high, raw(f'token-{name}'), out(f'token-{name}'), 320)
 
 
-tokens.names = [f'{part}-{kind}' for kind in vessels.KINDS for part in ('vessel', 'nested', 'cargo')]
+tokens.names = vessels.TOKENS
 
 
 @makes
@@ -58,8 +57,7 @@ def emblems(kind):
     """A basket with what is in it from straight above, to say what a card gives."""
     begin(96, (512, 512))
     vessels.lit(strength=0.75)
-    v = baskets.vessel(kind)
-    copied(v.made + v.filled, Matrix())
+    baskets.vessel(kind).stand()
     camera((0, 0, 20), ortho=2 * EMBLEM)
     shoot(raw(f'emblem-{kind}'))
     a = finish.load(raw(f'emblem-{kind}'))

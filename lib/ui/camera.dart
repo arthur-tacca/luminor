@@ -51,6 +51,14 @@ class Camera {
     view.height * (1 - _reach * _reach) / _cos,
   );
 
+  /// How far in from the side of such a [room] something reaches at its far edge,
+  /// if that is so far [inward] from the side of the view. There the table is seen
+  /// narrower than the view, so it is not as far.
+  static double reachOver(Size room, double inward) {
+    final view = room.width / (1 - _reach);
+    return room.width / 2 - (view / 2 - inward) * (1 + _reach);
+  }
+
   /// The point of the table the eye looks at, and where on the screen that
   /// point is seen.
   final Offset lookAt;

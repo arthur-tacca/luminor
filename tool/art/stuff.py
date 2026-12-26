@@ -228,26 +228,6 @@ def toned(rough=0.6, coat=0.0, bump=None, **more):
     return shaded(m)
 
 
-def worn(material, tone, share=0.7, soft=(0.51, 0.6)):
-    """Lighter, or whatever [tone] is, along its edges."""
-    n, l = material.node_tree.nodes, material.node_tree.links
-    b = next(x for x in n if x.type == 'BSDF_PRINCIPLED')
-    was = b.inputs['Base Color']
-    geo, ramp, mix = n.new('ShaderNodeNewGeometry'), n.new('ShaderNodeValToRGB'), n.new('ShaderNodeMix')
-    ramp.color_ramp.elements[0].position, ramp.color_ramp.elements[1].position = soft
-    ramp.color_ramp.elements[1].color = (share, share, share, 1)
-    mix.data_type = 'RGBA'
-    l.new(geo.outputs['Pointiness'], ramp.inputs[0])
-    l.new(ramp.outputs[0], mix.inputs['Factor'])
-    if was.links:
-        l.new(was.links[0].from_socket, mix.inputs[6])
-    else:
-        mix.inputs[6].default_value = was.default_value
-    mix.inputs[7].default_value = rgb(tone)
-    l.new(mix.outputs[2], was)
-    return material
-
-
 def brass(colour='#f2b93c', rough=0.24):
     return mat(f'brass {colour} {rough}', lambda: nodes('brass', Base_Color=rgb(colour), Metallic=1.0, Roughness=rough)[0])
 

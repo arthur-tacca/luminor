@@ -129,24 +129,22 @@ abstract class Look {
   /// of such a token is drawn by [standingToken], and none of it by [token].
   double tokenRise(Resource? resource) => 0;
 
+  /// Whether the tokens of a kind stand side by side in a cluster, as something
+  /// like that does, rather than lie on one another in a pile. Clusters take more
+  /// room, so this is the one thing in which a look has a say in where things are.
+  bool get inClusters => false;
+
   /// A token that stands higher than a chip, sides and all, the way it is seen
   /// from in front of the table. It is drawn as if it were painted on something
   /// flat at the level of its rim, where [size] is the room for the token. It may
   /// go on beyond that by two fifths of its width.
   ///
-  /// In a pile each stands inside the one under it. Of one that is [nested] like
-  /// that no more is seen than what is above the rim of the other, and of one that
-  /// is [covered] nothing of what is in it.
-  void standingToken(
-    Canvas canvas,
-    Size size,
-    Resource? resource, {
-    required bool nested,
-    required bool covered,
-  }) {}
+  /// Each has a number of its own, whatever that is, which says [which] of them it
+  /// is. So those that stand side by side need not all look the same.
+  void standingToken(Canvas canvas, Size size, Resource? resource, int which) {}
 
-  /// The outline of a token, from straight above, which is that of its shadow.
-  Path tokenOutline(Size size, Resource? resource) =>
+  /// The outline of such a token, from straight above, which is that of its shadow.
+  Path tokenOutline(Size size, Resource? resource, int which) =>
       Path()..addOval(Offset.zero & size);
 
   /// Whether there are lights in the tokens. They can go up and down (see

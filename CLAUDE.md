@@ -12,9 +12,9 @@ The design has three parts, and each has a section of its own below:
 - "The table" is how the table and the hands are laid out on the screen, and how
   the players use them. It is settled too.
 - "The visual design" is how everything looks, within that layout and those
-  ways of using it. The eight themes share the same layout. A first visit gets
-  Ultraviolet. The other choices are Starlight, Homespun, Afterglow, Bramble,
-  Plunder, Bazaar and Prototype.
+  ways of using it. The eight themes share the same layout, but for the tokens of
+  two of them. A first visit gets Ultraviolet. The other choices are Starlight,
+  Homespun, Afterglow, Bramble, Plunder, Bazaar and Prototype.
 
 ## Working agreement
 
@@ -113,8 +113,20 @@ to the visual design.
   requires go up the left side in the same way, and its points are in the
   bottom right corner.
 - A deck is a pile as high as the cards in it, and shows no number. A pile of
-  tokens is a stack of chips with a small label saying how many. Where a theme
-  has vessels instead of chips, they stand in one another.
+  tokens is a stack of chips with a small label saying how many.
+- Where a theme has vessels instead of chips, as Plunder and Bazaar do, they are
+  not in piles but in clusters. Those of a kind stand side by side, a little turned
+  and out of line, as if somebody had put them down there. That was asked for, and
+  it is the one thing that is laid out otherwise in one theme than in another. A
+  cluster has a spot for every token there can be, and a label like that of a pile.
+  Those on the outside are the first to be taken, and the others stay where they
+  are. A tap anywhere on a cluster takes one.
+- Clusters need more of the table than piles. On a screen that is wider than it is
+  high they are beside the market, two by each of its rows or all of them one behind
+  another, or else under it, whichever is the best there. The cards and the tokens
+  are somewhat smaller for it. On a phone that is held upright they are under the
+  market, where there is room to spare, and everything is larger than with piles.
+  The hands are the same as ever.
 - A lane is kept clear for the staging area between the hands and the table,
   as wide as a card, and a row under the table for the buttons. Where the
   hands lie along the bottom the lane is above them, and the buttons are
@@ -165,8 +177,8 @@ to the visual design.
   the menu.
 - Nothing that is staged moves because something else is. Each token goes
   straight to a place of its own, of which there are three, and stays there.
-- Tapping a pile in the supply only ever takes a token from it. When the
-  player can take no more of that kind, or no more at all, it does nothing.
+- Tapping a pile or a cluster in the supply only ever takes a token from it. When
+  the player can take no more of that kind, or no more at all, it does nothing.
   A staged token is put back by tapping it.
 - How many tokens a player has, of the ten they may, is not in their hand: it
   matters only to that player, on their turn. It is at the left end of the row
@@ -407,7 +419,8 @@ How everything looks, within the layout and the ways of using it above. It
 comes in themes. A theme says what is printed on the pieces, how the table and
 what is behind it look, what the avatars are, which letters are used, and how
 the hands, the buttons and the other controls look, outside the game itself as
-well. It does not say where any of that is.
+well. It does not say where any of that is, but for whether the tokens are in
+piles or in clusters.
 
 ### What every theme keeps to
 
@@ -425,7 +438,8 @@ well. It does not say where any of that is.
   keeps its name in code and data. Whatever is said below of the colours of the
   resources goes for the ones they have in that theme.
 - Each shape is a little tilted, always by the same angle wherever it is
-  (`tiltOf`), as they look wrong square to what they are on.
+  (`tiltOf`), as they look wrong square to what they are on. Only in a cluster some
+  are turned a little further.
 - The symbols that count tokens and cards, in the hands, in what a card costs
   and in what a patron requires, have no shapes, only their colour and a
   number. The numbers fill them, so that they can be small and still be read.
@@ -644,16 +658,18 @@ A game among pirates, on the deck of a ship. The resources are what they fight
 over, and each token is the thing itself and no picture of it on a chip.
 
 - The resources are what pirates carry off, in open barrels of the shapes that the
-  resources have: pearls in the white one, cakes of indigo with an anchor stamped
-  on them in the blue one, limes in the green one, two of them cut, apples in the
-  red one and cannonballs in the black one. The wild token is an open chest of
-  doubloons, which buy anything in any port. Round barrels were tried as well, and
-  the shaped ones were chosen.
-- A barrel has staves of plain wood, with hoops round it in the colour of the
-  resource. It is only 6 mm across on a phone, and what is in it is to be told there.
-  So there are a few large things in each, and nothing that is small.
-- Barrels stand in one another in a pile. Only the one on top is full. Of those
-  under it no more is to be seen than their rims.
+  resources have: three halves of coconuts in the white one, all with the white side
+  up, two bottles of rum in the blue one, limes in the green one, two of them cut,
+  apples in the red one and three cannonballs in the black one. The wild token is an
+  open chest of doubloons, which buy anything in any port. Round barrels were tried
+  as well, and the shaped ones were chosen.
+- A barrel has staves of plain wood, with a hoop round it in the colour of the
+  resource. It is only 5 mm across on a phone, and what is in it is to be told there.
+  So there are a few large things in each, and nothing that is small. There were
+  pearls and cakes of indigo at first, and nobody could make those out.
+- The cannonballs are as good as black, with a bright light on each, as that is what
+  makes them round. Their crate is of paler wood than the others and its hoops are
+  all black, or it would run together with them. Both were asked for.
 - The fronts of the cards are whole scenes in the light of the resource, which the
   chart has that things lie on, or the sky and the sea. In the first tier they are
   what a pirate needs (a spyglass, a cutlass, a compass, an hourglass), in the second
@@ -670,9 +686,9 @@ over, and each token is the thing itself and no picture of it on a chip.
   Which one is on which tile is fixed (`VISITORS` in `tool/art/plunder.py`) and means
   nothing, as in Starlight.
 - The table is the deck of a ship with a rail round it, over clear water. A place is
-  painted on it for each card and patron tile. For each pile of tokens there is a ring
-  of rope with the shape of the resource painted in it, which is seen where there are
-  none. Behind the set-up screen is a bay, with an island like a skull and two ships.
+  painted on it for each card and patron tile. Under the last token of each kind there
+  is its shape in paint, which is seen when there are none. Behind the set-up screen is
+  a bay, with an island like a skull and two ships.
 - Violet marks the player to move, the button to press and whatever is chosen. What
   the players use is of dark wood edged with brass, and what comes up over the game is
   a chart of the sea with a rope round it.
@@ -695,7 +711,7 @@ token is the thing itself: a basket of what they trade in.
   as well, and the shaped ones were chosen.
 - A basket is a rope of straw that is laid round and round, plain and in the colour of
   the resource by turns. What is in it is as large as in a barrel of Plunder, for the
-  same reason, and baskets stand in one another as those do.
+  same reason.
 - The fronts of the cards are whole scenes in the light of the resource, which the cloth
   has that things stand on, or the sky and the sand. In the first tier they are the
   tools of the trade (a mortar, a pair of scales, a sack, an abacus), in the second how
@@ -715,10 +731,9 @@ token is the thing itself: a basket of what they trade in.
   Starlight.
 - The table is a magenta cloth, printed with flowers and with a border of leaves. It lies
   on the flags of the market. A line of golden thread goes round the place for each card
-  and patron tile. For each pile of tokens there is a round mat with the shape of the
-  resource on it, which is seen where there are none. Behind the set-up screen is the
-  street of the market in the evening, with its lamps lit. All that the game is about
-  stands in front.
+  and patron tile. Under the last token of each kind its shape is printed on the cloth,
+  which is seen when there are none. Behind the set-up screen is the street of the market
+  in the evening, with its lamps lit. All that the game is about stands in front.
 - Turquoise, the glaze of the tiles, marks the player to move, the button to press and
   whatever is chosen. The words on that button are dark, as white ones could not be read
   on it. The backs of the first tier are a good deal duller than that. What the players
@@ -835,7 +850,8 @@ was, for looking at the game with nothing printed on it.
   too, and sees to it that what is written can be read in each. Another test
   goes through the screens in each of them, and fails if anything is in another
   place than in the others, or is called something else (`the looks` in
-  `app_test.dart`).
+  `app_test.dart`). Those with clusters are compared with each other, and only what
+  is not on the table with the rest.
 - A look that is light has to say so (`Look.brightness`), for the few parts
   that come with Flutter to go with it. What is dimmed is laid under something
   light then (`Look.dimming`), as there are words on that.
@@ -856,9 +872,19 @@ was, for looking at the game with nothing printed on it.
   `Look.standingToken` draws all of it, sides and all. In a `VesselLook` that is a
   picture of it as it is seen from in front of the table, painted on something flat
   that lies at the level of its rim. Seen through the camera it is upright again,
-  wherever it is on the table. There are three of each kind: the vessel by itself, one
-  that stands in another, and what is in it, which only the top one of a pile has. A
-  pile has one shadow, which goes by `Look.tokenOutline`.
+  wherever it is on the table. There are three pictures of each kind, turned a little
+  further to one side or the other (`TURNS` in `tool/art/vessels.py`). Which of them a
+  token has goes by the number of its sprite (`Sprite.serial`), so that it stays the
+  same wherever that goes. Its shadow is turned as well (`Look.tokenOutline`).
+- A look whose tokens stand in clusters says so (`Look.inClusters`), and the layout is
+  then told how many there are in the set-up of the game. All the ways to set clusters
+  out are in `Clusters`, which measures in widths of a token and knows nothing of the
+  screen. The layout chooses the hands as it does with piles, and then takes the way
+  that is the best balance of the cards and the tokens in the room that is left
+  (`_Fit.clustered`). A token there has the place `InPile` like any other, and its
+  level says which spot it has: the higher ones are further out. Two clusters may go
+  into the gaps of each other, so what is tapped for one of them is not always a box
+  (`BoardLayout.reach`).
 - What the light in a token throws on the table is a piece by itself
   (`TokenLight`, drawn by `Look.tokenLight`), which goes wherever the token
   does. A `PieceLayer` draws those before all its other pieces, and of a pile
@@ -906,8 +932,8 @@ was, for looking at the game with nothing printed on it.
   that moves, the backdrop and the table: it is drawn once, into a picture.
 - What stays as it is for a while is a picture as well (`Pictured`), which is
   made again when anything in it is to look otherwise. There is one of each hand,
-  deck and number at a pile, and one for each card, tile and pile of tokens that
-  lies still, with its shadow and its sides (`lying`). A card or a tile that is
+  deck and number at a pile, and one for each card, tile and pile or cluster of tokens
+  that lies still, with its shadow and its sides (`lying`). A card or a tile that is
   moving has one of its face alone, as its sides and its shadow never look the
   same for two frames. What has a light that goes up and down is in none
   (`varies`, in `PieceLayer`), as it would have to be made all the time.

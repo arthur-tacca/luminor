@@ -668,7 +668,11 @@ async function main() {
   await tap(exactly(another));
   await tap(/^Back to game$/);
   await shot('8-in-the-other-look');
-  expect((await position()) === before && ![null, lookBefore].includes(await keptLook()), 'another one changes nothing about the game');
+  // Things are read out in the order that they lie in, and tokens in clusters do not
+  // lie where piles do.
+  const inAnyOrder = (all) => all.split('\n').sort().join('\n');
+  expect(inAnyOrder(await position()) === inAnyOrder(before) && ![null, lookBefore].includes(await keptLook()),
+    'another one changes nothing about the game');
   await page.reload();
   await open();
   await sleep(300);

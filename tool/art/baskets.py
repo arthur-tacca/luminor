@@ -54,7 +54,7 @@ def basket(line, kind):
     for j in range(ROWS):
         z = min(COIL + j * (HIGH - COIL) / (ROWS - 1), HIGH - COIL * 0.9)
         coil(line, inwards(z), z, COIL * (1.06 if j == ROWS - 1 else 1.0), stitches, motifs, share[j], DYE[kind], KINDS.index(kind) * 10 + j, straw)
-    # Nothing is seen through it between the coils, not even one that it stands in.
+    # Nothing is seen through it between the coils.
     zs = np.linspace(0.06, HIGH - COIL, 9)
     band(line, [(inwards(z) + 0.035, z) for z in zs] + [(inwards(z) + 0.07, z) for z in zs[::-1]], mat('lining', lambda: paint('#8a6430', rough=0.9, coat=0)))
     floor_(line, inwards(0.05), 0.07, mat('bottom', lambda: paint('#7d5a2a', rough=0.95, coat=0)))
@@ -357,12 +357,12 @@ FULL_OF = {'white': salt, 'blue': pea_flowers, 'green': cardamom, 'red': chillie
 SKY = 0.66
 
 
-def vessel(kind, draft=False):
+def vessel(kind):
     if kind == 'wild':
-        return Vessel(collected(bowl), collected(saffron), [], BOWL)
+        return Vessel(collected(lambda: (bowl(), saffron())), BOWL)
     # Woven things have no sharp corners.
     line = outline_of(kind, {'green': 0.16, 'red': 0.16, 'black': 0.17}.get(kind, 0))
-    return Vessel(collected(basket, line, kind), collected(FULL_OF[kind], line), [], HIGH, 1.035)
+    return Vessel(collected(lambda: (basket(line, kind), FULL_OF[kind](line))), HIGH)
 
 
 def lidded():

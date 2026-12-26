@@ -232,10 +232,10 @@ enum PieceGroup {
 /// They are separate layers because they are redrawn at different times and
 /// lie at different heights. The pieces lying still change only when one
 /// sets off or arrives, and are pictures until then: one for each card and
-/// tile, and one for each pile of tokens. Those on show lie over the table once
-/// it has been dimmed, and cards off a deck can be moved by a finger there.
-/// Those on their way are redrawn at every tick of the clock, and always on
-/// top: whatever is in the air passes over what lies still.
+/// tile, and one for each pile or cluster of tokens. Those on show lie over the
+/// table once it has been dimmed, and cards off a deck can be moved by a finger
+/// there. Those on their way are redrawn at every tick of the clock, and always
+/// on top: whatever is in the air passes over what lies still.
 class PieceLayer extends StatelessWidget {
   const PieceLayer({
     super.key,
@@ -311,16 +311,20 @@ class PieceLayer extends StatelessWidget {
                   when passed >= layout.deckRow)
                 sprite,
           ];
-    // In a pile of tokens only the light of the top one is seen.
+    // In a pile of tokens only the light of the top one is seen. In a cluster none
+    // of them is covered.
+    final clusters = layout.clusters;
     final tops = <int, int>{
-      if (!_moving)
+      if (!_moving && clusters == null)
         for (final sprite in sprites)
           if (sprite.to case InPile(:final kind, :final level)) kind: level,
     };
-    bool shines(Sprite sprite) => switch (sprite.to) {
-      InPile(:final kind, :final level) when !_moving => level == tops[kind],
-      _ => sprite.type == PieceType.token,
+    bool isCovered(Sprite sprite) => switch (sprite.to) {
+      InPile(:final kind, :final level) => level < (tops[kind] ?? 0),
+      _ => false,
     };
+    bool shines(Sprite sprite) =>
+        sprite.type == PieceType.token && !isCovered(sprite);
     // What stays as it is for a while is in a picture, one for each place. That is
     // all but the lights that go up and down, and what is on its way or moved by
     // a finger.
@@ -330,7 +334,7 @@ class PieceLayer extends StatelessWidget {
         (sprite.type == PieceType.card ? lights.cards : shines(sprite));
     Object? pictureOf(Sprite sprite) => switch (sprite.to) {
       _ when _moving || varies(sprite) => null,
-      InPile(:final kind) => kind,
+      InPile(:final kind) => clusters?.groupOf(kind) ?? kind,
       _ when piled.contains(sprite) => 'piled',
       OffDeck(:final passed) when passed != passed.roundToDouble() => null,
       final place => place,
@@ -344,11 +348,7 @@ class PieceLayer extends StatelessWidget {
             look,
             sprite,
             poses[sprite]!,
-            above: switch (sprite.to) {
-              InPile(:final kind, :final level) when !_moving =>
-                tops[kind]! - level,
-              _ => 0,
-            },
+            covered: isCovered(sprite),
             inAir: pictureOf(sprite) == null && !varies(sprite),
           )
         : sprite == piled.last
@@ -413,15 +413,15 @@ class PieceLayer extends StatelessWidget {
     child: child,
   );
 
-  /// A piece, or a pile of [cards] with that one on top. A token may have some
-  /// more [above] it. One that is [inAir] has a new place all the time, but is not
-  /// built again for that.
+  /// A piece, or a pile of [cards] with that one on top. A token may be [covered]
+  /// by others. One that is [inAir] has a new place all the time, but is not built
+  /// again for that.
   List<Widget> _piece(
     Look look,
     Sprite sprite,
     Pose pose, {
     int cards = 1,
-    int above = 0,
+    bool covered = false,
     bool inAir = false,
   }) {
     switch (sprite.type) {
@@ -454,29 +454,23 @@ class PieceLayer extends StatelessWidget {
             ? null
             : Resource.values[sprite.id];
         final rise = look.tokenRise(resource) * layout.token;
-        final nested = switch (sprite.to) {
-          InPile(:final level) => !_moving && level > 0,
-          _ => false,
-        };
-        final drawn = _token(
+        final which = sprite.serial;
+        return _token(
           sprite.serial,
           pose,
           TokenPiece(
             kind: sprite.id,
             thickness: layout.tokenThickness,
             rise: rise,
-            nested: nested,
-            covered: above > 0,
+            which: which,
+            covered: covered,
             loose: sprite.to is! InPile,
           ),
           outline: rise > 0
-              ? look.tokenOutline(layout.tokenSize, resource)
+              ? look.tokenOutline(layout.tokenSize, resource, which)
               : null,
-          high: rise > 0 ? rise + (above + 1) * layout.tokenThickness : 0,
+          high: rise > 0 ? rise + layout.tokenThickness : 0,
         );
-        // Of a pile of those that stand in one another only the lowest has a
-        // shadow, which is that of all of them.
-        return rise > 0 && nested ? [drawn.last] : drawn;
       case PieceType.patron:
         return standing(
           key: sprite.serial,

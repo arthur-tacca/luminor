@@ -208,7 +208,7 @@ def table(at, wide, deep, high, tone, kinds, size, turn=0):
         v_ = baskets.vessel(kind)
         x = (i - (len(kinds) - 1) / 2) * wide / len(kinds)
         # They lean on something behind them, for all to see what is in them.
-        copied(v_.made + v_.filled, Matrix.Translation((x, 0.02, high + 0.55 * size)) @ Matrix.Rotation(math.radians(33), 4, 'X') @ Matrix.Scale(size, 4))
+        copied(v_.made, Matrix.Translation((x, 0.02, high + 0.55 * size)) @ Matrix.Rotation(math.radians(33), 4, 'X') @ Matrix.Scale(size, 4))
     new = [o for o in bpy.data.objects if o not in before and o.parent is None and o.type in ('MESH', 'CURVE') and not o.hide_render]
     return group(new, (x0, y0, 0), (0, 0, turn))
 

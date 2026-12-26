@@ -576,7 +576,7 @@ def carpet(t):
     token = baskets.vessel(t.kind)
     for x_, y_, size, turn in ((0.2, -0.2, 0.36, 20), (-0.38, 0.1, 0.36, 75), (0.26, 0.36, 0.3, 140)):
         at = Matrix.Translation((x_, y_, float(lift(np.float64(x_ / 2.15 + 0.5), np.float64(0.5))) - 0.0)) @ Matrix.Rotation(math.radians(turn), 4, 'Z')
-        made += copied(token.made + token.filled, at, size)
+        made += copied(token.made, at, size)
     group([group(made, (0, 0, 0), (0, 0, -58))], (-0.1, 0, -0.1), (22, -7, 0), 0.74)
     dunes(t, -3.4, 0.55, near=-2, reach=70, seed=3.1, size=1.9)
     framed(3.0, 0.0, 0.7)
