@@ -8,7 +8,7 @@ middle at the origin. What it shows lies about [HERE], in the part of the card t
 the cost and the strip leave free.
 """
 from sculpt import *
-from captains import gold, on, painted_clay, skull_and_bones
+from captains import skull_and_bones
 from vessels import lit
 
 HIGH = 1.39
@@ -427,7 +427,6 @@ def flag(t):
     s = c.modifiers.new('thick', 'SOLIDIFY')
     s.thickness = 0.012
     k = 0.4
-    from scipy.interpolate import RegularGridInterpolator
     for o in solid(skull_and_bones(k), 0.012, (0, 0, 0), paint('#f3ead2', rough=0.7, coat=0), 0.003):
         import bmesh
         b = bmesh.new()
