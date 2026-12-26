@@ -11,6 +11,7 @@ import 'package:luminor/ui/arrangement.dart' show wildKind;
 import 'package:luminor/ui/avatars.dart';
 import 'package:luminor/ui/board_layout.dart';
 import 'package:luminor/ui/looks/afterglow.dart';
+import 'package:luminor/ui/looks/bazaar.dart';
 import 'package:luminor/ui/looks/bramble.dart';
 import 'package:luminor/ui/looks/brushes.dart';
 import 'package:luminor/ui/looks/homespun.dart';
@@ -45,6 +46,7 @@ final Map<String, Look Function()> fresh = {
   'afterglow': Afterglow.new,
   'bramble': Bramble.new,
   'plunder': Plunder.new,
+  'bazaar': Bazaar.new,
   'prototype': Prototype.new,
 };
 
@@ -165,6 +167,7 @@ void main() {
     ('Starlight', Starlight.new, 'claw'),
     ('Homespun', Homespun.new, 'needle'),
     ('Plunder', Plunder.new, 'spyglass'),
+    ('Bazaar', Bazaar.new, 'mortar'),
   ]) {
     group('the pictures of $name', () {
       final id = name.toLowerCase();

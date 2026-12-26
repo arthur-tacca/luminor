@@ -32,6 +32,10 @@ FONTS = {'starlight': (800, 'exo2-extrabold.ttf', None), 'homespun': (800, 'gran
 # Those with rough edges.
 ROUGH = ['plunder']
 
+# Those whose letters are small for the size that they are given, and by how much. The
+# others have capitals about 0.7 high.
+SMALL = {'bazaar': 0.82}
+
 look = sys.argv[1]
 weight, name, other = FONTS[look]
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -54,7 +58,7 @@ if other:
         if record.nameID in (1, 3, 4, 6, 16, 18):
             record.string = other
 
-em = font['head'].unitsPerEm
+em = font['head'].unitsPerEm = round(font['head'].unitsPerEm * SMALL.get(look, 1))
 
 
 def thinned(font, much):

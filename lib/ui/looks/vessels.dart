@@ -621,7 +621,7 @@ abstract class VesselLook extends Look {
   );
 
   /// How far the picture of a frame goes, from its middle, when a player has a
-  /// circle as large as one (PORT in tool/art/plunder.py).
+  /// circle as large as one (PORT in plunder.py and bazaar.py, in tool/art).
   static const double _frame = 1.16;
 
   /// One of the players in their frame.

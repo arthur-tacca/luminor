@@ -1,4 +1,5 @@
 import 'afterglow.dart';
+import 'bazaar.dart';
 import 'bramble.dart';
 import 'homespun.dart';
 import 'look.dart';
@@ -17,6 +18,7 @@ final List<Look> looks = [
   Afterglow(),
   Bramble(),
   Plunder(),
+  Bazaar(),
   Prototype(),
 ];
 

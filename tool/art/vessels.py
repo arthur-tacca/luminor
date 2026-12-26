@@ -183,10 +183,11 @@ def lit(sky=('#dcecff', '#cdb492'), strength=0.62, sun=2.7, warm='#fff0d6', soft
 class Vessel:
     """One of a kind, about the origin: what it is [made] of, what it is [filled] with
     and all that is outside of it as a [shell] without gaps. Its rim is [high] above
-    the table."""
+    the table. One that it stands in is wider than it by [loose], where they would go
+    through each other otherwise."""
 
-    def __init__(self, made, filled, shell, high):
-        self.made, self.filled, self.shell, self.high = made, filled, shell, high
+    def __init__(self, made, filled, shell, high, loose=1.0):
+        self.made, self.filled, self.shell, self.high, self.loose = made, filled, shell, high, loose
 
     def stand(self, part):
         """Puts it on the table for a picture of one [part] of it. All the rest is
@@ -200,7 +201,8 @@ class Vessel:
         else:
             copied(self.made, Matrix())
             # Of another one that it stands in no more than its sides are in the way.
-            unseen = copied(self.made + self.shell, Matrix.Translation((0, 0, -PITCH))) if part == 'nested' else []
+            lower = Matrix.Translation((0, 0, -PITCH)) @ Matrix.Diagonal((self.loose, self.loose, 1, 1))
+            unseen = copied(self.made + self.shell, lower) if part == 'nested' else []
         for o in unseen:
             o.is_holdout = True
 

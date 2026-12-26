@@ -107,3 +107,35 @@ def plunder():
     solid(back, 0.1, (0, 0, -0.03), wood(4, '#2b170c', '#5a3218', 'x', 0.45, 0.35), 0.02)
     letters = unary_union([a for (c, _), a in zip(got, areas) if c in 'Lumin'] + [a for (c, _), a in zip(got, areas) if c in 'or'])
     return back, letters
+
+
+# ---- Bazaar
+
+def bazaar():
+    """Letters of ivory with an edge of brass, let into a board of lacquer, and the bowl of
+    saffron for the "o"."""
+    import baskets
+    from vessels import lit
+    lit(('#fff0d8', '#6b3a1c'), strength=0.72, sun=2.7, soft=9)
+    f = font('rakkas/Rakkas-Regular.ttf')
+    got = word(f, 'Luminor', 0.03)
+    gilt = brass('#f0b043', 0.27)
+    ivory_ = mat('ivory letters', lambda: paint('#ead3a4', rough=0.34, coat=0.5))
+    areas = []
+    for c, a in got:
+        if c == 'o':
+            x0, y0, x1, y1 = a.bounds
+            at, r = ((x0 + x1) / 2, (y0 + y1) / 2 + 0.005), 0.60 * (y1 - y0)
+            areas.append(circle(r, *at))
+            bowl = baskets.vessel('wild')
+            copied(bowl.made + bowl.filled, Matrix.Translation((*at, 0.02)) @ Matrix.Scale(r, 4))
+            continue
+        areas.append(a)
+        solid(a.buffer(0.016), 0.075, (0, 0, 0.06), gilt, 0.012)
+        solid(a.buffer(-0.006), 0.105, (0, 0, 0.06), ivory_, 0.012)
+    whole = unary_union(areas)
+    back = whole.buffer(0.085, 24).buffer(-0.03).buffer(0.02)
+    back = unary_union([Polygon(p.exterior) for p in parts(back)])
+    solid(back, 0.07, (0, 0, -0.03), gilt, 0.018)
+    solid(back.buffer(-0.018), 0.09, (0, 0, -0.03), paint('#33052a', rough=0.45, coat=0.4), 0.012)
+    return back, whole

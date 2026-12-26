@@ -143,3 +143,118 @@ def chart(n=768):
     out = out * (1 + 0.16 * dry[..., None])
     return out + (hexed('#5fa3a5') - out) * np.clip(0.42 * drawn + 0.52 * coast, 0, 1)[..., None]
 
+
+
+# ---- Bazaar
+
+def printed(n, draw, soft=0.0, over=3):
+    """What [draw] puts on a cloth that goes on for ever, from 0 to 1. It is given a
+    pen, and how many points there are to a whole width."""
+    im = Image.new('L', (n * over, n * over), 0)
+    draw(ImageDraw.Draw(im), n * over)
+    a = np.asarray(im.resize((n, n), Image.LANCZOS)).astype(np.float32) / 255
+    return gaussian_filter(a, soft, mode='wrap') if soft else a
+
+
+def petal(pen, x, y, way, near, far, wide, fill, blunt=0.75):
+    """A petal that points [way], in degrees, from [near] to [far] off (x, y)."""
+    c, s = math.cos(math.radians(way)), math.sin(math.radians(way))
+    t = np.linspace(0, 1, 18)
+    half = wide / 2 * np.sin(math.pi * t ** blunt)
+    u = near + (far - near) * t
+    line = np.concatenate([np.stack([u, half], 1), np.stack([u, -half], 1)[::-1]])
+    pen.polygon([(x + a * c - b * s, y + a * s + b * c) for a, b in line], fill=fill)
+
+
+def everywhere(n, columns, rows):
+    """Where the flowers of a cloth are, every other row between those of the last,
+    and once more beyond each edge."""
+    for j in range(-1, rows + 1):
+        for i in range(-1, columns + 1):
+            yield (i + 0.5 * (j % 2)) * n / columns, j * n / rows, j % rows
+
+
+def cloth(n=1024):
+    """Cotton printed by hand, with a block for each colour."""
+    columns, rows = 8, 10
+
+    def flowers(pen, m):
+        a = m / columns
+        for x, y, _ in everywhere(m, columns, rows):
+            for k in range(6):
+                petal(pen, x, y, 60 * k, 0.055 * a, 0.29 * a, 0.125 * a, 255)
+
+    def sprigs(pen, m):
+        a = m / columns
+        for x, y, _ in everywhere(m, columns, rows):
+            pen.ellipse((x - 0.052 * a, y - 0.052 * a, x + 0.052 * a, y + 0.052 * a), fill=255)
+            for s in (-1, 1):
+                petal(pen, x + 0.5 * a, y, 90 * s, 0.03 * a, 0.17 * a, 0.075 * a, 235)
+            for k in range(6):
+                w = math.radians(60 * k + 30)
+                u, v, r = x + 0.27 * a * math.cos(w), y + 0.27 * a * math.sin(w), 0.02 * a
+                pen.ellipse((u - r, v - r, u + r, v + r), fill=215)
+
+    y, x = np.mgrid[0:n, 0:n].astype(np.float32)
+    # Neither colour is quite as thick everywhere.
+    thin = 0.9 + 0.35 * cloudy((n, n), 40, 41) + 0.16 * cloudy((n, n), 3, 42)
+    out = np.broadcast_to(hexed('#7a1546'), (n, n, 3)).copy()
+    out += (hexed('#8f2459') - out) * np.clip(printed(n, flowers, 0.6) * thin, 0, 1)[..., None]
+    out += (hexed('#a9446d') - out) * np.clip(printed(n, sprigs, 0.6) * thin * 0.9, 0, 1)[..., None]
+    threads = n / 4
+    weave = np.sin(x * math.tau * threads / n) * np.sin(y * math.tau * threads / n)
+    worn = 1 + 0.10 * cloudy((n, n), 90, 43) + 0.05 * cloudy((n, n), (1.0, 14), 44) + 0.05 * cloudy((n, n), (14, 1.0), 45) + 0.025 * weave
+    return out * worn[..., None]
+
+
+def flags(n=1024):
+    """The floor of a covered market, where many have walked."""
+    rows = columns = 6
+    a = n / rows
+    y, x = np.mgrid[0:n, 0:n].astype(np.float32)
+    x_, y_ = x + 2.4 * cloudy((n, n), 9, 51) + 1.5 * cloudy((n, n), 3, 52), y + 2.4 * cloudy((n, n), 9, 53) + 1.5 * cloudy((n, n), 3, 54)
+    j = np.floor(y_ / a).astype(int)
+    u = x_ / a + 0.5 * (j % 2)
+    i = np.floor(u).astype(int)
+    p, q = (u - i) * a, y_ - j * a
+    # How far it is to the edge of a flag, whose corners are round.
+    r = 0.1 * a
+    dx, dy = np.maximum(np.abs(p - a / 2) - a / 2 + r, 0), np.maximum(np.abs(q - a / 2) - a / 2 + r, 0)
+    inside = np.maximum(np.abs(p - a / 2), np.abs(q - a / 2)) - a / 2 + r
+    far = r - np.where((dx > 0) & (dy > 0), np.hypot(dx, dy), inside)
+    g = np.random.default_rng(9)
+    tone = g.uniform(0.86, 1.1, (rows, columns))[j % rows, i % columns]
+    warm = g.uniform(-0.035, 0.035, (rows, columns))[j % rows, i % columns]
+    grain = 1 + 0.10 * cloudy((n, n), 34, 55) + 0.09 * cloudy((n, n), 7, 56) + 0.06 * cloudy((n, n), 1.2, 57)
+    out = hexed('#664737') * (tone * grain)[..., None] * (1 + warm[..., None] * np.array([1, 0, -1]))
+    # Hollow in the middle, and light where the edge is seen from the upper left.
+    out *= (1 - 0.16 * np.exp(-(far / (0.1 * a)) ** 2))[..., None]
+    lit = np.clip(1 - np.abs(far - 0.055 * a) / (0.02 * a), 0, 1) * np.where((p < a / 2) & (q < a * 0.7) | (q < 0.15 * a), 1, 0)
+    out *= (1 + 0.16 * gaussian_filter(lit.astype(np.float32), 0.7, mode='wrap'))[..., None]
+    joint = np.clip(1.15 - far / (0.025 * a), 0, 1)[..., None]
+    return out + (hexed('#2b1c18') - out) * 0.92 * joint
+
+
+def lacquer():
+    """What the traders' trays are of."""
+    return boards(384, 1, '#3f1530', None, 12, lengths=1, rough=1.15)
+
+
+def damask(n=768):
+    """A cloth that has its pattern woven into it: leaves within leaves."""
+    columns, rows = 5, 6
+
+    def leaves(pen, m):
+        a, b = m / columns, m / rows
+        for x, y, _ in everywhere(m, columns, rows):
+            for f, tone in ((1.0, 255), (0.9, 0), (0.7, 175), (0.36, 60)):
+                petal(pen, x, y - b * 0.98 * f, 90, 0, 1.96 * b * f, 0.98 * a * f, tone, 1.0)
+            for k in range(8):
+                petal(pen, x, y, 45 * k, 0.02 * a, 0.12 * a, 0.05 * a, 255)
+
+    y, x = np.mgrid[0:n, 0:n].astype(np.float32)
+    a = printed(n, leaves, 0.8)
+    threads = n / 4
+    weave = 0.03 * np.sin(x * math.tau * threads / n) + 0.02 * np.sin(y * math.tau * threads / n)
+    out = np.broadcast_to(hexed('#3d1130'), (n, n, 3)) + (hexed('#5a2145') - hexed('#3d1130')) * (a * (0.72 + 0.2 * cloudy((n, n), 50, 61)))[..., None]
+    return out * (1 + weave + 0.08 * cloudy((n, n), 60, 62) + 0.04 * cloudy((n, n), (1, 9), 63))[..., None]

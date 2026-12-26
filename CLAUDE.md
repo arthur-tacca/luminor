@@ -12,9 +12,9 @@ The design has three parts, and each has a section of its own below:
 - "The table" is how the table and the hands are laid out on the screen, and how
   the players use them. It is settled too.
 - "The visual design" is how everything looks, within that layout and those
-  ways of using it. The seven themes share the same layout. A first visit gets
+  ways of using it. The eight themes share the same layout. A first visit gets
   Ultraviolet. The other choices are Starlight, Homespun, Afterglow, Bramble,
-  Plunder and Prototype.
+  Plunder, Bazaar and Prototype.
 
 ## Working agreement
 
@@ -412,8 +412,8 @@ well. It does not say where any of that is.
 ### What every theme keeps to
 
 - It is a real board game: cards, round tokens a bit like poker chips, and a
-  slight depth to everything. In Plunder the tokens are small barrels instead,
-  in the shapes of the resources. That was asked for.
+  slight depth to everything. In Plunder the tokens are small barrels instead, and
+  in Bazaar small baskets, in the shapes of the resources. That was asked for.
 - The resources are white, blue, green, red and black, in that order, and the
   wild token is gold, a slightly dark yellow. Each resource has a shape as
   well: white a triangle standing on one of its sides, blue an ellipse, green
@@ -682,6 +682,53 @@ over, and each token is the thing itself and no picture of it on a chip.
   The name of the game is in letters that are cut out of gold, and has a doubloon in
   it.
 
+### Bazaar
+
+A game among merchants, on a printed cloth in a covered market. As in Plunder, each
+token is the thing itself: a basket of what they trade in.
+
+- The resources are what is brought there from far away, in baskets of the shapes that
+  the resources have: salt in the white one, with a small wooden scoop, the blue flowers
+  of the butterfly pea, cardamom in the green one, chillies in the red one and pepper in
+  the black one. Without the scoop nobody could tell that it is salt. The wild token is
+  a bowl of brass with saffron in it, which pays for any other. Round baskets were tried
+  as well, and the shaped ones were chosen.
+- A basket is a rope of straw that is laid round and round, plain and in the colour of
+  the resource by turns. What is in it is as large as in a barrel of Plunder, for the
+  same reason, and baskets stand in one another as those do.
+- The fronts of the cards are whole scenes in the light of the resource, which the cloth
+  has that things stand on, or the sky and the sand. In the first tier they are the
+  tools of the trade (a mortar, a pair of scales, a sack, an abacus), in the second how
+  the goods travel (a camel, a river boat, an elephant, a flying carpet with the baskets
+  of the game on it), and in the third where the road leads (a caravan, a harbour, a
+  palace, a market at night). There is a picture of each in the colour of every
+  resource. A card has the one that its id gives it. What it gives is shown by the
+  basket, seen from straight above.
+- The backs are glazed tiles: teal with stars of eight points for the first tier,
+  terracotta with stars of six for the second and plum with scales for the third. The
+  dots are studs of ivory in brass, in the middle of a star or a scale.
+- The avatars are twelve merchants from all along the road, animals in what they would
+  wear there. Each is before a wall of plaster petals, in a ring of brass that is cut out
+  in bows. The patrons are ten of them in the kitchens of palaces, which buy from whoever
+  can supply them, in a frame of dark wood with diamonds let into it. Which one is on
+  which tile is fixed (`VISITORS` in `tool/art/bazaar.py`) and means nothing, as in
+  Starlight.
+- The table is a magenta cloth, printed with flowers and with a border of leaves. It lies
+  on the flags of the market. A line of golden thread goes round the place for each card
+  and patron tile. For each pile of tokens there is a round mat with the shape of the
+  resource on it, which is seen where there are none. Behind the set-up screen is the
+  street of the market in the evening, with its lamps lit. All that the game is about
+  stands in front.
+- Turquoise, the glaze of the tiles, marks the player to move, the button to press and
+  whatever is chosen. The words on that button are dark, as white ones could not be read
+  on it. The backs of the first tier are a good deal duller than that. What the players
+  use is of dark red lacquer edged with brass, and what comes up over the game is a cloth
+  with leaves woven into it and beads of ivory round it.
+- Everything is written in cream, in Lalezar, which has only one weight. Its letters are
+  small for their size, so those in the file here are larger (`tool/art/font.py`). As in
+  the others, only the Latin ones are there. The name of the game is in letters of ivory
+  with an edge of brass, and has the bowl of saffron in it.
+
 ### Prototype
 
 The dummy style that there was while the game was being made. It is kept as it
@@ -799,19 +846,19 @@ was, for looking at the game with nothing printed on it.
   name of the one that it is in the place of. (`glow-black` is in the place of
   none, as only the black light throws no light about.) The rest are the ones
   that `Starlight` has, and are shared with it (`Pictures.over`).
-- A look whose tokens are vessels, as they are in Plunder, is a `VesselLook`. That
-  draws everything, and the look itself says no more than what is its own: the
-  colours, which scenes and avatars there are, what is round the table, and what the
-  places on it look like.
+- A look whose tokens are vessels, as they are in Plunder and Bazaar, is a
+  `VesselLook`. That draws everything, and the look itself says no more than what is its
+  own: the colours, which scenes and avatars there are, what is round the table, and what
+  the places on it look like.
 - What a resource is called is asked of the look (`Look.wordFor`), as it may
   have another colour there. No label goes by the name that it has in the code.
 - A token that stands higher than a chip says how much (`Look.tokenRise`), and
-  `Look.standingToken` draws all of it, sides and all. In Plunder that is a picture of
-  it as it is seen from in front of the table, painted on something flat that lies at
-  the level of its rim. Seen through the camera it is upright again, wherever it is on
-  the table. There are three of each kind: the vessel by itself, one that stands in
-  another, and what is in it, which only the top one of a pile has. A pile has one
-  shadow, which goes by `Look.tokenOutline`.
+  `Look.standingToken` draws all of it, sides and all. In a `VesselLook` that is a
+  picture of it as it is seen from in front of the table, painted on something flat
+  that lies at the level of its rim. Seen through the camera it is upright again,
+  wherever it is on the table. There are three of each kind: the vessel by itself, one
+  that stands in another, and what is in it, which only the top one of a pile has. A
+  pile has one shadow, which goes by `Look.tokenOutline`.
 - What the light in a token throws on the table is a piece by itself
   (`TokenLight`, drawn by `Look.tokenLight`), which goes wherever the token
   does. A `PieceLayer` draws those before all its other pieces, and of a pile
@@ -877,12 +924,14 @@ was, for looking at the game with nothing printed on it.
   just been chosen are still on their way. Everything is drawn again when they
   come. The tests of the whole app have them there from the start, and those of
   single pieces go without.
-- The pictures of Starlight, Ultraviolet, Homespun and Plunder are made in
+- The pictures of Starlight, Ultraviolet, Homespun, Plunder and Bazaar are made in
   `tool/art`, out of models that are written down in Python and rendered with
   Blender. The pictures themselves are in the repository, so that is only needed for
   changing one. `make.py` makes those of Starlight and Ultraviolet, `homespun.py`
-  those of Homespun and `plunder.py` those of Plunder. Each says at its top how it is
-  run, and they share what is in `bench.py`, `kit.py`, `grounds.py` and `finish.py`. At
+  those of Homespun, `plunder.py` those of Plunder and `bazaar.py` those of Bazaar. Each
+  says at its top how it is run, and they share what is in `bench.py`, `kit.py`,
+  `grounds.py` and `finish.py`. The last two share a good deal more: the tokens
+  (`vessels.py`), the scenes (`voyage.py`) and how figures are modelled (`sculpt.py`). At
   the foot of `make.py` is which pictures Ultraviolet has of its own: one of those that
   is changed for Starlight has to be made for both. `font.py` makes the files of
   letters.

@@ -31,6 +31,7 @@ flutter:
     - assets/looks/ultraviolet/
     - assets/looks/homespun/
     - assets/looks/plunder/
+    - assets/looks/bazaar/
   fonts:
     - family: Chakra Petch
       fonts:
@@ -50,4 +51,8 @@ flutter:
     - family: Cutlass
       fonts:
         - asset: assets/looks/plunder/cutlass-bold.ttf
+          weight: 800
+    - family: Lalezar
+      fonts:
+        - asset: assets/looks/bazaar/lalezar-regular.ttf
           weight: 800
