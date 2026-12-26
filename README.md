@@ -34,10 +34,11 @@ dart run tool/simulate.dart    # thousands of games between simple computer play
   the table. Each move is put together beside the hand of the player making
   it, and made with a button under the table; the pieces travel to wherever
   the move takes them.
-- `lib/ui/looks/` holds the six themes. Hold down the cog during a game to
+- `lib/ui/looks/` holds the seven themes. Hold down the cog during a game to
   choose between Ultraviolet (the default), Starlight (with a black light
   in place of purple), Homespun (sewn pieces), Afterglow (arcade robots),
-  Bramble (woodland prints) and Prototype (the original plain pieces).
+  Bramble (woodland prints), Plunder (pirates, with barrels for tokens) and
+  Prototype (the original plain pieces).
   Each theme is a subclass of `Look` listed in `looks.dart`. The list beside
   them says how the lights in the tokens of Ultraviolet and Starlight go up
   and down, if at all, "Cards too" whether those on the cards do as well, and
@@ -49,8 +50,8 @@ dart run tool/simulate.dart    # thousands of games between simple computer play
   of players, as small tables that can be edited by hand.
 - `assets/looks/` holds the pictures and fonts. Afterglow and Bramble use
   sheets of illustrations and portraits. To change the rendered artwork
-  for Starlight, Ultraviolet or Homespun, see the instructions at the top
-  of `tool/art/make.py` and `tool/art/homespun.py`.
+  for Starlight, Ultraviolet, Homespun or Plunder, see the instructions at
+  the top of `make.py`, `homespun.py` and `plunder.py` in `tool/art/`.
 - `tool/simulate.dart` plays the game against itself to show how a change to
   those tables affects the length and shape of a game.
 

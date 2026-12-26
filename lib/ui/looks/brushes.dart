@@ -82,6 +82,76 @@ void spread(
   );
 }
 
+/// Where one is after going [far] round the edge of [shape], clockwise from
+/// its top left corner, and which way one is going there.
+(Offset, double) pointOn(RRect shape, double far) {
+  final r = shape.blRadiusX;
+  final middle = shape.outerRect.deflate(r);
+  final sides = [
+    (middle.topLeft, middle.width, middle.topRight),
+    (middle.topRight, middle.height, middle.bottomRight),
+    (middle.bottomRight, middle.width, middle.bottomLeft),
+    (middle.bottomLeft, middle.height, middle.topLeft),
+  ];
+  final corner = r * pi / 2;
+  for (final (i, (from, long, to)) in sides.indexed) {
+    final way = i * pi / 2;
+    final out = Offset.fromDirection(way - pi / 2, r);
+    if (far <= long) {
+      return (from + out + Offset.fromDirection(way, far), way);
+    }
+    far -= long;
+    if (far <= corner || i == sides.length - 1) {
+      final turned = r == 0 ? 0.0 : min(far, corner) / r;
+      return (
+        to + Offset.fromDirection(way - pi / 2 + turned, r),
+        way + turned,
+      );
+    }
+    far -= corner;
+  }
+  throw StateError('A shape has four sides');
+}
+
+/// How far it is round the edge of [shape].
+double wayAround(RRect shape) {
+  final r = shape.blRadiusX;
+  return 2 * (shape.width + shape.height) - 8 * r + 2 * pi * r;
+}
+
+/// A cord round the edge of [shape], twisted out of a [dark] strand and a [pale]
+/// one. It throws a little [shade].
+void cord(
+  Canvas canvas,
+  RRect shape,
+  double thick,
+  Color dark,
+  Color pale,
+  Color shade,
+) {
+  canvas.drawRRect(
+    shape.shift(Offset(0, thick * 0.25)),
+    stroke(thick, shade.withValues(alpha: 0.28)),
+  );
+  canvas.drawRRect(shape, stroke(thick, dark));
+  final whole = wayAround(shape);
+  final count = (whole / (thick * 0.74)).round();
+  final path = Path();
+  for (var i = 0; i < count; i++) {
+    final (at, way) = pointOn(shape, whole * i / count);
+    final along = Offset.fromDirection(way, thick * 0.3);
+    final across = Offset.fromDirection(way + pi / 2, thick * 0.27);
+    final (a, b) = (at - along + across, at + along - across);
+    path
+      ..moveTo(a.dx, a.dy)
+      ..lineTo(b.dx, b.dy);
+  }
+  canvas.drawPath(
+    path,
+    stroke(thick * 0.42, pale)..strokeCap = StrokeCap.round,
+  );
+}
+
 /// The name of the game as a [picture], or in the letters that everything is
 /// written in while that is not there. They are [size] large, and stand where
 /// letters would: whatever goes on beyond them in the picture does so here.

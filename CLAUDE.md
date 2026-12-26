@@ -12,9 +12,9 @@ The design has three parts, and each has a section of its own below:
 - "The table" is how the table and the hands are laid out on the screen, and how
   the players use them. It is settled too.
 - "The visual design" is how everything looks, within that layout and those
-  ways of using it. The six themes share the same layout. A first visit gets
-  Ultraviolet. The other choices are Starlight, Homespun, Afterglow, Bramble
-  and Prototype.
+  ways of using it. The seven themes share the same layout. A first visit gets
+  Ultraviolet. The other choices are Starlight, Homespun, Afterglow, Bramble,
+  Plunder and Prototype.
 
 ## Working agreement
 
@@ -113,7 +113,8 @@ to the visual design.
   requires go up the left side in the same way, and its points are in the
   bottom right corner.
 - A deck is a pile as high as the cards in it, and shows no number. A pile of
-  tokens is a stack of chips with a small label saying how many.
+  tokens is a stack of chips with a small label saying how many. Where a theme
+  has vessels instead of chips, they stand in one another.
 - A lane is kept clear for the staging area between the hands and the table,
   as wide as a card, and a row under the table for the buttons. Where the
   hands lie along the bottom the lane is above them, and the buttons are
@@ -411,7 +412,8 @@ well. It does not say where any of that is.
 ### What every theme keeps to
 
 - It is a real board game: cards, round tokens a bit like poker chips, and a
-  slight depth to everything.
+  slight depth to everything. In Plunder the tokens are small barrels instead,
+  in the shapes of the resources. That was asked for.
 - The resources are white, blue, green, red and black, in that order, and the
   wild token is gold, a slightly dark yellow. Each resource has a shape as
   well: white a triangle standing on one of its sides, blue an ellipse, green
@@ -636,6 +638,50 @@ rows each, one per tier, with three pictures in a row. The look colours
 the print for the resource, and the same card always has the same picture.
 The backdrop has a separate version for upright screens.
 
+### Plunder
+
+A game among pirates, on the deck of a ship. The resources are what they fight
+over, and each token is the thing itself and no picture of it on a chip.
+
+- The resources are what pirates carry off, in open barrels of the shapes that the
+  resources have: pearls in the white one, cakes of indigo with an anchor stamped
+  on them in the blue one, limes in the green one, two of them cut, apples in the
+  red one and cannonballs in the black one. The wild token is an open chest of
+  doubloons, which buy anything in any port. Round barrels were tried as well, and
+  the shaped ones were chosen.
+- A barrel has staves of plain wood, with hoops round it in the colour of the
+  resource. It is only 6 mm across on a phone, and what is in it is to be told there.
+  So there are a few large things in each, and nothing that is small.
+- Barrels stand in one another in a pile. Only the one on top is full. Of those
+  under it no more is to be seen than their rims.
+- The fronts of the cards are whole scenes in the light of the resource, which the
+  chart has that things lie on, or the sky and the sea. In the first tier they are
+  what a pirate needs (a spyglass, a cutlass, a compass, an hourglass), in the second
+  what a ship needs (a cannon, a wheel, a flag, an anchor), and in the third what
+  there is out at sea (a galleon, a kraken, an island like a skull, a fort). There is
+  a picture of each in the colour of every resource. A card has the one that its id
+  gives it. What it gives is shown by the barrel, seen from straight above.
+- The backs are of leather with a pattern pressed into it: teal with waves for the
+  first tier, brown with a net for the second and aubergine with the stars of a
+  compass for the third. The dots are studs of brass.
+- The avatars are twelve captains, animals all but one, who is only bones. Each looks
+  out of a porthole. The patrons are ten of them before the harbour that welcomes
+  them, in a frame of boards with a rope round it and a plate of brass for the points.
+  Which one is on which tile is fixed (`VISITORS` in `tool/art/plunder.py`) and means
+  nothing, as in Starlight.
+- The table is the deck of a ship with a rail round it, over clear water. A place is
+  painted on it for each card and patron tile. For each pile of tokens there is a ring
+  of rope with the shape of the resource painted in it, which is seen where there are
+  none. Behind the set-up screen is a bay, with an island like a skull and two ships.
+- Violet marks the player to move, the button to press and whatever is chosen. What
+  the players use is of dark wood edged with brass, and what comes up over the game is
+  a chart of the sea with a rope round it.
+- Everything is written in cream, in one heavy weight of Cutlass. That is a font that
+  is called Skranji, and whose licence keeps that name for the font as it is. In the
+  file here there are only the Latin letters, with edges that are not quite as rough.
+  The name of the game is in letters that are cut out of gold, and has a doubloon in
+  it.
+
 ### Prototype
 
 The dummy style that there was while the game was being made. It is kept as it
@@ -753,8 +799,19 @@ was, for looking at the game with nothing printed on it.
   name of the one that it is in the place of. (`glow-black` is in the place of
   none, as only the black light throws no light about.) The rest are the ones
   that `Starlight` has, and are shared with it (`Pictures.over`).
+- A look whose tokens are vessels, as they are in Plunder, is a `VesselLook`. That
+  draws everything, and the look itself says no more than what is its own: the
+  colours, which scenes and avatars there are, what is round the table, and what the
+  places on it look like.
 - What a resource is called is asked of the look (`Look.wordFor`), as it may
   have another colour there. No label goes by the name that it has in the code.
+- A token that stands higher than a chip says how much (`Look.tokenRise`), and
+  `Look.standingToken` draws all of it, sides and all. In Plunder that is a picture of
+  it as it is seen from in front of the table, painted on something flat that lies at
+  the level of its rim. Seen through the camera it is upright again, wherever it is on
+  the table. There are three of each kind: the vessel by itself, one that stands in
+  another, and what is in it, which only the top one of a pile has. A pile has one
+  shadow, which goes by `Look.tokenOutline`.
 - What the light in a token throws on the table is a piece by itself
   (`TokenLight`, drawn by `Look.tokenLight`), which goes wherever the token
   does. A `PieceLayer` draws those before all its other pieces, and of a pile
@@ -820,14 +877,15 @@ was, for looking at the game with nothing printed on it.
   just been chosen are still on their way. Everything is drawn again when they
   come. The tests of the whole app have them there from the start, and those of
   single pieces go without.
-- The pictures of Starlight, Ultraviolet and Homespun are made in `tool/art`, out of
-  models that are written down in Python and rendered with Blender. The pictures
-  themselves are in the repository, so that is only needed for changing one.
-  `make.py` makes those of Starlight and Ultraviolet, and `homespun.py` those of
-  Homespun. Each says at its top how it is run, and they share what is in
-  `bench.py`, `kit.py`, `grounds.py` and `finish.py`. At the foot of `make.py`
-  is which pictures Ultraviolet has of its own: one of those that is changed for
-  Starlight has to be made for both. `font.py` makes the files of letters.
+- The pictures of Starlight, Ultraviolet, Homespun and Plunder are made in
+  `tool/art`, out of models that are written down in Python and rendered with
+  Blender. The pictures themselves are in the repository, so that is only needed for
+  changing one. `make.py` makes those of Starlight and Ultraviolet, `homespun.py`
+  those of Homespun and `plunder.py` those of Plunder. Each says at its top how it is
+  run, and they share what is in `bench.py`, `kit.py`, `grounds.py` and `finish.py`. At
+  the foot of `make.py` is which pictures Ultraviolet has of its own: one of those that
+  is changed for Starlight has to be made for both. `font.py` makes the files of
+  letters.
 - The pieces on the table are drawn in three steps, each knowing nothing of the
   next. `Arrangement` says where every piece is, in terms of the game: in a
   pile, in a market slot, in a hand. `Motion` is shown each new arrangement and

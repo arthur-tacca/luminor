@@ -30,6 +30,7 @@ flutter:
     - assets/looks/starlight/
     - assets/looks/ultraviolet/
     - assets/looks/homespun/
+    - assets/looks/plunder/
   fonts:
     - family: Chakra Petch
       fonts:
@@ -45,4 +46,8 @@ flutter:
     - family: Grandstander
       fonts:
         - asset: assets/looks/homespun/grandstander-extrabold.ttf
+          weight: 800
+    - family: Cutlass
+      fonts:
+        - asset: assets/looks/plunder/cutlass-bold.ttf
           weight: 800

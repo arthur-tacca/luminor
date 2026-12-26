@@ -17,6 +17,7 @@ import 'package:luminor/ui/looks/homespun.dart';
 import 'package:luminor/ui/looks/illustrated.dart';
 import 'package:luminor/ui/looks/look.dart';
 import 'package:luminor/ui/looks/looks.dart';
+import 'package:luminor/ui/looks/plunder.dart';
 import 'package:luminor/ui/looks/prototype.dart';
 import 'package:luminor/ui/looks/starlight.dart';
 import 'package:luminor/ui/looks/ultraviolet.dart';
@@ -43,6 +44,7 @@ final Map<String, Look Function()> fresh = {
   'homespun': Homespun.new,
   'afterglow': Afterglow.new,
   'bramble': Bramble.new,
+  'plunder': Plunder.new,
   'prototype': Prototype.new,
 };
 
@@ -162,6 +164,7 @@ void main() {
   for (final (name, make, card) in [
     ('Starlight', Starlight.new, 'claw'),
     ('Homespun', Homespun.new, 'needle'),
+    ('Plunder', Plunder.new, 'spyglass'),
   ]) {
     group('the pictures of $name', () {
       final id = name.toLowerCase();

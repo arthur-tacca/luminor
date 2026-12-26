@@ -107,6 +107,13 @@ class Backdrop extends StatelessWidget {
   );
 }
 
+/// What is round words of this [size] that lie on nothing but the [Backdrop].
+/// With it they can be read whatever there is to see there.
+List<Shadow> haloOf(Look look, double size) => [
+  for (var i = 0; i < 3; i++)
+    Shadow(color: look.ground, blurRadius: size * 0.38),
+];
+
 /// Text that shrinks to fit the space it is given instead of overflowing.
 class FitText extends StatelessWidget {
   const FitText(
@@ -117,6 +124,7 @@ class FitText extends StatelessWidget {
     this.outline,
     this.bold = false,
     this.figures = false,
+    this.onBackdrop = false,
     this.alignment = Alignment.center,
   });
 
@@ -133,6 +141,9 @@ class FitText extends StatelessWidget {
   /// Whether it is only figures. Those have nothing below the line, and no
   /// room is kept for it, so that they can be larger in the same height.
   final bool figures;
+
+  /// Whether it lies on nothing but what is behind everything ([haloOf]).
+  final bool onBackdrop;
   final Alignment alignment;
 
   /// How wide the line round a letter is, as a share of [size].
@@ -158,7 +169,7 @@ class FitText extends StatelessWidget {
           leadingDistribution: figures ? TextLeadingDistribution.even : null,
           color: colour ?? look.words,
           shadows: outline == null
-              ? null
+              ? (onBackdrop ? haloOf(look, size) : null)
               : [
                   for (var i = 0; i < _outlineSteps; i++)
                     Shadow(

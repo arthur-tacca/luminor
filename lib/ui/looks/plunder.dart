@@ -1,0 +1,323 @@
+import 'dart:math';
+
+import 'package:flutter/widgets.dart';
+
+import '../../game/game.dart';
+import '../shapes.dart';
+import 'brushes.dart';
+import 'pictures.dart';
+import 'vessels.dart';
+
+/// A game of pirates, on the deck of a ship.
+///
+/// The resources are barrels, each in the shape of its resource and full of what
+/// is worth stealing: pearls, indigo, limes, apples and cannonballs. The wild
+/// token is a chest of doubloons, which buy anything in any port. The cards show
+/// what a pirate needs, lying on a chart, then what a ship needs, and then what
+/// there is out at sea. The players are captains of every kind, each in a
+/// porthole, and the patrons are harbours that would let them in.
+class Plunder extends VesselLook {
+  Plunder() : super(Pictures('assets/looks/plunder'));
+
+  @override
+  String get id => 'plunder';
+
+  @override
+  String get name => 'Plunder';
+
+  @override
+  List<List<String>> get scenes => const [
+    ['spyglass', 'cutlass', 'compass', 'hourglass'],
+    ['cannon', 'wheel', 'flag', 'anchor'],
+    ['galleon', 'kraken', 'island', 'fort'],
+  ];
+
+  @override
+  List<(String, Color)> get faces => const [
+    ('dog', Color(0xFF4F8F8C)),
+    ('cat', Color(0xFFC08A4A)),
+    ('crab', Color(0xFF5B7D86)),
+    ('parrot', Color(0xFFC9895E)),
+    ('octopus', Color(0xFF5F8F83)),
+    ('monkey', Color(0xFF8A5F7E)),
+    ('bones', Color(0xFF7A4F66)),
+    ('walrus', Color(0xFFB98D6A)),
+    ('shark', Color(0xFFC7A05C)),
+    ('turtle', Color(0xFFA8705A)),
+    ('rat', Color(0xFF8D7A9C)),
+    ('puffin', Color(0xFFD0A070)),
+  ];
+
+  // ---- colours
+
+  /// Violet silk marks the player to move, the button to press and whatever is
+  /// chosen: neither the sea nor anything aboard is of that colour.
+  static const Finish _finish = Finish(
+    words: Color(0xFFF9ECD2),
+    lesserWords: Color(0xFFD9C49C),
+    points: Color(0xFFFFE6A6),
+    mark: Color(0xFF8B45F0),
+    markTop: Color(0xFFA166FF),
+    markPale: Color(0xFFD9BEFF),
+    markDeep: Color(0xFF6A2AD0),
+    markInk: Color(0xFFFFFFFF),
+    metal: Color(0xFFC98F35),
+    metalPale: Color(0xFFF6CF7C),
+    metalDeep: Color(0xFF7E5218),
+    board: Color(0xFF442C1E),
+    boardDeep: Color(0xFF24150D),
+    table: Color(0xFFC9AE84),
+    edge: Color(0xFF6B4427),
+    edgeDeep: Color(0xFF3A2212),
+    vessel: Color(0xFF8A5E37),
+    stud: Color(0xFFF2BE55),
+    farTop: Color(0xFF1F8FB4),
+    farFoot: Color(0xFF0F8F9C),
+  );
+
+  @override
+  Finish get finish => _finish;
+
+  @override
+  Color get ground => const Color(0xFF123F4B);
+
+  @override
+  Color get dimming => const Color(0xB3041A20);
+
+  @override
+  Color get tooHigh => const Color(0xFFFF9E80);
+
+  @override
+  List<Color> get backs => const [
+    Color(0xFF2D6F70),
+    Color(0xFF8F5A34),
+    Color(0xFF573560),
+  ];
+
+  @override
+  Ware wareOf(Resource? resource) => _wares[resource]!;
+
+  static const Color _white = Color(0xFFFFFBF2);
+  static const Color _dark = Color(0xFF2A1A10);
+
+  static const Map<Resource?, Ware> _wares = {
+    Resource.white: Ware(
+      main: Color(0xFFF1E9DA),
+      pale: Color(0xFFF1E9DA),
+      edge: Color(0xFF7C6C52),
+      ink: _dark,
+      line: Color(0xFFFFFFFF),
+      painted: Color(0xFFFFFDF6),
+      card: Color(0xFFD9D0BC),
+      strip: Color(0xFF7A6D58),
+      stripFoot: Color(0xFF5E5342),
+    ),
+    Resource.blue: Ware(
+      main: Color(0xFF2450E6),
+      pale: Color(0xFF7F9FFF),
+      edge: Color(0xFF0B1F63),
+      ink: _white,
+      line: Color(0xFF0C226E),
+      painted: Color(0xFF2450E6),
+      card: Color(0xFF2A59C4),
+      strip: Color(0xFF10286E),
+      stripFoot: Color(0xFF0A1A4C),
+    ),
+    Resource.green: Ware(
+      main: Color(0xFF26923A),
+      pale: Color(0xFF6FD07C),
+      edge: Color(0xFF07371A),
+      ink: _white,
+      line: Color(0xFF0A3F1C),
+      painted: Color(0xFF26923A),
+      card: Color(0xFF2C8A49),
+      strip: Color(0xFF0C4826),
+      stripFoot: Color(0xFF062F18),
+    ),
+    Resource.red: Ware(
+      main: Color(0xFFCC1520),
+      pale: Color(0xFFFF7D74),
+      edge: Color(0xFF4C060C),
+      ink: _white,
+      line: Color(0xFF5E0810),
+      painted: Color(0xFFCC1520),
+      card: Color(0xFFB8242C),
+      strip: Color(0xFF620E18),
+      stripFoot: Color(0xFF43070E),
+    ),
+    Resource.black: Ware(
+      main: Color(0xFF1E1E24),
+      pale: Color(0xFFA6A8B4),
+      edge: Color(0xFFB4B6C2),
+      ink: _white,
+      line: Color(0xFF000000),
+      painted: Color(0xFF1B1B20),
+      card: Color(0xFF33343C),
+      strip: Color(0xFF484A56),
+      stripFoot: Color(0xFF363742),
+    ),
+    null: Ware(
+      main: Color(0xFFE9AA2C),
+      pale: Color(0xFFFFCF6A),
+      edge: Color(0xFF6E430A),
+      ink: _dark,
+      line: Color(0xFFFFE9B4),
+      painted: Color(0xFFD9921A),
+    ),
+  };
+
+  // ---- words
+
+  /// Skranji, by another name, as its own is not to be used for what has been
+  /// changed (tool/art/font.py).
+  @override
+  String get font => 'Cutlass';
+
+  @override
+  double get figureHeight => 0.78;
+
+  @override
+  Rect get titleLetters => const Rect.fromLTRB(29, 91, 871, 259);
+
+  @override
+  double get titleSize => 190;
+
+  // ---- what is behind everything
+
+  /// Rather more of the sea than of the sky.
+  @override
+  Alignment get farFrom => const Alignment(0, 0.35);
+
+  @override
+  double get tableAcross => 3.9;
+
+  /// A rail of dark wood round the deck, with a line of brass along it.
+  @override
+  void rim(Canvas canvas, RRect shape, double unit) {
+    final wide = unit * 0.1;
+    // The rail throws its shadow on the deck.
+    canvas.save();
+    canvas.clipRRect(shape);
+    canvas.drawRRect(
+      shape.deflate(wide * 0.5).shift(Offset(unit * 0.02, unit * 0.03)),
+      stroke(wide * 1.5, finish.shade.withValues(alpha: 0.3)),
+    );
+    canvas.restore();
+    canvas.drawRRect(shape.deflate(wide / 2), stroke(wide, finish.edge));
+    canvas.drawRRect(
+      shape.deflate(wide * 0.12),
+      stroke(wide * 0.24, const Color(0xFF8F6038)),
+    );
+    canvas.drawRRect(
+      shape.deflate(wide),
+      stroke(max(0.8, unit * 0.014), finish.metal),
+    );
+  }
+
+  /// Each row of the market is marked with paint on the planks.
+  @override
+  void row(Canvas canvas, Offset from, Offset to, Color colour, double unit) =>
+      canvas.drawLine(
+        from,
+        to,
+        stroke(max(1.2, unit * 0.045), colour.withValues(alpha: 0.6)),
+      );
+
+  /// A hatch, with a line of worn paint round it.
+  @override
+  void bay(
+    Canvas canvas,
+    Rect place,
+    double corner,
+    double unit,
+    Color? colour,
+  ) {
+    final room = unit * 0.045;
+    final hatch = rounded(place.inflate(room), corner + room);
+    canvas.drawRRect(hatch, Paint()..color = const Color(0xFF9A7A50));
+    canvas.drawRRect(hatch, Paint()..color = const Color(0x3D000000));
+    // The light comes from the upper left, so that side of it is in the shade.
+    canvas.save();
+    canvas.clipRRect(hatch);
+    canvas.drawRRect(
+      hatch.shift(Offset(unit * 0.02, unit * 0.028)).inflate(unit * 0.03),
+      stroke(unit * 0.08, finish.shade.withValues(alpha: 0.36)),
+    );
+    canvas.restore();
+    canvas.drawRRect(
+      hatch,
+      stroke(
+        max(0.9, unit * 0.022),
+        (colour ?? const Color(0xFFF6E9CC)).withValues(alpha: 0.85),
+      ),
+    );
+  }
+
+  /// The shape of what belongs there, in paint, with a ring of rope round it.
+  @override
+  void ring(Canvas canvas, Offset at, double token, Resource? kind) {
+    final ware = wareOf(kind);
+    final r = token / 2;
+    final round = rounded(
+      Rect.fromCircle(center: at, radius: r * 1.2),
+      r * 1.2,
+    );
+    canvas.drawRRect(round, Paint()..color = const Color(0x2E1A0C04));
+    cord(
+      canvas,
+      round,
+      max(1.6, token * 0.07),
+      const Color(0xFF9A7644),
+      const Color(0xFFEBD6A6),
+      finish.shade,
+    );
+    final shape = kind == null
+        ? wildOutline(Rect.fromCircle(center: at, radius: r * 0.8))
+        : shapeOf(kind, Rect.fromCircle(center: at, radius: r * 0.8));
+    canvas.drawPath(
+      shape,
+      Paint()..color = ware.painted.withValues(alpha: 0.72),
+    );
+    canvas.drawPath(
+      shape,
+      stroke(max(0.8, token * 0.03), ware.edge.withValues(alpha: 0.7)),
+    );
+  }
+
+  // ---- the tokens
+
+  /// The barrels are 0.98 high for a radius of 1, and the chest is 0.62, where a
+  /// chip is 0.18 (tool/art/barrels.py).
+  @override
+  double get rise => 0.4;
+  @override
+  double get wildRise => 0.22;
+
+  @override
+  Path wildOutline(Rect face) {
+    final r = face.width / 2;
+    return Path()..addRRect(
+      rounded(
+        Rect.fromCenter(
+          center: face.center.translate(0, r * 0.32),
+          width: r * 1.9,
+          height: r * 1.24,
+        ),
+        r * 0.06,
+      ),
+    );
+  }
+
+  // ---- what the players use
+
+  /// A rope goes round whatever comes up over the game.
+  @override
+  void trimming(Canvas canvas, RRect shape, double wide) => cord(
+    canvas,
+    shape.deflate(wide * 0.4),
+    wide * 0.8,
+    const Color(0xFF9A7644),
+    const Color(0xFFEBD6A6),
+    finish.shade,
+  );
+}

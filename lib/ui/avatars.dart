@@ -138,6 +138,7 @@ class AvatarPicker extends StatelessWidget {
                         'Avatar for $player',
                         size: row * 0.52,
                         bold: true,
+                        onBackdrop: true,
                         alignment: Alignment.centerLeft,
                       ),
                     ),

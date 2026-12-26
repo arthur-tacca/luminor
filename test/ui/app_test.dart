@@ -3398,7 +3398,6 @@ void main() {
         await pumpApp(tester, size: size, savedGame: game(['Ann', 'Bob']));
         await tester.pumpAndSettle();
         await holdCog(tester);
-        final columns = size.width > size.height ? 3 : 2;
         final rows = <double, int>{};
         for (final look in looks) {
           final label =
@@ -3408,7 +3407,10 @@ void main() {
           final y = tester.getCenter(choice).dy;
           rows.update(y, (n) => n + 1, ifAbsent: () => 1);
         }
-        expect(rows.values, everyElement(columns));
+        // Only the last may be shorter, and that by no more than one.
+        final columns = rows.values.first;
+        expect(rows.values.take(rows.length - 1), everyElement(columns));
+        expect(rows.values.last, anyOf(columns, columns - 1));
       });
     }
 

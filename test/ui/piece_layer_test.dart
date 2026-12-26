@@ -6,6 +6,8 @@ import 'package:luminor/game/game.dart';
 import 'package:luminor/ui/arrangement.dart';
 import 'package:luminor/ui/board_layout.dart';
 import 'package:luminor/ui/game_controller.dart';
+import 'package:luminor/ui/looks/look.dart';
+import 'package:luminor/ui/looks/prototype.dart';
 import 'package:luminor/ui/motion.dart';
 import 'package:luminor/ui/pictured.dart';
 import 'package:luminor/ui/piece_layer.dart';
@@ -17,6 +19,27 @@ import '../game/data_test.dart' show shippedData;
 final rules = Rules(shippedData());
 
 const screens = [Size(780, 360), Size(1280, 800), Size(412, 915)];
+
+/// A look whose tokens are taller than chips, and go on beyond their room as far
+/// as they may.
+class Tall extends Prototype {
+  static const double beyond = 0.4;
+
+  @override
+  double tokenRise(Resource? resource) => resource == null ? 0.2 : 0.4;
+
+  @override
+  void standingToken(
+    Canvas canvas,
+    Size size,
+    Resource? resource, {
+    required bool nested,
+    required bool covered,
+  }) => canvas.drawRect(
+    (Offset.zero & size).inflate(size.width * beyond),
+    Paint(),
+  );
+}
 
 BoardLayout layoutFor(Size size) =>
     BoardLayout(size, playerCount: 4, patronCount: 5);
@@ -285,6 +308,104 @@ void main() {
       expect((left[red]! - topOf(red)).distance, lessThan(0.01));
       expect(left[red], isNot(piles[red]));
       expect(left[wildKind], piles[wildKind]);
+    });
+
+    testWidgets('tokens that are taller than chips stand in one another, with '
+        'one shadow for a pile and none of them cut off, on $name', (
+      tester,
+    ) async {
+      final look = Tall();
+      final game = GameController(
+        rules,
+        rules.newGame(names: ['A', 'B', 'C', 'D'], random: Random(1)),
+      );
+      final motion = Motion((_, _, _) => 0)..show(Arrangement.of(game));
+      addTearDown(motion.dispose);
+      addTearDown(game.dispose);
+      motion.advance(const Duration(seconds: 20));
+
+      /// The tokens that a layer draws, by their kind. Each kind has one shadow.
+      Future<Map<int, List<TokenPiece>>> tokensOf(PieceGroup group) async {
+        await tester.pumpWidget(
+          LookScope(
+            look: look,
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: PieceLayer(
+                motion: motion,
+                layout: layout,
+                data: rules.data,
+                group: group,
+              ),
+            ),
+          ),
+        );
+        final kinds = <int, List<TokenPiece>>{};
+        for (final token in tester.widgetList<TokenPiece>(
+          find.byType(TokenPiece),
+        )) {
+          (kinds[token.kind] ??= []).add(token);
+        }
+        final shadows = tester
+            .widgetList<CastShadow>(find.byType(CastShadow))
+            .where((shadow) => shadow.outline != null);
+        expect(shadows, hasLength(kinds.length));
+        return kinds;
+      }
+
+      void expectPiles(Map<int, List<TokenPiece>> piles) {
+        for (final MapEntry(key: kind, value: pile) in piles.entries) {
+          final others = List.filled(pile.length - 1, true);
+          expect(pile.map((token) => token.nested), [false, ...others]);
+          expect(pile.map((token) => token.covered), [...others, false]);
+          final rise = pile.last.rise;
+          expect(rise, (kind == wildKind ? 0.2 : 0.4) * layout.token);
+
+          final picture = tester
+              .widget<Pictured>(
+                find.ancestor(
+                  of: find.byWidget(pile.last),
+                  matching: find.byType(Pictured),
+                ),
+              )
+              .region!
+              .inflate(0.01);
+          final top = layout
+              .pileToken(kind, pile.length - 1)
+              .inflate(Tall.beyond * layout.token);
+          for (final corner in [
+            top.topLeft,
+            top.topRight,
+            top.bottomLeft,
+            top.bottomRight,
+          ]) {
+            final seen = layout.camera.project(
+              corner,
+              pile.length * layout.tokenThickness + rise,
+            );
+            expect(picture.contains(seen), isTrue, reason: 'kind $kind');
+          }
+        }
+      }
+
+      final piles = await tokensOf(PieceGroup.onTable);
+      expect(piles.keys, unorderedEquals([0, 1, 2, 3, 4, wildKind]));
+      expectPiles(piles);
+
+      // By itself one stands in no other, on its way and where it is staged.
+      final red = Resource.red.index;
+      game.pick(Resource.red);
+      motion.show(Arrangement.of(game));
+      for (final group in [PieceGroup.moving, PieceGroup.staged]) {
+        final alone = await tokensOf(group);
+        expect(alone.keys, [red]);
+        expect(alone[red]!.single.nested, isFalse);
+        expect(alone[red]!.single.covered, isFalse);
+        motion.advance(const Duration(seconds: 40));
+      }
+      final left = await tokensOf(PieceGroup.onTable);
+      expect(left[red], hasLength(piles[red]!.length - 1));
+      expectPiles(left);
     });
 
     testWidgets('what lies still is one picture for each place, but for the '

@@ -196,18 +196,28 @@ class TilePiece extends StatelessWidget {
   }
 }
 
-/// A token: a round chip, [thickness] thick.
+/// A token: a round chip, [thickness] thick, or whatever stands in the place of
+/// one in a look that has something taller.
 class TokenPiece extends StatelessWidget {
   const TokenPiece({
     super.key,
     required this.kind,
     required this.thickness,
+    this.rise = 0,
+    this.nested = false,
     this.covered = false,
     this.loose = false,
   });
 
   final int kind;
   final double thickness;
+
+  /// How much higher than a chip it stands ([Look.tokenRise]), in the measure of
+  /// the table.
+  final double rise;
+
+  /// Whether it stands in another one, if it is something taller than a chip.
+  final bool nested;
 
   /// Whether it has another on top of it, so that only its side can be seen.
   final bool covered;
@@ -222,6 +232,20 @@ class TokenPiece extends StatelessWidget {
     final lights = covered ? null : Pulsing.lightsOf(context);
     return Drawn(
       (look, canvas, size) {
+        final rise = look.tokenRise(resource) * size.width;
+        if (rise > 0) {
+          canvas.save();
+          canvas.transform(Matrix4.translationValues(0, 0, rise).storage);
+          look.standingToken(
+            canvas,
+            size,
+            resource,
+            nested: nested,
+            covered: covered,
+          );
+          canvas.restore();
+          return;
+        }
         final face = Offset.zero & size;
         _paintSides(
           canvas,
@@ -231,7 +255,7 @@ class TokenPiece extends StatelessWidget {
         );
         look.token(canvas, size, resource);
       },
-      of: (kind, thickness),
+      of: (kind, thickness, nested, covered),
       size: Size.infinite,
       // The token stays as it is, and its light is made less.
       child: lights == null
@@ -286,6 +310,8 @@ class CastShadow extends StatelessWidget {
     super.key,
     required this.round,
     this.roundness = 0,
+    this.outline,
+    this.falls = Offset.zero,
     required this.blur,
     required this.darkness,
   });
@@ -295,12 +321,23 @@ class CastShadow extends StatelessWidget {
   final bool round;
   final double roundness;
 
+  /// The outline of a piece that is neither, and how far the shadow of its top
+  /// [falls] from that of its foot.
+  final Path? outline;
+  final Offset falls;
+
   /// How soft the edge is: the further the piece is from what its shadow
   /// falls on, the softer.
   final double blur;
 
   /// From 0, no shadow at all, to 1, black.
   final double darkness;
+
+  /// Everything that it darkens, on a piece that is [size] large.
+  Rect reach(Size size) {
+    final foot = outline?.getBounds() ?? Offset.zero & size;
+    return foot.expandToInclude(foot.shift(falls)).inflate(3 * blur);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -320,7 +357,16 @@ class _ShadowPainter extends CustomPainter {
           .withValues(alpha: shadow.darkness.clamp(0.0, 1.0))
       ..maskFilter = MaskFilter.blur(BlurStyle.normal, shadow.blur);
     final box = Offset.zero & size;
-    if (shadow.round) {
+    if (shadow.outline case final outline?) {
+      // The shadow of a wall is that of its foot, moved bit by bit to where that
+      // of its top is.
+      const steps = 8;
+      final all = Path();
+      for (var step = 0; step <= steps; step++) {
+        all.addPath(outline, shadow.falls * (step / steps));
+      }
+      canvas.drawPath(all, paint);
+    } else if (shadow.round) {
       canvas.drawOval(box, paint);
     } else {
       canvas.drawRRect(
@@ -337,6 +383,8 @@ class _ShadowPainter extends CustomPainter {
   bool shouldRepaint(_ShadowPainter old) =>
       old.shadow.round != shadow.round ||
       old.shadow.roundness != shadow.roundness ||
+      old.shadow.outline != shadow.outline ||
+      old.shadow.falls != shadow.falls ||
       old.shadow.blur != shadow.blur ||
       old.shadow.darkness != shadow.darkness;
 }

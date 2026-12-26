@@ -6,6 +6,7 @@ import '../game/game.dart';
 import 'arrangement.dart';
 import 'board_layout.dart';
 import 'camera.dart';
+import 'looks/look.dart';
 import 'motion.dart';
 import 'pictured.dart';
 import 'pulse.dart';
@@ -23,6 +24,9 @@ import 'solids.dart';
 /// seen straight on, with no side showing. On its way there it is seen part
 /// one way and part the other. One that turns over while it is held up is
 /// seen from close by, so that the edge coming up is plainly the nearer.
+///
+/// What is taller than it is [thickness] thick says so by its [outline], as seen
+/// from straight above, and by how [high] it stands on what is under it.
 List<Widget> standing({
   required Object key,
   required Camera camera,
@@ -31,6 +35,8 @@ List<Widget> standing({
   required double thickness,
   required bool round,
   double roundness = 0,
+  Path? outline,
+  double high = 0,
   required Widget child,
 }) {
   final scale = pose.scale;
@@ -48,7 +54,8 @@ List<Widget> standing({
     0,
   );
   final above = max(0.0, pose.lift - pose.ground);
-  final reach = above + thickness * scale;
+  // The shadow of something tall begins at its foot.
+  final reach = above + (outline == null ? thickness * scale : 0);
   // Its shadow is narrower meanwhile.
   final narrowed = turning ? max(0.05, cos(pi * pose.turned).abs()) : 1.0;
   final sideways = pose.over.dy == 0;
@@ -128,7 +135,10 @@ List<Widget> standing({
       CastShadow(
         round: round,
         roundness: roundness,
-        blur: (0.5 + reach * 0.28) / scale,
+        outline: outline,
+        falls: lightSlant * high,
+        // That of its top is softer, but all of it is drawn as one.
+        blur: (0.5 + (reach + high * scale / 3) * 0.28) / scale,
         darkness: (0.5 - above * 0.005).clamp(0.2, 0.5) * opacity,
       ),
     ),
@@ -187,13 +197,18 @@ Widget lying({
 Rect _seen(Widget drawn) {
   final Positioned(:width!, :height!, :child) = drawn as Positioned;
   final Transform(:transform, child: thing) = child as Transform;
-  // A shadow goes on for some way beyond its outline. That is also enough for
-  // the sides of the thing itself, down to the edge that it stands on.
-  final beyond = thing is CastShadow ? 3 * thing.blur : 0.0;
-  return MatrixUtils.transformRect(
-    transform,
-    (Offset.zero & Size(width, height)).inflate(beyond),
-  );
+  final size = Size(width, height);
+  return switch (thing) {
+    // A shadow goes on for some way beyond its outline. That is also enough for
+    // the sides of the thing itself, down to the edge that it stands on.
+    CastShadow() => MatrixUtils.transformRect(transform, thing.reach(size)),
+    // As far as [Look.standingToken] may go.
+    TokenPiece(:final rise) when rise > 0 => MatrixUtils.transformRect(
+      transform * Matrix4.translationValues(0, 0, rise) as Matrix4,
+      (Offset.zero & size).inflate(width * 0.4),
+    ),
+    _ => MatrixUtils.transformRect(transform, Offset.zero & size),
+  };
 }
 
 /// Which of the loose pieces a layer draws.
@@ -240,15 +255,16 @@ class PieceLayer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final lights = Pulsing.lightsOf(context);
+    final look = lookOf(context);
     return IgnorePointer(
       child: ExcludeSemantics(
         child: RepaintBoundary(
           child: _moving || group == PieceGroup.onShow
               ? ListenableBuilder(
                   listenable: motion.ticks,
-                  builder: (context, _) => _pieces(lights),
+                  builder: (context, _) => _pieces(look, lights),
                 )
-              : _pieces(lights),
+              : _pieces(look, lights),
         ),
       ),
     );
@@ -264,7 +280,7 @@ class PieceLayer extends StatelessWidget {
         };
   }
 
-  Widget _pieces(Lights? lights) {
+  Widget _pieces(Look look, Lights? lights) {
     final now = motion.now;
     final sprites = [
       for (final sprite in motion.sprites)
@@ -325,13 +341,18 @@ class PieceLayer extends StatelessWidget {
     }
     List<Widget> drawn(Sprite sprite) => !piled.contains(sprite)
         ? _piece(
+            look,
             sprite,
             poses[sprite]!,
-            covered: !shines(sprite),
+            above: switch (sprite.to) {
+              InPile(:final kind, :final level) when !_moving =>
+                tops[kind]! - level,
+              _ => 0,
+            },
             inAir: pictureOf(sprite) == null && !varies(sprite),
           )
         : sprite == piled.last
-        ? _piece(sprite, poses[piled.first]!, cards: piled.length)
+        ? _piece(look, sprite, poses[piled.first]!, cards: piled.length)
         : const [];
     return Stack(
       clipBehavior: Clip.none,
@@ -351,7 +372,11 @@ class PieceLayer extends StatelessWidget {
           else
             lying(
               key: place,
-              of: (layout, [for (final piece in there) piece.serial].join(' ')),
+              of: (
+                look,
+                layout,
+                [for (final piece in there) piece.serial].join(' '),
+              ),
               things: () => [for (final piece in there) ...drawn(piece)],
             ),
       ],
@@ -370,24 +395,33 @@ class PieceLayer extends StatelessWidget {
     );
   }
 
-  List<Widget> _token(Object key, Pose pose, Widget child) => standing(
+  List<Widget> _token(
+    Object key,
+    Pose pose,
+    Widget child, {
+    Path? outline,
+    double high = 0,
+  }) => standing(
     key: key,
     camera: layout.camera,
     pose: pose,
     size: layout.tokenSize,
     thickness: layout.tokenThickness,
     round: true,
+    outline: outline,
+    high: high,
     child: child,
   );
 
-  /// A piece, or a pile of [cards] with that one on top. A token may be
-  /// [covered] by another. One that is [inAir] has a new place all the time, but
-  /// is not built again for that.
+  /// A piece, or a pile of [cards] with that one on top. A token may have some
+  /// more [above] it. One that is [inAir] has a new place all the time, but is not
+  /// built again for that.
   List<Widget> _piece(
+    Look look,
     Sprite sprite,
     Pose pose, {
     int cards = 1,
-    bool covered = false,
+    int above = 0,
     bool inAir = false,
   }) {
     switch (sprite.type) {
@@ -416,16 +450,33 @@ class PieceLayer extends StatelessWidget {
           ),
         );
       case PieceType.token:
-        return _token(
+        final resource = sprite.id == wildKind
+            ? null
+            : Resource.values[sprite.id];
+        final rise = look.tokenRise(resource) * layout.token;
+        final nested = switch (sprite.to) {
+          InPile(:final level) => !_moving && level > 0,
+          _ => false,
+        };
+        final drawn = _token(
           sprite.serial,
           pose,
           TokenPiece(
             kind: sprite.id,
             thickness: layout.tokenThickness,
-            covered: covered,
+            rise: rise,
+            nested: nested,
+            covered: above > 0,
             loose: sprite.to is! InPile,
           ),
+          outline: rise > 0
+              ? look.tokenOutline(layout.tokenSize, resource)
+              : null,
+          high: rise > 0 ? rise + (above + 1) * layout.tokenThickness : 0,
         );
+        // Of a pile of those that stand in one another only the lowest has a
+        // shadow, which is that of all of them.
+        return rise > 0 && nested ? [drawn.last] : drawn;
       case PieceType.patron:
         return standing(
           key: sprite.serial,

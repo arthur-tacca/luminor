@@ -594,12 +594,16 @@ class _GameScreenState extends State<GameScreen>
   /// upright at the far left of the top of its pile.
   List<Widget> _counts(BoardLayout layout) {
     final camera = layout.camera;
+    final look = lookOf(context);
     return [
       for (var kind = 0; kind < tokenKinds; kind++)
         if (_motion.lyingInPile(kind) case final count when count > 0)
           () {
             final top = layout.pileToken(kind, count - 1);
-            final height = count * layout.tokenThickness;
+            final rise = look.tokenRise(
+              kind == wildKind ? null : Resource.values[kind],
+            );
+            final height = count * layout.tokenThickness + rise * layout.token;
             final corner = top.center - Offset(0.33, 0.33) * top.width;
             final size = max(
               13.0,

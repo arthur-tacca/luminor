@@ -2,6 +2,7 @@ import 'afterglow.dart';
 import 'bramble.dart';
 import 'homespun.dart';
 import 'look.dart';
+import 'plunder.dart';
 import 'prototype.dart';
 import 'starlight.dart';
 import 'ultraviolet.dart';
@@ -15,6 +16,7 @@ final List<Look> looks = [
   Homespun(),
   Afterglow(),
   Bramble(),
+  Plunder(),
   Prototype(),
 ];
 

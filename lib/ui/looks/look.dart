@@ -124,6 +124,31 @@ abstract class Look {
   /// The face of a token, or of a wild one where there is no [resource].
   void token(Canvas canvas, Size size, Resource? resource);
 
+  /// How much higher than a chip a token stands, as a share of its width. There
+  /// may be more than that in a look whose tokens are no chips at all. The whole
+  /// of such a token is drawn by [standingToken], and none of it by [token].
+  double tokenRise(Resource? resource) => 0;
+
+  /// A token that stands higher than a chip, sides and all, the way it is seen
+  /// from in front of the table. It is drawn as if it were painted on something
+  /// flat at the level of its rim, where [size] is the room for the token. It may
+  /// go on beyond that by two fifths of its width.
+  ///
+  /// In a pile each stands inside the one under it. Of one that is [nested] like
+  /// that no more is seen than what is above the rim of the other, and of one that
+  /// is [covered] nothing of what is in it.
+  void standingToken(
+    Canvas canvas,
+    Size size,
+    Resource? resource, {
+    required bool nested,
+    required bool covered,
+  }) {}
+
+  /// The outline of a token, from straight above, which is that of its shadow.
+  Path tokenOutline(Size size, Resource? resource) =>
+      Path()..addOval(Offset.zero & size);
+
   /// Whether there are lights in the tokens. They can go up and down (see
   /// pulse.dart), and are at their strongest where nothing else is said.
   bool get hasLights => false;

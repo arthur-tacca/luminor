@@ -316,15 +316,7 @@ class _SetupScreenState extends State<SetupScreen> {
                         style: TextStyle(
                           fontSize: row * 0.26,
                           color: lookOf(context).lesserWords,
-                          // It lies on nothing but what is behind everything,
-                          // and is to be read whatever there is to see there.
-                          shadows: [
-                            for (var i = 0; i < 3; i++)
-                              Shadow(
-                                color: lookOf(context).ground,
-                                blurRadius: row * 0.1,
-                              ),
-                          ],
+                          shadows: haloOf(lookOf(context), row * 0.26),
                         ),
                       ),
                     ),
