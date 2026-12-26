@@ -660,16 +660,20 @@ over, and each token is the thing itself and no picture of it on a chip.
 - The resources are what pirates carry off, in open barrels of the shapes that the
   resources have: three halves of coconuts in the white one, all with the white side
   up, two bottles of rum in the blue one, limes in the green one, two of them cut,
-  apples in the red one and three cannonballs in the black one. The wild token is an
+  apples in the red one and eight cannonballs in the black one. The wild token is an
   open chest of doubloons, which buy anything in any port. Round barrels were tried
   as well, and the shaped ones were chosen.
 - A barrel has staves of plain wood, with a hoop round it in the colour of the
   resource. It is only 5 mm across on a phone, and what is in it is to be told there.
   So there are a few large things in each, and nothing that is small. There were
   pearls and cakes of indigo at first, and nobody could make those out.
-- The cannonballs are as good as black, with a bright light on each, as that is what
-  makes them round. Their crate is of paler wood than the others and its hoops are
-  all black, or it would run together with them. Both were asked for.
+- The cannonballs are black, and each has a soft shine on it that fades out towards
+  its edge, as that is what makes them round. That was chosen out of six ways to light
+  them. They have a light of their own for it, which falls on nothing else (`shine` in
+  `tool/art/barrels.py`): in that of everything else they were a flat dark grey. There
+  were three larger ones for a while, and the eight were asked for again. Their crate is
+  of paler wood than the others and its hoops are all black, or it would run together
+  with them. That was asked for as well.
 - The fronts of the cards are whole scenes in the light of the resource, which the
   chart has that things lie on, or the sky and the sea. In the first tier they are
   what a pirate needs (a spyglass, a cutlass, a compass, an hourglass), in the second

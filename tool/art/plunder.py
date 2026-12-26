@@ -42,6 +42,7 @@ def tokens(name):
     vessels.lit(strength=barrels.SKY)
     v = barrels.vessel(kind, draft=bench.draft)
     v.stand(vessels.TURNS[kind][int(which or 0)])
+    barrels.shine()
     vessels.painted(kind, v.high, raw(f'token-{name}'), out(f'token-{name}'), 320)
 
 
@@ -54,6 +55,7 @@ def emblems(kind):
     begin(96, (512, 512))
     vessels.lit(strength=0.75)
     barrels.vessel(kind, barrels.ABOVE, bench.draft).stand()
+    barrels.shine()
     camera((0, 0, 20), ortho=2 * EMBLEM)
     shoot(raw(f'emblem-{kind}'))
     a = finish.load(raw(f'emblem-{kind}'))

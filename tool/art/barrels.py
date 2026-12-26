@@ -329,76 +329,57 @@ def apples(line, sight):
         laid(leaf, [(at + turn.to_matrix() @ Vector((0.02, 0.0, big * 0.98)), (turn[0] + 0.32, turn[1], turn[2] + (0.4, 2.6, 4.6, 1.2)[i]), 1)])
 
 
-def bed(line, z):
-    """Short pale straw, close together, for what is black to be seen on."""
-    r = random.Random(4)
-    floor_(line, inwards(z) + WALL + 0.01, z - 0.04, paint('#d8b668', rough=0.95, coat=0))
-    room = opening(line, 0.02)
-    x0, y0, x1, y1 = room.bounds
-    for tone in ('#fff0c2', '#f2d38c', '#e2bb66'):
-        lines = []
-        while len(lines) < 330:
-            x, y, a, long = r.uniform(x0, x1), r.uniform(y0, y1), r.uniform(0, math.pi), r.uniform(0.07, 0.19)
-            p, q = ((x + s * long * math.cos(a), y + s * long * math.sin(a)) for s in (-1, 1))
-            if room.contains(Point(p)) and room.contains(Point(q)):
-                lines.append([(*p, z + r.uniform(-0.03, 0.05)), (x + r.uniform(-0.02, 0.02), y + r.uniform(-0.02, 0.02), z + r.uniform(0, 0.09)), (*q, z + r.uniform(-0.03, 0.05))])
-        strands(lines, paint(tone, rough=0.6, coat=0.1), 0.014)
+# How much a cannonball gives back of the light that falls on it.
+DULL = 0.02
 
 
-def shone(sight):
-    """Black iron with a bright light on one side of it. All that there is between nearly
-    black and a pale grey is on every ball, so that it is seen to be round. That is painted
-    on, as real light would make the whole of it a little grey."""
-    m, n, l, b = nodes('shone', Base_Color=rgb('#030304'), Roughness=0.6, Specular_IOR_Level=0.0, Emission_Strength=1.0)
-    way = n.new('ShaderNodeNewGeometry')
-
-    def towards(v):
-        o = n.new('ShaderNodeVectorMath')
-        o.operation = 'DOT_PRODUCT'
-        o.inputs[1].default_value = v.normalized()
-        l.new(way.outputs['Normal'], o.inputs[0])
-        return o.outputs['Value']
-
-    def ramp(of, stops):
-        o = n.new('ShaderNodeValToRGB')
-        while len(o.color_ramp.elements) < len(stops):
-            o.color_ramp.elements.new(0.5)
-        for e, (at, c) in zip(o.color_ramp.elements, stops):
-            e.position, e.color = at, rgb(c)
-        l.new(of, o.inputs[0])
-        return o.outputs[0]
-
-    def mixed(how, x, y):
-        o = n.new('ShaderNodeMix')
-        o.data_type, o.blend_type = 'RGBA', how
-        o.inputs['Factor'].default_value = 1
-        l.new(x, o.inputs[6])
-        l.new(y, o.inputs[7])
-        return o.outputs[2]
-
-    # As many steps as there can be, or they are seen.
-    stops = []
-    for k in range(30):
-        v = 13 + 195 * (k / 29) ** 3.5
-        stops.append((0.28 + 0.72 * k / 29, '#%02x%02x%02x' % tuple(round(v * s + a) for s, a in ((0.955, 0), (0.975, 0), (1.02, 1)))))
-    bright = ramp(towards(sight.eye - sight.right * 0.42 + sight.up * 0.5), stops)
-    # On the other side there is a little light from what is round it, only at the edge.
-    face, near = n.new('ShaderNodeLayerWeight'), n.new('ShaderNodeAmbientOcclusion')
-    face.inputs['Blend'].default_value, near.inputs['Distance'].default_value = 0.5, 0.22
-    edge = mixed('MULTIPLY', ramp(face.outputs['Facing'], ((0.5, '#000000'), (0.9, '#555b6e'))),
-                 ramp(towards(sight.right * 0.8 - sight.up * 0.6), ((0.1, '#000000'), (0.8, '#ffffff'))))
-    l.new(mixed('MULTIPLY', mixed('LIGHTEN', bright, edge), near.outputs['Color']), b.inputs['Emission Color'])
+def cast():
+    """Black iron. It gives back as little from wherever it is seen. Of anything else the
+    edges would shine, and those are to stay black."""
+    m, n, l, b = nodes('cast')
+    n.remove(b)
+    b, end = n.new('ShaderNodeBsdfAnisotropic'), next(x for x in n if x.type == 'OUTPUT_MATERIAL')
+    b.inputs['Color'].default_value, b.inputs['Roughness'].default_value = (DULL, DULL, DULL * 1.04, 1), 0.24
+    # It is not quite smooth.
+    place, spots, up = n.new('ShaderNodeTexCoord'), n.new('ShaderNodeTexNoise'), n.new('ShaderNodeBump')
+    spots.inputs['Scale'].default_value, spots.inputs['Detail'].default_value, spots.inputs['Roughness'].default_value = 3, 8, 0.62
+    up.inputs['Strength'].default_value, up.inputs['Distance'].default_value = 0.1, 0.02
+    l.new(place.outputs['Object'], spots.inputs['Vector'])
+    l.new(spots.outputs['Fac'], up.inputs['Height'])
+    l.new(up.outputs[0], b.inputs['Normal'])
+    l.new(b.outputs[0], end.inputs['Surface'])
     return m
 
 
 def shot(line, sight):
-    """Three large cannonballs: two, and one on them in front."""
-    bed(line, HIGH - 0.09)
-    big, low, at = 0.385, 0.13, aslant('black')
-    x, y = (-0.12, -0.31) if sight is TABLE else (0, -0.3)
-    places = [(-0.39, 0.12, low), (0.39, 0.12, low)]
-    places.append((x, y, low + max(math.sqrt(4 * big * big - math.hypot(x - u, y - v) ** 2) for u, v, _ in places)))
-    laid(ball(big, (0, 0, -9), shone(sight)), [((*at(u, v), HIGH + z), (0, 0, 0), 1) for u, v, z in places])
+    """Eight cannonballs, two of them on the six others."""
+    straw(line, HIGH - 0.4)
+    big, at = 0.262, aslant('black')
+    places = [(u, v, 0) for u in (-0.53, 0, 0.53) for v in (-0.25, 0.25)] + [(u, 0, big * 1.35) for u in (-0.265, 0.265)]
+    laid(ball(big, (0, 0, -9), mat('cast', cast)), [((*at(u, v), HIGH - 0.12 + z), (0, 0, 0), 1) for u, v, z in places])
+
+
+def shine():
+    """Light for the cannonballs, if there are any, that falls on nothing else. What all the
+    rest has would hardly be seen on anything so black. From the point where the sun is seen
+    in it, a ball gets darker all the way to its edge, and so it looks round."""
+    balls = [o for o in bpy.data.objects if o.type == 'MESH' and not o.hide_render and 'cast' in o.data.materials]
+    if not balls:
+        return
+    only = bpy.data.collections.new('balls')
+    bpy.context.scene.collection.children.link(only)
+    for o in balls:
+        only.objects.link(o)
+
+    def disc(far, bright):
+        """It goes [far] degrees from its middle. One that is as [bright] as 1 is white."""
+        o = beam(bright / DULL * math.pi * math.sin(math.radians(far)) ** 2, '#f7fbff', 2 * far)
+        o.light_linking.receiver_collection = only
+
+    disc(7, 1.3)
+    # One over the other, ever larger, they make one that fades out.
+    for k in range(9):
+        disc(80 * (k + 1) / 9, 0.34 * ((1 - k / 9) ** 2 - (1 - (k + 1) / 9) ** 2))
 
 
 # ---- the wild one

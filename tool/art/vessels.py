@@ -170,16 +170,23 @@ def edged(a, colour, wide):
     line = np.maximum(out[..., None], solid_)
     return np.dstack([(a[..., :3] * solid_ + tone * (line - solid_)) / np.maximum(line, 1e-6), line])
 
-def lit(sky=('#dcecff', '#cdb492'), strength=0.62, sun=2.7, warm='#fff0d6', soft=7):
-    """The light comes from where the game has it, so that shadows fall alike
-    (lightSlant in lib/ui/board_layout.dart)."""
-    world(*sky, strength)
+def beam(energy, colour, across):
+    """Light from something round in the sky that is so many degrees [across]. It comes from
+    where the game has it, so that shadows fall alike (lightSlant in
+    lib/ui/board_layout.dart)."""
     d = bpy.data.lights.new('sun', 'SUN')
-    d.energy, d.color, d.angle = sun, rgb(warm)[:3], math.radians(soft)
+    d.energy, d.color, d.angle = energy, rgb(colour)[:3], math.radians(across)
     o = bpy.data.objects.new('sun', d)
     bpy.context.collection.objects.link(o)
     o.rotation_mode = 'QUATERNION'
     o.rotation_quaternion = Vector((0.3, -0.42, -1)).to_track_quat('-Z', 'Y')
+    return o
+
+
+def lit(sky=('#dcecff', '#cdb492'), strength=0.62, sun=2.7, warm='#fff0d6', soft=7):
+    """The sky, and the sun in it."""
+    world(*sky, strength)
+    beam(sun, warm, soft)
 
 
 class Vessel:
