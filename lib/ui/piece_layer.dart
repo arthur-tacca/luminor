@@ -156,7 +156,8 @@ Widget shadowOf({
       roundness: roundness,
       blur: (0.5 + reach * 0.28) / pose.scale,
       darkness:
-          (0.5 - above * 0.005).clamp(0.2, 0.5) *
+          Shade.darkness *
+          (1 - above * 0.01).clamp(0.4, 1.0) *
           pose.opacity.clamp(0.0, 1.0) *
           strength,
     ),

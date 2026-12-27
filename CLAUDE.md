@@ -478,6 +478,9 @@ are: chips lie in piles, and vessels stand in clusters.
 - The shadow of whatever stands on the table is sharp where that touches it, and the
   softer the higher the part is that throws it. It is a little darker still right round
   the foot. With shadows that were as soft all over, the tokens seemed to hover.
+- Shadows are not very dark: 30%, but for right round the foot. That was asked for: what
+  makes them look real is how their sharpness varies, not how dark they are. With 52%
+  they were too much.
 - The symbols that count tokens and cards, in the hands, in what a card costs
   and in what a patron requires, have no shapes, only their colour and a
   number. The numbers fill them, so that they can be small and still be read.
@@ -1085,7 +1088,8 @@ was, for looking at the game with nothing printed on it.
   `posture.dart`.
 - The shadow of something solid is a `Shade` (`shade.dart`), which goes by the corners of
   the thing and how high they are. It is made of triangles, so nothing is blurred for
-  it. A look says what that of its tokens is (`Look.tokenShade`). `lightSlant`, in
+  it. How dark all shadows are, those of the cards too, is `Shade.darkness`. A look says
+  what the shadow of its tokens is (`Look.tokenShade`). `lightSlant`, in
   `board_layout.dart`, is where the light comes from. The pictures of the barrels and the
   baskets have the same (`SUN` in `tool/art/vessels.py`), so the two have to be changed
   together.
