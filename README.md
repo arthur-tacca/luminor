@@ -35,9 +35,8 @@ dart run tool/simulate.dart    # thousands of games between simple computer play
 - `lib/game/` is the game itself: its state, the moves and the rules. It is
   plain Dart with no Flutter in it.
 - `lib/ui/` is the screens: the full-screen invitation, setting up a game, and
-  the table. Each move is put together beside the hand of the player making
-  it, and made with a button under the table; the pieces travel to wherever
-  the move takes them.
+  the table. Each move is put together next to the hands, together with the
+  button that makes it; the pieces travel to wherever the move takes them.
 - `lib/ui/looks/` holds the eight themes. Hold down the cog during a game to
   choose between Plunder (the default: pirates, with barrels for tokens),
   Ultraviolet (lights of the future), Starlight (with a black light in place
