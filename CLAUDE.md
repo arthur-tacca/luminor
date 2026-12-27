@@ -684,8 +684,9 @@ token is the thing itself and no picture of it on a chip.
   they were deep. In an open one there are five doubloons to be seen, laid like the five
   on a die, and under them others as they fell. As a chest is as deep as that, its lid
   goes up high when it opens. So the staged one is that much further from the card.
-- Some of the deck is seen between any two of those that stand on it. That was asked
-  for: at first the ones that were side by side ran together.
+- A little of the deck is seen between any two of those that stand on it. That was
+  asked for: at first the ones that were side by side ran together, and then there was
+  twice as much between them.
 - A barrel is only 5 mm across on a phone, and what is in it is to be told there. So
   there are a few large things in each, and nothing that is small. There were
   pearls and cakes of indigo at first, and nobody could make those out.

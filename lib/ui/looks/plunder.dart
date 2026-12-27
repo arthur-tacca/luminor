@@ -314,14 +314,14 @@ class Plunder extends VesselLook {
     null => const [Offset(0.23, -0.245), Offset(0.09, -0.23)],
   };
 
-  /// A chest is square. Some of the deck is seen between any two of them, and there is
-  /// room behind each for its lid to open.
+  /// A chest is square. A little of the deck is seen between any two of them, and there
+  /// is just enough room behind each for its lid to open.
   @override
   Footing get wildFooting => const Footing(
     reach: Rect.fromLTRB(-0.42, -0.32, 0.42, 0.52),
-    beside: 1.19,
-    behind: 1.17,
-    before: Offset(0.595, 1.17),
+    beside: 1.13,
+    behind: 1.11,
+    before: Offset(0.565, 1.11),
     lid: 0.63,
   );
 
