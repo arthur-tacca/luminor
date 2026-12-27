@@ -279,10 +279,10 @@ class _FlowState extends State<_Flow> {
   /// game stood [before] that turn.
   void _enter(GameState state, {GameState? before}) {
     // A game that is come back to brings its own players with it. Their
-    // avatars are kept beside it, and should they be missing the players get
-    // the first there are.
+    // avatars are kept beside it, and whoever has none gets the first that
+    // nobody has.
     _names = [for (final player in state.players) player.name];
-    _avatars = distinctAvatars(_avatars, state.players.length);
+    _avatars = avatarsFor(_avatars, state.players.length);
     _game?.dispose();
     _game = GameController(_rules, state, before: before, onChange: _save);
     _save(state, before);

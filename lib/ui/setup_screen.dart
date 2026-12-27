@@ -88,9 +88,9 @@ class _SetupScreenState extends State<SetupScreen> {
       ),
   ];
 
-  /// The avatar of every player there can be, playing or not. No two are the
-  /// same, so that one who joins has an avatar nobody else has.
-  late final List<int> _avatars = distinctAvatars(
+  /// The avatar of every player there can be, playing or not. All of them are
+  /// different until somebody picks one that another has.
+  late final List<int> _avatars = avatarsFor(
     widget.avatars,
     widget.playerCounts.last,
   );
@@ -182,14 +182,15 @@ class _SetupScreenState extends State<SetupScreen> {
     setState(() => _picking = player);
   }
 
-  /// Gives [player] the [avatar] picked. Only one whom nobody playing has
-  /// can be picked; if a player who is not playing had it, they get the one
-  /// given up, so that no two ever have the same.
+  /// Gives [player] the [avatar] picked. Others who are playing may have the
+  /// same, and keep it. If a player who is not playing had it, they get one
+  /// that nobody has: whoever joins is not to look like another by chance.
   void _pick(int player, int avatar) {
     setState(() {
-      final other = _avatars.indexOf(avatar);
-      if (other >= 0) _avatars[other] = _avatars[player];
       _avatars[player] = avatar;
+      for (var i = _count; i < _avatars.length; i++) {
+        if (_avatars[i] == avatar) _avatars[i] = freeAvatar(_avatars);
+      }
       _picking = null;
     });
   }
@@ -203,10 +204,6 @@ class _SetupScreenState extends State<SetupScreen> {
             ? AvatarPicker(
                 player: _nameOf(picking),
                 chosen: _avatars[picking],
-                taken: {
-                  for (var i = 0; i < _count; i++)
-                    if (i != picking) _avatars[i]: _nameOf(i),
-                },
                 onPick: (avatar) => _pick(picking, avatar),
                 onBack: () => setState(() => _picking = null),
                 onFullScreen: widget.onFullScreen,

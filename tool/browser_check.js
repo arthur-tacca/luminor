@@ -482,9 +482,12 @@ async function main() {
   // ---- avatars: one by each name, picked on a screen of its own
   await tap(exactly(`Avatar for Player ${players}`));
   await shot('1-avatars');
-  expect((await labels()).includes('Avatar for Zo') && (await labels()).includes('Avatar 1, taken by Player 1')
+  expect((await labels()).includes('Avatar for Zo') && (await labels()).includes('Avatar 1')
       && (await labels()).includes(`Avatar ${players}, chosen`) && !(await labels()).includes('Start game'),
-    'tapping an avatar brings up a screen with all of them, the ones the others have marked as taken');
+    'tapping an avatar brings up a screen with all of them');
+  await tap(exactly('Avatar 1'));
+  await tap(exactly(`Avatar for Player ${players}`));
+  expect((await labels()).includes('Avatar 1, chosen'), 'one that another player has can be picked as well');
   await tap(exactly('Avatar 9'));
   await sleep(300);
   expect((await labels()).includes(`Avatar for Player ${players}`) && (await places()).length === players,

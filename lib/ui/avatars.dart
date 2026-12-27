@@ -10,33 +10,26 @@ import 'looks/look.dart';
 /// between visits.
 const int avatarCount = 12;
 
-/// One avatar for each of [slots] players, no two the same: those [given],
-/// as far as they can be used, and for the rest the first that are free.
-List<int> distinctAvatars(List<int> given, int slots) {
-  final used = <int>{};
-  // A second player given the same one does not keep it.
-  final kept = <int?>[
+/// The first avatar that is not among [avatars].
+int freeAvatar(List<int?> avatars) {
+  var free = 0;
+  while (avatars.contains(free)) {
+    free++;
+  }
+  return free;
+}
+
+/// One avatar for each of [slots] players: those [given], as far as there are
+/// such avatars, and for the rest the first that nobody has. So two have the
+/// same only if they were given it.
+List<int> avatarsFor(List<int> given, int slots) {
+  final all = <int?>[
     for (var i = 0; i < slots; i++)
-      i < given.length &&
-              given[i] >= 0 &&
-              given[i] < avatarCount &&
-              used.add(given[i])
+      i < given.length && given[i] >= 0 && given[i] < avatarCount
           ? given[i]
           : null,
   ];
-  var free = 0;
-  final all = <int>[];
-  for (final avatar in kept) {
-    if (avatar != null) {
-      all.add(avatar);
-      continue;
-    }
-    while (!used.add(free)) {
-      free++;
-    }
-    all.add(free);
-  }
-  return all;
+  return [for (var i = 0; i < slots; i++) all[i] ??= freeAvatar(all)];
 }
 
 /// An avatar on a round disc, as large as the space it is given allows.
@@ -81,13 +74,13 @@ class AvatarDisc extends StatelessWidget {
 }
 
 /// The screen on which a player picks their avatar: all of them in a grid
-/// that fills the screen without scrolling.
+/// that fills the screen without scrolling. Nothing is said there of what the
+/// others have, as several players may have the same.
 class AvatarPicker extends StatelessWidget {
   const AvatarPicker({
     super.key,
     required this.player,
     required this.chosen,
-    required this.taken,
     required this.onPick,
     required this.onBack,
     this.onFullScreen,
@@ -98,10 +91,6 @@ class AvatarPicker extends StatelessWidget {
 
   /// The avatar they have now.
   final int chosen;
-
-  /// The avatars the other players have, each with the name of who has it.
-  /// They cannot be picked.
-  final Map<int, String> taken;
 
   final ValueChanged<int> onPick;
 
@@ -207,13 +196,6 @@ class AvatarPicker extends StatelessWidget {
   }
 
   Widget _choice(int avatar) {
-    final holder = taken[avatar];
-    if (holder != null) {
-      return Tappable(
-        label: 'Avatar ${avatar + 1}, taken by $holder',
-        child: Opacity(opacity: 0.25, child: AvatarDisc(avatar: avatar)),
-      );
-    }
     final mine = avatar == chosen;
     return Tappable(
       label: 'Avatar ${avatar + 1}${mine ? ', chosen' : ''}',

@@ -347,8 +347,10 @@ to the visual design.
   every player there can be: the rows of those who are not playing are drawn
   faintly, and nothing in them can be used.
 - Each player has an avatar, to the left of their name. Tapping it brings up a
-  screen of its own with all the avatars in a grid, where the ones the other
-  players have cannot be picked. They are kept between visits with the names.
+  screen of its own with all the avatars in a grid. Any of them can be picked, also
+  one that another player has, and nothing there marks those. That was asked for: at
+  first no two players could have the same. Until they pick, each has a different
+  one, and so has whoever joins. They are kept between visits with the names.
 - A name has eight letters at most, so that it can be read over the avatar.
 - A player who types no name is called "Player 2" in the game, and has an
   empty box again the next time. Nobody types that as a name, so a name like
@@ -1085,7 +1087,7 @@ was, for looking at the game with nothing printed on it.
 - The avatars are not part of the game or of what is kept of it. They are
   kept beside it when a game starts, in the order of its players, so those
   that are there always belong to the game that is there. Where any are
-  missing, the players are given the first that are free (`distinctAvatars`).
+  missing, the players are given the first that nobody has (`avatarsFor`).
 - Every one of those names begins with `luminor.`. A browser keeps such
   things for a whole site, not for one page of it, and every project on
   `arthur-tacca.github.io` is the same site. What lies under any other name

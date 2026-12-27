@@ -892,9 +892,6 @@ void main() {
       expect(labelled('Start game'), findsNothing);
       expect(labelled(RegExp(r'^Avatar \d+')), findsNWidgets(avatarCount));
       expect(labelled('Avatar 2, chosen'), findsOneWidget);
-      // The one another player has cannot be picked.
-      expect(canTap(tester, 'Avatar 1, taken by Ann'), isFalse);
-      expect(canTap(tester, 'Avatar 7'), isTrue);
 
       await tapLabel(tester, 'Avatar 7');
       expect(find.text('Avatar for Bob'), findsNothing);
@@ -906,7 +903,6 @@ void main() {
       // Leaving the screen without picking changes nothing.
       await tapLabel(tester, 'Avatar for Player 1');
       expect(find.text('Avatar for Ann'), findsOneWidget);
-      expect(canTap(tester, 'Avatar 7, taken by Bob'), isFalse);
       await tapLabel(tester, 'Back to the names');
       expect(shows(1, 0), findsOneWidget);
 
@@ -1001,6 +997,40 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('one that another player has can be picked as well', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final storage = await pumpApp(tester, names: ['Ann', 'Bob', 'Cat']);
+      await tapLabel(tester, 'Avatar for Player 2');
+      // Those that the others have can be tapped, and are drawn like the rest.
+      for (var i = 1; i <= avatarCount; i++) {
+        expect(canTap(tester, RegExp('^Avatar $i(, chosen)?\$')), isTrue);
+      }
+      expect(
+        find.ancestor(
+          of: find.byType(AvatarDisc),
+          matching: find.byType(Opacity),
+        ),
+        findsNothing,
+      );
+      await tapLabel(tester, 'Avatar 1');
+      expect(shows(1, 0), findsOneWidget);
+      expect(shows(2, 0), findsOneWidget);
+      expect(shows(3, 2), findsOneWidget);
+
+      // They both have it in the game, and on the set-up screen after it.
+      await tapLabel(tester, 'Start game');
+      expect(inHands(tester), [0, 0, 2]);
+      expect(jsonDecode(storage.entries['luminor.avatars']!), [0, 0, 2]);
+      await tapLabel(tester, RegExp('^Menu'));
+      await tapLabel(tester, 'New game');
+      await tapLabel(tester, 'Abandon game');
+      expect(shows(1, 0), findsOneWidget);
+      expect(shows(2, 0), findsOneWidget);
+      handle.dispose();
+    });
+
     testWidgets('a game that is come back to has them too', (tester) async {
       final handle = tester.ensureSemantics();
       await pumpApp(tester, savedGame: game(['Ann', 'Bob']), avatars: [9, 4]);
@@ -1011,6 +1041,11 @@ void main() {
       await tapLabel(tester, 'Abandon game');
       expect(shows(1, 9), findsOneWidget);
       expect(shows(2, 4), findsOneWidget);
+
+      // So has one whose players have the same.
+      await tester.pumpWidget(const SizedBox());
+      await pumpApp(tester, savedGame: game(['Ann', 'Bob']), avatars: [4, 4]);
+      expect(inHands(tester), [4, 4]);
       handle.dispose();
     });
 
@@ -1027,26 +1062,33 @@ void main() {
       expect(inHands(tester), [1, 0, 2]);
     });
 
-    testWidgets('one that a player who is not playing has can be picked, and '
-        'no two ever have the same', (tester) async {
+    testWidgets('a player who joins has one that nobody else has, whatever the '
+        'others have picked', (tester) async {
       final handle = tester.ensureSemantics();
       await pumpApp(tester, names: ['Ann', 'Bob']);
-      // The third avatar is waiting for a third player.
+      // Ann picks the one that was waiting for a third player.
       await tapLabel(tester, 'Avatar for Player 1');
-      expect(canTap(tester, 'Avatar 3'), isTrue);
       await tapLabel(tester, 'Avatar 3');
       expect(shows(1, 2), findsOneWidget);
-      // The third player, when there is one, has the one that was given up.
       await tapLabel(tester, '3 players');
       expect(shows(3, 0), findsOneWidget);
+      // The third player is playing now, and keeps it when Bob picks it too.
+      await tapLabel(tester, 'Avatar for Player 2');
+      await tapLabel(tester, 'Avatar 1');
+      expect(shows(2, 0), findsOneWidget);
+      expect(shows(3, 0), findsOneWidget);
+      await tapLabel(tester, '4 players');
+      expect(shows(4, 3), findsOneWidget);
       handle.dispose();
     });
 
-    test('what cannot be used is made up for with the first that are free', () {
-      expect(distinctAvatars([], 4), [0, 1, 2, 3]);
-      expect(distinctAvatars([5, 3], 4), [5, 3, 0, 1]);
-      expect(distinctAvatars([1, 1, 0], 4), [1, 2, 0, 3]);
-      expect(distinctAvatars([-1, 99, 2], 3), [0, 1, 2]);
+    test('whoever has none is given the first that nobody has', () {
+      expect(avatarsFor([], 4), [0, 1, 2, 3]);
+      expect(avatarsFor([5, 3], 4), [5, 3, 0, 1]);
+      // Two that are the same stay so.
+      expect(avatarsFor([1, 1, 0], 4), [1, 1, 0, 2]);
+      // There are none with these numbers.
+      expect(avatarsFor([-1, 99, 2], 3), [0, 1, 2]);
     });
   });
 
