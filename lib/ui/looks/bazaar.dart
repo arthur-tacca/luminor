@@ -3,8 +3,11 @@ import 'dart:math';
 import 'package:flutter/widgets.dart';
 
 import '../../game/game.dart';
+import '../board_layout.dart';
 import '../clusters.dart';
+import '../shade.dart';
 import '../shapes.dart';
+import '../solids.dart';
 import 'brushes.dart';
 import 'pictures.dart';
 import 'vessels.dart';
@@ -32,6 +35,9 @@ class Bazaar extends VesselLook {
     ['camel', 'dhow', 'elephant', 'carpet'],
     ['caravan', 'harbour', 'palace', 'market'],
   ];
+
+  @override
+  List<String> get ownPictures => const ['near', 'board', 'frame-plain'];
 
   @override
   List<(String, Color)> get faces => const [
@@ -171,7 +177,7 @@ class Bazaar extends VesselLook {
   /// What the border of the cloth is printed with, by turns.
   static const Color _thread = Color(0xFFE39A3D);
   static const Color _leaf = Color(0xFFC2476F);
-  static const Color _border = Color(0xFF4C0D33);
+  static const Color _hem = Color(0xFF4C0D33);
 
   // ---- words
 
@@ -189,26 +195,94 @@ class Bazaar extends VesselLook {
 
   // ---- what is behind everything
 
+  /// The flags of the market.
   @override
-  double get nearAcross => 0.42;
+  void beyond(Canvas canvas, Rect place) {
+    final flags = pictures.repeated(
+      'near',
+      Offset.zero,
+      max(420, place.longestSide * 0.42),
+    );
+    canvas.drawRect(place, flags ?? (Paint()..color = ground));
+  }
+
+  /// The cloth lies on those, and is no higher.
+  @override
+  bool get grounded => true;
 
   @override
-  double get tableAcross => 2.35;
+  void table(Canvas canvas, BoardLayout layout, Rect screen) {
+    final unit = layout.card.width;
+    final shape = rounded(layout.table, unit * 0.2);
+    final camera = layout.camera.matrix;
+
+    // The edge of the cloth, as far as that is seen from here.
+    final thick = unit * 0.16;
+    void below(double depth, void Function() draw) {
+      canvas.save();
+      canvas.transform(
+        camera.multiplied(Matrix4.translationValues(0, 0, -depth)).storage,
+      );
+      draw();
+      canvas.restore();
+    }
+
+    below(thick, () {
+      spread(canvas, shape, unit * 0.34, finish.shade, strength: 0.75);
+    });
+    const layers = 5;
+    for (var layer = layers; layer > 0; layer--) {
+      below(
+        thick * layer / layers,
+        () => canvas.drawRRect(
+          shape,
+          Paint()
+            ..color = Color.lerp(finish.edge, finish.edgeDeep, layer / layers)!,
+        ),
+      );
+    }
+
+    canvas.save();
+    canvas.transform(camera.storage);
+    canvas.drawRRect(shape, Paint()..color = finish.table);
+    if (pictures.repeated('table', layout.table.topLeft, unit * 2.35)
+        case final cloth?) {
+      canvas.drawRRect(shape, cloth);
+    }
+    for (var tier = 0; tier < tierCount; tier++) {
+      slot(
+        canvas,
+        layout.decks[tier],
+        unit,
+        inside: Color.lerp(_hem, const Color(0xFF000000), 0.6)!,
+        line: _thread.withValues(alpha: 0.75),
+      );
+      for (final place in layout.cards[tier]) {
+        _place(canvas, place, unit * CardPiece.roundness, unit);
+      }
+    }
+    for (final patron in layout.patrons) {
+      _place(canvas, patron, patron.shortestSide * TilePiece.roundness, unit);
+    }
+    marks(canvas, layout);
+    // The places of the nearest row end in the border.
+    _border(canvas, shape, unit);
+    canvas.restore();
+  }
 
   /// A border is printed on the cloth, with a leaf in turns of two colours
   /// between two lines of gold.
-  @override
-  void rim(Canvas canvas, RRect shape, double unit) {
-    final wide = unit * 0.2;
-    final line = max(0.8, unit * 0.018);
-    canvas.drawRRect(shape.deflate(wide / 2), stroke(wide, _border));
-    canvas.drawRRect(shape.deflate(unit * 0.035), stroke(line, _thread));
-    canvas.drawRRect(shape.deflate(wide), stroke(line, _thread));
-    final middle = shape.deflate(unit * 0.118);
+  void _border(Canvas canvas, RRect shape, double unit) {
+    final wide = unit * 0.1;
+    final line = max(0.8, unit * 0.014);
+    canvas.drawRRect(shape.deflate(wide / 2), stroke(wide, _hem));
+    canvas.drawRRect(shape.deflate(line / 2), stroke(line, _thread));
+    canvas.drawRRect(shape.deflate(wide - line / 2), stroke(line, _thread));
+    final middle = shape.deflate(wide / 2);
     final whole = wayAround(middle);
     // An even number of them, so that the turns come out.
-    final count = (whole / (unit * 0.19) / 2).round() * 2;
-    final long = unit * 0.062, across = unit * 0.031;
+    final count = (whole / (unit * 0.13) / 2).round() * 2;
+    final long = unit * 0.045, across = unit * 0.024;
     for (final (turn, colour) in const [_thread, _leaf].indexed) {
       final leaves = Path();
       for (var i = turn; i < count; i += 2) {
@@ -226,22 +300,11 @@ class Bazaar extends VesselLook {
     }
   }
 
-  /// A place that is marked with a line of golden thread.
-  @override
-  void bay(
-    Canvas canvas,
-    Rect place,
-    double corner,
-    double unit,
-    Color? colour,
-  ) {
+  /// Where a card or a tile goes, marked with a line of golden thread.
+  void _place(Canvas canvas, Rect place, double corner, double unit) {
     final room = unit * 0.045;
     final patch = rounded(place.inflate(room), corner + room);
-    canvas.drawRRect(
-      patch,
-      Paint()
-        ..color = Color.lerp(_border, colour, 0.45)!.withValues(alpha: 0.72),
-    );
+    canvas.drawRRect(patch, Paint()..color = _hem.withValues(alpha: 0.72));
     canvas.drawRRect(
       patch,
       stroke(max(0.8, unit * 0.018), _thread.withValues(alpha: 0.75)),
@@ -274,13 +337,22 @@ class Bazaar extends VesselLook {
 
   @override
   List<Offset> seenFrom(Resource? resource) => switch (resource) {
-    Resource.white => const [Offset(0.19, -0.53), Offset(-0.125, -0.295)],
-    Resource.blue => const [Offset(0.25, -0.5), Offset(-0.05, -0.295)],
-    Resource.green => const [Offset(0.19, -0.4), Offset(0.015, -0.27)],
-    Resource.red => const [Offset(0.25, -0.37), Offset(-0.01, -0.245)],
-    Resource.black => const [Offset(0.16, -0.265), Offset(0.03, -0.23)],
-    null => const [Offset(0.23, -0.25), Offset(0.09, -0.23)],
+    Resource.white => const [Offset(0.18, -0.445), Offset(-0.11, -0.27)],
+    Resource.blue => const [Offset(0.26, -0.44), Offset(-0.045, -0.28)],
+    Resource.green => const [Offset(0.175, -0.35), Offset(0.015, -0.27)],
+    Resource.red => const [Offset(0.26, -0.34), Offset(-0.015, -0.235)],
+    Resource.black => const [Offset(0.18, -0.255), Offset(0.05, -0.235)],
+    null => const [Offset(0.255, -0.25), Offset(0.105, -0.235)],
   };
+
+  /// Both are a little narrower at the foot.
+  @override
+  List<List<Corner>> solid(Resource? resource, {required double open}) => [
+    [
+      ...ring(resource, 0, less: 0.05),
+      ...ring(resource, statureOf(resource).rim),
+    ],
+  ];
 
   /// The rim of a bowl that is beaten into eight bows, as it is in the picture.
   @override

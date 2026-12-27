@@ -13,7 +13,9 @@ import 'package:luminor/ui/looks/starlight.dart';
 import 'package:luminor/ui/motion.dart';
 import 'package:luminor/ui/pictured.dart';
 import 'package:luminor/ui/piece_layer.dart';
+import 'package:luminor/ui/posture.dart';
 import 'package:luminor/ui/pulse.dart';
+import 'package:luminor/ui/shade.dart';
 import 'package:luminor/ui/solids.dart';
 
 import '../game/data_test.dart' show shippedData;
@@ -107,17 +109,14 @@ BoardLayout layoutFor(Size size, {Look? vessels}) => BoardLayout(
   Pose pose,
 ) {
   final Size(:width, :height) = layout.card;
-  final card =
-      standing(
-            key: 'card',
-            camera: layout.camera,
-            pose: pose,
-            size: layout.card,
-            thickness: layout.cardThickness,
-            round: false,
-            child: const SizedBox(),
-          ).last
-          as Positioned;
+  final card = solid(
+    key: 'card',
+    camera: layout.camera,
+    pose: pose,
+    size: layout.card,
+    thickness: layout.cardThickness,
+    child: const SizedBox(),
+  ) as Positioned;
   final transform = (card.child as Transform).transform;
   Offset at(double x, double y) =>
       MatrixUtils.transformPoint(transform, Offset(x, y));
@@ -135,12 +134,8 @@ void main() {
     final layout = layoutFor(size);
 
     /// The pose of a card [progress] of the way between two places.
-    Pose onTheWay(Place from, Place to, double progress) => Pose.between(
-      layout.poseOf(from, PieceType.card),
-      layout.poseOf(to, PieceType.card),
-      progress,
-      hop: layout.hopOf(PieceType.card),
-    );
+    Pose onTheWay(Place from, Place to, double progress) =>
+        layout.poseBetween(PieceType.card, from, to, progress);
 
     test('whenever a card turns over on its way, the edge furthest from where '
         'it is going comes up first, on $name', () {
@@ -181,8 +176,16 @@ void main() {
         if (slope > 0.75 && slope < 1.33) continue;
         final early = onTheWay(from, to, 0.38);
         final late = onTheWay(from, to, 0.62);
-        expect((early.turned - 0.5) * (late.turned - 0.5), lessThan(0));
-        for (final (pose, first) in [(early, true), (late, false)]) {
+        // In a draw pile a card is half turned over. The rest of the way round is all
+        // that there is for one that comes from there or goes back.
+        final (fromPile, toPile) = (from is OnDeck, to is OnDeck);
+        if (!fromPile && !toPile) {
+          expect((early.turned - 0.5) * (late.turned - 0.5), lessThan(0));
+        }
+        for (final (pose, first) in [
+          if (!fromPile) (early, true),
+          if (!toPile) (late, false),
+        ]) {
           final edges = edgesOf(layout, pose);
           final (furthest, nearest, which) = slope > 1
               ? way.dx > 0
@@ -207,13 +210,24 @@ void main() {
     test('a card that a finger draws off its deck turns over like any that is '
         'dealt, on $name', () {
       for (var tier = 1; tier <= tierCount; tier++) {
-        for (final (passed, first) in [(0.4, true), (0.6, false)]) {
-          final edges = edgesOf(
-            layout,
-            layout.poseOf(OffDeck(tier, 20, 3, passed), PieceType.card),
+        final there = layout.poseOf(OnDeck(tier, 20), PieceType.card);
+        for (final passed in [0.0, 0.05, 0.3, 0.45, 0.6]) {
+          final pose = layout.poseOf(
+            OffDeck(tier, 20, 3, passed),
+            PieceType.card,
           );
+          expect(pose.over, there.over);
+          if (passed < 0.1) {
+            // First it is drawn straight up.
+            expect((pose.centre, pose.turned), (there.centre, there.turned));
+            continue;
+          }
+          // The edge that was up goes before the other, whichever side is seen.
+          final edges = edgesOf(layout, pose);
           expect(
-            first ? edges.left / edges.right : edges.right / edges.left,
+            showsFace(layout.camera, pose)
+                ? edges.right / edges.left
+                : edges.left / edges.right,
             greaterThan(1.01),
           );
         }
@@ -299,12 +313,22 @@ void main() {
             look: withLights,
             child: Directionality(
               textDirection: TextDirection.ltr,
-              child: PieceLayer(
-                key: ValueKey(group),
-                motion: motion,
-                layout: layout,
-                data: rules.data,
-                group: group,
+              child: Stack(
+                children: [
+                  for (final group in [
+                    group,
+                    // The tokens in the supply are over the cards, and their lights are
+                    // under those.
+                    if (group == PieceGroup.onTable) PieceGroup.supply,
+                  ])
+                    PieceLayer(
+                      key: ValueKey(group),
+                      motion: motion,
+                      layout: layout,
+                      data: rules.data,
+                      group: group,
+                    ),
+                ],
               ),
             ),
           ),
@@ -407,10 +431,21 @@ void main() {
           expect(token.covered, isFalse);
           expect(token.lean, layout.leanOf(token.kind));
         }
-        final shadows = tester
-            .widgetList<CastShadow>(find.byType(CastShadow))
-            .where((shadow) => shadow.outline != null);
-        expect(shadows, hasLength(kinds.values.expand((all) => all).length));
+        // Each throws a shadow on the table, or on whatever it stands on. That of one
+        // on its way is not drawn here (AirShades).
+        expect(find.byType(CastShadow), findsNothing);
+        final casters = [
+          for (final shades in tester.widgetList<Shades>(find.byType(Shades)))
+            if (shades.on == null) ...shades.casters,
+        ];
+        expect(
+          casters,
+          hasLength(
+            group == PieceGroup.moving
+                ? 0
+                : kinds.values.expand((all) => all).length,
+          ),
+        );
         return kinds;
       }
 
@@ -452,7 +487,7 @@ void main() {
         }
       }
 
-      final clusters = await tokensOf(PieceGroup.onTable);
+      final clusters = await tokensOf(PieceGroup.supply);
       final counts = {
         for (var kind = 0; kind < 5; kind++) kind: 7,
         wildKind: 5,
@@ -473,7 +508,7 @@ void main() {
         expect(alone[red], hasLength(1));
         motion.advance(const Duration(seconds: 40));
       }
-      final left = await tokensOf(PieceGroup.onTable);
+      final left = await tokensOf(PieceGroup.supply);
       expect(left[red], hasLength(6));
       expect(clusters[red], containsAll(left[red]!));
       expect(left[wildKind], clusters[wildKind]);
@@ -576,11 +611,16 @@ void main() {
             textDirection: TextDirection.ltr,
             child: ListenableBuilder(
               listenable: motion,
-              builder: (context, _) => PieceLayer(
-                motion: motion,
-                layout: layout,
-                data: rules.data,
-                group: PieceGroup.onTable,
+              builder: (context, _) => Stack(
+                children: [
+                  for (final group in [PieceGroup.onTable, PieceGroup.supply])
+                    PieceLayer(
+                      motion: motion,
+                      layout: layout,
+                      data: rules.data,
+                      group: group,
+                    ),
+                ],
               ),
             ),
           ),
@@ -678,12 +718,15 @@ void main() {
 
       const market = tierCount * marketSize;
       const piles = wildKind + 1;
-      final steady = await piecesOf(PieceGroup.onTable);
+      expect((await piecesOf(PieceGroup.onTable)).alone, isEmpty);
+      expect(find.byType(Pictured), findsNWidgets(market + 5));
+      // A pile has one, and another has its shadow.
+      final steady = await piecesOf(PieceGroup.supply);
       expect(steady.alone, isEmpty);
-      expect(find.byType(Pictured), findsNWidgets(market + piles + 5));
+      expect(find.byType(Pictured), findsNWidgets(2 * piles));
 
       // The token on top of each pile, and whatever is under it stays.
-      final lit = await piecesOf(PieceGroup.onTable, pulse: Pulse.together);
+      final lit = await piecesOf(PieceGroup.supply, pulse: Pulse.together);
       expect(lit.alone, hasLength(piles));
       expect(
         lit.alone,

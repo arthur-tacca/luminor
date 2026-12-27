@@ -6,6 +6,7 @@ import '../../game/game.dart';
 import '../board_layout.dart';
 import '../controls.dart';
 import '../solids.dart';
+import 'brushes.dart' show slot;
 import 'look.dart';
 import 'pictures.dart';
 
@@ -119,11 +120,21 @@ abstract class IllustratedLook extends Look {
   static RRect cardOutline(Size size) =>
       rounded(Offset.zero & size, size.width * CardPiece.roundness);
 
-  /// Where a deck, card or patron was before it left the table.
+  /// Where a card, a patron or a token was before it left the table, and the slots
+  /// that the draw piles stand in.
   void places(Canvas canvas, BoardLayout layout, Color colour) {
     final w = layout.card.width;
     final mark = line(colour, w * 0.013);
-    for (final r in [...layout.decks, ...layout.cards.expand((row) => row)]) {
+    for (final (tier, r) in layout.decks.indexed) {
+      slot(
+        canvas,
+        r,
+        w,
+        inside: Color.lerp(ink, const Color(0xFF000000), 0.45)!,
+        line: Color.lerp(backs[tier], paper, 0.3)!,
+      );
+    }
+    for (final r in layout.cards.expand((row) => row)) {
       canvas.drawRRect(rounded(r, w * CardPiece.roundness), mark);
     }
     for (final r in layout.patrons) {
@@ -263,6 +274,12 @@ abstract class IllustratedLook extends Look {
     canvas.drawRRect(box, vertical(box.outerRect, [backs[tier - 1], ink]));
     canvas.drawRRect(box.deflate(w * 0.025), line(trim, w * 0.05));
     pips(canvas, size, tier, held: true);
+  }
+
+  @override
+  void deckDot(Canvas canvas, Rect place, int tier) {
+    canvas.drawOval(place.inflate(place.height * 0.23), Paint()..color = ink);
+    canvas.drawOval(place, Paint()..color = paper);
   }
 
   void pips(Canvas canvas, Size size, int tier, {bool held = false}) {

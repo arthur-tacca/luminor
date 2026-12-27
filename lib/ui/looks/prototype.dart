@@ -8,6 +8,7 @@ import '../board_layout.dart';
 import '../controls.dart';
 import '../shapes.dart';
 import '../solids.dart';
+import 'brushes.dart';
 import 'look.dart';
 
 /// The look the game had while it was being made: flat and dark, with each
@@ -123,7 +124,7 @@ class Prototype extends Look {
       .drawRect(Offset.zero & size, Paint()..color = inGame ? _beyond : ground);
 
   @override
-  void table(Canvas canvas, BoardLayout layout) {
+  void table(Canvas canvas, BoardLayout layout, Rect screen) {
     canvas.save();
     canvas.transform(layout.camera.matrix.storage);
 
@@ -153,9 +154,15 @@ class Prototype extends Look {
       Radius.circular(place.width * CardPiece.roundness),
     );
     for (var tier = 0; tier < tierCount; tier++) {
-      canvas.drawRRect(cardShaped(layout.decks[tier]), mark);
-      for (final slot in layout.cards[tier]) {
-        canvas.drawRRect(cardShaped(slot), mark);
+      slot(
+        canvas,
+        layout.decks[tier],
+        layout.card.width,
+        inside: const Color(0xFF101114),
+        line: _mark,
+      );
+      for (final place in layout.cards[tier]) {
+        canvas.drawRRect(cardShaped(place), mark);
       }
     }
     for (var kind = 0; kind < tokenKinds; kind++) {
@@ -228,6 +235,10 @@ class Prototype extends Look {
       );
     }
   }
+
+  @override
+  void deckDot(Canvas canvas, Rect place, int tier) =>
+      canvas.drawOval(place, Paint()..color = _white);
 
   @override
   void heldCardBack(Canvas canvas, Size size, int tier) {

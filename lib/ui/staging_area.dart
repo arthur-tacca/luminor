@@ -13,20 +13,20 @@ import 'pieces.dart';
 /// The staging area: where a move is put together before it is made.
 ///
 /// Tokens tapped in the supply, or a card tapped in the market, on a deck or
-/// among the player's own reserved cards, come to lie beside the hand of the
-/// player to move. Nothing marks the place. Only what is being acquired is
-/// staged: what a card costs is not. Tapping what is staged puts it back.
+/// among the player's own reserved cards, come to lie there: beside the hand of
+/// the player to move, or under the hands if there are only two of them.
+/// Nothing marks the place. Only what is being acquired is staged: what a card
+/// costs is not. Tapping what is staged puts it back.
 ///
-/// The buttons are under the table, each always in the same place whoever is
-/// to move. The first makes the move: it takes the tokens, or buys the card,
-/// or reserves one that cannot be bought. For a card that can be bought and
-/// reserved, a second button to the right of it has the other of the two.
-/// That one makes no move: the two change places, and with reserving comes
-/// the wild token it brings, to lie with the card. The cross at the right
-/// end puts everything back. A player who can do nothing at all has a button
-/// to skip the turn.
+/// The buttons are there as well, each always in the same place whoever is to
+/// move. The first makes the move: it takes the tokens, or buys the card, or
+/// reserves one that cannot be bought. For a card that can be bought and
+/// reserved, a second button has the other of the two. That one makes no move:
+/// the two change places, and with reserving comes the wild token it brings,
+/// to lie with the card. The cross puts everything back. A player who can do
+/// nothing at all has a button to skip the turn.
 ///
-/// At the left end of the row is how many tokens the player to move has, of
+/// Right above the first button is how many tokens the player to move has, of
 /// the ten they may, counting any that are staged: what they would have once
 /// the move is made. Nobody else needs to know it of them.
 ///
@@ -52,13 +52,25 @@ class StagingArea extends StatelessWidget {
   /// The player marked as the one to move, or null when the game is over.
   final int? mover;
 
+  /// How large something has to be for a finger to hit it easily.
+  static const double _finger = 44;
+
   @override
   Widget build(BuildContext context) {
     final look = lookOf(context);
     final buttons = layout.buttons;
     final count = [
       if (mover case final mover?)
-        Positioned.fromRect(rect: buttons.count, child: _count(mover, look)),
+        Positioned.fromRect(
+          rect: buttons.count,
+          child: Drawn(
+            (look, canvas, size) => look.tally(canvas, size),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+              child: Center(child: _count(mover, look)),
+            ),
+          ),
+        ),
     ];
     if (game.isStageEmpty) {
       return Stack(
@@ -75,9 +87,24 @@ class StagingArea extends StatelessWidget {
     final buy = game.buyMove;
     final reserve = game.reserveMove;
     final reserving = game.reserving;
+    final cross = buttons.cancel;
     return Stack(
       children: [
         ...count,
+        // The cross can be smaller than a finger. One that comes down right beside it is
+        // meant for it as well, unless something else is there.
+        Positioned.fromRect(
+          rect: Rect.fromCenter(
+            center: cross.center,
+            width: max(cross.width, _finger),
+            height: max(cross.height, _finger),
+          ),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            excludeFromSemantics: true,
+            onTap: game.clearStage,
+          ),
+        ),
         ..._staged(look),
         Positioned.fromRect(
           rect: buttons.first,
@@ -101,7 +128,7 @@ class StagingArea extends StatelessWidget {
             ),
           ),
         Positioned.fromRect(
-          rect: buttons.cancel,
+          rect: cross,
           child: BoardButton(
             label: 'Cancel move',
             icon: Icons.close,
@@ -121,7 +148,7 @@ class StagingArea extends StatelessWidget {
         ? game.picked.total + (game.stagesWild ? 1 : 0)
         : 0;
     final total = held + staged;
-    final size = min(layout.buttons.count.height * 0.5, 30.0);
+    final size = min(layout.buttons.count.height * 0.68, 30.0);
     return Semantics(
       label:
           'Tokens: $total of $tokenLimit'
@@ -129,7 +156,6 @@ class StagingArea extends StatelessWidget {
       excludeSemantics: true,
       child: FittedBox(
         fit: BoxFit.scaleDown,
-        alignment: Alignment.centerLeft,
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [

@@ -298,7 +298,7 @@ class Starlight extends Look {
   }
 
   @override
-  void table(Canvas canvas, BoardLayout layout) {
+  void table(Canvas canvas, BoardLayout layout, Rect screen) {
     final unit = layout.card.width;
     final shape = rounded(layout.table, unit * 0.3);
     final camera = layout.camera.matrix;
@@ -343,16 +343,6 @@ class Starlight extends Look {
         case final cells?) {
       canvas.drawRRect(shape, cells..color = const Color(0x66FFFFFF));
     }
-    // A strip of light let into the edge.
-    canvas.drawRRect(
-      shape.deflate(unit * 0.045),
-      stroke(unit * 0.075, board.glow.withValues(alpha: 0.28)),
-    );
-    canvas.drawRRect(
-      shape.deflate(unit * 0.045),
-      stroke(max(1, unit * 0.022), board.strip),
-    );
-
     // A line from each deck to the cards that come off it.
     for (var tier = 0; tier < tierCount; tier++) {
       final deck = layout.decks[tier];
@@ -364,12 +354,12 @@ class Starlight extends Look {
         (0.014, 0.75),
       ]) {
         canvas.drawLine(
-          deck.center,
+          deck.centerRight,
           last.center,
           stroke(max(1, unit * width), lamp.withValues(alpha: alpha)),
         );
       }
-      _bay(canvas, deck, unit * CardPiece.roundness, unit, lamp);
+      slot(canvas, deck, unit, inside: const Color(0xFF05060F), line: lamp);
       for (final slot in layout.cards[tier]) {
         _bay(canvas, slot, unit * CardPiece.roundness, unit, _line);
       }
@@ -391,6 +381,17 @@ class Starlight extends Look {
         kind == wildKind ? null : Resource.values[kind],
       );
     }
+
+    // A strip of light let into the edge. Some of it falls on the bays of the nearest
+    // row.
+    canvas.drawRRect(
+      shape.deflate(unit * 0.04),
+      stroke(unit * 0.075, board.glow.withValues(alpha: 0.28)),
+    );
+    canvas.drawRRect(
+      shape.deflate(unit * 0.04),
+      stroke(max(1, unit * 0.022), board.strip),
+    );
     canvas.restore();
   }
 
@@ -521,6 +522,16 @@ class Starlight extends Look {
         Paint()..color = _white,
       );
     }
+  }
+
+  @override
+  void deckDot(Canvas canvas, Rect place, int tier) {
+    final lamp = backOf(tier).lamp;
+    canvas.drawOval(
+      place.inflate(place.height * 0.3),
+      Paint()..color = lamp.withValues(alpha: 0.35),
+    );
+    canvas.drawOval(place, Paint()..color = Color.lerp(lamp, _white, 0.45)!);
   }
 
   @override

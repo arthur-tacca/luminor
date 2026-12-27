@@ -16,6 +16,7 @@ import 'package:luminor/ui/avatars.dart';
 import 'package:luminor/ui/board_layout.dart';
 import 'package:luminor/ui/controls.dart';
 import 'package:luminor/ui/deck_drag.dart';
+import 'package:luminor/ui/draw_pile.dart';
 import 'package:luminor/ui/final_round.dart';
 import 'package:luminor/ui/kept.dart';
 import 'package:luminor/ui/looks/look.dart';
@@ -28,6 +29,7 @@ import 'package:luminor/ui/player_panel.dart';
 import 'package:luminor/ui/pulse.dart';
 import 'package:luminor/ui/sheets.dart';
 import 'package:luminor/ui/solids.dart';
+import 'package:luminor/ui/staging_area.dart';
 import 'package:luminor/ui/table_surface.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -967,7 +969,7 @@ void main() {
       expect(inHands(tester), [5, 3, 10]);
       expect(marked(tester), [1]);
 
-      // It is at the left of the hand, large, with the name over it.
+      // It is at the left of the hand, large, with the name beside it.
       for (final (i, name) in ['Ann', 'Bob', 'Cat'].indexed) {
         final panel = panelOf(tester, i);
         final at = tester.getRect(
@@ -984,10 +986,10 @@ void main() {
         );
         expect(at.left - panel.left, lessThan(at.width * 0.2));
         expect(at.height, greaterThan(panel.height * 0.4));
-        expect(written.bottom, lessThan(at.top + 1));
+        expect(written.left, greaterThan(at.right));
+        expect(written.right, lessThan(panel.right));
         expect(written.top, greaterThan(panel.top));
-        expect(written.center.dx, closeTo(at.center.dx, 1));
-        expect(written.width, lessThan(at.width * 1.35));
+        expect(written.bottom, lessThan(at.center.dy));
       }
 
       // The mark goes on to the next player with the turn, and the names
@@ -1337,19 +1339,20 @@ void main() {
     expect(labelled('Skip turn'), findsNothing);
     expect(find.textContaining('Tap'), findsNothing);
 
-    // It lies beside her hand, in the first of three places that are level
-    // with the middle of it together.
-    final hers = panelOf(tester, 0);
+    // It lies under the hands, in the first of three places that are for whoever is to
+    // move.
+    final hands = panelOf(tester, 0).expandToInclude(panelOf(tester, 1));
     Rect staged(String name) => tester.getRect(labelled('Staged: $name token'));
     await tapLabel(tester, RegExp(r'^Supply: 4 white'));
     final first = staged('white');
-    expect(first.left, greaterThan(hers.right));
+    expect(first.top, greaterThan(hands.bottom));
+    expect(first.right, lessThan(hands.right));
     // Another goes to the next place, and the first does not move.
     await tapLabel(tester, RegExp(r'^Supply: 4 green'));
     final second = staged('green');
     expect(staged('white'), first);
-    expect(second.center.dy, closeTo(hers.center.dy, second.height * 0.15));
-    expect(second.top, greaterThan(first.bottom));
+    expect(second.overlaps(first), isFalse);
+    expect(second.top, greaterThan(hands.bottom));
     expect(labelled('Supply: 4 white, 1 picked'), findsOneWidget);
     // Two different is not a complete move while three resources are left.
     expect(canTap(tester, 'Take'), isFalse);
@@ -1498,18 +1501,29 @@ void main() {
     }
 
     expectCount(8, 'at the beginning of her turn');
-    // It is outside the hands, and stays where it is.
+    // It is outside the hands, and stays where it is. The button that makes the move
+    // comes up right under it.
     final at = tester.getRect(any);
-    expect(at.left, greaterThan(panelOf(tester, 0).right));
+    expect(at.top, greaterThan(panelOf(tester, 1).bottom));
     await tapLabel(tester, RegExp(r'^Supply: \d+ white$'));
     expectCount(9, 'with one picked', staged: true);
     expect(tester.getRect(any).left, closeTo(at.left, 0.001));
+    expect(tester.getRect(any).top, closeTo(at.top, 0.001));
+    final button = tester.getRect(labelled('Take'));
+    expect(button.top, greaterThan(at.bottom));
+    expect(button.top - at.bottom, lessThan(at.height));
+    expect(tester.getRect(labelled('Cancel move')).bottom, lessThan(at.top));
     await tapLabel(tester, RegExp(r'^Supply: \d+ red$'));
     await tapLabel(tester, RegExp('^Supply: \\d+ $black\$'));
     expectCount(11, 'with three', staged: true);
     await tapLabel(tester, 'Staged: $black token');
     expectCount(10, 'with one of them put back', staged: true);
-    await tapLabel(tester, 'Cancel move');
+    // The cross is small here. A finger that comes down beside it is meant for it too.
+    final cross = tester.getRect(labelled('Cancel move'));
+    final beside = cross.center.translate(0, -20);
+    expect(cross.contains(beside), isFalse);
+    await tester.tapAt(beside);
+    await tester.pumpAndSettle();
     expectCount(8, 'with all of them put back');
 
     // A card that is to be reserved brings a wild token with it.
@@ -1640,11 +1654,11 @@ void main() {
     expect(labelled('Buy'), findsNothing);
     expect(canTap(tester, 'Reserve'), isTrue);
     // The wild token that comes with reserving is staged with the card,
-    // under it, and goes back with it.
+    // beside it, and goes back with it.
     final wild = labelled('Staged: wild token');
     expect(
-      tester.getRect(wild).top,
-      greaterThan(tester.getRect(labelled(RegExp('^Staged: tier 3'))).bottom),
+      tester.getRect(wild).left,
+      greaterThan(tester.getRect(labelled(RegExp('^Staged: tier 3'))).right),
     );
     expect(labelled('Supply: 5 wild, 1 picked'), findsOneWidget);
     await tapLabel(tester, 'Staged: wild token');
@@ -1701,49 +1715,67 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('the buttons are under the table, each always in the same '
-      'place', (tester) async {
-    final handle = tester.ensureSemantics();
-    late GameCard card;
-    final start = game(['Ann', 'Bob', 'Cat'], (state) {
-      card = rules.data.card(state.market[0][0]!);
-      return withTokens(state, Tokens(card.cost));
-    });
-    await pumpApp(tester, savedGame: start);
-    await tester.pumpAndSettle();
-    Rect at(String label) => tester.getRect(labelled(label));
-    final deck = tester.getRect(labelled(RegExp(r'^Tier 1 deck')));
+  testWidgets(
+    'the buttons are one over another beside the table, each always in the '
+    'same place',
+    (tester) async {
+      final handle = tester.ensureSemantics();
+      late GameCard card;
+      final start = game(['Ann', 'Bob', 'Cat'], (state) {
+        card = rules.data.card(state.market[0][0]!);
+        return withTokens(state, Tokens(card.cost));
+      });
+      await pumpApp(tester, savedGame: start);
+      await tester.pumpAndSettle();
+      Rect at(String label) => tester.getRect(labelled(label));
+      final deck = tester.getRect(labelled(RegExp(r'^Tier 1 deck')));
 
-    await tapLabel(tester, 'Market: ${describeCard(card)}');
-    final first = at('Buy');
-    final second = at('Reserve instead');
-    final cross = at('Cancel move');
-    expect(first.top, greaterThan(deck.bottom));
-    expect(second.left, greaterThan(first.right));
-    expect(cross.left, greaterThan(second.right));
-    for (final button in [second, cross]) {
-      expect(button.top, first.top);
-      expect(button.height, first.height);
-    }
-
-    // Reserving takes the place of buying where a card is too dear.
-    await tapLabel(tester, RegExp(r'^Market: tier 3 '));
-    expect(at('Reserve'), first);
-    expect(at('Cancel move'), cross);
-    await tapLabel(tester, RegExp(r'^Tier 2 deck'));
-    expect(at('Reserve'), first);
-    // Tokens are taken with the same button, by every player.
-    for (final name in ['Ann', 'Bob', 'Cat']) {
-      expect(labelled(RegExp('^$name, to play')), findsOneWidget);
-      for (final colour in ['white', 'blue', 'green']) {
-        await tapLabel(tester, RegExp('^Supply: \\d+ $colour'));
+      await tapLabel(tester, 'Market: ${describeCard(card)}');
+      final first = at('Buy');
+      final second = at('Reserve instead');
+      final cross = at('Cancel move');
+      expect(second.bottom, lessThan(cross.top));
+      expect(cross.bottom, lessThan(first.top));
+      for (final button in [first, second, cross]) {
+        expect(button.left, greaterThan(panelOf(tester, 0).right));
+        expect(button.right, lessThan(deck.left));
+        expect(button.left, first.left);
+        expect(button.width, first.width);
       }
-      expect(at('Take'), first);
+
+      // Reserving takes the place of buying where a card is too dear.
+      await tapLabel(tester, RegExp(r'^Market: tier 3 '));
+      expect(at('Reserve'), first);
       expect(at('Cancel move'), cross);
-      await tapLabel(tester, 'Take');
-    }
-    handle.dispose();
-  });
+      await tapLabel(tester, RegExp(r'^Tier 2 deck'));
+      expect(at('Reserve'), first);
+      // Tokens are taken with the same button, by every player.
+      var before = 0.0;
+      for (final (i, name) in ['Ann', 'Bob', 'Cat'].indexed) {
+        expect(labelled(RegExp('^$name, to play')), findsOneWidget);
+        const colours = ['white', 'blue', 'green'];
+        for (final colour in colours) {
+          await tapLabel(tester, RegExp('^Supply: \\d+ $colour'));
+        }
+        expect(at('Take'), first);
+        expect(at('Cancel move'), cross);
+        // Over the buttons is what is staged, beside the hand of that player as far as
+        // there is room.
+        final staged = [
+          for (final colour in colours) at('Staged: $colour token'),
+        ].reduce((a, b) => a.expandToInclude(b));
+        expect(staged.bottom, lessThan(second.top));
+        expect(staged.left, greaterThan(panelOf(tester, i).right));
+        expect(
+          staged.center.dy,
+          i == 1 ? greaterThan(before) : greaterThanOrEqualTo(before),
+        );
+        before = staged.center.dy;
+        await tapLabel(tester, 'Take');
+      }
+      handle.dispose();
+    },
+  );
 
   testWidgets('with three cards reserved, a card too dear cannot be staged '
       'for anything', (tester) async {
@@ -1789,16 +1821,18 @@ void main() {
     await tester.pumpAndSettle();
 
     final cardsShown = find.byType(CardFace).evaluate().length;
-    // The decks are drawn from the far one to the near one: tier 1 is last.
-    double deckHeight() =>
-        tester.widget<DeckPile>(find.byType(DeckPile).last).thickness;
-    final full = deckHeight();
+    // How many cards are to be seen in the draw pile of tier 1.
+    int inPile() => tester
+        .widgetList<DrawPile>(find.byType(DrawPile))
+        .singleWhere((pile) => pile.tier == 1)
+        .cards;
+    expect(inPile(), count);
     await tapLabel(tester, 'Tier 1 deck, $count cards left');
     expect(labelled('Staged: unseen tier 1 card'), findsOneWidget);
     // It stays unseen in the staging area too.
     expect(find.byType(CardFace), findsNWidgets(cardsShown));
-    // The deck is one card lower for it.
-    expect(deckHeight(), lessThan(full));
+    // There is one card less in the pile for it.
+    expect(inPile(), count - 1);
     // A card nobody has seen cannot be bought. A wild token comes with it.
     expect(labelled('Buy'), findsNothing);
     expect(labelled('Staged: wild token'), findsOneWidget);
@@ -3177,7 +3211,18 @@ void main() {
         expect(button.right, lessThan(cog.left));
         expect(button.center.dy, closeTo(cog.center.dy, 0.5));
 
+        // They lie where the buttons and the number of tokens are, which are gone meanwhile.
+        double buttons() => tester
+            .widget<AnimatedOpacity>(
+              find.ancestor(
+                of: find.byType(StagingArea),
+                matching: find.byType(AnimatedOpacity),
+              ),
+            )
+            .opacity;
+        expect(buttons(), 1);
         await tapLabel(tester, 'Scores');
+        expect(buttons(), 0);
         // Everything that scores, and nothing else.
         final scoring = {
           for (final (i, player) in state.players.indexed)
@@ -4415,13 +4460,21 @@ void main() {
       expect(spoken(tester), contains('Menu'));
       expect(find.byIcon(Icons.settings), findsOneWidget);
 
-      // It is over the foot of the avatar, which stays where it was.
+      // It is over the foot of the avatar, which stays where it was, and goes on beside
+      // that, but not as far as the points.
       final avatar = tester.getRect(find.byType(AvatarDisc).first);
       expect(avatar, before);
       final sign = tester.getRect(find.text('Finished'));
-      expect(avatar.contains(sign.topLeft), isTrue);
-      expect(avatar.contains(sign.bottomRight), isTrue);
+      expect(sign.left, greaterThan(avatar.left));
       expect(sign.top, greaterThan(avatar.center.dy));
+      expect(sign.bottom, lessThan(avatar.bottom + 1));
+      final points = tester.getRect(
+        find.descendant(
+          of: find.byType(PlayerPanel).first,
+          matching: find.textContaining(RegExp(r'^1\d$')),
+        ),
+      );
+      expect(sign.right, lessThan(points.left));
 
       // The next turn brings the next sign, and no second announcement.
       Future<void> takes() async {
@@ -5088,13 +5141,13 @@ void main() {
     // The hands are not on the table: their panels are flat on the screen.
     final panel = labelled(RegExp(r'^Ann, to play:'));
     expect(farEdge(panel), closeTo(nearEdge(panel), 0.001));
-    // Nor is the staging area. It is beside her hand, clear of the table,
+    // Nor is the staging area. It is under the hands, clear of the table,
     // and the card staged there has been turned up to face the viewer: it
     // is drawn where its place to tap is, as large, and square to the
     // screen.
     expect(farEdge(staged), closeTo(nearEdge(staged), 0.001));
     final spot = tester.getRect(staged);
-    expect(spot.left, greaterThan(tester.getRect(panel).right));
+    expect(spot.top, greaterThan(panelOf(tester, 1).bottom));
     for (var tier = 1; tier <= 3; tier++) {
       for (var i = tier == 1 ? 1 : 0; i < 4; i++) {
         expect(spot.right, lessThan(tester.getTopLeft(slot(tier, i)).dx));
@@ -5231,14 +5284,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(tokensIn(tester, 0), 4);
       expect(labelled(RegExp(r'^Bob, to play')), findsOneWidget);
-      // What is staged now lies beside the next player's hand.
-      await tapLabel(tester, RegExp('^Supply: 4 blue'));
-      await tapLabel(tester, RegExp('^Supply: 4 $black'));
-      final staged = tester.getRect(labelled('Staged: $black token'));
-      expect(
-        staged.center.dy,
-        closeTo(panelOf(tester, 1).center.dy, staged.height * 0.15),
-      );
       handle.dispose();
     });
 

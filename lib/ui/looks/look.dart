@@ -1,9 +1,13 @@
+import 'dart:math';
+import 'dart:ui' as ui;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../game/game.dart';
 import '../board_layout.dart';
 import '../clusters.dart';
 import '../pictured.dart';
+import '../shade.dart';
 import 'looks.dart';
 
 /// How letters and figures are drawn: their colour, and the colour of a line
@@ -99,9 +103,31 @@ abstract class Look {
   /// is what is seen beyond the table, or on the other screens.
   void backdrop(Canvas canvas, Size size, {required bool inGame});
 
-  /// The table with nothing on it, and the marks where things go. The camera
-  /// of the [layout] says how it is seen.
-  void table(Canvas canvas, BoardLayout layout);
+  /// Whether the table has no end, and goes on under the hands and whatever else is
+  /// flat on the screen.
+  bool get endless => false;
+
+  /// Whether what is seen beyond the table is hardly any lower than that, so that the
+  /// shadows of pieces in the air fall there as well.
+  bool get grounded => endless;
+
+  /// The table with nothing on it, the marks where things go, and the slots for the
+  /// draw piles if that is what those stand in. The camera of the [layout] says how it
+  /// is seen. One that is [endless] fills the [screen].
+  void table(Canvas canvas, BoardLayout layout, Rect screen);
+
+  /// How the draw piles stand on their long edge. Where it is not in slots, there is
+  /// a [holder] for each.
+  Holding get holding => BoardLayout.inSlot;
+
+  /// What holds the draw pile of a tier: whatever is seen [before] the pile, or else what
+  /// is behind it.
+  void holder(
+    Canvas canvas,
+    BoardLayout layout,
+    int tier, {
+    required bool before,
+  }) {}
 
   // ---- the pieces, each seen from straight above
 
@@ -111,6 +137,54 @@ abstract class Look {
 
   /// The back of a card, with the dots of its tier.
   void cardBack(Canvas canvas, Size size, int tier);
+
+  /// The back of the first card of a draw pile, as it stands there with its left edge up.
+  /// No more than a [part] of its width is above what it stands in, and it is seen much
+  /// aslant. So the dots of its tier are there, one after another along it, and what is in
+  /// the middle of a [cardBack] is left out.
+  void deckFace(Canvas canvas, Size size, int tier, double part) {
+    final face = Offset.zero & size;
+    final Size(:width, :height) = size;
+    for (final way in const [1.0, -1.0]) {
+      canvas.save();
+      canvas.translate(0, height / 2);
+      canvas.scale(1, way);
+      canvas.clipRect(Rect.fromLTRB(0, -height / 2, width, 0.2));
+      canvas.translate(0, -height / 2);
+      canvas.scale(1.24);
+      cardBack(canvas, size, tier);
+      canvas.restore();
+    }
+    // The light falls on it, but what it stands in keeps some of that from its foot.
+    final seen = width * part;
+    canvas.drawRect(
+      face,
+      Paint()
+        ..shader = ui.Gradient.linear(
+          Offset.zero,
+          Offset(seen * 1.05, 0),
+          const [Color(0x1FFFF2D0), Color(0x0FFFF2D0), Color(0x59000000)],
+          const [0, 0.48, 1],
+        ),
+    );
+    for (var i = 0; i < tier; i++) {
+      deckDot(
+        canvas,
+        Rect.fromCenter(
+          center: Offset(
+            seen * 0.48,
+            height * (0.5 + (i - (tier - 1) / 2) * 0.17),
+          ),
+          width: min(seen * 0.6, width * 0.38),
+          height: height * 0.08,
+        ),
+        tier,
+      );
+    }
+  }
+
+  /// One of the dots on that.
+  void deckDot(Canvas canvas, Rect place, int tier);
 
   /// The back of a card in a hand. The dots are down its left edge, as the
   /// rest of it may be under another card.
@@ -158,9 +232,19 @@ abstract class Look {
   /// How far that may go, in widths of a token.
   static const Rect vesselReach = Rect.fromLTRB(-0.475, -0.35, 1.475, 1.825);
 
-  /// The outline of such a token, from straight above, which is that of its shadow.
+  /// The outline of such a token, from straight above.
   Path vesselOutline(Size size, Resource? resource) =>
       Path()..addOval(Offset.zero & size);
+
+  /// The shadow of a token, whatever it is, in widths of one from the middle of its foot.
+  /// A wild one has its lid so far [open].
+  Shade tokenShade(Resource? resource, {double open = 1}) =>
+      Shade.round(Clusters.chip);
+
+  /// Where it is drawn as if seen from, when it is seen with that [lean]. The two are not
+  /// the same if there are pictures of it only from some places: its foot is a little beside
+  /// where it stands then.
+  Offset vesselLean(Resource? resource, Offset lean) => lean;
 
   /// Whether there are lights in the tokens. They can go up and down (see
   /// pulse.dart), and are at their strongest where nothing else is said.
@@ -184,9 +268,10 @@ abstract class Look {
     double strength,
   ) {}
 
-  /// The sides of a card, and of every other card in a deck.
+  /// The sides of a card, of every other card in a deck, and what goes round a deck.
   Color get cardSide;
   Color get deckLine;
+  Color get deckOutline => const Color(0xA6000000);
   Color get tileSide;
 
   /// The side of a token whose face is [face].
@@ -222,6 +307,22 @@ abstract class Look {
 
   /// How strongly one of those is seen, number and all, when it is not lit.
   double get unlit => 1;
+
+  /// The same for those in the hands, which can be quieter there than on a card.
+  void heldDot(
+    Canvas canvas,
+    Size size,
+    Resource? resource, {
+    required bool lit,
+  }) => dot(canvas, size, resource, lit: lit);
+  void heldChip(
+    Canvas canvas,
+    Size size,
+    Resource resource, {
+    required bool lit,
+  }) => chip(canvas, size, resource, lit: lit);
+  Lettering heldCount(Resource? resource, {required bool lit}) =>
+      count(resource, lit: lit);
 
   /// A few tokens one over another, of no kind in particular.
   void anyTokens(Canvas canvas, Size size);
@@ -270,6 +371,10 @@ abstract class Look {
   /// One of the small buttons in the corner of the game.
   void cornerButton(Canvas canvas, Size size);
   Color get cornerInk;
+
+  /// What the number of tokens that the player to move has is written on, among the
+  /// buttons. It is in the colours that [words] have.
+  void tally(Canvas canvas, Size size) => cornerButton(canvas, size);
 
   /// What anything that comes up over the game is on, with corners that
   /// round.
@@ -375,17 +480,21 @@ class _Drawing extends CustomPainter {
 }
 
 /// Something that the look draws and that then stays as it is, however much
-/// moves in front of it. It fills the room it is given.
+/// moves in front of it. It fills the room it is given, or a [region] of the
+/// screen that goes beyond that.
 class Still extends StatelessWidget {
-  const Still(this.draw, {super.key, this.of});
+  const Still(this.draw, {super.key, this.of, this.region});
 
   final void Function(Look look, Canvas canvas, Size size) draw;
 
   /// All that the drawing depends on, besides the look and its size.
   final Object? of;
 
+  final Rect? region;
+
   @override
   Widget build(BuildContext context) => Pictured(
+    region: region,
     child: Drawn(draw, of: of, size: Size.infinite),
   );
 }

@@ -6,61 +6,45 @@ import '../game/game.dart';
 import 'arrangement.dart';
 import 'board_layout.dart';
 import 'camera.dart';
+import 'clusters.dart';
 import 'looks/look.dart';
 import 'motion.dart';
 import 'pictured.dart';
+import 'posture.dart';
 import 'pulse.dart';
+import 'shade.dart';
 import 'solids.dart';
 
-/// A solid thing on the table, as the two widgets that draw it in a
-/// [Stack]: its shadow, then the thing itself.
+/// A solid thing on the table, as the widget that draws it in a [Stack].
 ///
 /// The [child] is the thing seen from straight above, [size] across. The
 /// [pose] says where on the table it is and how it is turned; the camera
-/// does the rest. Its shadow falls on whatever is under it, off to the side
-/// the light does not come from, and further off the higher the thing is.
+/// does the rest.
 ///
 /// A thing that has left the table is held up to face the viewer, and is
 /// seen straight on, with no side showing. On its way there it is seen part
 /// one way and part the other. One that turns over while it is held up is
 /// seen from close by, so that the edge coming up is plainly the nearer.
 ///
-/// What is so thick that its sides are more than an edge says so by its [outline], as
-/// seen from straight above: its shadow is then that of all of it, from its foot up.
-List<Widget> standing({
+/// The [child] of a card that is turning over is the side of it that is seen
+/// ([showsFace]).
+Widget solid({
   required Object key,
   required Camera camera,
   required Pose pose,
   required Size size,
   required double thickness,
-  required bool round,
-  double roundness = 0,
-  Path? outline,
   required Widget child,
 }) {
   final scale = pose.scale;
-  final faceUp = pose.turned < 0.5;
-  final turning = pose.turned > 0.001 && pose.turned < 0.999;
-  // Turning over: edge-on at the halfway point, where the other side takes
-  // over.
-  final turn = turning ? pi * (faceUp ? pose.turned : pose.turned - 1) : 0.0;
+  final turning = _isTurning(pose);
+  final turn = turning
+      ? pi * (showsFace(camera, pose) ? pose.turned : pose.turned - 1)
+      : 0.0;
   void turnOver(Matrix4 matrix) => matrix
     ..rotateY(turn * pose.over.dx)
     ..rotateX(-turn * pose.over.dy);
-  final toMiddle = Matrix4.translationValues(
-    -size.width / 2,
-    -size.height / 2,
-    0,
-  );
-  final above = max(0.0, pose.lift - pose.ground);
-  // The shadow of something tall begins at its foot.
-  final high = outline == null ? 0.0 : thickness;
-  final reach = above + (outline == null ? thickness * scale : 0);
-  // Its shadow is narrower meanwhile.
-  final narrowed = turning ? max(0.05, cos(pi * pose.turned).abs()) : 1.0;
-  final sideways = pose.over.dy == 0;
-  final shadeWidth = sideways ? narrowed : 1.0;
-  final shadeHeight = sideways ? 1.0 : narrowed;
+  final toMiddle = _toMiddle(size);
 
   // Lying on the table, the thing is drawn by its top, which is its
   // thickness above its underside.
@@ -73,81 +57,157 @@ List<Widget> standing({
   top
     ..multiply(Matrix4.diagonal3Values(scale, scale, scale))
     ..multiply(toMiddle);
-  final shade =
-      Matrix4.translationValues(
-          pose.centre.dx + reach * lightSlant.dx,
-          pose.centre.dy + reach * lightSlant.dy,
-          pose.ground,
-        )
-        ..rotateZ(pose.tilt)
-        ..multiply(
-          Matrix4.diagonal3Values(scale * shadeWidth, scale * shadeHeight, 1),
-        )
-        ..multiply(toMiddle);
-  var seenTop = camera.matrix.multiplied(top);
-  var seenShade = camera.matrix.multiplied(shade);
+  var seen = camera.matrix.multiplied(top);
 
   if (pose.facing > 0) {
     // Held up, it is drawn flat on the screen, as large as it is seen to be
-    // where it is, with its shadow just behind it.
+    // where it is.
     final at = camera.project(pose.centre, pose.lift);
     final across = scale * camera.scaleAt(pose.centre, pose.lift);
-    final heldTop = Matrix4.translationValues(at.dx, at.dy, 0);
+    final held = Matrix4.translationValues(at.dx, at.dy, 0);
     if (turning) {
       final away = _eyeAway * size.longestSide * across;
-      heldTop.multiply(Matrix4.identity()..setEntry(3, 2, -1 / away));
+      held.multiply(Matrix4.identity()..setEntry(3, 2, -1 / away));
     }
-    heldTop.rotateZ(pose.tilt);
-    if (turning) turnOver(heldTop);
-    heldTop
+    held.rotateZ(pose.tilt);
+    if (turning) turnOver(held);
+    held
       ..multiply(Matrix4.diagonal3Values(across, across, across))
       ..multiply(toMiddle);
-    final behind = lightSlant * (reach * across / scale);
-    final heldShade =
-        Matrix4.translationValues(at.dx + behind.dx, at.dy + behind.dy, 0)
-          ..rotateZ(pose.tilt)
-          ..multiply(
-            Matrix4.diagonal3Values(
-              across * shadeWidth,
-              across * shadeHeight,
-              1,
-            ),
-          )
-          ..multiply(toMiddle);
-    seenTop = _between(seenTop, heldTop, pose.facing, size);
-    seenShade = _between(seenShade, heldShade, pose.facing, size);
+    seen = _between(seen, held, pose.facing, size);
   }
 
-  Widget placed(Object key, Matrix4 where, Widget child) => Positioned(
-    key: ValueKey(key),
-    left: 0,
-    top: 0,
-    width: size.width,
-    height: size.height,
-    child: Transform(transform: where, child: child),
+  if (pose.sunk > 0) {
+    // The lower edge of a card in a draw pile is out of sight. That is on the right
+    // of its back, and on the left of its face.
+    final hidden = pose.sunk / scale;
+    final rightIsLower = sin(turn * pose.over.dx) > 0;
+    child = ClipRect(
+      clipper: _Out(
+        left: rightIsLower ? null : hidden,
+        right: rightIsLower ? hidden : null,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: child,
+    );
+  }
+  final opacity = pose.opacity.clamp(0.0, 1.0);
+  return _placed(
+    key,
+    seen,
+    size,
+    opacity < 1 ? Opacity(opacity: opacity, child: child) : child,
+  );
+}
+
+/// The shadow of such a thing on what is right under it: off to the side that the light
+/// does not come from, and further off the higher the thing is. If it is held up, that
+/// is right behind it, and flat on the screen as well.
+///
+/// There can be only a part of it, if the rest falls on something else ([strength]).
+Widget shadowOf({
+  required Object key,
+  required Camera camera,
+  required Pose pose,
+  required Size size,
+  required double thickness,
+  required bool round,
+  double roundness = 0,
+  double strength = 1,
+}) {
+  final above = max(0.0, pose.lift - pose.ground);
+  final reach = above + thickness * pose.scale;
+  // It is narrower while the thing turns over.
+  final narrowed = _isTurning(pose)
+      ? max(0.05, cos(pi * pose.turned).abs())
+      : 1.0;
+  final sideways = pose.over.dy == 0;
+  final shape = Matrix4.diagonal3Values(
+    sideways ? narrowed : 1,
+    sideways ? 1 : narrowed,
+    1,
+  )..multiply(_toMiddle(size));
+
+  final Matrix4 where;
+  final double scale;
+  if (pose.facing > 0) {
+    final near = camera.scaleAt(pose.centre, pose.lift);
+    final at =
+        camera.project(pose.centre, pose.lift) + lightSlant * (reach * near);
+    scale = pose.scale * near;
+    where = Matrix4.translationValues(at.dx, at.dy, 0);
+  } else {
+    final at = pose.centre + lightSlant * reach;
+    scale = pose.scale;
+    where = camera.matrix.multiplied(
+      Matrix4.translationValues(at.dx, at.dy, pose.ground),
+    );
+  }
+  where
+    ..rotateZ(pose.tilt)
+    ..multiply(Matrix4.diagonal3Values(scale, scale, 1))
+    ..multiply(shape);
+  return _placed(
+    (key, 'shadow'),
+    where,
+    size,
+    CastShadow(
+      round: round,
+      roundness: roundness,
+      blur: (0.5 + reach * 0.28) / pose.scale,
+      darkness:
+          (0.5 - above * 0.005).clamp(0.2, 0.5) *
+          pose.opacity.clamp(0.0, 1.0) *
+          strength,
+    ),
+  );
+}
+
+bool _isTurning(Pose pose) => pose.turned > 0.001 && pose.turned < 0.999;
+
+Matrix4 _toMiddle(Size size) =>
+    Matrix4.translationValues(-size.width / 2, -size.height / 2, 0);
+
+Widget _placed(Object key, Matrix4 where, Size size, Widget child) =>
+    Positioned(
+      key: ValueKey(key),
+      left: 0,
+      top: 0,
+      width: size.width,
+      height: size.height,
+      child: Transform(transform: where, child: child),
+    );
+
+/// Something that lies flat on the table or so [high] over it, and is measured from its
+/// far left corner.
+Widget _onTable(Object key, Camera camera, Widget child, {double high = 0}) =>
+    _placed(
+      key,
+      camera.matrix.multiplied(Matrix4.translationValues(0, 0, high)),
+      const Size.square(1),
+      child,
+    );
+
+/// All of something but a strip along one side of it, [left] or [right]. It can go on
+/// beyond its room on the others, as the sides of a card do.
+class _Out extends CustomClipper<Rect> {
+  const _Out({this.left, this.right});
+
+  final double? left;
+  final double? right;
+
+  static const double _far = 200;
+
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(
+    left ?? -_far,
+    -_far,
+    size.width - (right ?? -_far),
+    size.height + _far,
   );
 
-  final opacity = pose.opacity.clamp(0.0, 1.0);
-  return [
-    placed(
-      (key, 'shadow'),
-      seenShade,
-      CastShadow(
-        round: round,
-        roundness: roundness,
-        outline: outline,
-        falls: lightSlant * high,
-        // That of its top is softer, but all of it is drawn as one.
-        blur: (0.5 + (reach + high * scale / 3) * 0.28) / scale,
-        darkness: (0.5 - above * 0.005).clamp(0.2, 0.5) * opacity,
-      ),
-    ),
-    placed(
-      key,
-      seenTop,
-      opacity < 1 ? Opacity(opacity: opacity, child: child) : child,
-    ),
-  ];
+  @override
+  bool shouldReclip(_Out old) => old.left != left || old.right != right;
 }
 
 /// How far the eye is from a thing that turns over while it is held up, as
@@ -173,8 +233,8 @@ Matrix4 _between(Matrix4 lying, Matrix4 held, double facing, Size size) {
 }
 
 /// Things that stay as they are for a while, as one widget in the same [Stack]:
-/// a single picture of all that [things] has from [standing]. It is only made
-/// again when [of], which is all that it goes by, is no longer the same.
+/// a single picture of all that [things] has from [solid] and [shadowOf]. It is only
+/// made again when [of], which is all that it goes by, is no longer the same.
 Widget lying({
   required Object key,
   required Object of,
@@ -193,32 +253,36 @@ Widget lying({
   ),
 );
 
-/// The part of the screen in which one of the widgets from [standing] is seen.
+/// The part of the screen in which one of those is seen.
 Rect _seen(Widget drawn) {
   final Positioned(:width!, :height!, :child) = drawn as Positioned;
   final Transform(:transform, child: thing) = child as Transform;
   final size = Size(width, height);
-  return switch (thing) {
+  return MatrixUtils.transformRect(transform, switch (thing) {
     // A shadow goes on for some way beyond its outline. That is also enough for
     // the sides of the thing itself, down to the edge that it stands on.
-    CastShadow() => MatrixUtils.transformRect(transform, thing.reach(size)),
-    TokenPiece(lean: _?) => MatrixUtils.transformRect(
-      transform,
-      Rect.fromLTRB(
-        Look.vesselReach.left * width,
-        Look.vesselReach.top * width,
-        Look.vesselReach.right * width,
-        Look.vesselReach.bottom * width,
-      ),
+    CastShadow() => thing.reach(size),
+    Shades() => thing.reach,
+    TokenPiece(lean: _?) => Rect.fromLTRB(
+      Look.vesselReach.left * width,
+      Look.vesselReach.top * width,
+      Look.vesselReach.right * width,
+      Look.vesselReach.bottom * width,
     ),
-    _ => MatrixUtils.transformRect(transform, Offset.zero & size),
-  };
+    // The top of a chip, or its side, which is not as far below that as it is wide.
+    TokenPiece() => (Offset.zero & size).inflate(width * 0.2),
+    _ => Offset.zero & size,
+  });
 }
 
 /// Which of the loose pieces a layer draws.
 enum PieceGroup {
-  /// Those lying still on the table.
+  /// The cards and the tiles, which lie flat on the table. What the lights in the tokens
+  /// throw on it is under those.
   onTable,
+
+  /// The tokens in the supply, which stand there.
+  supply,
 
   /// Those lying still off it, in the staging area.
   staged,
@@ -239,7 +303,8 @@ enum PieceGroup {
 /// tile, and one for each pile or cluster of tokens. Those on show lie over the
 /// table once it has been dimmed, and cards off a deck can be moved by a finger
 /// there. Those on their way are redrawn at every tick of the clock, and always
-/// on top: whatever is in the air passes over what lies still.
+/// on top: whatever is in the air passes over what lies still. Their shadows on the
+/// table are not here but in [AirShades].
 class PieceLayer extends StatelessWidget {
   const PieceLayer({
     super.key,
@@ -266,7 +331,7 @@ class PieceLayer extends StatelessWidget {
     final goesByClock =
         _moving ||
         group == PieceGroup.onShow ||
-        group == PieceGroup.onTable && _hasLids(look) && motion.movesWild;
+        group == PieceGroup.supply && hasLids(look) && motion.movesWild;
     return IgnorePointer(
       child: ExcludeSemantics(
         child: RepaintBoundary(
@@ -275,25 +340,17 @@ class PieceLayer extends StatelessWidget {
           // which takes so long that whatever is on its way is held up.
           child: ListenableBuilder(
             listenable: goesByClock ? motion.ticks : _nothing,
-            builder: (context, _) => _pieces(look, lights),
+            builder: (context, _) => Stack(
+              clipBehavior: Clip.none,
+              children: group == PieceGroup.supply
+                  ? _supply(look, lights)
+                  : _pieces(look, lights),
+            ),
           ),
         ),
       ),
     );
   }
-
-  /// Whether the wild tokens of a look can be shut.
-  static bool _hasLids(Look look) => switch (look.statureOf(null)) {
-    null => false,
-    (:final rim, step: _, :final top) => top > rim,
-  };
-
-  /// How far open a token is, in fifths, so that not every moment of it is another
-  /// picture.
-  double _opennessOf(Look look, Sprite sprite) =>
-      sprite.id == wildKind && _hasLids(look)
-      ? (motion.openness(sprite) * 5).round() / 5
-      : 1;
 
   bool _draws(Sprite sprite, Duration now) {
     if (sprite.isTravelling(now)) return _moving;
@@ -301,30 +358,179 @@ class PieceLayer extends StatelessWidget {
         switch (sprite.to) {
           OnStage() || AmongStaged() || WithStaged() => PieceGroup.staged,
           OnShow() || OffDeck() || OnScores() => PieceGroup.onShow,
+          InPile() => PieceGroup.supply,
           _ => PieceGroup.onTable,
         };
   }
 
-  Widget _pieces(Look look, Lights? lights) {
+  int _byDepth(Sprite a, Sprite b) {
+    final order = layout.depthOf(a.to).compareTo(layout.depthOf(b.to));
+    return order != 0 ? order : a.serial.compareTo(b.serial);
+  }
+
+  // ---- the tokens in the supply
+
+  /// Those that are there, by their kind: the kinds that are behind others first, and
+  /// of each kind the lower ones first.
+  Map<int, List<Sprite>> _inSupply() {
+    final now = motion.now;
+    final there = [
+      for (final sprite in motion.sprites)
+        if (sprite.to is InPile && !sprite.isTravelling(now)) sprite,
+    ]..sort(_byDepth);
+    final kinds = <int, List<Sprite>>{};
+    for (final sprite in there) {
+      (kinds[sprite.id] ??= []).add(sprite);
+    }
+    return kinds;
+  }
+
+  Pose _poseAtRest(Sprite sprite) => layout.poseOf(sprite.to, sprite.type);
+
+  /// The supply: the shadows on the table first, as that is under all that stands
+  /// there, and then all of each kind. There is a picture of either, and that stays as
+  /// long as there are as many, and as open.
+  List<Widget> _supply(Look look, Lights? lights) {
+    final kinds = _inSupply();
+    Object asTheyAre(List<Sprite> tokens) => (
+      look,
+      layout,
+      [for (final token in tokens) opennessOf(look, motion, token)].join(' '),
+    );
+    // The light in the top one of a pile may go up and down. That one is in no picture
+    // then.
+    final varies = lights != null && lights.vary;
+    return [
+      for (final MapEntry(key: kind, value: tokens) in kinds.entries)
+        lying(
+          key: (kind, 'shadow'),
+          of: asTheyAre(tokens),
+          things: () => [
+            _onTable('shadow', layout.camera, _shadesOnTable(look, tokens)),
+          ],
+        ),
+      for (final MapEntry(key: kind, value: tokens) in kinds.entries) ...[
+        if (tokens.length > 1 || !varies)
+          lying(
+            key: kind,
+            of: (asTheyAre(tokens), varies),
+            things: () => _stood(look, tokens, topToo: !varies),
+          ),
+        if (varies) _token(look, tokens.last, _poseAtRest(tokens.last)),
+      ],
+    ];
+  }
+
+  /// The shadow of a pile of chips is that of one solid thing. Of vessels each has its
+  /// own, and those of all of a kind are as dark as that of one where they meet.
+  Shades _shadesOnTable(Look look, List<Sprite> tokens) => Shades(
+    layout.clusters.piled
+        ? [
+            (
+              shade: Shade.round(tokens.length * Clusters.chip),
+              at: _poseAtRest(tokens.first).centre,
+              above: 0,
+            ),
+          ]
+        : [
+            for (final token in tokens)
+              _casterOf(
+                look,
+                token,
+                above: _poseAtRest(token).ground / layout.token,
+              ),
+          ],
+    unit: layout.token,
+  );
+
+  Caster _casterOf(Look look, Sprite token, {double above = 0}) => (
+    shade: look.tokenShade(
+      resourceOf(token.id),
+      open: opennessOf(look, motion, token),
+    ),
+    at: footOf(look, layout, token.id, _poseAtRest(token)),
+    above: above,
+  );
+
+  /// All the tokens of a kind that lie in a pile or stand in a cluster, with or without
+  /// the last of them. What stands on others throws its shadow on what those hold.
+  List<Widget> _stood(Look look, List<Sprite> tokens, {required bool topToo}) {
+    if (layout.clusters.piled) {
+      return [
+        for (final token in tokens)
+          if (topToo || token != tokens.last)
+            _token(
+              look,
+              token,
+              _poseAtRest(token),
+              covered: token != tokens.last,
+            ),
+      ];
+    }
+    bool isUp(Sprite token) => _poseAtRest(token).ground > 0;
+    final upper = tokens.where(isUp).toList();
+    final lower = tokens.where((token) => !isUp(token)).toList();
+    return [
+      for (final token in lower) _token(look, token, _poseAtRest(token)),
+      if (upper.isNotEmpty && lower.isNotEmpty)
+        _onTable(
+          'shadow on others',
+          layout.camera,
+          high: _poseAtRest(upper.first).ground,
+          Shades(
+            [for (final token in upper) _casterOf(look, token)],
+            unit: layout.token,
+            on: _insideOf(look, lower),
+          ),
+        ),
+      for (final token in upper) _token(look, token, _poseAtRest(token)),
+    ];
+  }
+
+  /// Within the rims of some vessels, as seen from straight above.
+  Path _insideOf(Look look, List<Sprite> tokens) {
+    const within = 0.9;
+    final outline = look
+        .vesselOutline(layout.tokenSize, resourceOf(tokens.first.id))
+        .shift(-layout.tokenSize.center(Offset.zero))
+        .transform(Matrix4.diagonal3Values(within, within, 1).storage);
+    final all = Path();
+    for (final token in tokens) {
+      all.addPath(outline, _poseAtRest(token).centre);
+    }
+    return all;
+  }
+
+  // ---- everything else
+
+  List<Widget> _pieces(Look look, Lights? lights) {
     final now = motion.now;
     final sprites = [
       for (final sprite in motion.sprites)
         if (_draws(sprite, now)) sprite,
     ];
-    final poses = {for (final sprite in sprites) sprite: _poseOf(sprite, now)};
+    final poses = {
+      for (final sprite in sprites)
+        sprite: _moving
+            ? layout.poseBetween(
+                sprite.type,
+                sprite.from,
+                sprite.to,
+                sprite.progress(now),
+              )
+            : _poseAtRest(sprite),
+    };
     if (_moving) {
-      // Whatever is higher passes over what is lower. The cards still on
-      // their deck are among these too, waiting for their turn to be dealt.
+      // Whatever is higher passes over what is lower. The cards that wait for their turn
+      // to be dealt are among these too: all of them in the one place at the front of
+      // their deck, where the first to leave is before the others.
       sprites.sort((a, b) {
         var order = poses[a]!.lift.compareTo(poses[b]!.lift);
-        if (order == 0) order = a.begin.compareTo(b.begin);
+        if (order == 0) order = b.begin.compareTo(a.begin);
         return order != 0 ? order : a.serial.compareTo(b.serial);
       });
     } else {
-      sprites.sort((a, b) {
-        final order = layout.depthOf(a.to).compareTo(layout.depthOf(b.to));
-        return order != 0 ? order : a.serial.compareTo(b.serial);
-      });
+      sprites.sort(_byDepth);
     }
     // Where the cards off a deck pile up only the last of them is seen, and
     // is drawn as high as the pile.
@@ -336,29 +542,15 @@ class PieceLayer extends StatelessWidget {
                   when passed >= layout.deckRow)
                 sprite,
           ];
-    // In a pile of tokens only the light of the top one is seen. Those in clusters
-    // have none.
-    final tops = <int, int>{
-      if (!_moving && layout.clusters == null)
-        for (final sprite in sprites)
-          if (sprite.to case InPile(:final kind, :final level)) kind: level,
-    };
-    bool isCovered(Sprite sprite) => switch (sprite.to) {
-      InPile(:final kind, :final level) => level < (tops[kind] ?? 0),
-      _ => false,
-    };
-    bool shines(Sprite sprite) =>
-        sprite.type == PieceType.token && !isCovered(sprite);
     // What stays as it is for a while is in a picture, one for each place. That is
     // all but the lights that go up and down, and what is on its way or moved by
     // a finger.
     bool varies(Sprite sprite) =>
         lights != null &&
         lights.vary &&
-        (sprite.type == PieceType.card ? lights.cards : shines(sprite));
+        (sprite.type != PieceType.card || lights.cards);
     Object? pictureOf(Sprite sprite) => switch (sprite.to) {
       _ when _moving || varies(sprite) => null,
-      InPile(:final kind) => kind,
       _ when piled.contains(sprite) => 'piled',
       OffDeck(:final passed) when passed != passed.roundToDouble() => null,
       final place => place,
@@ -372,149 +564,222 @@ class PieceLayer extends StatelessWidget {
             look,
             sprite,
             poses[sprite]!,
-            covered: isCovered(sprite),
             inAir: pictureOf(sprite) == null && !varies(sprite),
           )
         : sprite == piled.last
         ? _piece(look, sprite, poses[piled.first]!, cards: piled.length)
         : const [];
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        // It falls on the table and is under all the pieces, so that none of
-        // them takes on the colour of another.
+    return [
+      // What a light throws on the table is under all the pieces, so that none of
+      // them takes on the colour of another. In a pile of tokens only that of the top
+      // one is seen.
+      if (look.hasLights) ...[
+        if (group == PieceGroup.onTable)
+          for (final tokens in _inSupply().values)
+            _light(tokens.last, _poseAtRest(tokens.last)),
         for (final sprite in sprites)
-          if (shines(sprite))
-            _token(
-              (sprite.serial, 'light'),
-              poses[sprite]!,
-              TokenLight(kind: sprite.id, loose: sprite.to is! InPile),
-            ).last,
-        for (final MapEntry(key: place, value: there) in pictures.entries)
-          if (place is Sprite)
-            ...drawn(place)
-          else
-            lying(
-              key: place,
-              of: (
-                look,
-                layout,
-                [
-                  for (final piece in there)
-                    (piece.serial, _opennessOf(look, piece)),
-                ].join(' '),
-              ),
-              things: () => [for (final piece in there) ...drawn(piece)],
-            ),
+          if (sprite.type == PieceType.token) _light(sprite, poses[sprite]!),
       ],
-    );
+      for (final MapEntry(key: place, value: there) in pictures.entries)
+        if (place is Sprite)
+          ...drawn(place)
+        else
+          lying(
+            key: place,
+            of: (
+              look,
+              layout,
+              [
+                for (final piece in there)
+                  (piece.serial, opennessOf(look, motion, piece)),
+              ].join(' '),
+            ),
+            things: () => [for (final piece in there) ...drawn(piece)],
+          ),
+    ];
   }
 
-  Pose _poseOf(Sprite sprite, Duration now) {
-    final type = sprite.type;
-    final to = layout.poseOf(sprite.to, type);
-    if (!_moving) return to;
-    return Pose.between(
-      layout.poseOf(sprite.from, type),
-      to,
-      sprite.progress(now),
-      hop: layout.hopOf(type),
-    );
-  }
-
-  List<Widget> _token(
-    Object key,
-    Pose pose,
-    Widget child, {
-    Path? outline,
-    double? thickness,
-  }) => standing(
-    key: key,
+  Widget _light(Sprite token, Pose pose) => solid(
+    key: (token.serial, 'light'),
     camera: layout.camera,
     pose: pose,
     size: layout.tokenSize,
-    thickness: thickness ?? layout.tokenThickness,
-    round: true,
-    outline: outline,
-    child: child,
+    thickness: layout.tokenThickness,
+    child: TokenLight(kind: token.id, loose: token.to is! InPile),
   );
 
-  /// A piece, or a pile of [cards] with that one on top. A token may be [covered]
-  /// by others. One that is [inAir] has a new place all the time, but is not built
-  /// again for that.
+  Widget _token(Look look, Sprite token, Pose pose, {bool covered = false}) {
+    final stature = look.statureOf(resourceOf(token.id));
+    return solid(
+      key: token.serial,
+      camera: layout.camera,
+      pose: pose,
+      size: layout.tokenSize,
+      // A vessel is drawn at the level of its rim.
+      thickness: stature == null
+          ? layout.tokenThickness
+          : stature.rim * layout.token,
+      child: TokenPiece(
+        kind: token.id,
+        thickness: layout.tokenThickness,
+        lean: stature == null ? null : layout.leanOf(token.id),
+        open: opennessOf(look, motion, token),
+        covered: covered,
+        loose: token.to is! InPile,
+      ),
+    );
+  }
+
+  /// A piece with its shadow, or a pile of [cards] with that one on top. One that is
+  /// [inAir] has a new place all the time, but is not built again for that.
   List<Widget> _piece(
     Look look,
     Sprite sprite,
     Pose pose, {
     int cards = 1,
-    bool covered = false,
     bool inAir = false,
   }) {
+    final isToken = sprite.type == PieceType.token;
+    final stands = isToken && !layout.clusters.piled;
+    // For as long as it is over the table, the shadow of what is on its way is there.
+    final strength =
+        outOfPile(layout, pose) *
+        (_moving ? flatness(sprite, motion.now, stands: stands) : 1);
+    List<Widget> flat({
+      required Size size,
+      required double thickness,
+      bool round = false,
+      double roundness = 0,
+      required Widget thing,
+    }) => [
+      if (strength > 0.01)
+        shadowOf(
+          key: sprite.serial,
+          camera: layout.camera,
+          pose: pose,
+          size: size,
+          thickness: thickness,
+          round: round,
+          roundness: roundness,
+          strength: strength,
+        ),
+      thing,
+    ];
     switch (sprite.type) {
       case PieceType.card:
         final card = data.card(sprite.id);
         // The face of a card lying face down is not drawn at all.
-        final face = pose.turned < 0.5 ? card : null;
+        final face = showsFace(layout.camera, pose) ? card : null;
         final thickness = layout.deckThickness(cards);
-        return standing(
-          key: sprite.serial,
-          camera: layout.camera,
-          pose: pose,
+        final (:top, :rim, wall: _) = layout.holding;
+        final asInPile = face == null ? _asInPile(sprite, pose) : 0.0;
+        return flat(
           size: layout.card,
           thickness: thickness,
-          round: false,
           roundness: CardPiece.roundness,
-          child: Lasting(
-            of: (face, thickness, sprite.light, inAir),
-            builder: () => CardPiece(
-              card: face,
-              tier: card.tier,
-              thickness: thickness,
-              light: sprite.light,
-              inAir: inAir,
+          thing: solid(
+            key: sprite.serial,
+            camera: layout.camera,
+            pose: pose,
+            size: layout.card,
+            thickness: thickness,
+            child: Lasting(
+              of: (face, thickness, sprite.light, inAir, asInPile),
+              builder: () => CardPiece(
+                card: face,
+                tier: card.tier,
+                thickness: thickness,
+                light: sprite.light,
+                inAir: inAir,
+                asInPile: asInPile,
+                seenInPile: top - rim,
+              ),
             ),
           ),
         );
       case PieceType.token:
-        final resource = sprite.id == wildKind
-            ? null
-            : Resource.values[sprite.id];
-        final stature = look.statureOf(resource);
-        return _token(
-          sprite.serial,
-          pose,
-          TokenPiece(
-            kind: sprite.id,
+        final token = _token(look, sprite, pose);
+        if (!stands) {
+          return flat(
+            size: layout.tokenSize,
             thickness: layout.tokenThickness,
-            lean: stature == null ? null : layout.leanOf(sprite.id),
-            open: _opennessOf(look, sprite),
-            covered: covered,
-            loose: sprite.to is! InPile,
-          ),
-          outline: stature == null
-              ? null
-              : look.vesselOutline(layout.tokenSize, resource),
-          // It is drawn at the level of its rim.
-          thickness: stature == null ? null : stature.rim * layout.token,
-        );
+            round: true,
+            thing: token,
+          );
+        }
+        return [
+          if (strength > 0.01) _shadeOf(look, sprite, pose, strength),
+          token,
+        ];
       case PieceType.patron:
-        return standing(
-          key: sprite.serial,
-          camera: layout.camera,
-          pose: pose,
+        return flat(
           size: layout.patronSize,
           thickness: layout.patronThickness,
-          round: false,
           roundness: TilePiece.roundness,
-          child: Lasting(
-            of: (layout, inAir),
-            builder: () => TilePiece(
-              patron: data.patron(sprite.id),
-              thickness: layout.patronThickness,
-              inAir: inAir,
+          thing: solid(
+            key: sprite.serial,
+            camera: layout.camera,
+            pose: pose,
+            size: layout.patronSize,
+            thickness: layout.patronThickness,
+            child: Lasting(
+              of: (layout, inAir),
+              builder: () => TilePiece(
+                patron: data.patron(sprite.id),
+                thickness: layout.patronThickness,
+                inAir: inAir,
+              ),
             ),
           ),
         );
     }
+  }
+
+  /// That of a vessel in no cluster. If it is staged it stands on what is there. If it is
+  /// on its way to a hand, or from one, the shadow is behind it as far as it is there.
+  Widget _shadeOf(Look look, Sprite token, Pose pose, double strength) {
+    final (:shade, :at, above: _) = _casterOf(look, token);
+    if (!_moving) {
+      return _onTable(
+        (token.serial, 'shadow'),
+        layout.camera,
+        Shades([(shade: shade, at: at, above: 0)], unit: _across(pose)),
+      );
+    }
+    final camera = layout.camera;
+    final near = camera.scaleAt(pose.centre, pose.lift);
+    final foot = footUnder(look, layout, token.id) * (pose.scale * near);
+    return _placed(
+      (token.serial, 'shadow'),
+      Matrix4.identity(),
+      const Size.square(1),
+      Shades(
+        [
+          (
+            shade: shade,
+            at: camera.project(pose.centre, pose.lift) + foot,
+            above: max(0, pose.lift - pose.ground) / _across(pose),
+          ),
+        ],
+        unit: _across(pose) * near,
+        strength: strength * pose.opacity.clamp(0.0, 1.0),
+        feet: false,
+      ),
+    );
+  }
+
+  double _across(Pose pose) => layout.token * pose.scale;
+
+  /// How much a card that is seen from behind looks as it does in its draw pile, where
+  /// its back has the dots along the edge. That is only for one that comes from there or
+  /// goes back, and it is not to be another picture at every moment.
+  static double _asInPile(Sprite sprite, Pose pose) {
+    final isOfPile = [
+      sprite.from,
+      sprite.to,
+    ].any((place) => place is OnDeck || place is OffDeck);
+    if (!isOfPile || !pose.isOnEdge) return 0;
+    final off = min(1.0, (pose.turned - 0.5).abs() / 0.3);
+    return ((1 - off * off * (3 - 2 * off)) * 6).round() / 6;
   }
 }

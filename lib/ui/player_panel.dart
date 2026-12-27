@@ -145,10 +145,7 @@ class PlayerPanel extends StatelessWidget {
                 ),
               ),
             ),
-            Positioned.fromRect(
-              rect: layout.name.expandToInclude(layout.avatar),
-              child: _name(player),
-            ),
+            Positioned.fromRect(rect: layout.name, child: _name(player)),
             ..._reserved(player, isTurn),
             // These are over the cards, which are of no more use by then.
             if (ended != null)
@@ -187,6 +184,7 @@ class PlayerPanel extends StatelessWidget {
                     count: view.bonuses[r],
                     width: layout.bonuses[r.index].width,
                     height: layout.bonuses[r.index].height,
+                    held: true,
                   ),
                 ),
               ),
@@ -198,6 +196,7 @@ class PlayerPanel extends StatelessWidget {
                     size: layout.tokens[r.index].width,
                     text: '${view.tokens.colours[r]}',
                     faded: view.tokens.colours[r] == 0,
+                    held: true,
                   ),
                 ),
               ),
@@ -212,6 +211,7 @@ class PlayerPanel extends StatelessWidget {
                   size: wild.width,
                   text: '${view.tokens.wild}',
                   faded: view.tokens.wild == 0,
+                  held: true,
                 ),
               ),
             ),
@@ -221,8 +221,8 @@ class PlayerPanel extends StatelessWidget {
     );
   }
 
-  /// Over the avatar: whose hand it is. For a screen reader all of the hand
-  /// is put into words here, but for the tokens and the reserved cards.
+  /// Whose hand it is. For a screen reader all of the hand is put into words
+  /// here, but for the tokens and the reserved cards.
   Widget _name(PlayerState player) => Semantics(
     container: true,
     label:
@@ -237,17 +237,7 @@ class PlayerPanel extends StatelessWidget {
         '${rules.points(player)} points, ${player.tokens.total} tokens, '
         '${player.cards.length} cards, ${player.patrons.length} patrons',
     excludeSemantics: true,
-    child: Align(
-      alignment: Alignment.topCenter,
-      child: SizedBox.fromSize(
-        size: layout.name.size,
-        child: FitText(
-          player.name,
-          size: layout.name.height * 0.84,
-          bold: true,
-        ),
-      ),
-    ),
+    child: FitText(player.name, size: layout.name.height * 0.84, bold: true),
   );
 
   /// The points, on a dark tile of their own. The figures are as high as the

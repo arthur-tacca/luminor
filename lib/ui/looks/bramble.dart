@@ -60,7 +60,7 @@ class Bramble extends IllustratedLook with BrambleTokens {
   static const _bark = Color(0xFF855930);
 
   @override
-  void table(Canvas canvas, BoardLayout layout) {
+  void table(Canvas canvas, BoardLayout layout, Rect screen) {
     canvas.save();
     canvas.transform(layout.camera.matrix.storage);
     final rect = layout.table;
@@ -90,7 +90,7 @@ class Bramble extends IllustratedLook with BrambleTokens {
     );
     final seam = Path();
     for (final edge
-        in (Path()..addRRect(board.deflate(w * 0.107))).computeMetrics()) {
+        in (Path()..addRRect(board.deflate(w * 0.086))).computeMetrics()) {
       final pitch = edge.length / max(1, (edge.length / (w * 0.11)).round());
       for (var at = 0.0; at < edge.length; at += pitch) {
         seam.addPath(edge.extractPath(at, at + pitch * 0.6), Offset.zero);

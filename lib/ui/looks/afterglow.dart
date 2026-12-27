@@ -58,7 +58,7 @@ class Afterglow extends IllustratedLook with AfterglowLights {
   static const _peach = Color(0xFFFFBA9A);
 
   @override
-  void table(Canvas canvas, BoardLayout layout) {
+  void table(Canvas canvas, BoardLayout layout, Rect screen) {
     canvas.save();
     canvas.transform(layout.camera.matrix.storage);
     final rect = layout.table;

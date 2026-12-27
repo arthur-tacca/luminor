@@ -567,7 +567,7 @@ async function main() {
 
   for (let turn = 0; turn < 12 && !(await toPlay()).startsWith(third + ','); turn++) await takeTokens();
   // Her reserved cards are got out by tapping them, and put back by tapping
-  // the table: under it, at the right, where the cross would be.
+  // the table, which is done near its right end.
   const onTheirBacks = async () => (await labels()).filter((label) => /: reserved card 1, face down/.test(label)).length === 2;
   const dearOne = dear.replace('Market: ', '');
   const ownCard = new RegExp('^' + escape(third) + ': reserved card 1, face down');

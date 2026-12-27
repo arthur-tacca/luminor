@@ -9,12 +9,12 @@ from vessels import *
 # From where the game sees each kind on the table (`vessels.painted`): beside the market,
 # and under it. They are so low that it makes little difference.
 SEEN = {
-    'white': [(0.19, 0.53), (-0.125, 0.295)],
-    'blue': [(0.25, 0.5), (-0.05, 0.295)],
-    'green': [(0.19, 0.4), (0.015, 0.27)],
-    'red': [(0.25, 0.37), (-0.01, 0.245)],
-    'black': [(0.16, 0.265), (0.03, 0.23)],
-    'wild': [(0.23, 0.25), (0.09, 0.23)],
+    'white': [(0.18, 0.445), (-0.11, 0.27)],
+    'blue': [(0.26, 0.44), (-0.045, 0.28)],
+    'green': [(0.175, 0.35), (0.015, 0.27)],
+    'red': [(0.26, 0.34), (-0.015, 0.235)],
+    'black': [(0.18, 0.255), (0.05, 0.235)],
+    'wild': [(0.255, 0.25), (0.105, 0.235)],
 }
 
 # What the straw of each is dyed with.

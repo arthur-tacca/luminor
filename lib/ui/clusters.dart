@@ -5,10 +5,13 @@ import '../game/game.dart';
 import 'arrangement.dart';
 import 'camera.dart';
 
-/// How high a token is that is no chip but a vessel, in widths of a token: up to its
-/// rim, up to where the next one stands if there is one on it, and in all, with
-/// whatever is open.
+/// How high a token is, in widths of a token: up to its rim, up to where the next one
+/// stands if there is one on it, and in all, with whatever is open.
 typedef Stature = ({double rim, double step, double top});
+
+/// How much more is seen of a token than there would be of a disc as wide, beyond that
+/// and before it, in widths of a token.
+typedef Seen = ({double beyond, double before});
 
 /// How much of the table tokens of some shape take when they stand side by side, in
 /// widths of a token.
@@ -56,15 +59,15 @@ enum ClusterPlace {
   under,
 }
 
-/// How the tokens stand on the table in a look where they are vessels, and no chips
-/// that lie on one another: each kind in a neat stack of its own, which is never more
-/// than two high. Everything here is in widths of a token.
+/// How the tokens stand on the table, each kind in a place of its own. Chips lie on one
+/// another in a pile. Vessels are in a neat stack, which is never more than two high.
+/// Everything here is in widths of a token.
 ///
 /// The clusters are in ranks, one rank behind another, with as many of them in
 /// each. What stands up is seen further off than it is, the more the higher, so how
 /// far apart the ranks have to be goes by the [Camera].
 class Clusters {
-  Clusters._(this.place, this.abreast, List<Cluster> alone)
+  Clusters._(this.place, this.abreast, this.piled, List<Cluster> alone)
     : ranks = tokenKinds ~/ abreast,
       high = alone.map((cluster) => cluster.high).reduce(max) {
     // Every column is as wide as the widest in it, and every rank as deep as the
@@ -103,7 +106,7 @@ class Clusters {
     ];
   }
 
-  /// All the ways to set them out if there are as many of them as in that [setup],
+  /// All the ways to set out vessels if there are as many of them as in that [setup],
   /// and they are so high. The wild ones have no shape that is the same everywhere, so
   /// it has to be said how they stand. It goes by the screen which way is the best.
   static List<Clusters> ways(
@@ -111,25 +114,36 @@ class Clusters {
     required Stature coloured,
     required Stature wild,
     required Footing wildFooting,
-  }) {
-    final alone = [
-      for (var kind = 0; kind < tokenKinds; kind++)
-        kind == wildKind
-            ? Cluster._(kind, setup.wildTokens, wild, wildFooting)
-            : Cluster._(
-                kind,
-                setup.tokensPerResource,
-                coloured,
-                Cluster._shapes[kind],
-              ),
-    ];
-    return [
-      for (final abreast in const [1, 2])
-        Clusters._(ClusterPlace.beside, abreast, alone),
-      for (final abreast in const [2, 3, 6])
-        Clusters._(ClusterPlace.under, abreast, alone),
-    ];
-  }
+  }) => _ways(piled: false, [
+    for (var kind = 0; kind < tokenKinds; kind++)
+      kind == wildKind
+          ? Cluster._(kind, setup.wildTokens, wild, wildFooting)
+          : Cluster._(
+              kind,
+              setup.tokensPerResource,
+              coloured,
+              Cluster._shapes[kind],
+            ),
+  ]);
+
+  /// All the ways to set out piles of chips, as many as there are in that [setup].
+  static List<Clusters> piles(Setup setup) => _ways(piled: true, [
+    for (var kind = 0; kind < tokenKinds; kind++)
+      Cluster._pile(
+        kind,
+        kind == wildKind ? setup.wildTokens : setup.tokensPerResource,
+      ),
+  ]);
+
+  static List<Clusters> _ways(List<Cluster> alone, {required bool piled}) => [
+    for (final abreast in const [1, 2])
+      Clusters._(ClusterPlace.beside, abreast, piled, alone),
+    for (final abreast in const [2, 3, 6])
+      Clusters._(ClusterPlace.under, abreast, piled, alone),
+  ];
+
+  /// How thick a chip is.
+  static const double chip = 0.09;
 
   /// The space between two that are side by side, with room for the number of tokens.
   /// And the least that there is between what is seen of a rank and the feet of the
@@ -138,6 +152,9 @@ class Clusters {
   static const double apart = 0.1;
 
   final ClusterPlace place;
+
+  /// Whether they are chips, which lie on one another in piles.
+  final bool piled;
 
   /// How many there are side by side in a rank, and how wide that is.
   final int abreast;
@@ -261,6 +278,30 @@ class Cluster {
     );
   }
 
+  /// So many chips of a [kind], each on the one below. The piles are not quite in line.
+  factory Cluster._pile(int kind, int count) {
+    const stature = (
+      rim: Clusters.chip,
+      step: Clusters.chip,
+      top: Clusters.chip,
+    );
+    const footing = Footing.round;
+    return Cluster._at(
+      kind,
+      stature,
+      footing,
+      [
+        for (var level = 0; level < count; level++)
+          (
+            at: Offset((kind * 3 % 5 - 2) * 0.012, 0),
+            lift: level * stature.step,
+          ),
+      ],
+      footing.reach,
+      footing.reach,
+    );
+  }
+
   Cluster._at(
     this.kind,
     this.stature,
@@ -332,6 +373,20 @@ class Cluster {
 
   /// How far each of them reaches from its middle.
   Rect get reach => footing.reach;
+
+  /// How much more is seen of one of them if a point of it is seen so far from what is
+  /// one unit under it: whatever is higher than its rim, and its side. A lid that is open
+  /// may go on beyond the room that a disc has as well. A chip is held up with no side to
+  /// be seen.
+  Seen seenFrom(Offset lean) {
+    if (stature.rim <= Clusters.chip) return (beyond: 0, before: 0);
+    final aslant = lean.dy.abs();
+    final lid = max(0.0, (footing.lid ?? 0) - 0.5);
+    return (
+      beyond: lid + (stature.top - stature.rim) * aslant,
+      before: stature.rim * aslant,
+    );
+  }
 
   /// How high all of them are.
   double get high => spots.map((spot) => spot.lift + stature.top).reduce(max);

@@ -11,16 +11,13 @@ VIOLET = '#8b3dff'
 
 # ---- the porthole
 
-def porthole(marked):
+def porthole():
     """A ring of brass with bolts, whose inside is 0.92 across from the middle. It has a
-    ring of enamel let into it, which shines when it is [marked]."""
+    ring of enamel let into it, which shines."""
     lit(strength=0.7, sun=2.8)
     metal_ = brass('#e9ab3a', 0.27)
     lathe([(0.86, 0.0), (0.86, 0.06), (0.885, 0.1), (0.905, 0.105), (0.925, 0.075), (1.045, 0.075), (1.06, 0.115), (1.09, 0.12), (1.115, 0.08), (1.12, 0.0)], (0, 0, 0), metal_, steps=160)
-    if marked:
-        inlay = mat('inlay', lambda: paint('#5a18e0', rough=0.12, coat=1.0, glow='#8a3dff', power=0.8))
-    else:
-        inlay = mat('inlay', lambda: paint('#14343f', rough=0.2, coat=0.9))
+    inlay = mat('inlay', lambda: paint('#5a18e0', rough=0.12, coat=1.0, glow='#8a3dff', power=0.8))
     ring(0.985, 0.052, (0, 0, 0.066), inlay).scale = (1, 1, 0.5)
     for i in range(8):
         a = TAU * (i + 0.5) / 8

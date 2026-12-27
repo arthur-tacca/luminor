@@ -343,7 +343,7 @@ class Homespun extends Look {
   }
 
   @override
-  void table(Canvas canvas, BoardLayout layout) {
+  void table(Canvas canvas, BoardLayout layout, Rect screen) {
     final unit = layout.card.width;
     final shape = rounded(layout.table, unit * 0.3);
     final camera = layout.camera.matrix;
@@ -379,15 +379,9 @@ class Homespun extends Look {
 
     canvas.save();
     canvas.transform(camera.storage);
-    canvas.drawRRect(shape, Paint()..color = _binding);
-    _weave(canvas, 'cotton', shape, unit * 0.4);
     final linen = shape.deflate(unit * 0.095);
     canvas.drawRRect(
-      linen.shift(Offset(0, -unit * 0.006)),
-      stroke(unit * 0.03, _shade.withValues(alpha: 0.35)),
-    );
-    canvas.drawRRect(
-      linen,
+      shape,
       Paint()
         ..shader = const RadialGradient(
           center: Alignment(0, -0.2),
@@ -395,8 +389,7 @@ class Homespun extends Look {
           colors: [Color(0xFFDCC9A3), Color(0xFFC5AD80)],
         ).createShader(layout.table),
     );
-    _weave(canvas, 'linen', linen, unit * 1.1);
-    _sew(canvas, shape.deflate(unit * 0.05), _cream, max(0.9, unit * 0.02));
+    _weave(canvas, 'linen', shape, unit * 1.1);
 
     // A line from each deck to the cards that come off it.
     for (var tier = 0; tier < tierCount; tier++) {
@@ -405,12 +398,12 @@ class Homespun extends Look {
       final (wool, _) = _wools[tier];
       _sewAcross(
         canvas,
-        deck.center,
+        deck.centerRight,
         cards.last.center,
         wool,
         max(1.0, unit * 0.028),
       );
-      _bay(canvas, deck, unit * CardPiece.roundness, unit, wool);
+      _buttonhole(canvas, deck, unit, wool);
       for (final slot in cards) {
         _bay(canvas, slot, unit * CardPiece.roundness, unit, _white);
       }
@@ -432,6 +425,22 @@ class Homespun extends Look {
         kind == wildKind ? null : Resource.values[kind],
       );
     }
+
+    // The binding is sewn over all that, as the pockets of the nearest row end in it.
+    canvas.drawRRect(
+      linen.shift(Offset(0, -unit * 0.006)),
+      stroke(unit * 0.03, _shade.withValues(alpha: 0.35)),
+    );
+    final binding = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRRect(shape)
+      ..addRRect(linen);
+    canvas.drawPath(binding, Paint()..color = _binding);
+    if (_pictures.repeated('cotton', layout.table.topLeft, unit * 0.4)
+        case final threads?) {
+      canvas.drawPath(binding, threads);
+    }
+    _sew(canvas, shape.deflate(unit * 0.05), _cream, max(0.9, unit * 0.02));
     canvas.restore();
   }
 
@@ -456,6 +465,37 @@ class Homespun extends Look {
     );
     canvas.restore();
     _sew(canvas, bay, thread, max(0.9, unit * 0.02));
+  }
+
+  /// Where a draw pile goes: a slot in the cloth like one for a button, with stitches
+  /// close together all round it.
+  static void _buttonhole(
+    Canvas canvas,
+    Rect place,
+    double unit,
+    Color thread,
+  ) {
+    final long = unit * 0.05;
+    final hole = rounded(place.deflate(long), unit * 0.05);
+    slot(
+      canvas,
+      place.deflate(long * 0.6),
+      unit,
+      inside: const Color(0xFF4F3A24),
+      line: _shade.withValues(alpha: 0.5),
+    );
+    final whole = wayAround(hole);
+    final count = (whole / max(1.6, unit * 0.034)).round();
+    final stitches = Path();
+    for (var i = 0; i < count; i++) {
+      final (at, way) = pointOn(hole, whole * i / count);
+      final out = Offset.fromDirection(way - pi / 2, long);
+      final (from, to) = (at - out * 0.15, at + out);
+      stitches
+        ..moveTo(from.dx, from.dy)
+        ..lineTo(to.dx, to.dy);
+    }
+    _threaded(canvas, stitches, thread, max(0.8, unit * 0.019), raised: true);
   }
 
   /// Where a pile of tokens goes: a crocheted mat with stitches in their
@@ -567,6 +607,16 @@ class Homespun extends Look {
         Paint()..color = _cream,
       );
     }
+  }
+
+  @override
+  void deckDot(Canvas canvas, Rect place, int tier) {
+    final line = place.height * 0.14;
+    canvas.drawOval(
+      place.inflate(line),
+      Paint()..color = _shade.withValues(alpha: 0.55),
+    );
+    canvas.drawOval(place, Paint()..color = _cream);
   }
 
   @override
@@ -924,6 +974,10 @@ class Homespun extends Look {
   @override
   Color buttonGround({required bool strong}) =>
       strong ? const Color(0xFFD8458A) : _denim;
+
+  /// Words are on cotton, and the number of tokens is one of them.
+  @override
+  void tally(Canvas canvas, Size size) => panel(canvas, size, marked: false);
 
   @override
   void cornerButton(Canvas canvas, Size size) {

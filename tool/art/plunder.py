@@ -97,8 +97,10 @@ BEFORE = {
 
 @makes
 def portholes(name):
+    """What the player to move looks out of. The others only have a plain ring, which the
+    game draws."""
     begin(96, (800, 800))
-    ashore.porthole(name == 'marked')
+    ashore.porthole()
     camera((0, 0, 9), ortho=2 * PORT)
     shoot(raw(f'port-{name}'))
     finish.save(finish.load(raw(f'port-{name}')), out(f'frame-{name}'), (400, 400), 90)
@@ -107,7 +109,7 @@ def portholes(name):
 # How far the picture of a porthole goes, from its middle, when a player has a circle
 # of 1 for it.
 PORT = 1.16
-portholes.names = ['plain', 'marked']
+portholes.names = ['marked']
 
 
 @makes
@@ -235,9 +237,9 @@ backs.names = ['1', '2', '3']
 
 # ---- what is under the cards and behind the table
 
-# What the table is of, what is seen beyond that in the game, what the hands and the
-# buttons are of, and what whatever comes up over the game is on.
-FLATS = {'table': (flat.planks, 82), 'near': (flat.water, 74), 'board': (flat.walnut, 84), 'sheet': (flat.chart, 78)}
+# What the table is of, what the draw piles stand in, and what whatever comes up over the
+# game is on.
+FLATS = {'table': (flat.planks, 82), 'oak': (flat.oak, 90), 'sheet': (flat.chart, 78)}
 
 
 @makes

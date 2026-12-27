@@ -3,10 +3,15 @@ import 'dart:math';
 import 'package:flutter/widgets.dart';
 
 import '../../game/game.dart';
+import '../board_layout.dart';
 import '../clusters.dart';
+import '../shade.dart';
 import '../shapes.dart';
+import '../solids.dart';
 import 'brushes.dart';
+import 'look.dart';
 import 'pictures.dart';
+import 'tray.dart';
 import 'vessels.dart';
 
 /// A game of pirates, on the deck of a ship.
@@ -42,6 +47,9 @@ class Plunder extends VesselLook {
   ];
 
   @override
+  List<String> get ownPictures => const ['oak'];
+
+  @override
   List<(String, Color)> get faces => const [
     ('dog', Color(0xFF8FC3C0)),
     ('cat', Color(0xFFE2B374)),
@@ -73,7 +81,7 @@ class Plunder extends VesselLook {
     metal: Color(0xFFC98F35),
     metalPale: Color(0xFFF6CF7C),
     metalDeep: Color(0xFF7E5218),
-    board: Color(0xFF442C1E),
+    board: Color(0xFF2B1C12),
     boardDeep: Color(0xFF24150D),
     table: Color(0xFFC9AE84),
     edge: Color(0xFF6B4427),
@@ -197,69 +205,57 @@ class Plunder extends VesselLook {
   @override
   Alignment get farFrom => const Alignment(0, 0.35);
 
+  /// The deck of a ship. It is all that there is to be seen: the planks go on under the
+  /// hands, and nothing on them but what lies there catches the eye.
   @override
-  double get tableAcross => 3.9;
+  bool get endless => true;
 
-  /// A rail of dark wood round the deck, with a line of brass along it.
   @override
-  void rim(Canvas canvas, RRect shape, double unit) {
-    final wide = unit * 0.1;
-    // The rail throws its shadow on the deck.
+  void beyond(Canvas canvas, Rect place) =>
+      canvas.drawRect(place, Paint()..color = finish.table);
+
+  @override
+  void table(Canvas canvas, BoardLayout layout, Rect screen) {
+    final unit = layout.card.width;
+    final camera = layout.camera;
+    final all = screen.inflate(2);
+    final planks = Path()
+      ..addPolygon([
+        for (final corner in [
+          all.topLeft,
+          all.topRight,
+          all.bottomRight,
+          all.bottomLeft,
+        ])
+          camera.unproject(corner),
+      ], true);
     canvas.save();
-    canvas.clipRRect(shape);
-    canvas.drawRRect(
-      shape.deflate(wide * 0.5).shift(Offset(unit * 0.02, unit * 0.03)),
-      stroke(wide * 1.5, finish.shade.withValues(alpha: 0.3)),
-    );
-    canvas.restore();
-    canvas.drawRRect(shape.deflate(wide / 2), stroke(wide, finish.edge));
-    canvas.drawRRect(
-      shape.deflate(wide * 0.12),
-      stroke(wide * 0.24, const Color(0xFF8F6038)),
-    );
-    canvas.drawRRect(
-      shape.deflate(wide),
-      stroke(max(0.8, unit * 0.014), finish.metal),
-    );
-  }
+    canvas.transform(camera.matrix.storage);
+    canvas.drawPath(planks, Paint()..color = finish.table);
+    // They are as wide on every screen, however large the cards are.
+    if (pictures.repeated(
+          'table',
+          layout.table.topLeft,
+          screen.shortestSide * 0.574,
+        )
+        case final wood?) {
+      canvas.drawPath(planks, wood);
+    }
 
-  /// Each row of the market is marked with paint on the planks.
-  @override
-  void row(Canvas canvas, Offset from, Offset to, Color colour, double unit) =>
-      canvas.drawLine(
-        from,
-        to,
-        stroke(max(1.2, unit * 0.045), colour.withValues(alpha: 0.6)),
-      );
-
-  /// A hatch, with a line of worn paint round it.
-  @override
-  void bay(
-    Canvas canvas,
-    Rect place,
-    double corner,
-    double unit,
-    Color? colour,
-  ) {
-    final room = unit * 0.045;
-    final hatch = rounded(place.inflate(room), corner + room);
-    canvas.drawRRect(hatch, Paint()..color = const Color(0xFF9A7A50));
-    canvas.drawRRect(hatch, Paint()..color = const Color(0x3D000000));
-    // The light comes from the upper left, so that side of it is in the shade.
-    canvas.save();
-    canvas.clipRRect(hatch);
-    canvas.drawRRect(
-      hatch.shift(Offset(unit * 0.02, unit * 0.028)).inflate(unit * 0.03),
-      stroke(unit * 0.08, finish.shade.withValues(alpha: 0.36)),
-    );
+    // The wood is a little darker where something always lies.
+    final worn = Paint()..color = finish.shade.withValues(alpha: 0.14);
+    void place(Rect at, double corner) =>
+        canvas.drawRRect(rounded(at, corner).inflate(unit * 0.03), worn);
+    for (final row in layout.cards) {
+      for (final at in row) {
+        place(at, unit * CardPiece.roundness);
+      }
+    }
+    for (final at in layout.patrons) {
+      place(at, at.width * TilePiece.roundness);
+    }
+    marks(canvas, layout);
     canvas.restore();
-    canvas.drawRRect(
-      hatch,
-      stroke(
-        max(0.9, unit * 0.022),
-        (colour ?? const Color(0xFFF6E9CC)).withValues(alpha: 0.85),
-      ),
-    );
   }
 
   /// The shape of what belongs there, in paint.
@@ -270,6 +266,29 @@ class Plunder extends VesselLook {
       kind == null ? wildOutline(face) : shapeOf(kind, face),
       Paint()..color = wareOf(kind).painted.withValues(alpha: 0.6),
     );
+  }
+
+  /// The draw piles are in trays of oak.
+  @override
+  Holding get holding => Tray.holding;
+
+  @override
+  Color get deckOutline => Tray.outline;
+
+  @override
+  void holder(
+    Canvas canvas,
+    BoardLayout layout,
+    int tier, {
+    required bool before,
+  }) {
+    final tray = Tray(
+      canvas,
+      layout,
+      tier,
+      wood: (from, across) => pictures.repeated('oak', from, across),
+    );
+    before ? tray.paintBefore() : tray.paintBehind();
   }
 
   // ---- the tokens
@@ -287,32 +306,69 @@ class Plunder extends VesselLook {
   @override
   List<Offset> seenFrom(Resource? resource) => switch (resource) {
     Resource.white => const [
-      Offset(0.16, -0.485),
-      Offset(-0.045, -0.33),
-      Offset(-0.17, -0.24),
+      Offset(0.18, -0.43),
+      Offset(-0.06, -0.315),
+      Offset(-0.145, -0.23),
     ],
     Resource.blue => const [
-      Offset(0.25, -0.485),
-      Offset(0.015, -0.33),
-      Offset(-0.105, -0.24),
+      Offset(0.255, -0.43),
+      Offset(0.0, -0.315),
+      Offset(-0.085, -0.23),
     ],
     Resource.green => const [
-      Offset(0.16, -0.365),
-      Offset(0.065, -0.305),
-      Offset(-0.025, -0.26),
+      Offset(0.18, -0.33),
+      Offset(0.065, -0.315),
+      Offset(-0.025, -0.23),
     ],
     Resource.red => const [
-      Offset(0.25, -0.365),
-      Offset(0.03, -0.26),
-      Offset(-0.065, -0.23),
+      Offset(0.255, -0.33),
+      Offset(0.03, -0.23),
+      Offset(-0.065, -0.235),
     ],
     Resource.black => const [
-      Offset(0.16, -0.26),
-      Offset(0.1, -0.235),
-      Offset(-0.015, -0.23),
+      Offset(0.18, -0.245),
+      Offset(0.09, -0.23),
+      Offset(0.0, -0.235),
     ],
-    null => const [Offset(0.23, -0.245), Offset(0.09, -0.23)],
+    null => const [Offset(0.255, -0.245), Offset(0.105, -0.23)],
   };
+
+  @override
+  List<List<Corner>> solid(Resource? resource, {required double open}) {
+    if (resource != null) {
+      // A barrel has a belly.
+      return [
+        [
+          for (final up in const [0.0, 0.25, 0.5, 0.75, 1.0])
+            ...ring(
+              resource,
+              up * stature.rim,
+              less: 0.0825 * pow(2 * up - 1, 2),
+            ),
+        ],
+      ];
+    }
+    // A chest, and its lid, which turns about the edge at the back of it.
+    final (:rim, :step, top: _) = wildStature;
+    final angle = open * 97 * pi / 180;
+    const hinge = -0.31;
+    return [
+      [...ring(null, 0), ...ring(null, rim)],
+      [
+        for (final (deep, high) in [
+          (0.0, 0.0),
+          (0.82, 0.0),
+          (0.735, step - rim),
+          (0.085, step - rim),
+        ])
+          for (final x in const [-0.41, 0.41])
+            (
+              Offset(x, hinge + deep * cos(angle) - high * sin(angle)),
+              rim + deep * sin(angle) + high * cos(angle),
+            ),
+      ],
+    ];
+  }
 
   /// A chest is square. A little of the deck is seen between any two of them, and there
   /// is just enough room behind each for its lid to open.
@@ -340,7 +396,133 @@ class Plunder extends VesselLook {
     );
   }
 
+  // ---- the hands
+
+  // What is on the cards and the tokens is what there is to be looked at. So the hands,
+  // the buttons and all that is in them are quieter: a dark stain on the planks with no
+  // edge to it, and in there colours that have some grey and some brown in them.
+
+  Color get _stain => finish.board.withValues(alpha: 0.8);
+
+  static Color _quiet(Color colour) {
+    final light = pow(colour.computeLuminance(), 1 / 2.2).toDouble();
+    final grey = Color.from(alpha: 1, red: light, green: light, blue: light);
+    return Color.lerp(
+      Color.lerp(colour, grey, 0.42),
+      const Color(0xFF3A2A1E),
+      0.16,
+    )!;
+  }
+
+  @override
+  void panel(Canvas canvas, Size size, {required bool marked}) {
+    final shape = rounded(Offset.zero & size, 9);
+    if (marked) spread(canvas, shape, 8, finish.mark, strength: 0.7);
+    canvas.drawRRect(shape, Paint()..color = _stain);
+    if (!marked) return;
+    canvas.drawRRect(
+      shape,
+      Paint()..color = finish.mark.withValues(alpha: 0.16),
+    );
+    marking(canvas, shape, 3);
+  }
+
+  @override
+  void points(
+    Canvas canvas,
+    Size size, {
+    required double corner,
+    required bool marked,
+  }) => canvas.drawRRect(
+    rounded(Offset.zero & size, corner),
+    Paint()..color = const Color(0x4D000000),
+  );
+
+  @override
+  void sign(Canvas canvas, Size size) => canvas.drawRRect(
+    rounded(Offset.zero & size, size.height * 0.2),
+    Paint()..color = const Color(0xFF1B100A),
+  );
+
+  @override
+  void frame(Canvas canvas, Offset at, double r, {required bool marked}) {
+    if (marked) {
+      super.frame(canvas, at, r, marked: marked);
+    } else {
+      canvas.drawCircle(
+        at,
+        r * 0.95,
+        stroke(r * 0.09, const Color(0xFF8A6A44)),
+      );
+    }
+  }
+
+  @override
+  void heldDot(
+    Canvas canvas,
+    Size size,
+    Resource? resource, {
+    required bool lit,
+  }) => _held(canvas, size, size.shortestSide / 2, resource, lit: lit);
+
+  @override
+  void heldChip(
+    Canvas canvas,
+    Size size,
+    Resource resource, {
+    required bool lit,
+  }) => _held(canvas, size, size.shortestSide * 0.2, resource, lit: lit);
+
+  void _held(
+    Canvas canvas,
+    Size size,
+    double corner,
+    Resource? resource, {
+    required bool lit,
+  }) {
+    final shape = rounded(Offset.zero & size, corner);
+    final Ware(:main, :edge) = wareOf(resource);
+    if (!lit) {
+      canvas.drawRRect(
+        shape.deflate(size.shortestSide * 0.08),
+        Paint()..color = _quiet(main).withValues(alpha: 0.2),
+      );
+      return;
+    }
+    canvas.drawRRect(shape, Paint()..color = _quiet(main));
+    if (resource != Resource.black) return;
+    // It is nearly as dark as what it is on.
+    final line = max(0.75, size.shortestSide * 0.055);
+    canvas.drawRRect(
+      shape.deflate(line / 2),
+      stroke(line, _quiet(edge).withValues(alpha: 0.6)),
+    );
+  }
+
+  @override
+  Lettering heldCount(Resource? resource, {required bool lit}) => lit
+      ? count(resource, lit: true)
+      : (colour: finish.lesserWords.withValues(alpha: 0.42), line: null);
+
   // ---- what the players use
+
+  @override
+  void button(Canvas canvas, Size size, {required bool strong}) {
+    final shape = rounded(Offset.zero & size, size.height * 0.24);
+    if (!strong) {
+      canvas.drawRRect(shape, Paint()..color = _stain);
+      return;
+    }
+    spread(canvas, shape, 3, finish.shade, strength: 0.4, down: 1);
+    canvas.drawRRect(
+      shape,
+      downward(shape.outerRect, finish.markTop, finish.markDeep),
+    );
+  }
+
+  @override
+  void cornerButton(Canvas canvas, Size size) =>
+      canvas.drawRRect(rounded(Offset.zero & size, 9), Paint()..color = _stain);
 
   /// A rope goes round whatever comes up over the game.
   @override

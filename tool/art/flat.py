@@ -94,9 +94,10 @@ def planks():
     return boards(1024, 9, '#c9ae84', '#2a1d13', 3)
 
 
-def walnut():
-    """What the crew's boards are of."""
-    return boards(384, 1, '#442c1e', None, 8, lengths=1, rough=1.5)
+def oak():
+    """What the draw piles stand in. It is pale, as each side of that is painted with it in
+    a colour of its own."""
+    return boards(512, 1, '#dcd3c6', None, 23, lengths=1, rough=1.9)
 
 
 def water(n=1024):

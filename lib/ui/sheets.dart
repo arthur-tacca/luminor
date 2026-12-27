@@ -49,7 +49,7 @@ class Sheet extends StatelessWidget {
           Tappable(
             label: onDismiss == null ? 'Dimmed board' : 'Close dialog',
             onTap: onDismiss,
-            child: ColoredBox(color: lookOf(context).dimming),
+            child: const Dimness(),
           ),
           Center(
             child: FractionallySizedBox(

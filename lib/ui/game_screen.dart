@@ -5,10 +5,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../game/game.dart';
 import '../platform/immersive.dart';
+import 'air_shades.dart';
 import 'arrangement.dart';
 import 'board_layout.dart';
 import 'clusters.dart';
 import 'controls.dart';
+import 'draw_pile.dart';
 import 'final_round.dart';
 import 'game_controller.dart';
 import 'looks/look.dart';
@@ -27,11 +29,11 @@ import 'table_surface.dart';
 /// above and a little to the front, every player's hand, and the staging
 /// area with its buttons.
 ///
-/// On the table lie the decks, the market, the patrons and the supply of
+/// On the table are the draw piles, the market, the patrons and the supply of
 /// tokens, drawn as the things they are. The hands are panels of symbols and
 /// numbers. A move is made in two steps: tapping tokens in the supply, a
 /// card in the market or a deck moves it off the table to the staging area,
-/// beside the player's hand; a button under the table makes the move. Their
+/// by the player's hand; a button there makes the move. Their
 /// own reserved cards the player gets out of their hand first, by tapping
 /// them there: they are then held up over the table, to look at and to
 /// choose from. When the game is over, everyone's reserved cards can be
@@ -88,7 +90,7 @@ class _GameScreenState extends State<GameScreen>
   Duration _clock = Duration.zero;
 
   BoardLayout? _layout;
-  (Size, int, Stature?, Stature?, Footing)? _laidOutFor;
+  Object? _laidOutFor;
 
   GameController get _game => widget.controller;
   Rules get _rules => _game.rules;
@@ -134,13 +136,19 @@ class _GameScreenState extends State<GameScreen>
   BoardLayout _layoutFor(Size size, GameState state) {
     // Besides the scores and the menu there may be one for full screen.
     final cornerCount = widget.immersive.offersFullScreen ? 3 : 2;
-    // Vessels take more room than chips, the more the higher they are.
+    // Vessels take more room than chips, the more the higher they are. And what holds
+    // the draw piles can be as wide as they are.
     final look = lookOf(context);
     final coloured = look.statureOf(Resource.white);
     final wild = look.statureOf(null);
     final wildFooting = look.wildFooting;
+    final holding = look.holding;
     final layout = _layout;
-    final laidOutFor = (size, cornerCount, coloured, wild, wildFooting);
+    final laidOutFor = (
+      (size, cornerCount),
+      (coloured, wild, wildFooting),
+      holding,
+    );
     if (layout != null && _laidOutFor == laidOutFor) return layout;
     _laidOutFor = laidOutFor;
     final setup = _rules.data.setupFor(state.players.length);
@@ -150,18 +158,21 @@ class _GameScreenState extends State<GameScreen>
       patronCount: setup.patrons,
       cornerCount: cornerCount,
       clusters: coloured == null || wild == null
-          ? null
+          ? Clusters.piles(setup)
           : Clusters.ways(
               setup,
               coloured: coloured,
               wild: wild,
               wildFooting: wildFooting,
             ),
+      holding: holding,
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    // What is kept clear at the edges, as for the notch of a phone.
+    final edges = MediaQuery.paddingOf(context);
     return Backdrop(
       inGame: true,
       child: SafeArea(
@@ -175,8 +186,16 @@ class _GameScreenState extends State<GameScreen>
               // be tapped, and what goes by where the pieces are at the moment.
               // Only that is built again when one of them sets off or arrives.
               return Stack(
+                clipBehavior: Clip.none,
                 children: [
-                  Positioned.fill(child: TableSurface(layout: layout)),
+                  Positioned.fill(
+                    child: TableSurface(
+                      layout: layout,
+                      screen: edges.inflateRect(
+                        Offset.zero & constraints.biggest,
+                      ),
+                    ),
+                  ),
                   Positioned(
                     left: 0,
                     top: 0,
@@ -215,31 +234,72 @@ class _GameScreenState extends State<GameScreen>
 
   /// All that lies over the places that can be tapped.
   ///
-  /// From the bottom upwards, that is the pieces that lie still on the table;
-  /// then the staging area with what lies in it, and for a moment the news that
+  /// From the bottom upwards, that is the pieces that are at rest on the table, those
+  /// that lie flat before those that stand up. What the pieces on their way throw a
+  /// shadow on is all of that, so the shadows come right after what they fall on. Then
+  /// there is the staging area with what lies in it, and for a moment the news that
   /// the final round has begun. All of that is dimmed while there is something
   /// to look at over the table, which comes next, but the hands are not. Then
   /// the pieces on their way, and over everything a sheet if there is one. The
   /// hands and the buttons are flat on the screen, beside the table.
   Widget _overPlaces(GameState state, BoardLayout layout) {
     final arrangement = Arrangement.of(_game);
+    // How many cards there are in each draw pile: one on its way back is not there
+    // until it lands. A pile that is looked through is open for as long as any of its
+    // cards are off it, and is not dimmed with the table then.
+    final decks = [
+      for (var tier = 1; tier <= tierCount; tier++)
+        (
+          cards: arrangement.deckHeight(tier) - _motion.returningToDeck(tier),
+          isOpen:
+              tier == _game.showingDeck || _motion.returningToDeck(tier) > 0,
+        ),
+    ];
+    // The far ones first, so that each hides what is behind it.
+    List<Widget> piles({required bool open}) => [
+      for (var tier = tierCount; tier >= 1; tier--)
+        if (decks[tier - 1] case (:final cards, :final isOpen)
+            when isOpen == open)
+          Positioned.fill(
+            key: ValueKey(('deck', tier)),
+            child: IgnorePointer(
+              child: ExcludeSemantics(
+                child: DrawPile(layout: layout, tier: tier, cards: cards),
+              ),
+            ),
+          ),
+    ];
     PieceLayer pieces(PieceGroup group) => PieceLayer(
       motion: _motion,
       layout: layout,
       data: _rules.data,
       group: group,
     );
+    AirShades shades({required bool onTops}) => AirShades(
+      motion: _motion,
+      layout: layout,
+      decks: [for (final (:cards, :isOpen) in decks) isOpen ? null : cards],
+      onTops: onTops,
+    );
     return Stack(
       children: [
-        Positioned.fill(child: _decks(layout, arrangement, open: false)),
         Positioned.fill(child: pieces(PieceGroup.onTable)),
+        Positioned.fill(child: shades(onTops: false)),
+        Positioned.fill(child: Stack(children: piles(open: false))),
+        Positioned.fill(child: pieces(PieceGroup.supply)),
+        Positioned.fill(child: shades(onTops: true)),
         Positioned.fill(child: Stack(children: _counts(layout))),
         Positioned.fill(
-          child: StagingArea(
-            game: _game,
-            layout: layout,
-            atRest: !_motion.isResolving,
-            mover: _mover(state),
+          // The scores are laid out over it, and would hide no more than parts of it.
+          child: AnimatedOpacity(
+            opacity: _game.showingScores ? 0 : 1,
+            duration: const Duration(milliseconds: 200),
+            child: StagingArea(
+              game: _game,
+              layout: layout,
+              atRest: !_motion.isResolving,
+              mover: _mover(state),
+            ),
           ),
         ),
         Positioned.fill(child: pieces(PieceGroup.staged)),
@@ -251,7 +311,7 @@ class _GameScreenState extends State<GameScreen>
           child: OverTable(game: _game, layout: layout),
         ),
         ..._hands(state, layout, arrangement),
-        Positioned.fill(child: _decks(layout, arrangement, open: true)),
+        Positioned.fill(child: Stack(children: piles(open: true))),
         Positioned.fill(child: pieces(PieceGroup.onShow)),
         Positioned.fill(child: pieces(PieceGroup.moving)),
         ?_sheet(state),
@@ -276,10 +336,9 @@ class _GameScreenState extends State<GameScreen>
     final acting = _game.canStage;
     final picked = _game.picked;
     final line = arrangement.patronLine;
-    // Two kinds of token may stand in the gaps of each other, so what is tapped is
-    // not always as simple as a box.
-    Widget supply(int kind, {required Tappable child}) {
-      final reach = layout.reach(kind);
+    // Two kinds of token may stand in the gaps of each other, and what stands up is seen
+    // beside its place. So what is tapped is not always as simple as a box.
+    Widget within(Path reach, {required Tappable child}) {
       final box = reach.getBounds();
       return Positioned.fromRect(
         rect: box,
@@ -293,8 +352,8 @@ class _GameScreenState extends State<GameScreen>
 
     return [
       for (var tier = 1; tier <= tierCount; tier++) ...[
-        Positioned.fromRect(
-          rect: layout.decks[tier - 1],
+        within(
+          layout.deckReach(tier),
           child: Tappable(
             label:
                 'Tier $tier deck, '
@@ -332,8 +391,8 @@ class _GameScreenState extends State<GameScreen>
         ),
 
       for (final r in Resource.values)
-        supply(
-          r.index,
+        within(
+          layout.reach(r.index),
           child: Tappable(
             label:
                 'Supply: ${state.supply.colours[r]} ${look.wordFor(r)}'
@@ -344,8 +403,8 @@ class _GameScreenState extends State<GameScreen>
             child: nothing,
           ),
         ),
-      supply(
-        wildKind,
+      within(
+        layout.reach(wildKind),
         child: Tappable(
           label:
               'Supply: ${state.supply.wild} wild'
@@ -564,50 +623,6 @@ class _GameScreenState extends State<GameScreen>
                 ),
           ),
       ],
-    );
-  }
-
-  /// The decks: each a pile as high as the cards in it. A card on its way
-  /// back to its deck is not in the pile until it lands. The far ones are
-  /// drawn first, so that a high pile hides what is behind it.
-  ///
-  /// One that is being looked through is [open], and is not dimmed with the
-  /// table. It stays so until its cards are back.
-  Widget _decks(
-    BoardLayout layout,
-    Arrangement arrangement, {
-    required bool open,
-  }) {
-    bool isOpen(int tier) =>
-        tier == _game.showingDeck || _motion.returningToDeck(tier) > 0;
-    return IgnorePointer(
-      child: ExcludeSemantics(
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            for (var tier = tierCount; tier >= 1; tier--)
-              if (arrangement.deckHeight(tier) - _motion.returningToDeck(tier)
-                  case final height when height > 0 && isOpen(tier) == open)
-                lying(
-                  key: ('deck', tier),
-                  of: (layout, height),
-                  things: () => standing(
-                    key: ('deck', tier),
-                    camera: layout.camera,
-                    pose: Pose(layout.decks[tier - 1].center),
-                    size: layout.card,
-                    thickness: layout.deckThickness(height),
-                    round: false,
-                    roundness: CardPiece.roundness,
-                    child: DeckPile(
-                      tier: tier,
-                      thickness: layout.deckThickness(height),
-                    ),
-                  ),
-                ),
-          ],
-        ),
-      ),
     );
   }
 

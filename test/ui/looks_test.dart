@@ -10,6 +10,8 @@ import 'package:luminor/game/game.dart';
 import 'package:luminor/ui/arrangement.dart' show wildKind;
 import 'package:luminor/ui/avatars.dart';
 import 'package:luminor/ui/board_layout.dart';
+import 'package:luminor/ui/clusters.dart';
+import 'package:luminor/ui/draw_pile.dart';
 import 'package:luminor/ui/looks/afterglow.dart';
 import 'package:luminor/ui/looks/bazaar.dart';
 import 'package:luminor/ui/looks/bramble.dart';
@@ -644,21 +646,58 @@ void main() {
   });
 
   for (final MapEntry(key: id, value: make) in fresh.entries) {
-    testWidgets('$id draws the table and what is behind it, with and without '
-        'its pictures', (tester) async {
-      final look = make();
-      for (final ready in [false, true]) {
-        if (ready) await tester.runAsync(() => look.ready);
-        for (final size in const [Size(780, 360), Size(412, 915)]) {
-          final layout = BoardLayout(size, playerCount: 4, patronCount: 5);
-          final recorder = ui.PictureRecorder();
-          final canvas = Canvas(recorder);
-          look.backdrop(canvas, size, inGame: false);
-          look.backdrop(canvas, size, inGame: true);
-          look.table(canvas, layout);
-          recorder.endRecording().dispose();
+    testWidgets(
+      '$id draws the table and what is behind it, and the draw piles on '
+      'it, with and without its pictures',
+      (tester) async {
+        final look = make();
+        final setup = shippedData().setupFor(4);
+        final coloured = look.statureOf(Resource.white);
+        final wild = look.statureOf(null);
+        addTearDown(tester.view.reset);
+        tester.view.devicePixelRatio = 1;
+        for (final ready in [false, true]) {
+          if (ready) await tester.runAsync(() => look.ready);
+          for (final size in const [Size(780, 360), Size(412, 915)]) {
+            final layout = BoardLayout(
+              size,
+              playerCount: 4,
+              patronCount: 5,
+              clusters: coloured == null || wild == null
+                  ? Clusters.piles(setup)
+                  : Clusters.ways(
+                      setup,
+                      coloured: coloured,
+                      wild: wild,
+                      wildFooting: look.wildFooting,
+                    ),
+              holding: look.holding,
+            );
+            final recorder = ui.PictureRecorder();
+            final canvas = Canvas(recorder);
+            look.backdrop(canvas, size, inGame: false);
+            look.backdrop(canvas, size, inGame: true);
+            look.table(canvas, layout, Offset.zero & size);
+            recorder.endRecording().dispose();
+            // One as it is when a game begins, one with a single card and an empty one.
+            tester.view.physicalSize = size;
+            await tester.pumpWidget(
+              LookScope(
+                look: look,
+                child: Stack(
+                  textDirection: TextDirection.ltr,
+                  children: [
+                    for (final (i, cards) in [40, 1, 0].indexed)
+                      DrawPile(layout: layout, tier: i + 1, cards: cards),
+                  ],
+                ),
+              ),
+            );
+            expect(tester.takeException(), isNull);
+          }
         }
-      }
-    });
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
   }
 }

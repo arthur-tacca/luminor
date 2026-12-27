@@ -7,6 +7,7 @@ import '../../game/game.dart';
 import '../arrangement.dart';
 import '../board_layout.dart';
 import '../clusters.dart';
+import '../shade.dart';
 import '../shapes.dart';
 import '../solids.dart';
 import 'brushes.dart';
@@ -43,6 +44,9 @@ abstract class VesselLook extends Look {
   /// The plain colour nearest to the back of a card, by its tier.
   List<Color> get backs;
 
+  /// The names of the pictures that only this one has.
+  List<String> get ownPictures;
+
   /// The cards that give the same bonus follow one another in each tier, so
   /// this shares the pictures out evenly.
   String _pictureOf(GameCard card) {
@@ -76,14 +80,12 @@ abstract class VesselLook extends Look {
   Future<void> load() => pictures.fetch([
     'far-wide',
     'far-tall',
-    'near',
     'table',
-    'board',
     'sheet',
     'title',
     'pile',
-    'frame-plain',
     'frame-marked',
+    ...ownPictures,
     for (final (face, _) in faces) 'avatar-$face',
     for (final kind in [...Resource.values, null])
       for (var view = 0; view < seenFrom(kind).length; view++)
@@ -113,10 +115,6 @@ abstract class VesselLook extends Look {
 
   // ---- what is behind everything
 
-  /// How wide the picture is that what is near is made of, over and over, as a
-  /// share of the longer side of the screen.
-  double get nearAcross => 0.62;
-
   /// Which part of the distance is seen where the screen has another shape than
   /// the picture.
   Alignment get farFrom => Alignment.center;
@@ -125,13 +123,7 @@ abstract class VesselLook extends Look {
   void backdrop(Canvas canvas, Size size, {required bool inGame}) {
     final place = Offset.zero & size;
     if (inGame) {
-      // Only seen beyond the edge of the table, from right above.
-      final near = pictures.repeated(
-        'near',
-        Offset.zero,
-        max(420, size.longestSide * nearAcross),
-      );
-      canvas.drawRect(place, near ?? (Paint()..color = ground));
+      beyond(canvas, place);
       return;
     }
     final name = size.width >= size.height ? 'far-wide' : 'far-tall';
@@ -148,64 +140,35 @@ abstract class VesselLook extends Look {
     );
   }
 
-  /// How wide the picture of the table is, in cards. It goes on for ever.
-  double get tableAcross;
-
   @override
-  void table(Canvas canvas, BoardLayout layout) {
-    final unit = layout.card.width;
-    final shape = rounded(layout.table, unit * 0.2);
-    final camera = layout.camera.matrix;
-
-    // What is under the surface: the edge of it, as far as that is seen from
-    // here.
-    final thick = unit * 0.16;
-    void below(double depth, void Function() draw) {
-      canvas.save();
-      canvas.transform(
-        camera.multiplied(Matrix4.translationValues(0, 0, -depth)).storage,
-      );
-      draw();
-      canvas.restore();
-    }
-
-    below(thick, () {
-      spread(canvas, shape, unit * 0.34, finish.shade, strength: 0.75);
-    });
-    const layers = 5;
-    for (var layer = layers; layer > 0; layer--) {
-      below(
-        thick * layer / layers,
-        () => canvas.drawRRect(
-          shape,
-          Paint()
-            ..color = Color.lerp(finish.edge, finish.edgeDeep, layer / layers)!,
+  void deckDot(Canvas canvas, Rect place, int tier) {
+    canvas.drawOval(
+      place.inflate(place.height * 0.14),
+      Paint()..color = finish.metalDeep,
+    );
+    canvas.drawOval(
+      place,
+      Paint()
+        ..shader = ui.Gradient.linear(
+          place.topLeft,
+          place.bottomRight,
+          [
+            Color.lerp(finish.stud, const Color(0xFFFFFFFF), 0.35)!,
+            finish.stud,
+            Color.lerp(finish.stud, finish.metalDeep, 0.45)!,
+          ],
+          const [0, 0.4, 1],
         ),
-      );
-    }
+    );
+  }
 
-    canvas.save();
-    canvas.transform(camera.storage);
-    canvas.drawRRect(shape, Paint()..color = finish.table);
-    if (pictures.repeated('table', layout.table.topLeft, unit * tableAcross)
-        case final surface?) {
-      canvas.drawRRect(shape, surface);
-    }
-    rim(canvas, shape, unit);
-    for (var tier = 0; tier < tierCount; tier++) {
-      final deck = layout.decks[tier];
-      final cards = layout.cards[tier];
-      row(canvas, deck.center, cards.last.center, backs[tier], unit);
-      final round = unit * CardPiece.roundness;
-      bay(canvas, deck, round, unit, backs[tier]);
-      for (final slot in cards) {
-        bay(canvas, slot, round, unit, null);
-      }
-    }
-    for (final patron in layout.patrons) {
-      final round = patron.shortestSide * TilePiece.roundness;
-      bay(canvas, patron, round, unit, null);
-    }
+  /// What is seen beyond the edge of the table, from right above, if that has one.
+  void beyond(Canvas canvas, Rect place) =>
+      canvas.drawRect(place, Paint()..color = ground);
+
+  /// Marks on the table where the last of each kind of token stands, for when there are
+  /// none.
+  void marks(Canvas canvas, BoardLayout layout) {
     for (var kind = 0; kind < tokenKinds; kind++) {
       mark(
         canvas,
@@ -214,25 +177,9 @@ abstract class VesselLook extends Look {
         kind == wildKind ? null : Resource.values[kind],
       );
     }
-    canvas.restore();
   }
 
-  /// What goes round the surface of the table, whose outline is [shape].
-  void rim(Canvas canvas, RRect shape, double unit);
-
-  /// What leads from a deck to the cards that come off it.
-  void row(Canvas canvas, Offset from, Offset to, Color colour, double unit) {}
-
-  /// Where a card or a tile goes. A deck has the [colour] of its tier.
-  void bay(
-    Canvas canvas,
-    Rect place,
-    double corner,
-    double unit,
-    Color? colour,
-  );
-
-  /// Where the last of a kind of token stands, for when there are none.
+  /// One of those.
   void mark(Canvas canvas, Offset at, double token, Resource? kind);
 
   // ---- the tokens
@@ -247,6 +194,39 @@ abstract class VesselLook extends Look {
 
   /// The outline of the wild token.
   Path wildOutline(Rect face);
+
+  /// The picture that is taken for a place is made for one near by.
+  @override
+  Offset vesselLean(Resource? resource, Offset lean) =>
+      seenFrom(resource)[_viewFor(resource, lean)];
+
+  final Map<(Resource?, double), Shade> _shades = {};
+
+  @override
+  Shade tokenShade(Resource? resource, {double open = 1}) =>
+      _shades[(resource, open)] ??= Shade(solid(resource, open: open));
+
+  /// What a vessel is like as a solid thing, by its corners: how far they are from the
+  /// middle of its foot, and how high up, in widths of a token. If it has hollows, that
+  /// is in several parts that have none.
+  List<List<Corner>> solid(Resource? resource, {required double open});
+
+  /// Corners all round a vessel at some height, where it is as wide as at its rim but for
+  /// so much [less] on every side.
+  List<Corner> ring(Resource? resource, double high, {double less = 0}) {
+    final outline = vesselOutline(const Size.square(1), resource);
+    final across = 1 - 2 * less;
+    return Shade.ring(
+      outline.transform(
+        (Matrix4.diagonal3Values(
+          across,
+          across,
+          1,
+        )..translateByDouble(-0.5, -0.5, 0, 1)).storage,
+      ),
+      high,
+    );
+  }
 
   /// How much larger the shape of a vessel is than it is on a flat token
   /// (SIZE in tool/art/vessels.py).
@@ -673,6 +653,11 @@ abstract class VesselLook extends Look {
       canvas.drawCircle(at.translate(0, r * 0.95), r * 0.62, someone);
       canvas.restore();
     }
+    frame(canvas, at, r, marked: marked);
+  }
+
+  /// What goes round one of the players, on a disc that has the radius [r].
+  void frame(Canvas canvas, Offset at, double r, {required bool marked}) {
     if (pictures.draw(
       canvas,
       marked ? 'frame-marked' : 'frame-plain',

@@ -20,6 +20,7 @@ class TokenDot extends StatelessWidget {
     this.text = '',
     this.faded = false,
     this.filled = false,
+    this.held = false,
   });
 
   /// What it is a token of, or null for a wild one.
@@ -34,17 +35,24 @@ class TokenDot extends StatelessWidget {
   /// small one.
   final bool filled;
 
+  /// In a hand, where some looks have it quieter.
+  final bool held;
+
   @override
   Widget build(BuildContext context) {
     final look = lookOf(context);
-    final ink = look.count(resource, lit: !faded);
+    final ink = held
+        ? look.heldCount(resource, lit: !faded)
+        : look.count(resource, lit: !faded);
     return Opacity(
       opacity: faded ? look.unlit : 1,
       child: SizedBox.square(
         dimension: size,
         child: Drawn(
-          (look, canvas, size) => look.dot(canvas, size, resource, lit: !faded),
-          of: (resource, faded),
+          (look, canvas, size) => held
+              ? look.heldDot(canvas, size, resource, lit: !faded)
+              : look.dot(canvas, size, resource, lit: !faded),
+          of: (resource, faded, held),
           child: text.isEmpty
               ? null
               : Center(
@@ -92,6 +100,7 @@ class BonusChip extends StatelessWidget {
     required this.width,
     required this.height,
     this.filled = false,
+    this.held = false,
   });
 
   final Resource resource;
@@ -103,19 +112,26 @@ class BonusChip extends StatelessWidget {
   /// low one.
   final bool filled;
 
+  /// As in [TokenDot.held].
+  final bool held;
+
   @override
   Widget build(BuildContext context) {
     final look = lookOf(context);
     final lit = count > 0;
-    final ink = look.count(resource, lit: lit);
+    final ink = held
+        ? look.heldCount(resource, lit: lit)
+        : look.count(resource, lit: lit);
     return Opacity(
       opacity: lit ? 1 : look.unlit,
       child: SizedBox(
         width: width,
         height: height,
         child: Drawn(
-          (look, canvas, size) => look.chip(canvas, size, resource, lit: lit),
-          of: (resource, lit),
+          (look, canvas, size) => held
+              ? look.heldChip(canvas, size, resource, lit: lit)
+              : look.chip(canvas, size, resource, lit: lit),
+          of: (resource, lit, held),
           child: Center(
             child: Padding(
               padding: EdgeInsets.all(min(width, height) * 0.08),
@@ -290,6 +306,23 @@ class CardBack extends StatelessWidget {
   Widget build(BuildContext context) => Drawn(
     (look, canvas, size) => look.cardBack(canvas, size, tier),
     of: tier,
+  );
+}
+
+/// The back of a card the way it is in a draw pile, where it stands on its edge.
+class DeckFace extends StatelessWidget {
+  const DeckFace({super.key, required this.tier, required this.part});
+
+  final int tier;
+
+  /// How much of its width is to be seen there.
+  final double part;
+
+  @override
+  Widget build(BuildContext context) => Drawn(
+    (look, canvas, size) => look.deckFace(canvas, size, tier, part),
+    of: (tier, part),
+    size: Size.infinite,
   );
 }
 

@@ -23,6 +23,24 @@ Paint downward(Rect place, Color top, Color foot) => Paint()
     foot,
   ]);
 
+/// A slot in the table for a draw pile to stand in, seen from straight above, where a card
+/// is one [unit] wide. It is dark [inside], and has a line round it.
+void slot(
+  Canvas canvas,
+  Rect place,
+  double unit, {
+  required Color inside,
+  required Color line,
+}) {
+  final hole = rounded(place.deflate(unit * 0.012), unit * 0.05);
+  canvas.drawRRect(
+    hole.inflate(unit * 0.03),
+    Paint()..color = const Color(0x33000000),
+  );
+  canvas.drawRRect(hole, Paint()..color = inside);
+  canvas.drawRRect(hole, stroke(max(0.8, unit * 0.018), line));
+}
+
 /// Light that spreads from the edge of a shape, or shade, and has gone
 /// [reach] away from it. The shape itself is to be drawn over it. Shade may lie
 /// lower than the shape by [down], and there is no gap between the two then.

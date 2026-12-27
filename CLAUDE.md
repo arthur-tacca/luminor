@@ -18,10 +18,10 @@ The design has three parts, and each has a section of its own below:
 - "The game" is the rules. It is settled.
 - "The table" is how the table and the hands are laid out on the screen, and how
   the players use them. It is settled too.
-- "The visual design" is how everything looks, within that layout and those
-  ways of using it. The eight themes share the same layout, but for the tokens of
-  two of them. A first visit gets Plunder. The other choices are Ultraviolet,
-  Starlight, Homespun, Afterglow, Bramble, Bazaar and Prototype.
+- "The visual design" is how everything looks, within that layout and those ways of
+  using it. The eight themes share the same layout, but for the tokens of two of them,
+  and for what the draw piles stand in. A first visit gets Plunder. The other choices
+  are Ultraviolet, Starlight, Homespun, Afterglow, Bramble, Bazaar and Prototype.
 
 ## Working agreement
 
@@ -95,20 +95,24 @@ to the visual design.
   draw together into the distance, and whatever stands up from the table
   leans outward from the middle of the view. How far the eye is tilted and
   how much smaller the far edge is are two numbers in `camera.dart`.
-- The hands, the staging area, the buttons in the corner and the sheets are
-  not on the table. They are flat on the screen. A piece that leaves the
-  table is turned up to face the viewer on its way.
-- On the table, the market is a deck and four cards for each tier, and the
-  supply is to the right of it: in single file, or two piles abreast where the
-  table is wide enough for that to cost the cards nothing. The patrons lie in
-  a row along the far edge, or one behind another down the right edge, beyond
-  the supply, whichever leaves the cards larger. A tile is about four fifths
-  as wide as a card, for which the cards make room, and up to as wide as one
-  where that costs them nothing.
-- Things lie loosely on the table, with a good space between them and around
-  them all, and more between the market, the supply and the patrons. That was
-  chosen over the largest cards there could be. How much space each gets is in
-  one place in `BoardLayout`, as shares of a card's width.
+- The hands, the staging area, all the buttons and the sheets are not on the
+  table. They are flat on the screen. A piece that leaves the table is turned up
+  to face the viewer on its way.
+- The market is what the game is about, so it has as much of the screen as it can:
+  about a third of that of a phone on its side. That was asked for. At first it was
+  a fifth, and the hands and the tokens were what was seen first. Everything else
+  makes room for it now.
+- On the table, the market is four cards for each tier, with the draw piles to the
+  left of it. The supply is to the right of it, two piles abreast, and the patrons are
+  beyond that, under the buttons in the corner, in rows of two or three. On a screen
+  that is held upright, and on any other where that leaves the cards larger, the
+  supply is under the market and the patrons are in a row beyond it.
+- A tile is four fifths as wide as a card at the most. It is smaller where the cards
+  need the room, but always large enough to be read.
+- Things lie loosely on the table, with some space between them and around them all,
+  and more between the market, the supply and the patrons. How much each gets is in
+  one place in `BoardLayout`, as shares of a card's width. Where there is room to
+  spare it goes between them.
 - A patron tile is square on every screen and wherever it is shown, and what
   is on it is always in the same places, so that one picture will do for it.
 - Where things are on a card and a patron tile is settled too. They keep to the
@@ -119,8 +123,12 @@ to the visual design.
   smaller to go one above another. On a patron tile the bonuses that it
   requires go up the left side in the same way, and its points are in the
   bottom right corner.
-- A deck is a pile as high as the cards in it, and shows no number. A pile of
-  tokens is a stack of chips with a small label saying how many.
+- A draw pile stands on its long edge, with its back towards the market, so that it
+  takes hardly any room beside that. That was asked for: at first it lay flat. It is as
+  thick as the cards in it, and shows no number. The dots of its tier are one after
+  another along the back, as only the upper part of that is seen. It stands in a slot in
+  the table, which hides more than half of it, or in Plunder in a tray.
+- A pile of tokens is a stack of chips with a small label saying how many.
 - Where a theme has vessels instead of chips, as Plunder and Bazaar do, they are
   not in piles but in clusters. That is the one thing that is laid out otherwise in
   one theme than in another. Those of a kind are in a neat stack, two high at the
@@ -131,20 +139,24 @@ to the visual design.
   on the two at the back. The ones on top are the first to be taken, and the others
   stay where they are. A cluster has a label like that of a pile, and a tap anywhere
   on it takes one.
-- Clusters need more of the table than piles. On a screen that is wider than it is
-  high they are beside the market, two by each of its rows or all of them one behind
-  another, or else under it, whichever is the best there. The cards and the tokens
-  are somewhat smaller for it. On a phone that is held upright they are under the
-  market, where there is room to spare, and everything is larger than with piles.
-  The hands are the same as ever.
+- Clusters need more of the table than piles, but are in the same places. The cards are
+  hardly any smaller for it. The tokens are, where there is little room, though never too
+  small for what is in them to be told. The hands are the same as ever.
 - Where the wild tokens can be shut, as the chests in Plunder can, no more than one
   is ever open: the one that is staged with a card, or else the top one in the
   supply. When that has been reserved it shuts on its way to the hand, and then the
   next one opens.
-- A lane is kept clear for the staging area between the hands and the table,
-  as wide as a card, and a row under the table for the buttons. Where the
-  hands lie along the bottom the lane is above them, and the buttons are
-  between it and the table.
+- What is staged has a place of its own, together with the buttons that make the move.
+  It is never over anything on the table, not even over a draw pile. That was asked
+  for, as it was too confusing. There are three places that it can be in, and it has
+  the one that leaves the cards the largest (`Sharing`):
+  - With three or four players on a screen on its side, in a strip between the hands
+    and the table, as wide as a card.
+  - With two of them, under their hands, as there is room to spare there. So the table
+    begins right beside the hands and the cards are larger still. The far draw pile is
+    cut off by the top of the screen then, in Plunder. That was preferred to smaller
+    cards.
+  - On an upright screen, in a band between the table and the hands.
 - The hands are down the left side on a wide screen. On an upright one, where
   that leaves the cards more room, they are in a row along the bottom.
 
@@ -152,41 +164,32 @@ to the visual design.
 
 - Every player's tokens, bonuses and points are on screen all the time, and the
   panels never move. The player to move is marked; nothing else about them
-  changes.
-- The points are the largest number in a hand, in its top right corner, inside
-  the panel, with no word beside them. The patrons a player has won are not
+  changes. That hand is no larger than the others, which was asked for.
+- The points are the largest number in a hand, at the right of it under the name,
+  with no word beside them. The patrons a player has won are not
   shown in their hand, except in the points: they are seen among the scores.
-- In the game, a player's avatar is at the left of their hand, with their name
-  over it and no wider, and large: it is the first thing seen of whose hand it
+- In the game, a player's avatar is in the top left corner of their hand, with
+  their name beside it, and large: it is the first thing seen of whose hand it
   is. It is marked for the player to move, and so is their hand. A small tag at
   the top of it says "1st" for the player who went first.
-- The hands are kept small, so that the table has the room.
-- The hands leave as much room to the table as they can. The columns of a
-  hand stand close together, and of all the panels that are large enough to
-  read the layout takes the one that is the best balance between its own size
-  and that of the cards on the table, which counts for more
-  (`PanelLayout.choices`).
-- A hand is put together in one of two ways, by how high its panel is
-  (`HandShape`). With four players on a phone, and with three on a small one,
-  the avatar is beside the columns, and the wild tokens and the points are in
-  a line over those. Where a panel can be higher, with
-  two players or on a large screen, the columns are under the avatar and the
-  rest is to the right of it, which makes a narrower panel. No panel is chosen
-  that has an avatar too small for its face to be seen over the reserved cards
-  (`PanelLayout.showsFace`), if there is another. On most phones a hand any
-  narrower than that would gain the cards on the table little: it is the
-  height of the screen that they are short of.
+- The hands are kept small and slim, so that the table has the room and is what is
+  looked at. That was asked for.
+- A hand is put together in the same way on every screen (`PanelLayout`). At the top
+  are the avatar, the name and the points. Under those is a column for each resource,
+  with the bonuses over the tokens. One more column has the reserved cards, in a small
+  fan, over the wild tokens. All of it stands close together. A hand is as large as it
+  takes to be read, and grows a good deal less than the screen does.
 - A reserved card in a hand has the dots of its tier down its left edge, where
-  another card over it leaves them to be seen. That a player has finished, and
-  their place at the end, is said over the lower part of the cards.
+  another card over it leaves them to be seen.
 
 ### Making a move
 
 - A move is put together in the staging area. Tapping tokens in the supply,
   a card in the market or a deck, or picking one of the player's own reserved
-  cards, moves it there: beside the hand of the player to move, between it
-  and the table, at the size it has on the table and in the middle of the
-  room there is. Nothing marks the place, and nothing is written there. There
+  cards, moves it there, at the size it has on the table. In the strip beside the
+  hands it is level with the hand of the player to move, as far as the buttons leave
+  room for that. Under the hands, or over them, it is in the same place whoever is to
+  move. Nothing marks the place, and nothing is written there. There
   are no popups for making a move. Once made, it can only be taken back from
   the menu.
 - Nothing that is staged moves because something else is. Each token goes
@@ -194,24 +197,28 @@ to the visual design.
 - Tapping a pile or a cluster in the supply only ever takes a token from it. When
   the player can take no more of that kind, or no more at all, it does nothing.
   A staged token is put back by tapping it.
-- How many tokens a player has, of the ten they may, is not in their hand: it
-  matters only to that player, on their turn. It is at the left end of the row
-  of buttons under the table, beside a small pile of tokens of no kind in
-  particular, in the same place whoever is to move. It counts what is staged:
-  the tokens, and the wild token that comes with a card about to be reserved.
-  What a card costs is not taken off, as that is never shown. It looks
-  different with something staged, and again when it is over ten. Once the game
-  is over it is not there.
-- The buttons that make the move are under the table, in the same places
-  whoever is to move and whatever is staged. The first is the thing to do:
-  "Take", "Buy", or "Reserve" for a card that cannot be bought. The cross,
-  which puts everything back, is at the right end. When what is staged can
-  come to nothing, the first button is there but cannot be pressed.
+- How many tokens a player has, of the ten they may, is not in their hand: it matters
+  only to that player, on their turn. It is on a line of its own right over the button
+  that makes the move, between that and what is staged, beside a small pile of tokens of
+  no kind in particular. It is in the same place whoever is to move. That was asked for:
+  it is to be seen where the move is made, and nowhere else. It counts what is staged:
+  the tokens, and the wild token that comes with a card about to be reserved. What a
+  card costs is not taken off, as that is never shown. It looks different with something
+  staged, and again when it is over ten. Once the game is over it is not there.
+- The buttons that make the move are in the same places whoever is to move and
+  whatever is staged. The first is the thing to do: "Take", "Buy", or "Reserve"
+  for a card that cannot be bought. When what is staged can come to nothing, it is
+  there but cannot be pressed. In the strip it is at the very foot. Over it are the
+  number of tokens, the cross, which puts everything back, and the second button.
+  Under two hands the second button is beside it, with the number over both and the
+  cross over that. On an upright screen they are in a row, with the cross at the
+  right end and the number over the first. The cross is small, so a tap right beside
+  it counts as well.
 - A card that can be bought and could be reserved as well has "Buy" as its
-  first button and "Reserve" to the right of it. The one on the right makes
-  no move: it changes what is about to be done, and the two buttons change
-  places. The move is made only by the first button, "Reserve" as it then is,
-  and "Buy" on the right changes it back.
+  first button and "Reserve" as the second. The second makes no move: it changes
+  what is about to be done, and the two buttons change places. The move is made
+  only by the first button, "Reserve" as it then is, and "Buy", which is the
+  second then, changes it back.
 - The staging area shows only what is being acquired, never what is paid for
   it. A card that is about to be reserved has the wild token that comes with
   it lying next to it, if there is one left. While it is about to be bought
@@ -227,8 +234,8 @@ to the visual design.
 - Nothing marks which cards on the table a player can afford. A player's own
   reserved cards stick up out of the fan a little while it is their turn and
   they can afford them. Nothing records what a player did on their last turn.
-- Reserved cards are all face down. They are small, and held in front of the
-  player's avatar, in a small fan if there is more than one. The player whose
+- Reserved cards are all face down. They are small, and held at the right of the
+  player's hand, in a small fan if there is more than one. The player whose
   turn it is taps their hand to look at them: a tap, not a long press, anywhere
   on it. All of them are then shown face up over the middle of the table, at
   the size of the cards on it, with the table dimmed and the hands not. Tapping
@@ -253,7 +260,8 @@ to the visual design.
   patrons beyond them. Cards without points are not shown, and "No points"
   stands by the hand of a player with nothing that scores. A tap anywhere
   puts them all back. It is there at any time, whoever is to move, and
-  changes nothing about the turn: what is staged stays staged.
+  changes nothing about the turn: what is staged stays staged. Only the buttons
+  there and the number of tokens are gone meanwhile, as the cards lie over them.
 - The cards that score lie in line across the players: a tier begins at the
   same distance from the hands for all of them. In a fan each card leaves the
   points of the one under it to be seen, and those with the most points come
@@ -274,15 +282,14 @@ to the visual design.
   avatar, where "Finished" was. Players who are level in both points and
   cards share a place, and the next place is left out. From there "Exit" is
   in the menu, in the place of "New game".
-- Back in a game that is over there are no secrets. The reserved cards stay
-  face down in the hands, but tapping any player's hand shows theirs over the
-  middle of the table, as during the game. Tapping a deck shows the cards that
-  were left in it. They come off it one after another, each turning over, into
-  a row beside it over the market, and the rest stay on the deck. Dragging to
-  the right brings more of them: they move along, and pile up face up at the
-  far end of the row. Dragging to the left sends them back the same way. A
-  card is wherever the finger has it, and none is left half turned over. A tap
-  anywhere puts all of them back.
+- Back in a game that is over there are no secrets. The reserved cards stay face down in
+  the hands, but tapping any player's hand shows theirs over the middle of the table, as
+  during the game. Tapping a deck shows the cards that were left in it. They come up out
+  of it one after another, each turning over, into a row beside it over the market, and
+  the rest stay there. Dragging to the right brings more of them: they move along, and
+  pile up face up at the far end of the row. Dragging to the left sends them back the
+  same way. A card is wherever the finger has it, and none is left half turned over. A
+  tap anywhere puts all of them back.
 - The cards of a deck that is looked through lie on the table like any
   others, exactly over the market and then one or more places beyond it. The
   last place is where they pile up. The deck itself is not dimmed meanwhile.
@@ -298,16 +305,21 @@ to the visual design.
   have to. A piece that goes into a hand shrinks into the symbol it joins,
   and the number there changes when it lands.
 - A card turns over the way it is going, as a wheel rolls: the edge furthest
-  from where it is going comes up first (`Pose.over`). Dealt to the right off
-  its deck, that is the left edge; going down into a hand on an upright
-  screen, the top one. What is held up off the table is seen straight on, but
+  from where it is going comes up first (`Pose.over`). Going down into a hand on
+  an upright screen, that is the top one. In a draw pile a card is half way round
+  already. It is drawn straight up out of that before it does anything else, and has
+  only the rest of the way to roll. What is held up off the table is seen straight on, but
   a card that turns over there is given a perspective of its own: without it
   nothing shows which edge is the nearer, and it looks as if it turned the
   wrong way.
 - Of two pieces in the air, the higher is drawn over the other.
-- A new game has its market dealt, the top row first. The cards come off the
-  tops of their decks, the first of a row to its far end and each after it
-  not so far, so that none has to pass through another in the air.
+- Whatever crosses a draw pile on its way goes over it, and its shadow goes up the side
+  of the pile and across the top. That was asked for: when the pieces were as low as
+  if there was nothing, the shadow looked painted on. No shadow of theirs falls on a
+  hand or a button.
+- A new game has its market dealt, the top row first. The cards come out of their
+  decks, the first of a row to its far end and each after it not so far, so that
+  none has to pass through another in the air.
 - Tokens that are given back out of those just taken go from the staging area
   back to the supply, and never reach the hand.
 - What a card costs goes straight from the hand to the supply when it is
@@ -435,8 +447,8 @@ How everything looks, within the layout and the ways of using it above. It
 comes in themes. A theme says what is printed on the pieces, how the table and
 what is behind it look, what the avatars are, which letters are used, and how
 the hands, the buttons and the other controls look, outside the game itself as
-well. It does not say where any of that is, but for how high its tokens are: chips
-lie in piles, and vessels stand in clusters.
+well. It does not say where any of that is, but for how high its tokens and its draw piles
+are: chips lie in piles, and vessels stand in clusters.
 
 ### What every theme keeps to
 
@@ -459,6 +471,12 @@ lie in piles, and vessels stand in clusters.
   resources goes for the ones they have in that theme.
 - Each shape is a little tilted, always by the same angle wherever it is
   (`tiltOf`), as they look wrong square to what they are on.
+- The light comes from the top right, and shadows fall to the bottom left. That was
+  asked for: so no draw pile throws its shadow on the market. The scenes printed on the
+  cards have a light of their own.
+- The shadow of whatever stands on the table is sharp where that touches it, and the
+  softer the higher the part is that throws it. It is a little darker still right round
+  the foot. With shadows that were as soft all over, the tokens seemed to hover.
 - The symbols that count tokens and cards, in the hands, in what a card costs
   and in what a patron requires, have no shapes, only their colour and a
   number. The numbers fill them, so that they can be small and still be read.
@@ -475,7 +493,7 @@ lie in piles, and vessels stand in clusters.
   well.
 - A theme is dark or light throughout. Words are the same colour whatever they
   are on, but for those on buttons and labels, which may have others.
-- The number of tokens under the table looks different with something staged,
+- The number of tokens among the buttons looks different with something staged,
   and again when it is over ten.
 
 ### Starlight
@@ -635,10 +653,11 @@ theme that is light.
 - It lies before hills of patchwork, under a sky with clouds of cotton wool.
   Buttons grow in the fields, one kind in each. The sun is a ball of the golden
   wool, and one of the sheep has a fleece of it.
-- Pink marks the player to move, the button to press and whatever is chosen:
-  the hand has a cord of pink wool round it, and the hoop of its avatar is
-  wound with the same. What the players use is of denim sewn with orange
-  thread, and what words are on is cream cotton.
+- Pink marks the player to move, the button to press and whatever is chosen: the hand
+  has a cord of pink wool round it, and the hoop of its avatar is wound with the same.
+  What the players use is of denim sewn with orange thread, and what words are on is
+  cream cotton. So is what the number of tokens is on, as it could hardly be read on the
+  denim.
 - A symbol that counts something is a piece of felt. Where there is none, only
   the stitches are there that it would be sewn on with.
 - Everything is written in dark brown, the points on the cards and the tiles
@@ -722,13 +741,21 @@ token is the thing itself and no picture of it on a chip.
   focus, in a frame of boards with a rope round it and a plate of brass for the points.
   Which one is on which tile is fixed (`VISITORS` in `tool/art/plunder.py`) and means
   nothing, as in Starlight.
-- The table is the deck of a ship with a rail round it, over clear water. A place is
-  painted on it for each card and patron tile. Under the last token of each kind there
-  is its shape in paint, which is seen when there are none. Behind the set-up screen is
-  a bay, with an island like a skull and two ships.
+- The table is the deck of a ship, and its planks go on over the whole screen. That was
+  asked for. There was water round it at first, a rail, and a place painted for each
+  card, and all of that was too busy. Where a card or a patron is missing there is only a
+  faint darker patch, and under the last token of each kind its shape in paint, which is
+  faint as well. Behind the set-up screen is a bay, with an island like a skull and two
+  ships.
+- The draw piles stand at their full height in low trays of oak. That was asked for, in
+  the place of the slots that there are in the other themes.
 - Violet marks the player to move, the button to press and whatever is chosen. What
   the players use is of dark wood edged with brass, and what comes up over the game is
   a chart of the sea with a rope round it.
+- The hands, the buttons and the number of tokens are quieter than that: a brown that
+  the planks are seen through, without an edge. The colours in the hands are duller than
+  anywhere else, and a zero can hardly be seen. That was asked for, as the hands were too
+  colourful beside the market.
 - Everything is written in cream, in one heavy weight of Cutlass. That is a font that
   is called Skranji, and whose licence keeps that name for the font as it is. In the
   file here there are only the Latin letters, with edges that are not quite as rough.
@@ -867,8 +894,9 @@ was, for looking at the game with nothing printed on it.
   (`onFullScreen`), or nothing while that is not on offer, so that they know
   nothing of the platform. The game has `Immersive` itself. It tells the
   layout how many buttons there are in its corner (`cornerCount`), and gets a
-  place for each (`BoardLayout.corner`), the last one furthest right. The
-  patrons make way for them where they would lie under one.
+  place for each (`BoardLayout.corner`), the last one furthest right. They change
+  nothing about the table: should there be too little room beside the cards, they are
+  narrower.
 - `FinalRoundNotice` announces the final round. It goes by the game changing
   while it is on show, so a game that is come back to does not announce it
   again, though the hands still say who has finished. That is a rule
@@ -931,18 +959,20 @@ was, for looking at the game with nothing printed on it.
   from there (`SEEN` in `tool/art/barrels.py` and `baskets.py`), so the two lists have
   to be changed together. All of a kind have the same one (`BoardLayout.leanOf`), and
   keep it wherever they go.
-- How the clusters are set out goes by how high the tokens are, and by how many there are
-  in the set-up of the game. All the ways to do it are in `Clusters`, which measures in
-  widths of a token and knows nothing of the screen. How far apart two of a kind have to
-  stand is there too, for each shape that the resources have (`Cluster._shapes`). The
-  wild ones stand as round things do, unless the look says how else (`Look.wildFooting`),
-  as Plunder does for its chests and their lids. All of that has to be found out again if
-  a barrel, a chest or a basket is changed. The layout chooses the hands as it does with
-  piles, and then takes the way that is the best balance of the cards and the tokens in
-  the room that is left (`_Fit.clustered`). It sees to it that no cluster hides anything
-  of the one behind it, nor of the cards. A token there has the place `InPile` like any
-  other, and its level says which spot it has: the last ones are on top. What is tapped
-  for a cluster is not a box, but as far as it is seen (`BoardLayout.reach`).
+- How the clusters are set out goes by how high the tokens are, and by how many there
+  are in the set-up of the game. All the ways to do it are in `Clusters`, which measures
+  in widths of a token and knows nothing of the screen. How far apart two of a kind have
+  to stand is there too, for each shape that the resources have (`Cluster._shapes`). The
+  wild ones stand as round things do, unless the look says how else
+  (`Look.wildFooting`), as Plunder does for its chests and their lids. All of that has
+  to be found out again if a barrel, a chest or a basket is changed. The layout tries
+  all of them, in each of the ways to share out the screen, and takes the best balance
+  of the cards and the tokens, in which the cards count for a good deal more
+  (`_Search`). Piles are clusters as well, that can be in as many places
+  (`Clusters.piles`). It sees to it that no cluster hides anything of the one behind it,
+  nor of the cards. A token there has the place `InPile` like any other, and its level
+  says which spot it has: the last ones are on top. What is tapped for a cluster is not
+  a box, but as far as it is seen (`BoardLayout.reach`).
 - How far open a wild token is, where it can be shut, is asked of `Motion.openness`,
   and goes by which of them are on their way. There is a picture of the chest for each
   of six steps of that (`LIDS` in `barrels.py`, `lidsOf` in the look).
@@ -991,13 +1021,13 @@ was, for looking at the game with nothing printed on it.
   on besides the look and its size has to be given as `of`: it is only drawn
   again when that changes. `Still` is the same for what is behind everything
   that moves, the backdrop and the table: it is drawn once, into a picture.
-- What stays as it is for a while is a picture as well (`Pictured`), which is
-  made again when anything in it is to look otherwise. There is one of each hand,
-  deck and number at a pile, and one for each card, tile and pile or cluster of tokens
-  that lies still, with its shadow and its sides (`lying`). A card or a tile that is
-  moving has one of its face alone, as its sides and its shadow never look the
-  same for two frames. What has a light that goes up and down is in none
-  (`varies`, in `PieceLayer`), as it would have to be made all the time.
+- What stays as it is for a while is a picture as well (`Pictured`), which is made again
+  when anything in it is to look otherwise. There is one of each hand, deck and number
+  at a pile, and one for each card and tile that lies still, with its shadow and its
+  sides (`lying`). A pile or a cluster of tokens has two, as its shadow is under all the
+  others. A card or a tile that is moving has one of its face alone, as its sides and
+  its shadow never look the same for two frames. What has a light that goes up and down
+  is in none (`varies`, in `PieceLayer`), as it would have to be made all the time.
 - It is a layer that makes such a picture, as that hears of everything that
   changes in it. `Opacity` and `RepaintBoundary` have what is in them drawn again
   by itself, and whatever is above them is never told. No label shows whether a
@@ -1036,27 +1066,48 @@ was, for looking at the game with nothing printed on it.
   arrangement, and its pieces travel back the same way. Only it moves a card
   from a hand onto a deck, or a patron from a hand into the line, and `Motion`
   has a few lines for each.
-- `BoardLayout` lays the table out flat, as on a plan, in the table's own
-  measure. `Camera` is what puts the table on the screen: a matrix that takes
-  a point of the table, and its height above it, to where it is seen. The
-  look draws the table itself through that matrix (`Look.table`), and the
-  places to tap on it are ordinary widgets inside one `Transform` with it. A
-  piece is drawn by its top, moved up to its height first; `solids.dart` draws
-  its sides by drawing its outline again lower down, and its shadow is a
-  separate widget on whatever is under it. What is printed on the pieces comes
-  from `pieces.dart`, and the shapes from `shapes.dart`.
+- `BoardLayout` lays the table out flat, as on a plan, in the table's own measure.
+  `Camera` is what puts the table on the screen: a matrix that takes a point of the
+  table, and its height above it, to where it is seen. The look draws the table itself
+  through that matrix (`Look.table`), and the places to tap on it are ordinary widgets
+  inside one `Transform` with it. A piece is drawn by its top, moved up to its height
+  first (`solid`); `solids.dart` draws its sides by drawing its outline again lower
+  down, and its shadow is a separate widget on whatever is under it (`shadowOf`). What
+  is printed on the pieces comes from `pieces.dart`, and the shapes from `shapes.dart`.
+- What stands on the table is drawn in the order of its height (`game_screen.dart`): what
+  lies flat (`PieceGroup.onTable`), the draw piles (`DrawPile`), the tokens
+  (`PieceGroup.supply`), whatever is staged, and over everything what is on its way. The
+  shadows of the last are not drawn with it, as they are under other things
+  (`AirShades`): one layer of them is on the table, and one on what stands there, going
+  up its sides. For that `BoardLayout.blocksOf` says what a draw pile and its tray are as
+  boxes. How a piece is held at some moment, for whatever draws it or its shadow, is in
+  `posture.dart`.
+- The shadow of something solid is a `Shade` (`shade.dart`), which goes by the corners of
+  the thing and how high they are. It is made of triangles, so nothing is blurred for
+  it. A look says what that of its tokens is (`Look.tokenShade`). `lightSlant`, in
+  `board_layout.dart`, is where the light comes from. The pictures of the barrels and the
+  baskets have the same (`SUN` in `tool/art/vessels.py`), so the two have to be changed
+  together.
+- How the draw piles stand is up to the look (`Look.holding`): how much of a card is to
+  be seen, and what holds it. A slot is a part of the table (`Look.table`), and anything
+  else is drawn by `Look.holder`, once behind the pile and once before it, as `Tray` does
+  for Plunder. `Look.deckFace` is the back of the pile, which goes by `Look.cardBack`, and
+  `Look.deckDot` is one of its dots. A card that comes out of a pile has that back at
+  first, and turns into the one that it has anywhere else.
+- A table that has no end says so (`Look.endless`) and fills the screen, also beside a
+  camera that is let into it, where nothing else is. What dims the table goes as far
+  (`Dimness`).
 - A place off the table (a symbol in a hand, a spot in the staging area) is a
   rectangle on the screen. Its `Pose` is still on the table, at the point
   seen behind it, with `facing` 1: the piece is drawn flat on the screen
   there, and one on its way between the two is drawn part one way and part
   the other.
-- What is staged belongs to a player: `BoardLayout.stages` has the spots for
-  each (`StageSpots`), and the places `OnStage` (the card), `WithStaged` (the
-  wild token next to it) and `AmongStaged` (one of the three tokens) name the
-  player. The spots are fixed: a card by itself, or three tokens together,
-  has its middle by the middle of the hand. The buttons are the same for
-  everyone (`BoardLayout.buttons`), and so is the place of the number of
-  tokens beside them, which `StagingArea` draws as well.
+- What is staged belongs to a player: `BoardLayout.stages` has the spots for each
+  (`StageSpots`), and the places `OnStage` (the card), `WithStaged` (the wild token next
+  to it) and `AmongStaged` (one of the three tokens) name the player. The spots are
+  fixed, and the same for everyone but in a strip beside the hands. The buttons are the
+  same for everyone (`BoardLayout.buttons`), and so is the place of the number of tokens
+  among them, which `StagingArea` draws as well.
 - `OverTable` is what there is to look at over the table: reserved cards, a
   deck, or the choice of tokens to give back (`HandBack`). It lies over the
   table and the staging area and under the hands, which is why the hands are
@@ -1082,7 +1133,7 @@ was, for looking at the game with nothing printed on it.
   not wait for the pieces. The places to tap are see-through and lie under the
   pieces, which let taps through. The exceptions are the things that wait
   for a move to be carried out: the mark of the player to move, whose tokens
-  are counted under the table, the button to skip a turn, what is said of the
+  are counted over the buttons, the button to skip a turn, what is said of the
   final round, and sheets.
 - The sheets that come up over the game are in `sheets.dart`: the choice of a
   patron, the end of the game, the menu and the choice of a theme. Each is
@@ -1341,8 +1392,7 @@ was, for looking at the game with nothing printed on it.
   a high pile is seen beyond where it stands. Leave room for that at the
   edges, and make a pile's place to tap reach as far as the pile is seen.
 - On a phone on its side, height is what there is least of. Whatever is put
-  above or below the table makes every card smaller; with two or three
-  players there is usually width to spare instead.
+  above or below the table makes every card smaller, so there is nothing.
 - In a widget test, `labelled` goes on finding what was read out before and
   has since been covered by a notice laid over it. To check that something
   is no longer read out, go by `spoken`, which gives what a screen reader is

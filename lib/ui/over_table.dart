@@ -46,7 +46,7 @@ class OverTable extends StatelessWidget {
                   ? 0.7
                   : 0,
               duration: const Duration(milliseconds: 200),
-              child: ColoredBox(color: look.dimming),
+              child: const Dimness(),
             ),
           ),
           if (handingBack != null) ...[

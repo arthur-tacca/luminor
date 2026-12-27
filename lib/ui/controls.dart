@@ -107,6 +107,22 @@ class Backdrop extends StatelessWidget {
   );
 }
 
+/// Makes everything under it darker, or paler, while there is something over it. It goes
+/// on to the very edges of the screen, where nothing else is, as beside the notch of a
+/// phone.
+class Dimness extends StatelessWidget {
+  const Dimness({super.key});
+
+  @override
+  Widget build(BuildContext context) => Drawn(
+    (look, canvas, size) => canvas.drawRect(
+      (Offset.zero & size).inflate(size.longestSide),
+      Paint()..color = look.dimming,
+    ),
+    child: const SizedBox.expand(),
+  );
+}
+
 /// What is round words of this [size] that lie on nothing but the [Backdrop].
 /// With it they can be read whatever there is to see there.
 List<Shadow> haloOf(Look look, double size) => [

@@ -9,15 +9,24 @@ import 'package:luminor/ui/camera.dart';
 import 'package:luminor/ui/clusters.dart';
 import 'package:luminor/ui/looks/look.dart';
 import 'package:luminor/ui/looks/looks.dart';
+import 'package:luminor/ui/shade.dart';
 
 import '../game/data_test.dart' show shippedData;
 
 void main() {
-  // Phones on their side, tablets, a desktop window and two awkward ones.
-  const sizes = [
+  // Phones on their side, one of them without the strip beside its notch.
+  const phones = [
     Size(640, 360),
+    Size(752, 360),
     Size(780, 360),
     Size(915, 412),
+  ];
+  const upright = [Size(360, 780), Size(412, 915)];
+  // And tablets, a desktop window and an awkward one.
+  const sizes = [
+    ...phones,
+    ...upright,
+    Size(768, 1024),
     Size(1024, 768),
     Size(1280, 800),
     Size(1920, 1080),
@@ -26,25 +35,28 @@ void main() {
 
   final data = shippedData();
 
-  /// With chips in piles, or with the [vessels] of a look in clusters.
+  /// With chips in piles, or with the [vessels] of a look in clusters and its draw piles
+  /// in whatever holds them there.
+  final made = <Object, BoardLayout>{};
   BoardLayout layoutFor(
     Size size,
     int players, {
     int cornerCount = 2,
     Look? vessels,
-  }) => BoardLayout(
+  }) => made[(size, players, cornerCount, vessels)] ??= BoardLayout(
     size,
     playerCount: players,
     patronCount: players + 1,
     cornerCount: cornerCount,
     clusters: vessels == null
-        ? null
+        ? Clusters.piles(data.setupFor(players))
         : Clusters.ways(
             data.setupFor(players),
             coloured: vessels.statureOf(Resource.white)!,
             wild: vessels.statureOf(null)!,
             wildFooting: vessels.wildFooting,
           ),
+    holding: vessels?.holding ?? BoardLayout.inSlot,
   );
 
   // Those that have vessels. They are not equally high.
@@ -62,8 +74,7 @@ void main() {
     return kind == wildKind ? setup.wildTokens : setup.tokensPerResource;
   }
 
-  /// How much of the table a token takes up, and how high all of it is. A chip is only
-  /// told how high its pile is when a game for four begins.
+  /// How high all of a token is, from the table up.
   Resource? resourceOf(int kind) =>
       kind == wildKind ? null : Resource.values[kind];
   double heightOf(BoardLayout layout, Look vessels, int kind, int level) =>
@@ -101,8 +112,46 @@ void main() {
     );
   }
 
-  bool patronsInRow(BoardLayout layout) =>
-      layout.patrons[0].top == layout.patrons[1].top;
+  /// The outline on the screen of a full draw pile and its holder.
+  Path seenPile(BoardLayout layout, int tier) {
+    final corners =
+        [
+          for (final (:under, :from, :to) in layout.blocksOf(
+            tier,
+            fullDecks[tier - 1],
+          ))
+            for (final at in [
+              under.topLeft,
+              under.topRight,
+              under.bottomRight,
+              under.bottomLeft,
+            ]) ...[
+              layout.camera.project(at, from),
+              layout.camera.project(at, to),
+            ],
+        ]..sort(
+          (a, b) => a.dx != b.dx ? a.dx.compareTo(b.dx) : a.dy.compareTo(b.dy),
+        );
+    // What goes round all of them.
+    List<Offset> side(Iterable<Offset> points) {
+      final line = <Offset>[];
+      for (final next in points) {
+        while (line.length > 1) {
+          final (a, b) = (line[line.length - 2], line.last);
+          final turn =
+              (b.dx - a.dx) * (next.dy - a.dy) -
+              (b.dy - a.dy) * (next.dx - a.dx);
+          if (turn > 0) break;
+          line.removeLast();
+        }
+        line.add(next);
+      }
+      return line..removeLast();
+    }
+
+    return Path()
+      ..addPolygon([...side(corners), ...side(corners.reversed)], true);
+  }
 
   /// The part of a hand that a reserved card takes up, turned as it is in
   /// the fan.
@@ -119,6 +168,13 @@ void main() {
       inner.right <= outer.right + slack &&
       inner.bottom <= outer.bottom + slack;
 
+  bool apart(Rect a, Rect b, [double slack = 0.01]) {
+    final overlap = a.intersect(b);
+    return overlap.width <= slack || overlap.height <= slack;
+  }
+
+  Rect around(Iterable<Rect> all) => all.reduce((a, b) => a.expandToInclude(b));
+
   for (final size in sizes) {
     for (var players = 2; players <= 4; players++) {
       for (final vessels in tokens) {
@@ -126,20 +182,19 @@ void main() {
             '${size.width.round()}x${size.height.round()} with $players players'
             '${vessels == null ? '' : ' and the tokens of ${vessels.name}'}';
 
-        /// Everything that lies on the table, with how high it stands.
+        /// Everything that stands or lies on the table, with how high it is.
         Map<String, (Rect, double)> onTable(BoardLayout layout) => {
-          for (var t = 0; t < tierCount; t++)
-            'deck ${t + 1}': (
-              layout.decks[t],
-              layout.deckThickness(fullDecks[t]),
+          for (var tier = 1; tier <= tierCount; tier++)
+            'deck $tier': (
+              layout.holderOf(tier),
+              layout.card.width * layout.holding.top,
             ),
           for (var t = 0; t < tierCount; t++)
             for (var s = 0; s < marketSize; s++)
               'card ${t + 1}/$s': (layout.cards[t][s], layout.cardThickness),
           for (var i = 0; i <= players; i++)
             'patron $i': (layout.patrons[i], layout.patronThickness),
-          // A pile as high as it is at the start of a game for four, or each vessel
-          // of a cluster.
+          // A pile as high as it is at the start of a game, or each vessel of a cluster.
           for (var kind = 0; kind < tokenKinds; kind++)
             if (vessels != null)
               for (var level = 0; level < countOf(kind, players); level++)
@@ -150,7 +205,7 @@ void main() {
             else
               'supply $kind': (
                 layout.pileToken(kind, 0),
-                7 * layout.tokenThickness,
+                countOf(kind, players) * layout.tokenThickness,
               ),
         };
 
@@ -172,11 +227,8 @@ void main() {
             for (var b = a + 1; b < names.length; b++) {
               // Some stand on others. That is looked at below.
               if (vessels != null && names[a].startsWith('supply')) continue;
-              final overlap = things[names[a]]!.$1.intersect(
-                things[names[b]]!.$1,
-              );
               expect(
-                overlap.width <= 0 || overlap.height <= 0,
+                apart(things[names[a]]!.$1, things[names[b]]!.$1, 0),
                 isTrue,
                 reason: '${names[a]} overlaps ${names[b]}',
               );
@@ -184,33 +236,45 @@ void main() {
           }
         });
 
-        test('the table is seen whole, beside the hands, on $name', () {
-          final layout = layoutFor(size, players, vessels: vessels);
-          final screen = Offset.zero & size;
-          expect(within(layout.view, screen), isTrue);
-          for (var i = 0; i < players; i++) {
-            final panel = layout.panels[i];
-            expect(within(panel, screen), isTrue, reason: 'hand $i $panel');
-            final overlap = panel.intersect(layout.view);
-            expect(
-              overlap.width <= 0 || overlap.height <= 0,
-              isTrue,
-              reason: 'hand $i lies over the table',
-            );
-          }
-          // Whatever stands on the table shows inside the view, to its top:
-          // only a tall thing at the very edge may lean a little past it.
-          final things = onTable(layout);
-          for (final name in things.keys) {
-            final (rect, height) = things[name]!;
-            final shown = seen(layout, rect, height);
-            expect(
-              within(shown, layout.view, max(4, size.height * 0.012)),
-              isTrue,
-              reason: '$name is seen at $shown, outside ${layout.view}',
-            );
-          }
-        });
+        test(
+          'all that is on the table is seen, beside the hands, on $name',
+          () {
+            final layout = layoutFor(size, players, vessels: vessels);
+            final screen = Offset.zero & size;
+            expect(within(layout.view, screen), isTrue);
+            for (final (i, panel) in layout.panels.indexed) {
+              expect(within(panel, screen), isTrue, reason: 'hand $i $panel');
+              expect(
+                apart(panel, layout.view),
+                isTrue,
+                reason: 'hand $i lies over the table',
+              );
+            }
+            // Whatever stands on the table shows inside the view, to its top:
+            // only a tall thing at the very edge may lean a little past it. The draw piles
+            // can do so where there is nothing else, and the far one may be cut off at the
+            // edge of the screen.
+            for (final MapEntry(key: name, value: (rect, height)) in onTable(
+              layout,
+            ).entries) {
+              final shown = seen(layout, rect, height);
+              final isDeck = name.startsWith('deck');
+              final off = [
+                layout.view.left - shown.left - (isDeck ? layout.gap : 0),
+                shown.right - layout.view.right,
+                shown.bottom - layout.view.bottom,
+                layout.view.top -
+                    shown.top -
+                    (name == 'deck $tierCount' ? shown.height * 0.25 : 0),
+              ].reduce(max);
+              expect(
+                off,
+                lessThan(max(4, size.height * 0.012)),
+                reason: '$name is seen at $shown, outside ${layout.view}',
+              );
+            }
+          },
+        );
 
         for (final count in [2, 3]) {
           test('$count buttons are side by side in the corner, large enough to '
@@ -232,7 +296,7 @@ void main() {
               expect(button.width, greaterThanOrEqualTo(28));
               expect(button.height, greaterThanOrEqualTo(26));
               // It is a button, not a column.
-              expect(button.height, lessThan(button.width * 1.2));
+              expect(button.height, lessThan(button.width * 1.4));
               expect(button.height, lessThan(size.height * 0.15));
               if (i > 0) expect(button.left, greaterThan(corner[i - 1].right));
             }
@@ -249,11 +313,10 @@ void main() {
                 rect.right,
                 min(rect.bottom, max(rect.top, deepest)),
               );
-              final overlap = seen(layout, far, height).intersect(all);
               expect(
-                overlap.width <= 0.5 || overlap.height <= 0.5,
+                apart(seen(layout, far, height), all, 0.5),
                 isTrue,
-                reason: 'the buttons $all are over $name by ${overlap.size}',
+                reason: 'the buttons $all are over $name',
               );
             });
             // They cost the cards nothing.
@@ -393,51 +456,42 @@ void main() {
               reason: '$name $rect is outside the panel $panel',
             );
           }
-          // The reserved cards are held in front of the avatar, as many as
-          // there are, and over nothing else. One that can be afforded sticks
-          // up, and leaves the name to be read.
+          // The reserved cards are over nothing else, however many there are, not even
+          // when one of them sticks up as it can be afforded.
           for (var count = 1; count <= reserveLimit; count++) {
             for (var i = 0; i < count; i++) {
               final reason = 'card $i of $count';
-              final around = fanned(hand, i, count);
-              expect(within(around, panel), isTrue, reason: reason);
-              expect(
-                around.top - hand.unit * 0.25,
-                greaterThan(hand.name.bottom),
-                reason: reason,
-              );
-              expect(
-                around.top,
-                greaterThan(hand.avatar.center.dy),
-                reason: '$reason hides the face',
-              );
-              for (final part in [
-                ...hand.bonuses,
-                ...hand.tokens,
-                hand.points,
-              ]) {
-                final overlap = part.intersect(around);
+              final spot = fanned(hand, i, count);
+              final up = PanelLayout.reservedRise * spot.height;
+              final all = spot.expandToInclude(spot.translate(0, -up));
+              expect(within(all, panel), isTrue, reason: reason);
+              for (final MapEntry(key: name, value: part) in parts.entries) {
                 expect(
-                  overlap.width <= 0.5 || overlap.height <= 0.5,
+                  // A corner of the fan may lie on the edge of the last bonus.
+                  apart(part, all, hand.bonuses[0].width * 0.2),
                   isTrue,
-                  reason: '$reason lies over $part',
+                  reason: '$reason lies over $name $part',
                 );
               }
             }
           }
-          // What is said of a player is over the avatar, where it hides
+          // What is said of a player is over the avatar and beside it, where it hides
           // nothing else.
+          expect(within(hand.first, hand.avatar), isTrue);
+          expect(within(hand.place, hand.avatar), isTrue);
           for (final sign in [hand.finished, hand.place, hand.first]) {
-            expect(within(sign, hand.avatar), isTrue);
-            expect(sign.height, lessThan(hand.avatar.height * 0.35));
+            expect(within(sign, panel), isTrue);
+            expect(sign.overlaps(hand.name), isFalse);
+            expect(sign.overlaps(hand.points), isFalse);
+            expect(sign.bottom, lessThanOrEqualTo(hand.avatar.bottom + 0.01));
+            expect(sign.height, lessThan(hand.avatar.height * 0.36));
           }
           expect(hand.first.overlaps(hand.finished), isFalse);
           expect(hand.first.overlaps(hand.place), isFalse);
           for (var a = 0; a < names.length; a++) {
             for (var b = a + 1; b < names.length; b++) {
-              final overlap = parts[names[a]]!.intersect(parts[names[b]]!);
               expect(
-                overlap.width <= 0.01 || overlap.height <= 0.01,
+                apart(parts[names[a]]!, parts[names[b]]!),
                 isTrue,
                 reason: '${names[a]} overlaps ${names[b]}',
               );
@@ -445,105 +499,93 @@ void main() {
           }
         });
 
-        test('what a player stages lies beside their hand, as large as on the '
-            'table, in the middle of the room there is on $name', () {
+        test('what a player stages has a place of its own by the hands, as large '
+            'as on the table and clear of it, on $name', () {
           final layout = layoutFor(size, players, vessels: vessels);
           expect(layout.stages, hasLength(players));
-          // The table, as it is seen at some height on the screen.
-          double tableEdge(double y) {
-            final at = layout.camera.unproject(Offset(0, y)).dy;
-            final table = layout.table;
-            return layout.camera
-                .project(Offset(table.left, at.clamp(table.top, table.bottom)))
-                .dx;
-          }
-
-          for (var player = 0; player < players; player++) {
-            final spots = layout.stages[player];
+          final piles = [
+            for (var tier = 1; tier <= tierCount; tier++)
+              seenPile(layout, tier),
+          ];
+          final buttons = layout.buttons;
+          for (final (player, spots) in layout.stages.indexed) {
             final panel = layout.panels[player];
             expect(spots.tokens, hasLength(takeLimit));
-            // Everything that can be staged at once, with all that is seen of it. It
-            // is the card alone, and the tokens together, that are by the middle of
-            // the hand.
-            Rect whole(Rect spot) => [
+            // Everything that can be staged at once, with all that is seen of it.
+            Rect whole(Rect spot) => around([
               for (final resource in Resource.values)
                 layout.stagedIn(spot, resource.index),
-            ].reduce((a, b) => a.expandToInclude(b));
-            final tokens = [for (final spot in spots.tokens) whole(spot)];
+            ]);
             final groups = {
-              'a card and a wild token': (
-                [spots.card, layout.stagedIn(spots.wild, wildKind)],
+              'a card and a wild token': [
                 spots.card,
-              ),
-              'three tokens': (
-                tokens,
-                tokens.reduce((a, b) => a.expandToInclude(b)),
-              ),
+                layout.stagedIn(spots.wild, wildKind),
+              ],
+              'three tokens': [for (final spot in spots.tokens) whole(spot)],
             };
-            for (final MapEntry(key: what, value: (pieces, level))
-                in groups.entries) {
-              final all = pieces.reduce((a, b) => a.expandToInclude(b));
-              final reason = '$what of player $player at $all';
+            for (final MapEntry(key: what, value: pieces) in groups.entries) {
+              final all = around(pieces);
+              final reason = '$what of player $player at $pieces';
               expect(within(all, Offset.zero & size), isTrue, reason: reason);
-              // Clear of the hands, of the buttons and, below, of the table.
-              for (final other in [
-                ...layout.panels,
-                if (layout.handsBelow) layout.view,
-                layout.buttons.count,
-                layout.buttons.first,
-                layout.buttons.second,
-                layout.buttons.cancel,
-              ]) {
-                final overlap = all.intersect(other);
-                expect(
-                  overlap.width <= 0.01 || overlap.height <= 0.01,
-                  isTrue,
-                  reason: '$reason is over $other',
-                );
+              for (final piece in pieces) {
+                for (final other in [
+                  ...layout.panels,
+                  buttons.count,
+                  buttons.first,
+                  buttons.second,
+                  buttons.cancel,
+                ]) {
+                  expect(
+                    apart(piece, other),
+                    isTrue,
+                    reason: '$reason: $piece is over $other',
+                  );
+                }
+                // Not over the table, nor over a draw pile that leans out beyond it.
+                for (final pile in piles) {
+                  final over = Path.combine(
+                    PathOperation.intersect,
+                    pile,
+                    Path()..addRect(piece),
+                  );
+                  expect(over.getBounds().isEmpty, isTrue, reason: reason);
+                }
               }
               for (var a = 0; a < pieces.length; a++) {
                 for (var b = 0; b < a; b++) {
                   expect(pieces[a].overlaps(pieces[b]), isFalse);
                 }
               }
-              if (layout.handsBelow) {
-                // Over the hand, and over the middle of it unless that would
-                // take it past the side of the screen.
-                expect(all.bottom, lessThanOrEqualTo(panel.top));
-                expect(all.top, greaterThan(layout.view.bottom));
-                final wanted = panel.center.dx.clamp(
-                  layout.panels.first.left + level.width / 2,
-                  layout.panels.last.right - all.width + level.width / 2,
-                );
-                expect(level.center.dx, closeTo(wanted, 0.01), reason: reason);
-              } else {
-                // Level with the middle of the hand unless that would take
-                // it past the top or bottom of the screen, and half way
-                // between the hand and the table.
-                final top = layout.panels.first.top;
-                final highest = top + level.height / 2;
-                final wanted = panel.center.dy.clamp(
-                  highest,
-                  max(
-                    highest,
-                    size.height - top - all.height + level.height / 2,
-                  ),
-                );
-                expect(level.center.dy, closeTo(wanted, 0.01), reason: reason);
-                expect(
-                  level.left - panel.right,
-                  closeTo(tableEdge(level.center.dy) - level.right, 0.01),
-                  reason: reason,
-                );
-                expect(all.left, greaterThan(panel.right), reason: reason);
-                // The table reaches furthest to the left at its near edge.
-                for (final piece in pieces) {
-                  expect(
-                    piece.right,
-                    lessThan(tableEdge(piece.bottom)),
-                    reason: reason,
-                  );
-                }
+              switch (layout.sharing) {
+                case Sharing.strip:
+                  // In the strip between the hands and the table, level with the hand of
+                  // that player as far as the ends of it and the buttons let it be.
+                  expect(all.left, greaterThan(panel.right), reason: reason);
+                  expect(all.right, lessThan(layout.view.left), reason: reason);
+                  final level = what == 'three tokens' ? all : spots.card;
+                  final top = layout.panels.first.top;
+                  final end = buttons.second.top - layout.gap - all.bottom;
+                  if (all.top > top + 0.01 && end > 0.01) {
+                    expect(
+                      level.center.dy,
+                      closeTo(panel.center.dy, 0.01),
+                      reason: reason,
+                    );
+                  }
+                case Sharing.underHands:
+                  // Under all the hands, in the same place whoever is to move.
+                  expect(all.top, greaterThan(layout.panels.last.bottom));
+                  expect(all.bottom, lessThan(buttons.count.top));
+                  expect(spots.card, layout.stages.first.card);
+                  expect(spots.wild, layout.stages.first.wild);
+                  expect(spots.tokens, layout.stages.first.tokens);
+                case Sharing.band:
+                  // Between the table and the hands, and there as well.
+                  expect(all.top, greaterThan(layout.view.bottom));
+                  expect(all.bottom, lessThan(panel.top));
+                  expect(spots.card, layout.stages.first.card);
+                  expect(spots.wild, layout.stages.first.wild);
+                  expect(spots.tokens, layout.stages.first.tokens);
               }
             }
             // As large as on the table.
@@ -581,7 +623,7 @@ void main() {
               expect(within(cards[i], layout.view), isTrue);
               if (i > 0) expect(cards[i].left, greaterThan(cards[i - 1].right));
             }
-            final all = cards.reduce((a, b) => a.expandToInclude(b));
+            final all = around(cards);
             expect(all.center.dx, closeTo(layout.view.center.dx, 0.001));
             expect(all.center.dy, closeTo(layout.view.center.dy, 0.001));
           }
@@ -604,7 +646,8 @@ void main() {
               final pose = poseOf(first(place));
               expect((pose.turned, pose.facing, pose.opacity), (0, 0, 1));
               if (place <= marketSize) {
-                expect(pose.centre, layout.cards[tier - 1][place - 1].center);
+                final under = layout.cards[tier - 1][place - 1].center;
+                expect((pose.centre - under).distance, lessThan(0.001));
               } else {
                 expect(
                   pose.centre.dx - poseOf(first(place - 1)).centre.dx,
@@ -626,13 +669,13 @@ void main() {
               final place = OffDeck(tier, count - order, order, last + 0.0);
               final pose = poseOf(place);
               expect(pose.centre, under.centre);
-              expect(pose.lift, greaterThan(under.lift));
+              expect(pose.lift, greaterThanOrEqualTo(under.lift));
               expect(
                 poseOf(OffDeck(tier, count - order, order, 60)).lift,
                 pose.lift,
               );
               expect(
-                within(layout.seenOffDeck(place), Offset.zero & size),
+                within(layout.seenOffDeck(place), Offset.zero & size, 4),
                 isTrue,
                 reason:
                     'card $order on the pile of tier $tier at '
@@ -644,14 +687,17 @@ void main() {
             // On its way from one place to the next a card keeps up with the
             // finger, and never jumps.
             expect(poseOf(first(0)).centre, deck.centre);
-            expect(poseOf(first(0)).turned, 1);
+            expect(poseOf(first(0)).turned, 0.5);
             var before = poseOf(first(0));
             for (var step = 1; step <= (last + 1) * 50; step++) {
               final pose = poseOf(first(step / 50));
               final moved = pose.centre.dx - before.centre.dx;
               expect(moved, greaterThanOrEqualTo(0));
               expect(moved, lessThan(layout.card.width * 0.05));
-              expect(pose.centre.dy, closeTo(deck.centre.dy, 0.001));
+              expect(
+                pose.centre.dy,
+                closeTo(deck.centre.dy, layout.card.width * 0.04),
+              );
               expect(
                 (pose.lift - before.lift).abs(),
                 lessThan(layout.card.height * 0.08),
@@ -659,7 +705,8 @@ void main() {
               expect(pose.turned, lessThanOrEqualTo(before.turned));
               expect(before.turned - pose.turned, lessThan(0.12));
               // It turns over in the air and not in the pile, and lies flat
-              // once it is beside the deck.
+              // once it is beside that.
+              if (pose.sunk > 0) expect(pose.turned, 0.5);
               if (step >= 50) expect(pose.turned, 0);
               before = pose;
             }
@@ -671,108 +718,175 @@ void main() {
           }
         });
 
-        test('the buttons are in a row under the table, large enough to hit, '
-            'on $name', () {
+        test('the buttons are by what is staged, large enough to hit, with the '
+            'number of tokens right above the one that makes the move, on '
+            '$name', () {
           final layout = layoutFor(size, players, vessels: vessels);
-          final buttons = layout.buttons;
-          // From the left: the thing to do, what to do instead, the cross.
-          final row = [buttons.first, buttons.second, buttons.cancel];
-          for (var i = 0; i < row.length; i++) {
-            final button = row[i];
-            expect(button.width, greaterThanOrEqualTo(40));
-            expect(button.height, greaterThanOrEqualTo(40));
-            expect(button.top, buttons.first.top);
-            expect(button.height, buttons.first.height);
-            if (i > 0) expect(button.left, greaterThan(row[i - 1].right));
-            // Under the whole of the table, and no further to either side.
-            expect(button.left, greaterThanOrEqualTo(layout.view.left));
-            expect(button.right, lessThanOrEqualTo(layout.view.right));
-            expect(
-              button.top,
-              greaterThan(layout.camera.project(layout.table.bottomLeft).dy),
-            );
-            expect(button.bottom, lessThanOrEqualTo(size.height));
+          final MoveButtons(:count, :first, :second, :cancel) = layout.buttons;
+          final all = [first, second, cancel, count];
+          for (final button in all) {
+            final reason = '$button of $all';
+            expect(within(button, Offset.zero & size), isTrue, reason: reason);
             for (final panel in layout.panels) {
-              expect(button.overlaps(panel), isFalse);
+              expect(apart(button, panel), isTrue, reason: reason);
+            }
+            expect(apart(button, layout.view), isTrue, reason: reason);
+            for (var tier = 1; tier <= tierCount; tier++) {
+              final over = Path.combine(
+                PathOperation.intersect,
+                seenPile(layout, tier),
+                Path()..addRect(button),
+              );
+              expect(over.getBounds().isEmpty, isTrue, reason: reason);
+            }
+            for (final other in all) {
+              if (other != button) {
+                expect(apart(button, other, -1), isTrue, reason: reason);
+              }
             }
           }
-          // The number of tokens is at the left end of the same row.
-          final count = buttons.count;
-          expect(count.left, greaterThanOrEqualTo(layout.view.left));
-          expect(count.right, lessThan(buttons.first.left));
-          expect(count.top, buttons.first.top);
-          expect(count.height, buttons.first.height);
-          expect(count.width, greaterThanOrEqualTo(50));
-          // The two that make a move are alike.
-          expect(buttons.first.width, buttons.second.width);
-          expect(buttons.first.width, greaterThan(buttons.cancel.width));
+          expect(first.width, greaterThanOrEqualTo(40));
+          expect(first.height, greaterThanOrEqualTo(40));
+          expect(second.width, closeTo(first.width, 0.001));
+          expect(second.height, greaterThanOrEqualTo(first.height * 0.8));
+          expect(cancel.shortestSide, greaterThanOrEqualTo(28));
+
+          // Nothing is between the number and the button.
+          expect(count.bottom, lessThan(first.top));
+          expect(first.top - count.bottom, lessThan(layout.gap * 2));
+          expect(count.left, first.left);
+          expect(count.width, greaterThanOrEqualTo(first.width));
+          expect(count.height, greaterThanOrEqualTo(20));
+          expect(count.height, lessThan(first.height));
+
+          switch (layout.sharing) {
+            case Sharing.strip:
+              // One over another at the foot of the strip: the thing to do, the number,
+              // the cross, and what to do instead.
+              expect(cancel.bottom, lessThan(count.top));
+              expect(second.bottom, lessThan(cancel.top));
+              expect(all.map((button) => button.left).toSet(), hasLength(1));
+              expect(all.map((button) => button.right).toSet(), hasLength(1));
+              expect(first.left, greaterThan(layout.panels.first.right));
+            case Sharing.underHands:
+              // What to do instead is beside it, and the cross is over the number.
+              expect(second.top, first.top);
+              expect(second.left, greaterThan(first.right));
+              expect(count.right, closeTo(second.right, 0.01));
+              expect(cancel.bottom, lessThan(count.top));
+              expect(cancel.right, closeTo(count.right, 0.01));
+              expect(first.top, greaterThan(layout.panels.last.bottom));
+            case Sharing.band:
+              // All in a row but for the number.
+              expect(second.top, first.top);
+              expect(cancel.top, first.top);
+              expect(second.left, greaterThan(first.right));
+              expect(cancel.left, greaterThan(second.right));
+              expect(first.bottom, lessThan(layout.panels.first.top));
+          }
         });
       }
     }
   }
 
-  test('the top tier is the far row, and decks stand left of their cards', () {
-    final layout = layoutFor(const Size(915, 412), 4);
-    expect(layout.decks[2].top, lessThan(layout.decks[1].top));
-    expect(layout.decks[1].top, lessThan(layout.decks[0].top));
-    for (var t = 0; t < tierCount; t++) {
-      expect(layout.decks[t].right, lessThan(layout.cards[t][0].left));
-      expect(layout.cards[t][0].top, layout.decks[t].top);
-      // A deck is a pile of cards: as large as the cards beside it.
-      expect(layout.decks[t].size, layout.card);
-      expect(layout.cards[t][0].size, layout.card);
-    }
-    // On the screen the far row is higher up, and smaller.
-    final far = seen(layout, layout.cards[2][0]);
-    final near = seen(layout, layout.cards[0][0]);
-    expect(far.bottom, lessThan(near.top));
-    expect(far.width, lessThan(near.width * 0.97));
-  });
-
-  test('the patrons lie in a row along the far edge, or one behind another '
-      'down the right edge, beyond the supply', () {
+  test('the top tier is the far row, and the draw piles stand on edge left of '
+      'their cards', () {
     for (final size in sizes) {
       for (final (players, vessels) in tables) {
         final layout = layoutFor(size, players, vessels: vessels);
-        final patrons = layout.patrons;
-        expect(patrons, hasLength(players + 1));
-        final inRow = patrons[1].top == patrons[0].top;
-        final under = layout.clusters?.place == ClusterPlace.under;
-        for (var i = 0; i < patrons.length; i++) {
-          final patron = patrons[i];
-          expect(patron.size, patrons[0].size);
-          if (inRow) {
-            if (!under) {
-              expect(patron.right, lessThan(layout.piles.first.left));
-            }
-            // Beyond the far row of the market, over its width.
-            expect(patron.bottom, lessThan(layout.cards[tierCount - 1][0].top));
-            expect(patron.left, greaterThanOrEqualTo(layout.decks[0].left));
-            expect(patron.right, lessThanOrEqualTo(layout.cards[0].last.right));
-            if (i > 0) {
-              expect(patron.top, patrons[0].top);
-              expect(patron.left, greaterThan(patrons[i - 1].right));
+        final reason = '$size, $players players, ${vessels?.name}';
+        expect(layout.decks[2].bottom, lessThan(layout.decks[1].top));
+        expect(layout.decks[1].bottom, lessThan(layout.decks[0].top));
+        for (var tier = 1; tier <= tierCount; tier++) {
+          final row = layout.cards[tier - 1];
+          for (final cards in [1, 20, 41]) {
+            final pile = layout.pileOf(tier, cards);
+            // As long as a card is high, and no thicker than the cards in it.
+            expect(pile.height, closeTo(layout.card.height, 0.01));
+            expect(pile.width, lessThan(layout.card.width * 0.22));
+            expect(within(pile, layout.decks[tier - 1], 0.5), isTrue);
+            expect(pile.right, lessThan(row.first.left));
+            expect(
+              pile.center.dy,
+              closeTo(row.first.center.dy, layout.card.width * 0.05),
+              reason: reason,
+            );
+          }
+          for (final card in row) {
+            expect(card.top, row.first.top);
+            expect(card.width, closeTo(layout.card.width, 0.001));
+            expect(card.height, closeTo(layout.card.height, 0.001));
+          }
+        }
+        // On the screen the far row is higher up, and smaller.
+        final far = seen(layout, layout.cards[2][0]);
+        final near = seen(layout, layout.cards[0][0]);
+        expect(far.bottom, lessThan(near.top));
+        expect(far.width, lessThan(near.width * 0.97));
+      }
+    }
+  });
+
+  test('the cards in the market have about a third of the screen of a phone on '
+      'its side', () {
+    for (final size in phones) {
+      for (final (players, vessels) in tables) {
+        final layout = layoutFor(size, players, vessels: vessels);
+        final Size(:width, :height) = layout.card;
+        final share = tierCount * marketSize * width * height;
+        expect(
+          share / (size.width * size.height),
+          greaterThan(size.width < 700 ? 0.2 : 0.29),
+          reason: '$size, $players players, ${vessels?.name}',
+        );
+      }
+    }
+  });
+
+  test(
+    'the patrons are beyond the supply and under the buttons in the corner, or '
+    'in a row beyond the market',
+    () {
+      for (final size in sizes) {
+        for (final (players, vessels) in tables) {
+          final layout = layoutFor(size, players, vessels: vessels);
+          final patrons = layout.patrons;
+          final reason = '$size, $players players, ${vessels?.name}';
+          expect(patrons, hasLength(players + 1));
+          for (final patron in patrons) {
+            expect(patron.width, closeTo(layout.patron, 0.001));
+          }
+          final market = layout.cards.last.first.expandToInclude(
+            layout.cards.first.last,
+          );
+          if (layout.clusters.place == ClusterPlace.beside) {
+            final rows = {for (final patron in patrons) patron.top};
+            expect(rows, hasLength(players == 2 ? 1 : 2), reason: reason);
+            final under = layout.camera.unproject(
+              layout.corner.last.bottomLeft,
+            );
+            for (final patron in patrons) {
+              expect(patron.left, greaterThan(market.right), reason: reason);
+              expect(patron.top, greaterThan(under.dy), reason: reason);
+              for (final pile in layout.piles) {
+                expect(patron.bottom, lessThan(pile.top), reason: reason);
+              }
             }
           } else {
-            // Along the market: no further off than its far row, no nearer
-            // than its near one.
-            for (final pile in layout.piles) {
-              if (!under) expect(patron.left, greaterThan(pile.right));
-            }
-            expect(
-              patron.top,
-              greaterThanOrEqualTo(layout.cards[tierCount - 1][0].top),
-            );
-            expect(patron.bottom, lessThanOrEqualTo(layout.cards[0][0].bottom));
-            if (i > 0) {
-              expect(patron.left, patrons[0].left);
-              expect(patron.top, greaterThan(patrons[i - 1].bottom));
+            for (final (i, patron) in patrons.indexed) {
+              expect(patron.top, patrons.first.top, reason: reason);
+              expect(patron.bottom, lessThan(market.top), reason: reason);
+              expect(patron.left, greaterThanOrEqualTo(market.left - 0.01));
+              expect(patron.right, lessThanOrEqualTo(market.right + 0.01));
+              if (i > 0) {
+                expect(patron.left, greaterThan(patrons[i - 1].right));
+              }
             }
           }
         }
       }
-    }
-  });
+    },
+  );
 
   test('there is a good space between things on the table, and around them '
       'all', () {
@@ -781,55 +895,52 @@ void main() {
         final layout = layoutFor(size, players, vessels: vessels);
         final reason = '$size, $players players, ${vessels?.name}';
         final w = layout.card.width;
-        void apart(double space, double share) =>
+        void clear(double space, double share) =>
             expect(space, greaterThan(w * share), reason: reason);
-        final rows = [
-          for (var t = 0; t < tierCount; t++)
-            [layout.decks[t], ...layout.cards[t]],
-        ];
         for (var t = 0; t < tierCount; t++) {
-          for (var i = 1; i < rows[t].length; i++) {
-            apart(rows[t][i].left - rows[t][i - 1].right, 0.12);
+          final row = layout.cards[t];
+          clear(row.first.left - layout.pileOf(t + 1, 41).right, 0.1);
+          for (var i = 1; i < row.length; i++) {
+            clear(row[i].left - row[i - 1].right, 0.1);
           }
-          if (t > 0) apart(rows[t - 1][0].top - rows[t][0].bottom, 0.22);
+          if (t > 0) {
+            clear(layout.cards[t - 1][0].top - row[0].bottom, 0.14);
+            clear(layout.holderOf(t).top - layout.holderOf(t + 1).bottom, 0.05);
+          }
         }
         for (var i = 1; i < layout.patrons.length; i++) {
           final (one, next) = (layout.patrons[i - 1], layout.patrons[i]);
-          apart(max(next.left - one.right, next.top - one.bottom), 0.07);
+          clear(max(next.left - one.right, next.top - one.bottom), 0.07);
         }
-        // The market, the supply and the patrons are further apart than the
-        // cards are.
-        final market = rows[0][0].expandToInclude(rows[tierCount - 1].last);
-        final supply = layout.piles.reduce((a, b) => a.expandToInclude(b));
-        final patrons = layout.patrons.first.expandToInclude(
-          layout.patrons.last,
+        final market = layout
+            .holderOf(tierCount)
+            .expandToInclude(layout.cards.first.last);
+        final supply = around(layout.piles);
+        final patrons = around(layout.patrons);
+        clear(
+          max(supply.left - market.right, supply.top - market.bottom),
+          0.12,
         );
-        apart(max(supply.left - market.right, supply.top - market.bottom), 0.3);
-        apart(
+        clear(
           max(patrons.left - market.right, market.top - patrons.bottom),
-          0.22,
+          0.1,
         );
-        apart(
-          [
-            patrons.left - supply.right,
-            supply.left - patrons.right,
-            supply.top - patrons.bottom,
-          ].reduce(max),
-          0.22,
+        clear(supply.top - patrons.bottom, 0.1);
+        clear(
+          market.left - layout.table.left,
+          // The draw piles are seen to lean out over what is to the left of them.
+          0.12,
         );
-        final all = market.expandToInclude(supply).expandToInclude(patrons);
-        // Vessels stand nearer to the edge than anything else.
-        final around = vessels == null ? 0.17 : 0.12;
-        apart(all.left - layout.table.left, around);
-        apart(all.top - layout.table.top, 0.17);
-        apart(layout.table.right - all.right, around);
-        apart(layout.table.bottom - all.bottom, around);
+        final all = around([market, supply, patrons]);
+        clear(all.top - layout.table.top, 0.05);
+        clear(layout.table.right - all.right, 0.02);
+        clear(layout.table.bottom - all.bottom, 0.08);
       }
     }
   });
 
-  test('a patron tile is square on every screen, wherever it lies, and of a '
-      'size that goes with the cards', () {
+  test('a patron tile is square on every screen, wherever it lies, and large '
+      'enough to be read', () {
     for (final size in sizes) {
       for (final (players, vessels) in tables) {
         for (final cornerCount in [2, 3]) {
@@ -844,13 +955,13 @@ void main() {
               '${vessels?.name}';
           for (final patron in layout.patrons) {
             expect(patron.width, closeTo(patron.height, 0.001), reason: reason);
-            expect(patron.size, layout.patronSize, reason: reason);
+            expect(patron.width, closeTo(layout.patron, 0.001), reason: reason);
           }
+          final least = max(36, layout.card.width * 0.4) - 0.01;
+          expect(layout.patron, greaterThanOrEqualTo(least), reason: reason);
           expect(
             layout.patron,
-            // Down the right edge they make way for the buttons in the
-            // corner, however many those are.
-            inInclusiveRange(layout.card.width * 0.7, layout.card.width),
+            lessThanOrEqualTo(layout.card.width * 0.8 + 0.01),
             reason: reason,
           );
         }
@@ -858,64 +969,69 @@ void main() {
     }
   });
 
-  test('the patrons go where the cards are larger for it: along the far '
-      'edge on a high screen, down the right edge on a low and wide one', () {
-    bool inRow(BoardLayout layout) =>
-        layout.patrons[1].top == layout.patrons[0].top;
-    expect(inRow(layoutFor(const Size(1024, 768), 2)), isTrue);
-    expect(inRow(layoutFor(const Size(915, 412), 2)), isFalse);
-  });
+  test(
+    'the hands leave most of the screen to the table, and can still be read',
+    () {
+      for (final size in sizes) {
+        for (final (players, vessels) in tables) {
+          final layout = layoutFor(size, players, vessels: vessels);
+          final hand = layout.hand;
+          final reason = '$size, $players players, ${vessels?.name}';
+          final hands = players * hand.size.width * hand.size.height;
+          expect(
+            hands / (size.width * size.height),
+            lessThan(size.longestSide < 700 ? 0.22 : 0.17),
+            reason: reason,
+          );
+          if (!layout.handsBelow) {
+            expect(
+              hand.size.width,
+              lessThan(size.width * 0.25),
+              reason: reason,
+            );
+          }
+          expect(hand.tokens[0].width, greaterThan(12), reason: reason);
+          // The points are the largest number there.
+          expect(
+            hand.points.height,
+            greaterThan(hand.tokens[0].height * 1.35),
+            reason: reason,
+          );
+        }
+      }
+    },
+  );
 
-  test('the hands leave most of the screen to the table', () {
-    for (final size in sizes) {
-      for (var players = 2; players <= 4; players++) {
-        final layout = layoutFor(size, players);
-        final reason = '$size, $players players';
-        if (layout.handsBelow) continue;
-        // They take no more than a quarter of the width, but in a window much
-        // narrower than any phone on its side.
-        expect(
-          layout.panels[0].width,
-          lessThan(size.width * (size.width < 600 ? 0.34 : 0.255)),
-          reason: reason,
-        );
-        // Their symbols can still be read. In a window narrower than a phone
-        // on its side they are a little smaller.
-        final small = size.width < 700;
-        expect(
-          layout.hand.tokens[0].width,
-          greaterThanOrEqualTo(small ? 15 : 16.5),
-          reason: reason,
-        );
-        // The points are plain to see from across the table.
-        expect(
-          layout.hand.points.height,
-          greaterThan(layout.hand.tokens[0].height * 1.35),
-          reason: reason,
-        );
+  test('the supply is beside the market on a phone on its side, two by each of '
+      'its rows, and under it on one that is held upright', () {
+    for (final (players, vessels) in tables) {
+      for (final size in phones) {
+        // One that is no wider than that has no room to spare.
+        if (size.width < 700) continue;
+        final layout = layoutFor(size, players, vessels: vessels);
+        final reason = '$size, $players players, ${vessels?.name}';
+        expect(layout.clusters.place, ClusterPlace.beside, reason: reason);
+        expect(layout.clusters.abreast, 2, reason: reason);
+        final piles = layout.piles;
+        for (var kind = 0; kind < tokenKinds; kind += 2) {
+          expect(piles[kind + 1].left, greaterThan(piles[kind].right));
+          expect(
+            piles[kind + 1].center.dy,
+            closeTo(piles[kind].center.dy, 0.01),
+          );
+          if (kind > 0) {
+            expect(piles[kind].top, greaterThan(piles[kind - 2].bottom));
+          }
+        }
+      }
+      for (final size in upright) {
+        final layout = layoutFor(size, players, vessels: vessels);
+        expect(layout.clusters.place, ClusterPlace.under);
+        for (final pile in layout.piles) {
+          expect(pile.top, greaterThan(layout.cards.first.first.bottom));
+        }
       }
     }
-  });
-
-  test('the supply stands two piles abreast where that costs the cards '
-      'nothing, and in single file where it would', () {
-    // A window much wider than it is high has width to spare.
-    final roomy = layoutFor(const Size(1100, 360), 2);
-    expect(roomy.piles[1].top, roomy.piles[0].top);
-    expect(roomy.piles[1].left, greaterThan(roomy.piles[0].right));
-    expect(roomy.piles[2].top, greaterThan(roomy.piles[0].bottom));
-    expect(roomy.piles[2].left, roomy.piles[0].left);
-
-    final tight = layoutFor(const Size(780, 360), 4);
-    for (var kind = 1; kind < tokenKinds; kind++) {
-      expect(tight.piles[kind].left, tight.piles[0].left);
-      expect(tight.piles[kind].top, greaterThan(tight.piles[kind - 1].bottom));
-    }
-    // Abreast, the tokens are the larger for it.
-    expect(
-      roomy.token / roomy.card.width,
-      greaterThan(tight.token / tight.card.width),
-    );
   });
 
   test('the corner buttons stay buttons when the view is much higher than '
@@ -927,91 +1043,115 @@ void main() {
     expect(layout.corner.last.right, layout.view.right);
   });
 
-  test('on a wide screen the hands are stacked down the side in turn order, '
-      'all alike', () {
-    for (final size in const [Size(780, 360), Size(915, 412)]) {
-      for (var players = 2; players <= 4; players++) {
-        final layout = layoutFor(size, players);
+  test('on a phone on its side the hands are down the left in turn order, all '
+      'alike: two of them with what is staged under them, and more of them down '
+      'the whole height, with a strip for that beside them', () {
+    for (final size in phones) {
+      for (final (players, vessels) in tables) {
+        final layout = layoutFor(size, players, vessels: vessels);
+        final reason = '$size, $players players, ${vessels?.name}';
+        final panels = layout.panels;
+        expect(
+          layout.sharing,
+          players == 2 ? Sharing.underHands : Sharing.strip,
+          reason: reason,
+        );
         expect(layout.handsBelow, isFalse);
-        for (var i = 1; i < players; i++) {
-          expect(layout.panels[i - 1].bottom, lessThan(layout.panels[i].top));
-          expect(layout.panels[i].left, layout.panels[0].left);
+        final spaces = [
+          for (var i = 1; i < players; i++)
+            panels[i].top - panels[i - 1].bottom,
+        ];
+        for (final space in spaces) {
+          expect(space, greaterThan(0), reason: reason);
+          expect(space, closeTo(spaces.first, 0.01), reason: reason);
         }
-        expect(layout.panels.map((r) => r.size).toSet(), hasLength(1));
-        expect(layout.panels[0].right, lessThan(layout.view.left));
+        expect(panels.map((panel) => panel.left).toSet(), hasLength(1));
+        expect(panels.map((panel) => panel.size).toSet(), hasLength(1));
+        expect(panels.first.right, lessThan(layout.view.left));
+        if (players == 2) {
+          expect(spaces.first, layout.gap);
+          expect(
+            layout.view.left - panels.first.right,
+            lessThan(layout.gap * 2),
+          );
+        } else {
+          // From the top to the bottom, as nearly as whole points allow.
+          expect(
+            size.height - panels.last.bottom,
+            closeTo(panels.first.top, players),
+          );
+        }
       }
     }
   });
 
-  test('on a squarer screen the hands go in a row along the bottom when that '
-      'makes the cards larger', () {
-    final layout = layoutFor(const Size(800, 1000), 2);
-    expect(layout.handsBelow, isTrue);
-    expect(layout.panels[0].right, lessThan(layout.panels[1].left));
-    expect(layout.panels[0].top, layout.panels[1].top);
-    expect(layout.panels[0].top, greaterThan(layout.view.bottom));
-    expect(layout.panels.map((r) => r.size).toSet(), hasLength(1));
+  test(
+    'on an upright phone the hands go in a row along the bottom, with what is '
+    'staged between them and the table',
+    () {
+      for (final size in upright) {
+        for (final (players, vessels) in tables) {
+          final layout = layoutFor(size, players, vessels: vessels);
+          final reason = '$size, $players players, ${vessels?.name}';
+          expect(layout.sharing, Sharing.band, reason: reason);
+          expect(layout.handsBelow, isTrue);
+          final panels = layout.panels;
+          for (var i = 1; i < players; i++) {
+            expect(panels[i - 1].right, lessThan(panels[i].left));
+            expect(panels[i].top, panels[0].top);
+          }
+          expect(panels.map((panel) => panel.size).toSet(), hasLength(1));
+          // They are in the middle of the width.
+          expect(
+            panels.first.left,
+            closeTo(size.width - panels.last.right, 0.01),
+          );
+          expect(layout.stages.first.card.top, greaterThan(layout.view.bottom));
+          expect(layout.stages.first.card.bottom, lessThan(panels.first.top));
+        }
+      }
+    },
+  );
 
-    final wide = layoutFor(const Size(1024, 400), 2);
-    expect(wide.handsBelow, isFalse);
-  });
-
-  test('the avatar in a hand is large, whatever the shape of the hand', () {
-    final shapes = <HandShape>{};
+  test('in a hand the avatar is large, with the name and the points beside it, '
+      'over a column for each kind', () {
     for (final size in sizes) {
       for (var players = 2; players <= 4; players++) {
         final hand = layoutFor(size, players).hand;
-        final reason = '$size, $players players, ${hand.shape}';
-        shapes.add(hand.shape);
+        final reason = '$size, $players players';
         expect(hand.avatar.width, closeTo(hand.avatar.height, 0.01));
-        // More than twice as wide as the symbols are, and where the hands
-        // are at the side large enough for the face to be seen over cards.
+        // More than twice as wide as the symbols are.
         expect(
           hand.avatar.width,
           greaterThan(hand.tokens[0].width * 2.3),
           reason: reason,
         );
-        if (!layoutFor(size, players).handsBelow) {
-          expect(hand.showsFace, isTrue, reason: reason);
+        expect(hand.name.left, greaterThan(hand.avatar.right));
+        expect(hand.name.top, closeTo(hand.avatar.top, 0.01));
+        expect(hand.points.top, greaterThanOrEqualTo(hand.name.bottom));
+        expect(hand.points.right, closeTo(hand.name.right, 0.01));
+        expect(hand.points.bottom, closeTo(hand.avatar.bottom, 0.01));
+        for (var i = 0; i < hand.bonuses.length; i++) {
+          final (bonus, token) = (hand.bonuses[i], hand.tokens[i]);
+          expect(bonus.top, greaterThan(hand.avatar.bottom));
+          expect(token.top, greaterThan(bonus.bottom));
+          expect(token.center.dx, closeTo(bonus.center.dx, 0.01));
         }
-        // The name is right over it, the points are in the top right corner,
-        // and the columns are either beside it or under it.
-        expect(hand.name.bottom, closeTo(hand.avatar.top, 0.01));
-        expect(hand.name.center.dx, closeTo(hand.avatar.center.dx, 0.6));
-        expect(hand.points.right, greaterThan(hand.size.width * 0.93));
-        expect(hand.points.bottom, lessThan(hand.bonuses[4].top));
-        if (hand.shape == HandShape.tall) {
-          expect(hand.tokens[wildKind].top, greaterThan(hand.points.bottom));
-          expect(hand.bonuses[0].top, greaterThan(hand.avatar.bottom));
-        } else {
-          expect(hand.tokens[wildKind].right, lessThan(hand.points.left));
-          expect(hand.bonuses[0].left, greaterThan(hand.avatar.right));
-        }
+        // The wild ones are in the last column, under the reserved cards.
+        final reserved = hand.reserved(0, 1).spot;
+        final wild = hand.tokens[wildKind];
+        expect(wild.left, greaterThan(hand.tokens[wildKind - 1].right - 0.01));
+        expect(wild.center.dx, closeTo(reserved.center.dx, 0.01));
+        expect(wild.top, greaterThan(reserved.bottom - 0.01));
       }
     }
-    expect(shapes, HandShape.values.toSet());
-
-    // On a phone on its side the shape goes by how many share the height.
-    HandShape onPhone(int players) =>
-        layoutFor(const Size(780, 360), players).hand.shape;
-    expect(onPhone(2), HandShape.tall);
-    expect(onPhone(3), HandShape.low);
-    expect(onPhone(4), HandShape.low);
-  });
-
-  test('a hand is narrower when its panel is tall', () {
-    final two = layoutFor(const Size(780, 360), 2);
-    final four = layoutFor(const Size(780, 360), 4);
-    expect(two.panels[0].width, lessThan(four.panels[0].width * 0.9));
-    // The table gets the room: the cards are no smaller for it.
-    expect(two.card.width, greaterThanOrEqualTo(four.card.width));
   });
 
   test('reserved cards are held in a small fan, evenly about the middle of '
-      'the avatar', () {
+      'their column', () {
     for (final size in sizes) {
       final hand = layoutFor(size, 4).hand;
-      final middle = hand.avatar.center.dx;
+      final middle = hand.tokens[wildKind].center.dx;
       final one = hand.reserved(0, 1);
       expect(one.tilt, 0);
       expect(one.spot.center.dx, closeTo(middle, 0.001));
@@ -1030,7 +1170,7 @@ void main() {
           // edge of that to be seen.
           final step = fan[i].spot.left - fan[i - 1].spot.left;
           expect(step, lessThan(fan[i].spot.width));
-          expect(step, greaterThan(fan[i].spot.width * 0.5));
+          expect(step, greaterThan(fan[i].spot.width * 0.25));
           expect(fan[i].tilt, greaterThan(fan[i - 1].tilt));
         }
       }
@@ -1042,10 +1182,16 @@ void main() {
 
   test('tokens are as large as suits the cards, and round', () {
     for (final size in sizes) {
-      final layout = layoutFor(size, 3);
-      expect(layout.token, lessThanOrEqualTo(layout.card.width * 0.8));
-      expect(layout.tokenSize.width, layout.tokenSize.height);
-      expect(layout.tokenThickness, lessThan(layout.token * 0.2));
+      for (final (players, vessels) in tables) {
+        final layout = layoutFor(size, players, vessels: vessels);
+        expect(
+          layout.token / layout.card.width,
+          inInclusiveRange(0.27, 0.63),
+          reason: '$size, $players players, ${vessels?.name}',
+        );
+        expect(layout.tokenSize.width, layout.tokenSize.height);
+        expect(layout.tokenThickness, lessThan(layout.token * 0.2));
+      }
     }
   });
 
@@ -1053,9 +1199,9 @@ void main() {
     final layout = layoutFor(const Size(915, 412), 4);
     for (var kind = 0; kind < tokenKinds; kind++) {
       final cell = layout.piles[kind];
-      for (var level = 0; level < 7; level++) {
+      for (var level = 0; level < countOf(kind, 4); level++) {
         final token = layout.pileToken(kind, level);
-        expect(within(token, cell, 1), isTrue);
+        expect(within(token, cell, token.width * 0.03), isTrue);
         final pose = layout.poseOf(InPile(kind, level), PieceType.token);
         expect(pose.centre, token.center);
         expect(pose.lift, closeTo(level * layout.tokenThickness, 0.001));
@@ -1077,8 +1223,6 @@ void main() {
   });
 
   group('tokens in clusters', () {
-    const all = [...sizes, Size(752, 360), Size(412, 915), Size(768, 1024)];
-
     /// Does that for all of those screens, with two to four players and the vessels of
     /// each look that has any.
     void everywhere(
@@ -1091,7 +1235,7 @@ void main() {
       )
       check,
     ) {
-      for (final size in all) {
+      for (final size in sizes) {
         for (final look in withVessels) {
           for (var players = 2; players <= 4; players++) {
             check(
@@ -1204,7 +1348,7 @@ void main() {
     test('hide nothing of what stands behind them or beside them, and lean over '
         'nothing', () {
       everywhere((layout, look, size, players, reason) {
-        final clusters = layout.clusters!;
+        final clusters = layout.clusters;
 
         /// All that is seen of a kind, as far as it covers the table. Any of them may
         /// be the one that is open, if they have lids.
@@ -1234,10 +1378,13 @@ void main() {
         final market = layout.decks.last.expandToInclude(
           layout.cards.first.last,
         );
-        final beside = clusters.place == ClusterPlace.beside;
         for (final (kind, seen) in all.indexed) {
           final what = '$reason: $kind at $seen';
-          expect(within(seen, layout.table), isTrue, reason: what);
+          expect(
+            within(seen, layout.table, layout.gap),
+            isTrue,
+            reason: '$what of ${layout.table}',
+          );
           expect(
             seen.left > market.right || seen.top > market.bottom,
             isTrue,
@@ -1260,11 +1407,9 @@ void main() {
               );
             }
           }
-          if (beside && patronsInRow(layout)) {
-            // The buttons in the corner are over the far end of the table.
-            final top = layout.camera.project(seen.topRight).dy;
-            expect(top, greaterThan(layout.corner.first.bottom), reason: what);
-          }
+          // The buttons in the corner are over the far end of the table.
+          final top = layout.camera.project(seen.topRight).dy;
+          expect(top, greaterThan(layout.corner.first.bottom), reason: what);
         }
       });
     });
@@ -1312,68 +1457,174 @@ void main() {
       });
     });
 
-    test('are large enough for what is in them to be seen, beside cards that '
-        'are not much smaller for it', () {
-      everywhere((layout, look, size, players, reason) {
-        expect(
-          layout.token / layout.card.width,
-          inInclusiveRange(0.42, 0.63),
-          reason: reason,
-        );
-        expect(
-          layout.card.width,
-          greaterThan(layoutFor(size, players).card.width * 0.8),
-          reason: reason,
-        );
-      });
-    });
-
-    test('change nothing about the hands', () {
-      everywhere((layout, look, size, players, reason) {
-        final piles = layoutFor(size, players);
-        expect(layout.handsBelow, piles.handsBelow);
-        expect(layout.panels, piles.panels);
-        expect(layout.hand.size, piles.hand.size);
-        expect(layout.hand.shape, piles.hand.shape);
-      });
-    });
-
     test(
-      'are under the market on an upright screen, which is larger there than '
-      'beside piles',
+      'leave the cards about as large as piles of chips do, and a phone shared '
+      'out in the same way',
       () {
-        const upright = Size(412, 915);
-        for (final look in withVessels) {
-          for (var players = 2; players <= 4; players++) {
-            final layout = layoutFor(upright, players, vessels: look);
-            expect(layout.clusters!.place, ClusterPlace.under);
-            for (final pile in layout.piles) {
-              expect(pile.top, greaterThan(layout.cards[0][0].bottom));
-            }
-            expect(
-              layout.card.width,
-              greaterThan(layoutFor(upright, players).card.width),
-            );
+        everywhere((layout, look, size, players, reason) {
+          final piles = layoutFor(size, players);
+          if (phones.contains(size) || upright.contains(size)) {
+            expect(layout.sharing, piles.sharing, reason: reason);
           }
-        }
+          expect(
+            layout.card.width,
+            greaterThan(piles.card.width * 0.85),
+            reason: reason,
+          );
+        });
       },
     );
   });
 
-  test('a deck is higher the more cards are in it', () {
-    final layout = layoutFor(const Size(915, 412), 2);
-    expect(layout.deckThickness(0), 0);
-    expect(layout.deckThickness(1), layout.cardThickness);
-    expect(layout.deckThickness(41), greaterThan(layout.deckThickness(20)));
-    // The top card of a deck lies on the cards under it.
-    final top = layout.poseOf(const OnDeck(1, 41), PieceType.card);
-    expect(top.lift, layout.deckThickness(40));
-    expect(top.centre, layout.decks[0].center);
-    // Even the fullest deck does not show in front of the row behind it.
-    expect(
-      seen(layout, layout.decks[0], layout.deckThickness(41)).top,
-      greaterThan(seen(layout, layout.decks[1]).bottom),
-    );
+  test(
+    'a draw pile is thicker the more cards are in it, and its front, which is '
+    'the back of the first card, stays where it is',
+    () {
+      for (final vessels in tokens) {
+        final layout = layoutFor(const Size(915, 412), 2, vessels: vessels);
+        final (:top, :rim, :wall) = layout.holding;
+        expect(layout.deckThickness(0), 0);
+        expect(layout.deckThickness(1), layout.cardThickness);
+        expect(layout.deckThickness(41), greaterThan(layout.deckThickness(20)));
+        for (var tier = 1; tier <= tierCount; tier++) {
+          final front = layout.pileOf(tier, 1).right;
+          for (final cards in [1, 7, 20, 41]) {
+            final pile = layout.pileOf(tier, cards);
+            expect(pile.right, front);
+            expect(pile.width, closeTo(layout.deckThickness(cards), 0.001));
+            expect(within(pile, layout.holderOf(tier)), isTrue);
+            final block = layout.blocksOf(tier, cards).first;
+            expect(block.under, pile);
+            expect(block.from, closeTo(layout.card.width * rim, 0.001));
+            expect(block.to, closeTo(layout.card.width * top, 0.001));
+            // The first card stands there on its edge, with its back to the market.
+            final pose = layout.poseOf(OnDeck(tier, cards), PieceType.card);
+            expect(pose.centre, pile.centerRight);
+            expect((pose.turned, pose.over), (0.5, const Offset(-1, 0)));
+            expect(pose.isOnEdge, isTrue);
+            // What is not out of sight ends where the pile does.
+            expect(
+              pose.lift + layout.cardThickness + layout.card.width / 2,
+              closeTo(block.to, 0.001),
+            );
+            expect(
+              layout.card.width - pose.sunk,
+              closeTo(block.to - block.from, 0.001),
+            );
+          }
+          // Without any cards there is only what they stand in, if that is not the table.
+          expect(layout.blocksOf(tier, 0), hasLength(rim > 0 ? 2 : 0));
+          expect(
+            layout.holderOf(tier).height,
+            closeTo(layout.card.height + 2 * layout.card.width * wall, 0.001),
+          );
+        }
+      }
+    },
+  );
+
+  test('the light comes from the far right, so that no draw pile throws its '
+      'shadow on the cards', () {
+    expect(lightSlant.dx, lessThan(0));
+    expect(lightSlant.dy, greaterThan(0));
+    for (final size in sizes) {
+      for (final (players, vessels) in tables) {
+        final layout = layoutFor(size, players, vessels: vessels);
+        for (var tier = 1; tier <= tierCount; tier++) {
+          for (final (:under, from: _, :to) in layout.blocksOf(tier, 41)) {
+            final shadow = Shade.box(under, to).reach(Offset.zero, 1, 0);
+            for (final row in layout.cards) {
+              expect(
+                shadow.right,
+                lessThan(row.first.left),
+                reason: '$size, $players players, ${vessels?.name}',
+              );
+            }
+          }
+        }
+      }
+    }
+  });
+
+  test(
+    'a card comes straight up out of its draw pile before anything else, and '
+    'goes straight down into it after everything else',
+    () {
+      for (final vessels in tokens) {
+        final layout = layoutFor(const Size(752, 360), 3, vessels: vessels);
+        const deck = OnDeck(2, 26);
+        const slot = InMarket(2, 1);
+        Pose at(Place from, Place to, double progress) =>
+            layout.poseBetween(PieceType.card, from, to, progress);
+        final there = layout.poseOf(deck, PieceType.card);
+        expect(there.sunk, greaterThan(0));
+        for (var i = 0; i <= 100; i++) {
+          final up = at(deck, slot, i / 100);
+          final down = at(slot, deck, 1 - i / 100);
+          for (final pose in [up, down]) {
+            if (pose.sunk > 0) {
+              expect(pose.centre, there.centre);
+              expect(pose.turned, 0.5);
+              // Its upper edge goes up as what is out of sight gets less.
+              expect(
+                pose.lift + pose.sunk,
+                closeTo(there.lift + there.sunk, 0.01),
+              );
+            }
+          }
+          expect((up.centre - down.centre).distance, lessThan(0.01));
+          expect(up.turned, closeTo(down.turned, 0.001));
+          expect(up.over, down.over);
+        }
+        expect(at(deck, slot, 0.5).sunk, 0);
+        expect(at(deck, slot, 1).turned, 0);
+        expect(at(slot, deck, 1).sunk, there.sunk);
+      }
+    },
+  );
+
+  test('whatever goes over a draw pile on its way is above it', () {
+    for (final vessels in tokens) {
+      var over = 0;
+      for (final (size, players) in [
+        (const Size(752, 360), 2),
+        (const Size(752, 360), 4),
+        (const Size(412, 915), 3),
+      ]) {
+        final layout = layoutFor(size, players, vessels: vessels);
+        final high = layout.card.width * layout.holding.top;
+        for (final (type, from, to) in [
+          for (var player = 0; player < players; player++) ...[
+            for (var kind = 0; kind < tokenKinds; kind++)
+              (PieceType.token, HeldTokens(player, kind), InPile(kind, 0)),
+            for (var i = 0; i < takeLimit; i++)
+              (PieceType.token, InPile(i, 0), AmongStaged(player, i)),
+            for (var tier = 1; tier <= tierCount; tier++)
+              for (var slot = 0; slot < marketSize; slot++)
+                (
+                  PieceType.card,
+                  InMarket(tier, slot),
+                  OnStage(player, faceUp: true),
+                ),
+            (PieceType.patron, const InLine(0), HeldPatrons(player)),
+          ],
+        ]) {
+          for (var i = 1; i < 100; i++) {
+            final pose = layout.poseBetween(type, from, to, i / 100);
+            for (final deck in layout.decks) {
+              if (!deck.contains(pose.centre)) continue;
+              over++;
+              expect(
+                pose.lift,
+                greaterThan(high),
+                reason: '$from -> $to at $i%, $size, ${vessels?.name}',
+              );
+            }
+          }
+        }
+      }
+      expect(over, greaterThan(100));
+    }
   });
 
   for (final vessels in tokens) {
@@ -1423,8 +1674,8 @@ void main() {
             place is WithStaged;
         expect(pose.facing, offTable ? 1 : 0, reason: '$place');
       }
-      // Cards lie face down on a deck and in a hand's reserve.
-      expect(layout.poseOf(const OnDeck(1, 5), PieceType.card).turned, 1);
+      // Cards stand on edge in a draw pile, and lie face down in a hand's reserve.
+      expect(layout.poseOf(const OnDeck(1, 5), PieceType.card).turned, 0.5);
       const held = HeldReserved(0, 0, 3);
       expect(layout.poseOf(held, PieceType.card).turned, 1);
       // It is turned there as the fan is.
