@@ -67,13 +67,18 @@ enum ClusterPlace {
 /// each. What stands up is seen further off than it is, the more the higher, so how
 /// far apart the ranks have to be goes by the [Camera].
 class Clusters {
-  Clusters._(this.place, this.abreast, this.piled, List<Cluster> alone)
-    : ranks = tokenKinds ~/ abreast,
-      high = alone.map((cluster) => cluster.high).reduce(max) {
+  Clusters._(
+    this.place,
+    this.abreast,
+    this.piled,
+    this._alone, {
+    double more = 0,
+  }) : ranks = tokenKinds ~/ abreast,
+       high = _alone.map((cluster) => cluster.high).reduce(max) {
     // Every column is as wide as the widest in it, and every rank as deep as the
     // deepest.
     double most(double Function(Rect foot) of, bool Function(int kind) where) =>
-        alone
+        _alone
             .where((cluster) => where(cluster.kind))
             .map((cluster) => of(cluster.foot))
             .reduce(max);
@@ -81,11 +86,11 @@ class Clusters {
       for (var rank = 0; rank < ranks; rank++)
         most((foot) => foot.height, (kind) => kind ~/ abreast == rank),
     ];
-    var right = -between;
+    var right = -between - more;
     final columns = [
       for (var column = 0; column < abreast; column++)
         (
-          left: right += between,
+          left: right += between + more,
           right: right += most(
             (foot) => foot.width,
             (kind) => kind % abreast == column,
@@ -94,7 +99,7 @@ class Clusters {
     ];
     wide = right;
     kinds = [
-      for (final cluster in alone)
+      for (final cluster in _alone)
         cluster._in(
           Rect.fromLTRB(
             columns[cluster.kind % abreast].left,
@@ -135,19 +140,24 @@ class Clusters {
       ),
   ]);
 
+  /// Of those that turn out to be equally good the first is taken.
   static List<Clusters> _ways(List<Cluster> alone, {required bool piled}) => [
     for (final abreast in const [1, 2])
       Clusters._(ClusterPlace.beside, abreast, piled, alone),
-    for (final abreast in const [2, 3, 6])
+    for (final abreast in const [3, 2, 6])
       Clusters._(ClusterPlace.under, abreast, piled, alone),
   ];
+
+  /// The same with that much [more] between any two that are side by side.
+  Clusters looser(double more) =>
+      Clusters._(place, abreast, piled, _alone, more: more);
 
   /// How thick a chip is.
   static const double chip = 0.09;
 
-  /// The space between two that are side by side, with room for the number of tokens.
-  /// And the least that there is between what is seen of a rank and the feet of the
-  /// one behind it.
+  /// The least space between two that are side by side, with room for the number of
+  /// tokens. And the least that there is between what is seen of a rank and the feet of
+  /// the one behind it.
   static const double between = 0.32;
   static const double apart = 0.1;
 
@@ -171,6 +181,9 @@ class Clusters {
   /// One for each kind of token. Those of a rank follow one another from left to
   /// right.
   late final List<Cluster> kinds;
+
+  /// Each of them by itself, before it had a place in its rank.
+  final List<Cluster> _alone;
 
   /// How far down its rank whatever is highest there begins, and how high that is.
   late final List<List<(double, double)>> _tops = [

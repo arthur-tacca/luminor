@@ -399,6 +399,9 @@ class BoardLayout {
   /// token's width.
   static const double _clustersLoosened = 0.6;
 
+  /// The same for those that are side by side under the market.
+  static const double _columnsLoosened = 1.2;
+
   /// How much further apart cards and rows are where there is room to spare.
   static const double _cardsLoosened = 0.08;
   static const double _rowsLoosened = 0.1;
@@ -554,8 +557,7 @@ class BoardLayout {
     card = Size(wide, (wide / cardShape).floorToDouble());
     cardThickness = max(1.6, card.height * 0.02);
     token = fit.token;
-    clusters = fit.way;
-    if (clusters.place == ClusterPlace.beside) {
+    if (fit.way.place == ClusterPlace.beside) {
       _layBeside(fit, room, patronCount);
     } else {
       _layUnder(fit, room, patronCount);
@@ -614,6 +616,7 @@ class BoardLayout {
   /// The supply to the right of the market, and the patrons beyond it.
   void _layBeside(_Fit fit, Size room, int patronCount) {
     final Size(:width, :height) = card;
+    clusters = fit.way;
 
     // The rows are further apart where there is depth to spare. Most of what is left
     // is beyond them, as far as the piles need it, and the rest on both sides.
@@ -684,6 +687,12 @@ class BoardLayout {
     final market = deck + marketSize * (width + colGap);
     final left =
         fit.left + (room.width - fit.left - width * _around - market) / 2;
+
+    // The clusters share out the width of the market among them.
+    final wider = market / token - fit.way.wide;
+    clusters = fit.way.looser(
+      clampDouble(wider / fit.way.abreast, 0, _columnsLoosened),
+    );
 
     // The depth that there is to spare goes between the rows, and between the market
     // and what is beyond it and before it.

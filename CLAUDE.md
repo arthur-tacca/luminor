@@ -106,7 +106,8 @@ to the visual design.
   left of it. The supply is to the right of it, two piles abreast, and the patrons are
   beyond that, under the buttons in the corner, in rows of two or three. On a screen
   that is held upright, and on any other where that leaves the cards larger, the
-  supply is under the market and the patrons are in a row beyond it.
+  supply is under the market and the patrons are in a row beyond it. The piles are
+  most often three abreast there, and share out the width of the market.
 - A tile is four fifths as wide as a card at the most. It is smaller where the cards
   need the room, but always large enough to be read.
 - Things lie loosely on the table, with some space between them and around them all,

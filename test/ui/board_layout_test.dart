@@ -1030,6 +1030,17 @@ void main() {
         for (final pile in layout.piles) {
           expect(pile.top, greaterThan(layout.cards.first.first.bottom));
         }
+        // There they share out the width of the market, three or more of them.
+        final beside = layout.clusters.abreast;
+        expect(beside, greaterThan(2), reason: '$size, $players players');
+        expect(
+          layout.piles[beside - 1].center.dx - layout.piles.first.center.dx,
+          greaterThan(
+            (layout.cards.first.last.right - layout.cards.first.first.left) *
+                0.55,
+          ),
+          reason: '$size, $players players, ${vessels?.name}',
+        );
       }
     }
   });
