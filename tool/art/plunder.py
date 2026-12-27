@@ -36,17 +36,19 @@ def begin(samples, size):
 
 @makes
 def tokens(name):
-    """A barrel with what is in it, as it is seen on the table."""
-    kind, _, which = name.partition('-')
-    begin(96, (1000, 1000))
+    """A barrel with what is in it, as it is seen on the table. A dark line round it
+    tells it from those beside it."""
+    kind, view, lid = vessels.named(name)
+    seen = barrels.SEEN[kind][view]
+    begin(96, (1200, 1200))
     vessels.lit(strength=barrels.SKY)
-    v = barrels.vessel(kind, draft=bench.draft)
-    v.stand(vessels.TURNS[kind][int(which or 0)])
+    v = barrels.vessel(kind, barrels.Sight(*seen), bench.draft, barrels.LIDS[lid])
+    v.stand()
     barrels.shine()
-    vessels.painted(kind, v.high, raw(f'token-{name}'), out(f'token-{name}'), 320)
+    vessels.painted(seen, v.high, raw(f'token-{name}'), out(f'token-{name}'), 340, '#160b05')
 
 
-tokens.names = vessels.TOKENS
+tokens.names = vessels.tokens_of(barrels.SEEN, len(barrels.LIDS))
 
 
 @makes

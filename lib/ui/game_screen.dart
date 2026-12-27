@@ -7,6 +7,7 @@ import '../game/game.dart';
 import '../platform/immersive.dart';
 import 'arrangement.dart';
 import 'board_layout.dart';
+import 'clusters.dart';
 import 'controls.dart';
 import 'final_round.dart';
 import 'game_controller.dart';
@@ -87,7 +88,7 @@ class _GameScreenState extends State<GameScreen>
   Duration _clock = Duration.zero;
 
   BoardLayout? _layout;
-  (Size, int, bool)? _laidOutFor;
+  (Size, int, Stature?, Stature?)? _laidOutFor;
 
   GameController get _game => widget.controller;
   Rules get _rules => _game.rules;
@@ -133,9 +134,12 @@ class _GameScreenState extends State<GameScreen>
   BoardLayout _layoutFor(Size size, GameState state) {
     // Besides the scores and the menu there may be one for full screen.
     final cornerCount = widget.immersive.offersFullScreen ? 3 : 2;
-    final inClusters = lookOf(context).inClusters;
+    // Vessels take more room than chips, the more the higher they are.
+    final look = lookOf(context);
+    final coloured = look.statureOf(Resource.white);
+    final wild = look.statureOf(null);
     final layout = _layout;
-    final laidOutFor = (size, cornerCount, inClusters);
+    final laidOutFor = (size, cornerCount, coloured, wild);
     if (layout != null && _laidOutFor == laidOutFor) return layout;
     _laidOutFor = laidOutFor;
     final setup = _rules.data.setupFor(state.players.length);
@@ -144,7 +148,9 @@ class _GameScreenState extends State<GameScreen>
       playerCount: state.players.length,
       patronCount: setup.patrons,
       cornerCount: cornerCount,
-      inClusters: inClusters ? setup : null,
+      clusters: coloured == null || wild == null
+          ? null
+          : Clusters.ways(setup, coloured: coloured, wild: wild),
     );
   }
 
@@ -605,19 +611,11 @@ class _GameScreenState extends State<GameScreen>
   /// cluster.
   List<Widget> _counts(BoardLayout layout) {
     final camera = layout.camera;
-    final look = lookOf(context);
     return [
       for (var kind = 0; kind < tokenKinds; kind++)
         if (_motion.lyingInPile(kind) case final count when count > 0)
           () {
-            final rise = look.tokenRise(
-              kind == wildKind ? null : Resource.values[kind],
-            );
-            final (corner, height) = layout.countAt(
-              kind,
-              count,
-              rise * layout.token,
-            );
+            final (corner, height) = layout.countAt(kind, count);
             final size = max(
               13.0,
               layout.token * camera.scaleAt(corner, height) * 0.42,

@@ -39,17 +39,17 @@ def begin(samples, size):
 @makes
 def tokens(name):
     """A basket with what is in it, as it is seen on the table."""
-    kind, _, which = name.partition('-')
-    begin(96, (1000, 1000))
+    kind, view, _ = vessels.named(name)
+    begin(96, (1200, 1200))
     # Brass has the colour of what it mirrors, and would be green under a blue sky.
     sky = {'sky': ('#ffe2b0', '#6b3a1c')} if kind == 'wild' else {}
     vessels.lit(strength=baskets.SKY, **sky)
     v = baskets.vessel(kind)
-    v.stand(vessels.TURNS[kind][int(which or 0)])
-    vessels.painted(kind, v.high, raw(f'token-{name}'), out(f'token-{name}'), 320)
+    v.stand()
+    vessels.painted(baskets.SEEN[kind][view], v.high, raw(f'token-{name}'), out(f'token-{name}'), 340)
 
 
-tokens.names = vessels.TOKENS
+tokens.names = vessels.tokens_of(baskets.SEEN)
 
 
 @makes

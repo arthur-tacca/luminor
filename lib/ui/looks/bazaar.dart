@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/widgets.dart';
 
 import '../../game/game.dart';
+import '../clusters.dart';
 import '../shapes.dart';
 import 'brushes.dart';
 import 'pictures.dart';
@@ -264,18 +265,28 @@ class Bazaar extends VesselLook {
 
   // ---- the tokens
 
-  /// The baskets are 0.74 high for a radius of 1, and the bowl is 0.64, where a
-  /// chip is 0.18 (tool/art/baskets.py).
+  /// A basket is 0.74 high for a radius of 1, and a bowl 0.64. One that stands on
+  /// others goes down a little way between their rims (tool/art/baskets.py).
   @override
-  double get rise => 0.28;
+  Stature get stature => (rim: 0.37, step: 0.37, top: 0.37);
   @override
-  double get wildRise => 0.23;
+  Stature get wildStature => (rim: 0.32, step: 0.28, top: 0.32);
+
+  @override
+  List<Offset> seenFrom(Resource? resource) => switch (resource) {
+    Resource.white => const [Offset(0.19, -0.53), Offset(-0.125, -0.295)],
+    Resource.blue => const [Offset(0.25, -0.5), Offset(-0.05, -0.295)],
+    Resource.green => const [Offset(0.19, -0.4), Offset(0.015, -0.27)],
+    Resource.red => const [Offset(0.25, -0.37), Offset(-0.01, -0.245)],
+    Resource.black => const [Offset(0.16, -0.265), Offset(0.03, -0.23)],
+    null => const [Offset(0.23, -0.25), Offset(0.09, -0.23)],
+  };
 
   /// The rim of a bowl that is beaten into eight bows, as it is in the picture.
   @override
   Path wildOutline(Rect face) {
     const steps = 96;
-    double far(double way) => 0.86 + 0.14 * pow(cos(4 * way).abs(), 0.7);
+    double far(double way) => 0.86 + 0.14 * pow(sin(4 * way).abs(), 0.7);
     return Path()..addPolygon([
       for (var i = 0; i < steps; i++)
         face.center +

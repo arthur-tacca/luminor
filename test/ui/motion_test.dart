@@ -562,6 +562,80 @@ void main() {
     table.expectAtRest();
   });
 
+  test('of the wild tokens one is open, the one that is staged or else the top '
+      'one of the supply, and it shuts before the next one opens', () {
+    final table = Table(newGame(2));
+    final motion = table.motion;
+
+    /// How far open each of them is, by where it is or is going to.
+    Map<Place, double> lids() => {
+      for (final token in table.tokens(wildKind))
+        token.to: motion.openness(token),
+    };
+
+    /// Lets everything arrive. Never is more than one of them open on the way.
+    void settle() {
+      while (motion.isMoving) {
+        table.wait(ms(10));
+        expect(lids().values.where((open) => open > 0).length, lessThan(2));
+      }
+    }
+
+    Map<Place, double> supply(int count) => {
+      for (var i = 0; i < count; i++)
+        InPile(wildKind, i): i == count - 1 ? 1 : 0,
+    };
+    expect(lids(), supply(5));
+    expect(motion.movesWild, isFalse);
+
+    // It stays open on its way to the staging area and back.
+    const besideCard = WithStaged(0);
+    table.game.stage(const StagedFromMarket(3, 1));
+    expect(motion.movesWild, isTrue);
+    expect(lids(), {...supply(4), const InPile(wildKind, 3): 0, besideCard: 1});
+    table.wait(aMoment);
+    expect(lids()[besideCard], 1);
+    settle();
+    expect(motion.movesWild, isFalse);
+    expect(lids()[besideCard], 1);
+    table.game.clearStage();
+    expect(lids(), supply(5));
+    settle();
+    expect(lids(), supply(5));
+
+    // Once it is taken the next one opens, when it has been shut itself.
+    table.game.stage(const StagedFromMarket(3, 1));
+    settle();
+    table.reserve();
+    const taken = HeldTokens(0, wildKind);
+    const next = InPile(wildKind, 3);
+    expect(lids()[taken], 1);
+    expect(lids()[next], 0);
+    final way = table.tokens(wildKind).singleWhere((s) => s.to == taken);
+    table.wait((way.end - way.begin) * 0.25);
+    expect(lids()[taken], inExclusiveRange(0, 1));
+    expect(lids()[next], 0);
+    table.wait((way.end - way.begin) * 0.25);
+    expect(lids()[taken], 0);
+    expect(lids()[next], 0);
+    table.wait((way.end - way.begin) * 0.25);
+    expect(lids()[taken], 0);
+    expect(lids()[next], inExclusiveRange(0, 1));
+    settle();
+    expect(lids(), supply(4));
+
+    // And when it comes back it is the other way round.
+    table.game.undo();
+    expect(
+      lids(),
+      supply(5)
+        ..[next] = 1
+        ..[const InPile(wildKind, 4)] = 0,
+    );
+    settle();
+    expect(lids(), supply(5));
+  });
+
   test('a card is staged without a wild token when none will come of it', () {
     // None are left: the other player has them all.
     final dealt = newGame(2);

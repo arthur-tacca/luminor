@@ -81,6 +81,22 @@ class Camera {
     );
   }
 
+  /// The point of the table straight under the eye, and how high the eye is above
+  /// that.
+  late final Offset under = lookAt + Offset(0, distance * _sin);
+  late final double high = distance * _cos;
+
+  /// Where on the table the top of something is seen that stands at [foot] and is so
+  /// high, and the other way round, where it stands if its top is [seen] there.
+  Offset topOf(Offset foot, double height) =>
+      foot + (foot - under) * (height / (high - height));
+  Offset footOf(Offset seen, double height) =>
+      seen + (under - seen) * (height / high);
+
+  /// How far a point is seen from another that is one unit under it, at that place on
+  /// the table. The upper one is always seen further off.
+  Offset leanAt(Offset at) => (at - under) / high;
+
   /// How many pixels wide one unit is drawn at a point of the table.
   double scaleAt(Offset at, [double height = 0]) => 1 / _nearness(at, height);
 

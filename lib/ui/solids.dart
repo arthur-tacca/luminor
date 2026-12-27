@@ -203,8 +203,8 @@ class TokenPiece extends StatelessWidget {
     super.key,
     required this.kind,
     required this.thickness,
-    this.rise = 0,
-    this.which = 0,
+    this.lean,
+    this.open = 1,
     this.covered = false,
     this.loose = false,
   });
@@ -212,12 +212,10 @@ class TokenPiece extends StatelessWidget {
   final int kind;
   final double thickness;
 
-  /// How much higher than a chip it stands ([Look.tokenRise]), in the measure of
-  /// the table.
-  final double rise;
-
-  /// A number that it has to itself ([Look.standingToken]).
-  final int which;
+  /// From where it is seen if it is a vessel, and how far open it is
+  /// ([Look.vessel]). There is no need to say so where it is shown by itself.
+  final Offset? lean;
+  final double open;
 
   /// Whether it has another on top of it, so that only its side can be seen.
   final bool covered;
@@ -232,12 +230,14 @@ class TokenPiece extends StatelessWidget {
     final lights = covered ? null : Pulsing.lightsOf(context);
     return Drawn(
       (look, canvas, size) {
-        final rise = look.tokenRise(resource) * size.width;
-        if (rise > 0) {
-          canvas.save();
-          canvas.transform(Matrix4.translationValues(0, 0, rise).storage);
-          look.standingToken(canvas, size, resource, which);
-          canvas.restore();
+        if (look.statureOf(resource) != null) {
+          look.vessel(
+            canvas,
+            size,
+            resource,
+            lean: lean ?? const Offset(0, -0.4),
+            open: open,
+          );
           return;
         }
         final face = Offset.zero & size;
@@ -249,7 +249,7 @@ class TokenPiece extends StatelessWidget {
         );
         look.token(canvas, size, resource);
       },
-      of: (kind, thickness, which),
+      of: (kind, thickness, lean, open),
       size: Size.infinite,
       // The token stays as it is, and its light is made less.
       child: lights == null

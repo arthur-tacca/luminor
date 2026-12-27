@@ -115,18 +115,25 @@ to the visual design.
 - A deck is a pile as high as the cards in it, and shows no number. A pile of
   tokens is a stack of chips with a small label saying how many.
 - Where a theme has vessels instead of chips, as Plunder and Bazaar do, they are
-  not in piles but in clusters. Those of a kind stand side by side, a little turned
-  and out of line, as if somebody had put them down there. That was asked for, and
-  it is the one thing that is laid out otherwise in one theme than in another. A
-  cluster has a spot for every token there can be, and a label like that of a pile.
-  Those on the outside are the first to be taken, and the others stay where they
-  are. A tap anywhere on a cluster takes one.
+  not in piles but in clusters. That is the one thing that is laid out otherwise in
+  one theme than in another. Those of a kind are in a neat stack, two high at the
+  most: up to four stand on the table, in two rows, and the others on those. Of the
+  wild ones the fifth stands in the middle of the other four. That was asked for. At
+  first they stood side by side in some disorder. Nothing in a stack goes into
+  anything else, and none hides what is in another. So one by itself on top stands
+  on the two at the back. The ones on top are the first to be taken, and the others
+  stay where they are. A cluster has a label like that of a pile, and a tap anywhere
+  on it takes one.
 - Clusters need more of the table than piles. On a screen that is wider than it is
   high they are beside the market, two by each of its rows or all of them one behind
   another, or else under it, whichever is the best there. The cards and the tokens
   are somewhat smaller for it. On a phone that is held upright they are under the
   market, where there is room to spare, and everything is larger than with piles.
   The hands are the same as ever.
+- Where the wild tokens can be shut, as the chests in Plunder can, no more than one
+  is ever open: the one that is staged with a card, or else the top one in the
+  supply. When that has been reserved it shuts on its way to the hand, and then the
+  next one opens.
 - A lane is kept clear for the staging area between the hands and the table,
   as wide as a card, and a row under the table for the buttons. Where the
   hands lie along the bottom the lane is above them, and the buttons are
@@ -419,8 +426,8 @@ How everything looks, within the layout and the ways of using it above. It
 comes in themes. A theme says what is printed on the pieces, how the table and
 what is behind it look, what the avatars are, which letters are used, and how
 the hands, the buttons and the other controls look, outside the game itself as
-well. It does not say where any of that is, but for whether the tokens are in
-piles or in clusters.
+well. It does not say where any of that is, but for how high its tokens are: chips
+lie in piles, and vessels stand in clusters.
 
 ### What every theme keeps to
 
@@ -438,8 +445,7 @@ piles or in clusters.
   keeps its name in code and data. Whatever is said below of the colours of the
   resources goes for the ones they have in that theme.
 - Each shape is a little tilted, always by the same angle wherever it is
-  (`tiltOf`), as they look wrong square to what they are on. Only in a cluster some
-  are turned a little further.
+  (`tiltOf`), as they look wrong square to what they are on.
 - The symbols that count tokens and cards, in the hands, in what a card costs
   and in what a patron requires, have no shapes, only their colour and a
   number. The numbers fill them, so that they can be small and still be read.
@@ -663,9 +669,14 @@ over, and each token is the thing itself and no picture of it on a chip.
   apples in the red one and eight cannonballs in the black one. The wild token is an
   open chest of doubloons, which buy anything in any port. Round barrels were tried
   as well, and the shaped ones were chosen.
-- A barrel has staves of plain wood, with a hoop round it in the colour of the
-  resource. It is only 5 mm across on a phone, and what is in it is to be told there.
-  So there are a few large things in each, and nothing that is small. There were
+- A barrel is as high for its width as a real one is, and has a belly as well. It has
+  staves of plain wood and bright hoops at both ends in the colour of the resource,
+  and a dark line goes round all of it, to tell it from those beside it. All of that
+  was asked for: at first they were little more than a third as high, which looked
+  squat, and had one dull hoop, so that they ran together. The chests were made twice as
+  high as well, and have a lid that can be shut.
+- A barrel is only 5 mm across on a phone, and what is in it is to be told there. So
+  there are a few large things in each, and nothing that is small. There were
   pearls and cakes of indigo at first, and nobody could make those out.
 - The cannonballs are black, and each has a soft shine on it that fades out towards
   its edge, as that is what makes them round. That was chosen out of six ways to light
@@ -715,7 +726,8 @@ token is the thing itself: a basket of what they trade in.
   as well, and the shaped ones were chosen.
 - A basket is a rope of straw that is laid round and round, plain and in the colour of
   the resource by turns. What is in it is as large as in a barrel of Plunder, for the
-  same reason.
+  same reason. It is a good deal lower than one of those. The bowls are always open:
+  the fifth stands on the rims of the other four.
 - The fronts of the cards are whole scenes in the light of the resource, which the cloth
   has that things stand on, or the sky and the sand. In the first tier they are the
   tools of the trade (a mortar, a pair of scales, a sack, an abacus), in the second how
@@ -854,8 +866,7 @@ was, for looking at the game with nothing printed on it.
   too, and sees to it that what is written can be read in each. Another test
   goes through the screens in each of them, and fails if anything is in another
   place than in the others, or is called something else (`the looks` in
-  `app_test.dart`). Those with clusters are compared with each other, and only what
-  is not on the table with the rest.
+  `app_test.dart`). Of those with clusters only what is not on the table is compared.
 - A look that is light has to say so (`Look.brightness`), for the few parts
   that come with Flutter to go with it. What is dimmed is laid under something
   light then (`Look.dimming`), as there are words on that.
@@ -872,23 +883,32 @@ was, for looking at the game with nothing printed on it.
   the places on it look like.
 - What a resource is called is asked of the look (`Look.wordFor`), as it may
   have another colour there. No label goes by the name that it has in the code.
-- A token that stands higher than a chip says how much (`Look.tokenRise`), and
-  `Look.standingToken` draws all of it, sides and all. In a `VesselLook` that is a
-  picture of it as it is seen from in front of the table, painted on something flat
-  that lies at the level of its rim. Seen through the camera it is upright again,
-  wherever it is on the table. There are three pictures of each kind, turned a little
-  further to one side or the other (`TURNS` in `tool/art/vessels.py`). Which of them a
-  token has goes by the number of its sprite (`Sprite.serial`), so that it stays the
-  same wherever that goes. Its shadow is turned as well (`Look.tokenOutline`).
-- A look whose tokens stand in clusters says so (`Look.inClusters`), and the layout is
-  then told how many there are in the set-up of the game. All the ways to set clusters
-  out are in `Clusters`, which measures in widths of a token and knows nothing of the
-  screen. The layout chooses the hands as it does with piles, and then takes the way
-  that is the best balance of the cards and the tokens in the room that is left
-  (`_Fit.clustered`). A token there has the place `InPile` like any other, and its
-  level says which spot it has: the higher ones are further out. Two clusters may go
-  into the gaps of each other, so what is tapped for one of them is not always a box
+- A look whose tokens are vessels says how high they are (`Look.statureOf`): up to the
+  rim, up to where the next one stands, and in all with the lid open. `Look.vessel`
+  draws all of one, sides and all. In a `VesselLook` that is a picture of it as it is
+  seen from in front of the table, painted on something flat that lies at the level of
+  its rim. Seen through the camera it is upright again. How far that is right goes by
+  where it is on the table, from which it is seen more or less from the side
+  (`Camera.leanAt`), and one as high as a barrel would soon stand beside its own foot.
+  So there are two or three pictures of each kind, for the places that it has on
+  screens of every shape, and the nearest is taken (`seenFrom`). The pictures are made
+  from there (`SEEN` in `tool/art/barrels.py` and `baskets.py`), so the two lists have
+  to be changed together. All of a kind have the same one (`BoardLayout.leanOf`), and
+  keep it wherever they go.
+- How the clusters are set out goes by how high the tokens are, and by how many there
+  are in the set-up of the game. All the ways to do it are in `Clusters`, which
+  measures in widths of a token and knows nothing of the screen. How far apart two of a
+  kind have to stand is there too, for each shape (`Cluster._shapes`). That has to be
+  found out again if a barrel or a basket is changed. The layout chooses the hands as it
+  does with piles, and then takes the way that is the best balance of the cards and the
+  tokens in the room that is left (`_Fit.clustered`). It sees to it that no cluster
+  hides anything of the one behind it, nor of the cards. A token there has the place
+  `InPile` like any other, and its level says which spot it has: the last ones are on
+  top. What is tapped for a cluster is not a box, but as far as it is seen
   (`BoardLayout.reach`).
+- How far open a wild token is, where it can be shut, is asked of `Motion.openness`,
+  and goes by which of them are on their way. There is a picture of the chest for each
+  of six steps of that (`LIDS` in `barrels.py`, `lidsOf` in the look).
 - What the light in a token throws on the table is a piece by itself
   (`TokenLight`, drawn by `Look.tokenLight`), which goes wherever the token
   does. A `PieceLayer` draws those before all its other pieces, and of a pile

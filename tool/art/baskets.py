@@ -6,6 +6,17 @@ from scipy.ndimage import distance_transform_edt, gaussian_filter
 
 from vessels import *
 
+# From where the game sees each kind on the table (`vessels.painted`): beside the market,
+# and under it. They are so low that it makes little difference.
+SEEN = {
+    'white': [(0.19, 0.53), (-0.125, 0.295)],
+    'blue': [(0.25, 0.5), (-0.05, 0.295)],
+    'green': [(0.19, 0.4), (0.015, 0.27)],
+    'red': [(0.25, 0.37), (-0.01, 0.245)],
+    'black': [(0.16, 0.265), (0.03, 0.23)],
+    'wild': [(0.23, 0.25), (0.09, 0.23)],
+}
+
 # What the straw of each is dyed with.
 DYE = {'white': '#ffffff', 'blue': '#2447e8', 'green': '#1f9a45', 'red': '#d8202a', 'black': '#1a181c'}
 STRAW = '#d9ad62'
@@ -62,9 +73,10 @@ def basket(line, kind):
 
 def bowl():
     """A dish of brass, with a wavy edge where the others have the shapes of the game.
-    The edge is rolled over: a flat one shows no more than one spot of the sky."""
+    The edge is rolled over: a flat one shows no more than one spot of the sky. Side by
+    side they touch where they are drawn in, and so they do not take much room."""
     n, a = 240, np.arange(240) / 240 * TAU
-    lobe = np.abs(np.cos(a * 4)) ** 0.7
+    lobe = np.abs(np.sin(a * 4)) ** 0.7
     roll = [(0.955 + 0.05 * math.cos(q), 0.592 + 0.048 * math.sin(q)) for q in np.radians(np.arange(-70, 231, 25))]
     pts = []
     for far, z in [(0.0, 0.0), (0.42, 0.0), (0.46, 0.05), (0.66, 0.14), (0.84, 0.32), (0.93, 0.5)] + roll + [(0.87, 0.5), (0.8, 0.36), (0.62, 0.2), (0.0, 0.14)]:

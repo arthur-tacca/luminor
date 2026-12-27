@@ -25,8 +25,8 @@ import 'solids.dart';
 /// one way and part the other. One that turns over while it is held up is
 /// seen from close by, so that the edge coming up is plainly the nearer.
 ///
-/// What is taller than it is [thickness] thick says so by its [outline], as seen
-/// from straight above, and by how [high] it stands on what is under it.
+/// What is so thick that its sides are more than an edge says so by its [outline], as
+/// seen from straight above: its shadow is then that of all of it, from its foot up.
 List<Widget> standing({
   required Object key,
   required Camera camera,
@@ -36,7 +36,6 @@ List<Widget> standing({
   required bool round,
   double roundness = 0,
   Path? outline,
-  double high = 0,
   required Widget child,
 }) {
   final scale = pose.scale;
@@ -55,6 +54,7 @@ List<Widget> standing({
   );
   final above = max(0.0, pose.lift - pose.ground);
   // The shadow of something tall begins at its foot.
+  final high = outline == null ? 0.0 : thickness;
   final reach = above + (outline == null ? thickness * scale : 0);
   // Its shadow is narrower meanwhile.
   final narrowed = turning ? max(0.05, cos(pi * pose.turned).abs()) : 1.0;
@@ -202,10 +202,14 @@ Rect _seen(Widget drawn) {
     // A shadow goes on for some way beyond its outline. That is also enough for
     // the sides of the thing itself, down to the edge that it stands on.
     CastShadow() => MatrixUtils.transformRect(transform, thing.reach(size)),
-    // As far as [Look.standingToken] may go.
-    TokenPiece(:final rise) when rise > 0 => MatrixUtils.transformRect(
-      transform * Matrix4.translationValues(0, 0, rise) as Matrix4,
-      (Offset.zero & size).inflate(width * 0.4),
+    TokenPiece(lean: _?) => MatrixUtils.transformRect(
+      transform,
+      Rect.fromLTRB(
+        Look.vesselReach.left * width,
+        Look.vesselReach.top * width,
+        Look.vesselReach.right * width,
+        Look.vesselReach.bottom * width,
+      ),
     ),
     _ => MatrixUtils.transformRect(transform, Offset.zero & size),
   };
@@ -259,7 +263,12 @@ class PieceLayer extends StatelessWidget {
     return IgnorePointer(
       child: ExcludeSemantics(
         child: RepaintBoundary(
-          child: _moving || group == PieceGroup.onShow
+          child:
+              _moving ||
+                  group == PieceGroup.onShow ||
+                  group == PieceGroup.onTable &&
+                      _hasLids(look) &&
+                      motion.movesWild
               ? ListenableBuilder(
                   listenable: motion.ticks,
                   builder: (context, _) => _pieces(look, lights),
@@ -269,6 +278,19 @@ class PieceLayer extends StatelessWidget {
       ),
     );
   }
+
+  /// Whether the wild tokens of a look can be shut.
+  static bool _hasLids(Look look) => switch (look.statureOf(null)) {
+    null => false,
+    (:final rim, step: _, :final top) => top > rim,
+  };
+
+  /// How far open a token is, in fifths, so that not every moment of it is another
+  /// picture.
+  double _opennessOf(Look look, Sprite sprite) =>
+      sprite.id == wildKind && _hasLids(look)
+      ? (motion.openness(sprite) * 5).round() / 5
+      : 1;
 
   bool _draws(Sprite sprite, Duration now) {
     if (sprite.isTravelling(now)) return _moving;
@@ -311,11 +333,10 @@ class PieceLayer extends StatelessWidget {
                   when passed >= layout.deckRow)
                 sprite,
           ];
-    // In a pile of tokens only the light of the top one is seen. In a cluster none
-    // of them is covered.
-    final clusters = layout.clusters;
+    // In a pile of tokens only the light of the top one is seen. Those in clusters
+    // have none.
     final tops = <int, int>{
-      if (!_moving && clusters == null)
+      if (!_moving && layout.clusters == null)
         for (final sprite in sprites)
           if (sprite.to case InPile(:final kind, :final level)) kind: level,
     };
@@ -334,7 +355,7 @@ class PieceLayer extends StatelessWidget {
         (sprite.type == PieceType.card ? lights.cards : shines(sprite));
     Object? pictureOf(Sprite sprite) => switch (sprite.to) {
       _ when _moving || varies(sprite) => null,
-      InPile(:final kind) => clusters?.groupOf(kind) ?? kind,
+      InPile(:final kind) => kind,
       _ when piled.contains(sprite) => 'piled',
       OffDeck(:final passed) when passed != passed.roundToDouble() => null,
       final place => place,
@@ -375,7 +396,10 @@ class PieceLayer extends StatelessWidget {
               of: (
                 look,
                 layout,
-                [for (final piece in there) piece.serial].join(' '),
+                [
+                  for (final piece in there)
+                    (piece.serial, _opennessOf(look, piece)),
+                ].join(' '),
               ),
               things: () => [for (final piece in there) ...drawn(piece)],
             ),
@@ -400,16 +424,15 @@ class PieceLayer extends StatelessWidget {
     Pose pose,
     Widget child, {
     Path? outline,
-    double high = 0,
+    double? thickness,
   }) => standing(
     key: key,
     camera: layout.camera,
     pose: pose,
     size: layout.tokenSize,
-    thickness: layout.tokenThickness,
+    thickness: thickness ?? layout.tokenThickness,
     round: true,
     outline: outline,
-    high: high,
     child: child,
   );
 
@@ -453,23 +476,23 @@ class PieceLayer extends StatelessWidget {
         final resource = sprite.id == wildKind
             ? null
             : Resource.values[sprite.id];
-        final rise = look.tokenRise(resource) * layout.token;
-        final which = sprite.serial;
+        final stature = look.statureOf(resource);
         return _token(
           sprite.serial,
           pose,
           TokenPiece(
             kind: sprite.id,
             thickness: layout.tokenThickness,
-            rise: rise,
-            which: which,
+            lean: stature == null ? null : layout.leanOf(sprite.id),
+            open: _opennessOf(look, sprite),
             covered: covered,
             loose: sprite.to is! InPile,
           ),
-          outline: rise > 0
-              ? look.tokenOutline(layout.tokenSize, resource, which)
-              : null,
-          high: rise > 0 ? rise + layout.tokenThickness : 0,
+          outline: stature == null
+              ? null
+              : look.vesselOutline(layout.tokenSize, resource),
+          // It is drawn at the level of its rim.
+          thickness: stature == null ? null : stature.rim * layout.token,
         );
       case PieceType.patron:
         return standing(

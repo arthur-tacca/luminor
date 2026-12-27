@@ -1,9 +1,11 @@
 """What the barrels of Plunder and the baskets of Bazaar have in common: they have
-the shapes of the resources, stand side by side, and are drawn by the game as if they
-were painted on the table.
+the shapes of the resources, stand on the table and on one another, and are drawn by
+the game as if they were painted on something flat.
 
 A token is 2 units across, and a vessel stands on z = 0.
 """
+import re
+
 import leds
 from pour import hull, pour
 from stuff import *
@@ -15,16 +17,20 @@ KINDS = ['white', 'blue', 'green', 'red', 'black', 'wild']
 # other's way.
 SIZE = {'white': 1.16, 'blue': 1.12, 'green': 1.14, 'red': 1.16, 'black': 1.13}
 
-# How much further each of the pictures of a token has it turned, in degrees. In the
-# game they stand side by side, and nobody has put them down all alike (`_turnOf` in
-# lib/ui/looks/vessels.dart). With its lid open a chest has no room to be turned so far.
-TURNS = {kind: (0, 14, -7 if kind == 'wild' else -17) for kind in KINDS}
-TOKENS = [kind + (f'-{i}' if i else '') for kind in KINDS for i in range(3)]
 
-# From where the game sees each kind of token on the table, on whatever screen: how
-# far to the left and towards the viewer a point of the table is seen that is one
-# unit below another.
-SEEN = {'white': (0.22, 0.57), 'blue': (0.22, 0.51), 'green': (0.22, 0.44), 'red': (0.22, 0.38), 'black': (0.22, 0.31), 'wild': (0.22, 0.25)}
+def tokens_of(seen, lids=1):
+    """What the pictures of the tokens are called. There is one of each kind for every
+    direction it is [seen] from, and one of the wild one for each of so many [lids] as
+    well: "blue", "blue-1", "wild-1-lid3". The game knows them by the same names
+    (`_tokenOf` in lib/ui/looks/vessels.dart)."""
+    return [kind + (f'-{i}' if i else '') + (f'-lid{k}' if k else '')
+            for kind in KINDS for i in range(len(seen[kind])) for k in range(lids if kind == 'wild' else 1)]
+
+
+def named(token):
+    """Which kind that is, the number of the direction and that of the lid."""
+    kind, view, lid = re.fullmatch(r'([a-z]+)(?:-(\d))?(?:-lid(\d))?', token).groups()
+    return kind, int(view or 0), int(lid or 0)
 
 
 # ---- outlines
@@ -160,6 +166,10 @@ def floor_(line, d, z, mat, thick=0.05):
 
 # ---- how they are seen
 
+# How wide a line round a token is, in units.
+LINE = 0.038
+
+
 def edged(a, colour, wide):
     """With a line round it that is [wide], in points of the picture. A black thing
     needs one, as it is seen on what is dark."""
@@ -169,6 +179,7 @@ def edged(a, colour, wide):
     solid_ = a[..., 3:]
     line = np.maximum(out[..., None], solid_)
     return np.dstack([(a[..., :3] * solid_ + tone * (line - solid_)) / np.maximum(line, 1e-6), line])
+
 
 def beam(energy, colour, across):
     """Light from something round in the sky that is so many degrees [across]. It comes from
@@ -203,21 +214,24 @@ class Vessel:
 
 # The part of the level of the rim that a picture of a vessel shows: to the left and
 # right of its middle, and away from the viewer and towards them. A vessel that is
-# drawn in the game goes on that far beyond the token that it is.
-ROOM = (-1.5, 1.3, 1.35, -1.75)
+# drawn in the game goes on that far beyond the token that it is (`Look.vesselReach`).
+ROOM = (-1.95, 1.95, 1.7, -2.65)
 
 
-def painted(kind, high, raw, out, wide):
+def painted(seen, high, raw, out, wide, line=None):
     """Takes a vessel the way the game draws it: as if it were painted on something
-    flat at the level of its rim, for it to look right from where it is seen. What
-    is lower lies further to the left and nearer the viewer there. When it turns up
-    to face the viewer it is still a vessel that is seen aslant from above."""
-    x, y = SEEN[kind]
+    flat at the level of its rim, for it to look right from where it is seen. That
+    is (x, y): how far to the left and towards the viewer a point is seen that is one
+    unit below another (`Camera.leanAt`). When it turns up to face the viewer it is
+    still a vessel that is seen aslant from above.
+
+    It can have a [line] round it, of that colour."""
+    x, y = seen
     to = Vector((0, 0, high))
     from_ = Vector((-x, -y, 1)).normalized()
     scene = bpy.context.scene
     size = scene.render.resolution_x
-    across = 4.3
+    across = 6.2
     cam = camera(tuple(to + from_ * 30), tuple(to), ortho=across)
     bpy.context.view_layer.update()
     right, up = (cam.matrix_world.to_3x3() @ Vector(v) for v in ((1, 0, 0), (0, 1, 0)))
@@ -234,4 +248,7 @@ def painted(kind, high, raw, out, wide):
     # Across, each point is a step to the right; down, one towards the viewer.
     im = im.transform((wide * over, tall * over), Image.AFFINE,
                       (a[0, 0] * step, -a[0, 1] * step, c[0], a[1, 0] * step, -a[1, 1] * step, c[1]), Image.BICUBIC)
-    im.resize((wide, tall), Image.LANCZOS).save(out, quality=90, method=6)
+    if line:
+        a = np.asarray(im).astype(np.float32) / 255
+        im = Image.fromarray((edged(a, line, LINE / step) * 255 + 0.5).astype(np.uint8))
+    im.convert('RGBa').resize((wide, tall), Image.LANCZOS).convert('RGBA').save(out, quality=90, method=6)

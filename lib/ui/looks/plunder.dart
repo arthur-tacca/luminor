@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/widgets.dart';
 
 import '../../game/game.dart';
+import '../clusters.dart';
 import '../shapes.dart';
 import 'brushes.dart';
 import 'pictures.dart';
@@ -265,12 +266,45 @@ class Plunder extends VesselLook {
 
   // ---- the tokens
 
-  /// The barrels are 0.98 high for a radius of 1, and the chest is 0.62, where a
-  /// chip is 0.18 (tool/art/barrels.py).
+  /// A barrel is 2.7 high for a radius of 1. A chest is 1.24 without its lid and 1.74
+  /// with it, and higher still when it is open (tool/art/barrels.py).
   @override
-  double get rise => 0.4;
+  Stature get stature => (rim: 1.35, step: 1.35, top: 1.35);
   @override
-  double get wildRise => 0.22;
+  Stature get wildStature => (rim: 0.62, step: 0.87, top: 1.22);
+
+  @override
+  int lidsOf(Resource? resource) => resource == null ? 6 : 1;
+
+  @override
+  List<Offset> seenFrom(Resource? resource) => switch (resource) {
+    Resource.white => const [
+      Offset(0.16, -0.485),
+      Offset(-0.045, -0.33),
+      Offset(-0.17, -0.24),
+    ],
+    Resource.blue => const [
+      Offset(0.25, -0.485),
+      Offset(0.015, -0.33),
+      Offset(-0.105, -0.24),
+    ],
+    Resource.green => const [
+      Offset(0.16, -0.365),
+      Offset(0.065, -0.305),
+      Offset(-0.025, -0.26),
+    ],
+    Resource.red => const [
+      Offset(0.25, -0.365),
+      Offset(0.03, -0.26),
+      Offset(-0.065, -0.23),
+    ],
+    Resource.black => const [
+      Offset(0.16, -0.26),
+      Offset(0.1, -0.235),
+      Offset(-0.015, -0.23),
+    ],
+    null => const [Offset(0.23, -0.245), Offset(0.09, -0.23)],
+  };
 
   @override
   Path wildOutline(Rect face) {

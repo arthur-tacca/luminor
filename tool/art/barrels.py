@@ -1,20 +1,35 @@
 """The tokens of Plunder: open barrels in the shapes of the resources, full of what
 pirates carry off, and for the wild one a chest of doubloons. There are a few large
-things in each, as they are to be told apart where a barrel is 6 mm across.
+things in each, as they are to be told apart where a barrel is 5 mm across.
 """
 from PIL import ImageFont
 
 from vessels import *
 
-# The colour of the painted hoop of each.
-HOOP = {'white': '#f6f2e6', 'blue': '#2453e0', 'green': '#22a045', 'red': '#d81e2a'}
-HIGH, WALL = 0.98, 0.085
+# From where the game sees each kind on the table (`vessels.painted`): on a screen that
+# is wider than it is high, on an upright one, and on a large one, where all of them are
+# in one rank under the market. A barrel is so high that a little more or less is to be
+# seen.
+SEEN = {
+    'white': [(0.16, 0.485), (-0.045, 0.33), (-0.17, 0.24)],
+    'blue': [(0.25, 0.485), (0.015, 0.33), (-0.105, 0.24)],
+    'green': [(0.16, 0.365), (0.065, 0.305), (-0.025, 0.26)],
+    'red': [(0.25, 0.365), (0.03, 0.26), (-0.065, 0.23)],
+    'black': [(0.16, 0.26), (0.1, 0.235), (-0.015, 0.23)],
+    'wild': [(0.23, 0.245), (0.09, 0.23)],
+}
+
+# The colour of the hoops of each. They are the outline by which its shape is known.
+HOOP = {'white': '#ffffff', 'blue': '#1552ff', 'green': '#0fae3c', 'red': '#f3121f'}
+
+# A barrel is as high as real ones are, and its ends are a sixth narrower than its belly.
+HIGH, WALL, BULGE = 2.7, 0.085, 0.165
 MIDDLE = 0.5 * HIGH
 
 
 def inwards(z):
     """How far in the outside is at some height: it is widest at the belly."""
-    return 0.115 * abs((z - MIDDLE) / (HIGH - MIDDLE)) ** 2.0
+    return BULGE * abs((z - MIDDLE) / (HIGH - MIDDLE)) ** 2.0
 
 
 def opening(line, more=0.0):
@@ -33,6 +48,12 @@ def iron():
     return mat('iron', lambda: nodes('iron', Base_Color=rgb('#4b4e56'), Metallic=0.85, Roughness=0.38)[0])
 
 
+def enamel(colour):
+    """Paint that keeps its colour in the shade as well."""
+    c = rgb(colour)
+    return mat('enamel ' + colour, lambda: nodes('enamel ' + colour, Base_Color=c, Roughness=0.3, Coat_Weight=0.5, Coat_Roughness=0.12, Emission_Color=c, Emission_Strength=0.18)[0])
+
+
 def jet():
     return mat('jet', lambda: nodes('jet', Base_Color=rgb('#020203'), Roughness=0.5, Specular_IOR_Level=0.22)[0])
 
@@ -44,8 +65,8 @@ def hoop(line, z0, z1, thick, m):
 
 
 def barrel(line, kind):
-    """The black one has nothing but black hoops, on paler wood than the others, so that
-    they are seen to be black."""
+    """Its hoops are all in the colour of the resource. The black ones are on paler wood
+    than the others, so that they are seen to be black."""
     black = kind == 'black'
     outer = [(inwards(z), z) for z in np.linspace(0.0, HIGH, 12)]
     outer[-1] = (inwards(HIGH) + 0.002, HIGH - 0.018)
@@ -56,10 +77,10 @@ def barrel(line, kind):
     core = mat('core', lambda: paint('#1d1108', rough=0.95, coat=0))
     up, down = np.linspace(0.02, HIGH - 0.05, 7), np.linspace(HIGH - 0.05, 0.02, 7)
     band(line, [(inwards(z) + 0.035, z) for z in up] + [(inwards(z) + 0.05, z) for z in down], core)
-    other = jet() if black else iron()
-    hoop(line, 0.82 * HIGH, 0.925 * HIGH, 0.02, other)
-    hoop(line, 0.51 * HIGH, 0.64 * HIGH, 0.0275 if black else 0.022, other if black else paint(HOOP[kind], rough=0.32, coat=0.5))
-    hoop(line, 0.18 * HIGH, 0.32 * HIGH, 0.022, other)
+    # Two hoops near each end and none about its belly, as a real one has them.
+    for far, wide in ((0.045, 0.25), (0.538, 0.22)):
+        for low in (far, HIGH - far - wide):
+            hoop(line, low, low + wide, 0.04, jet() if black else enamel(HOOP[kind]))
     floor_(line, 0.14, 0.12, paint('#2b190d', rough=0.95, coat=0))
 
 
@@ -67,11 +88,12 @@ def barrel(line, kind):
 # its things about the origin. The rim is at HIGH.
 
 class Sight:
-    """From where a barrel is looked at. Some of what is in them is laid for that, as a
-    label is to be read and what lies higher is seen further off."""
+    """From where a barrel is looked at, as in SEEN. Some of what is in them is laid for
+    that, as a label is to be read and what lies higher is seen further off."""
 
-    def __init__(self, eye):
-        self.eye = Vector(eye).normalized()
+    def __init__(self, x, y):
+        self.lean = x, y
+        self.eye = Vector((-x, -y, 1)).normalized()
         self.up = (Vector((0, 1, 0)) - self.eye * self.eye.y).normalized()
         self.right = self.up.cross(self.eye)
 
@@ -83,8 +105,8 @@ class Sight:
         return Vector((p.x, p.y, HIGH + above))
 
 
-# On the table, and on a card, which shows it from straight above.
-TABLE, ABOVE = Sight((-0.2, -0.47, 0.87)), Sight((0, 0, 1))
+# A card shows it from straight above.
+ABOVE = Sight(0, 0)
 
 
 def put(made, where):
@@ -155,9 +177,9 @@ def coconuts(line, sight):
     for t, seed, turn, tip in ((76, 3, 20, -4), (196, 5, 140, -6), (-44, 8, 250, -6)):
         out = 0.45 if seed == 3 else 0.48
         x, y = out * math.cos(math.radians(t)), out * math.sin(math.radians(t))
-        if sight is TABLE:
-            x, y = (a - s * h for a, s in zip((x, y), SEEN['white']))
-        else:
+        # The higher they are the further off they are seen, so they are laid nearer.
+        x, y = (a - s * h for a, s in zip((x, y), sight.lean))
+        if sight is ABOVE:
             tip = -28
         put(half_nut(0.74, seed), Matrix.Translation((x, y, HIGH + h)) @ Matrix.Rotation(math.radians(tip), 4, 'X') @ Matrix.Scale(0.42 / 0.74, 4) @ Matrix.Rotation(math.radians(turn), 4, 'Z'))
     floor_(line, inwards(HIGH - 0.45) + WALL + 0.01, HIGH - 0.45, paint('#24150b', rough=0.95, coat=0))
@@ -204,10 +226,10 @@ def bottle():
 def rum(line, sight):
     """Two bottles, whose labels look at whoever looks."""
     straw(line, HIGH - 0.32)
-    if sight is TABLE:
-        feet, rise, size = ((sight.at(-0.5, -0.47, -0.02), 66), (sight.at(0.18, -0.38, -0.02), 57)), math.radians(27), 0.71
-    else:
+    if sight is ABOVE:
         feet, rise, size = ((sight.at(-0.5, -0.66, 0.1), 84), (sight.at(0.28, -0.54, 0.1), 71)), math.radians(5), 0.8
+    else:
+        feet, rise, size = ((sight.at(-0.5, -0.47, -0.02), 66), (sight.at(0.18, -0.38, -0.02), 57)), math.radians(27), 0.71
     for foot, way in feet:
         way = math.radians(way)
         axis = Vector((math.cos(way) * math.cos(rise), math.sin(way) * math.cos(rise), math.sin(rise)))
@@ -463,17 +485,25 @@ def stacked(got, far, thick, above, most=0.17):
     return out
 
 
-# Half as wide and deep as it is, how high, and how far towards the viewer its
-# middle is, as its lid lies open behind it.
-CHEST = (0.95, 0.62, 0.62, -0.32)
+# Half as wide and deep as it is, how high without its lid, and how far towards the
+# viewer its middle is, as its lid lies open behind it. And how high the lid is.
+CHEST = (0.95, 0.62, 1.24, -0.32)
+LID = 0.5
+
+# By how many degrees the lid is open in each of the pictures of a chest. Only one of
+# them is open in the game, and the lids are seen to move.
+LIDS = [105, 84, 62, 40, 20, 0]
 
 
 def chest():
     w, d, h, y = CHEST
     dark = mat('chest', lambda: shaded(wood(8, '#4d2412', '#8e4b22', 'x', 0.5, 0.2)))
     box_ = Outline([(-w, y - d), (w, y - d), (w, y + d), (-w, y + d)])
-    walls(box_, 4, [(0.0, 0.0), (0.0, h - 0.015), (0.015, h), (0.075, h), (0.09, h - 0.015), (0.09, 0.05)], dark, 0.0, seed=2, uneven=0)
-    for low, high in ((h - 0.13, h + 0.01), (0.0, 0.1)):
+    # Three boards high, on every side.
+    for i in range(3):
+        a, b = h * i / 3, h * (i + 1) / 3
+        walls(box_, 4, [(0.012, a), (0.0, a + 0.014), (0.0, b - 0.014), (0.012, b), (0.075, b), (0.09, b - 0.015), (0.09, a + 0.01)], dark, 0.0, seed=2 + i, uneven=0)
+    for low, high in ((h - 0.13, h + 0.01), (0.0, 0.12)):
         band(box_, [(-0.02, low), (-0.02, high), (0.035, high), (0.035, low)], brass())
     floor_(box_, 0.02, 0.08, dark)
     for side in (-1, 1):
@@ -482,14 +512,17 @@ def chest():
     rod(0.045, 0.03, (0, y - d - 0.07, h - 0.11), paint('#2a1608', rough=0.8, coat=0), (90, 0, 0))
 
 
-def lid(open_=-105):
-    """Half a barrel, hinged at the back and laid open: its hollow side is seen."""
+def lid(open_):
+    """Hinged at the back, and open by so many degrees: its hollow side is seen then. It
+    is flat enough for another chest to stand on it when it is shut."""
     w, d, h, y = CHEST
     inner = mat('lining', lambda: shaded(wood(5, '#5f2c16', '#a05a2c', 'x', 0.55, 0.1)))
-    n, rise = 9, 0.44
     # As it is when shut: over the box, with its hinge at (y + d, h).
-    line = [(y - d * math.cos(math.pi * k / n), h + rise * math.sin(math.pi * k / n)) for k in range(n + 1)]
-    ca, sa = math.cos(math.radians(open_)), math.sin(math.radians(open_))
+    side = [(0.0, 0.0), (0.0, 0.2), (0.05, 0.36), (0.17, LID)]
+    a, b = y - d + side[-1][0], y + d - side[-1][0]
+    line = [(y - d + u, h + v) for u, v in side] + [(a + (b - a) * k / 4, h + LID) for k in range(1, 4)] + [(y + d - u, h + v) for u, v in reversed(side)]
+    n = len(line) - 1
+    ca, sa = math.cos(math.radians(-open_)), math.sin(math.radians(-open_))
 
     def back(x, v, z):
         v, z = v - (y + d), z - h
@@ -550,11 +583,24 @@ FULL_OF = {'white': coconuts, 'blue': rum, 'green': limes, 'red': apples, 'black
 SKY = 0.62
 
 
-def vessel(kind, sight=TABLE, draft=False):
+def filled(kind, line, sight):
+    """What is in it. All of that was laid out for barrels with ends that are not as
+    narrow, and so it is somewhat smaller here."""
+    before = set(bpy.data.objects)
+    FULL_OF[kind](line, sight)
+    bpy.context.view_layer.update()
+    about = Matrix.Translation((0, 0, HIGH)) @ Matrix.Scale((1 - BULGE) / (1 - 0.115), 4) @ Matrix.Translation((0, 0, -HIGH))
+    for o in bpy.data.objects:
+        if o not in before and o.parent is None:
+            o.matrix_world = about @ o.matrix_world
+
+
+def vessel(kind, sight, draft=False, open_=LIDS[0]):
+    """One of a kind. A chest that is shut is empty, as nobody sees that."""
     if kind == 'wild':
-        return Vessel(collected(lambda: (chest(), lid(), doubloons(draft))), CHEST[2])
+        return Vessel(collected(lambda: (chest(), lid(open_), doubloons(draft) if open_ else None)), CHEST[2])
     line = outline_of(kind)
-    return Vessel(collected(lambda: (barrel(line, kind), FULL_OF[kind](line, sight))), HIGH)
+    return Vessel(collected(lambda: (barrel(line, kind), filled(kind, line, sight))), HIGH)
 
 
 def casks():

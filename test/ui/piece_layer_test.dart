@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:luminor/game/game.dart';
 import 'package:luminor/ui/arrangement.dart';
 import 'package:luminor/ui/board_layout.dart';
+import 'package:luminor/ui/clusters.dart';
 import 'package:luminor/ui/game_controller.dart';
 import 'package:luminor/ui/looks/look.dart';
 import 'package:luminor/ui/looks/prototype.dart';
@@ -20,30 +21,43 @@ final rules = Rules(shippedData());
 
 const screens = [Size(780, 360), Size(1280, 800), Size(412, 915)];
 
-/// A look whose tokens are taller than chips, and stand side by side. They go on
-/// beyond their room as far as they may.
+/// A look whose tokens are vessels, of which the wild ones can be shut. They are
+/// drawn as far beyond their room as they may be.
 class Tall extends Prototype {
-  static const double beyond = 0.4;
+  @override
+  Stature? statureOf(Resource? resource) => resource == null
+      ? (rim: 0.6, step: 0.8, top: 1.2)
+      : (rim: 1.3, step: 1.3, top: 1.3);
 
   @override
-  bool get inClusters => true;
+  void vessel(
+    Canvas canvas,
+    Size size,
+    Resource? resource, {
+    required Offset lean,
+    required double open,
+  }) => canvas.drawRect(reachOf(size.width), Paint());
 
-  @override
-  double tokenRise(Resource? resource) => resource == null ? 0.2 : 0.4;
-
-  @override
-  void standingToken(Canvas canvas, Size size, Resource? resource, int which) =>
-      canvas.drawRect(
-        (Offset.zero & size).inflate(size.width * beyond),
-        Paint(),
-      );
+  /// All that such a token may cover, with its room at the origin.
+  static Rect reachOf(double width) => Rect.fromLTRB(
+    Look.vesselReach.left * width,
+    Look.vesselReach.top * width,
+    Look.vesselReach.right * width,
+    Look.vesselReach.bottom * width,
+  );
 }
 
-BoardLayout layoutFor(Size size, {bool inClusters = false}) => BoardLayout(
+BoardLayout layoutFor(Size size, {Look? vessels}) => BoardLayout(
   size,
   playerCount: 4,
   patronCount: 5,
-  inClusters: inClusters ? rules.data.setupFor(4) : null,
+  clusters: vessels == null
+      ? null
+      : Clusters.ways(
+          rules.data.setupFor(4),
+          coloured: vessels.statureOf(Resource.white)!,
+          wild: vessels.statureOf(null)!,
+        ),
 );
 
 /// How long the edges of a card in this [pose] are on the screen. Of two that
@@ -312,11 +326,10 @@ void main() {
       expect(left[wildKind], piles[wildKind]);
     });
 
-    testWidgets('tokens that are taller than chips stand side by side, each with '
-        'a shadow and a number of its own, and none of them is cut off, on '
-        '$name', (tester) async {
+    testWidgets('vessels stand in clusters, each with a shadow and seen from '
+        'where it is, and none of them is cut off, on $name', (tester) async {
       final look = Tall();
-      final layout = layoutFor(size, inClusters: true);
+      final layout = layoutFor(size, vessels: look);
       final game = GameController(
         rules,
         rules.newGame(names: ['A', 'B', 'C', 'D'], random: Random(1)),
@@ -326,8 +339,8 @@ void main() {
       addTearDown(game.dispose);
       motion.advance(const Duration(seconds: 20));
 
-      /// The tokens that a layer draws, by their kind.
-      Future<Map<int, List<TokenPiece>>> tokensOf(PieceGroup group) async {
+      /// Where the tokens are that a layer draws, by their kind.
+      Future<Map<int, List<Offset>>> tokensOf(PieceGroup group) async {
         await tester.pumpWidget(
           LookScope(
             look: look,
@@ -342,16 +355,14 @@ void main() {
             ),
           ),
         );
-        final kinds = <int, List<TokenPiece>>{};
-        for (final token in tester.widgetList<TokenPiece>(
-          find.byType(TokenPiece),
-        )) {
-          (kinds[token.kind] ??= []).add(token);
+        final kinds = <int, List<Offset>>{};
+        for (final element in find.byType(TokenPiece).evaluate()) {
+          final token = element.widget as TokenPiece;
+          (kinds[token.kind] ??= []).add(
+            tester.getCenter(find.byWidget(token)),
+          );
           expect(token.covered, isFalse);
-          final resource = token.kind == wildKind
-              ? null
-              : Resource.values[token.kind];
-          expect(token.rise, look.tokenRise(resource) * layout.token);
+          expect(token.lean, layout.leanOf(token.kind));
         }
         final shadows = tester
             .widgetList<CastShadow>(find.byType(CastShadow))
@@ -360,32 +371,37 @@ void main() {
         return kinds;
       }
 
-      void expectWhole(Map<int, List<TokenPiece>> clusters) {
-        for (final MapEntry(key: kind, value: tokens) in clusters.entries) {
-          for (final (level, token) in tokens.indexed) {
-            final picture = tester
-                .widget<Pictured>(
-                  find.ancestor(
-                    of: find.byWidget(token),
-                    matching: find.byType(Pictured),
-                  ),
-                )
-                .region!
-                .inflate(0.01);
-            // They are drawn from the far edge on, so whichever this is.
-            expect(level, lessThan(tokens.length));
-            final box = layout
-                .pileToken(kind, level)
-                .inflate(Tall.beyond * layout.token);
+      /// Looks at each of the first [counts] of a kind.
+      void expectWhole(Map<int, int> counts) {
+        for (final MapEntry(key: kind, value: count) in counts.entries) {
+          final picture = tester
+              .widget<Pictured>(
+                find
+                    .ancestor(
+                      of: find.byWidgetPredicate(
+                        (widget) => widget is TokenPiece && widget.kind == kind,
+                      ),
+                      matching: find.byType(Pictured),
+                    )
+                    .first,
+              )
+              .region!
+              .inflate(0.01);
+          final Stature(:rim) = look.statureOf(
+            kind == wildKind ? null : Resource.values[kind],
+          )!;
+          for (var level = 0; level < count; level++) {
+            final at = layout.pileToken(kind, level);
+            final reach = Tall.reachOf(layout.token).shift(at.topLeft);
             for (final corner in [
-              box.topLeft,
-              box.topRight,
-              box.bottomLeft,
-              box.bottomRight,
+              reach.topLeft,
+              reach.topRight,
+              reach.bottomLeft,
+              reach.bottomRight,
             ]) {
               final seen = layout.camera.project(
                 corner,
-                layout.tokenThickness + token.rise,
+                layout.pileLift(kind, level) + rim * layout.token,
               );
               expect(picture.contains(seen), isTrue, reason: 'kind $kind');
             }
@@ -394,36 +410,107 @@ void main() {
       }
 
       final clusters = await tokensOf(PieceGroup.onTable);
-      expect(clusters.keys, unorderedEquals([0, 1, 2, 3, 4, wildKind]));
-      expect(
-        clusters.values.map((tokens) => tokens.length),
-        unorderedEquals([7, 7, 7, 7, 7, 5]),
-      );
-      final numbers = [
-        for (final tokens in clusters.values)
-          for (final token in tokens) token.which,
-      ];
-      expect(numbers.toSet(), hasLength(numbers.length));
-      expectWhole(clusters);
+      final counts = {
+        for (var kind = 0; kind < 5; kind++) kind: 7,
+        wildKind: 5,
+      };
+      expect({
+        for (final MapEntry(:key, :value) in clusters.entries)
+          key: value.length,
+      }, counts);
+      expectWhole(counts);
 
-      // One that is taken keeps its number, and the others stay where they are.
+      // Whichever is taken, the others stay where they are.
       final red = Resource.red.index;
-      final before = {for (final token in clusters[red]!) token.which};
       game.pick(Resource.red);
       motion.show(Arrangement.of(game));
-      late int taken;
       for (final group in [PieceGroup.moving, PieceGroup.staged]) {
         final alone = await tokensOf(group);
         expect(alone.keys, [red]);
-        taken = alone[red]!.single.which;
-        expect(before, contains(taken));
+        expect(alone[red], hasLength(1));
         motion.advance(const Duration(seconds: 40));
       }
       final left = await tokensOf(PieceGroup.onTable);
-      expect({
-        for (final token in left[red]!) token.which,
-      }, before.difference({taken}));
-      expectWhole(left);
+      expect(left[red], hasLength(6));
+      expect(clusters[red], containsAll(left[red]!));
+      expect(left[wildKind], clusters[wildKind]);
+      expectWhole({...counts, red: 6});
+    });
+
+    testWidgets('of the vessels that can be shut only one is open, whatever '
+        'becomes of them, on $name', (tester) async {
+      final look = Tall();
+      final layout = layoutFor(size, vessels: look);
+      final game = GameController(
+        rules,
+        rules.newGame(names: ['A', 'B', 'C', 'D'], random: Random(1)),
+      );
+      final motion = Motion(layout.wayBetween)..show(Arrangement.of(game));
+      addTearDown(motion.dispose);
+      addTearDown(game.dispose);
+      game.addListener(() => motion.show(Arrangement.of(game)));
+      motion.advance(const Duration(seconds: 20));
+      await tester.pumpWidget(
+        LookScope(
+          look: look,
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: ListenableBuilder(
+              listenable: motion,
+              builder: (context, _) => Stack(
+                children: [
+                  for (final group in PieceGroup.values)
+                    PieceLayer(
+                      motion: motion,
+                      layout: layout,
+                      data: rules.data,
+                      group: group,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      /// How far each of them is open.
+      List<double> lids() => [
+        for (final token in tester.widgetList<TokenPiece>(
+          find.byType(TokenPiece),
+        ))
+          if (token.kind == wildKind) token.open,
+      ];
+
+      /// Lets everything arrive, and gives how far open the one is that is open at
+      /// each moment until then.
+      Future<List<double>> watch() async {
+        final seen = <double>[];
+        do {
+          motion.advance(motion.now + const Duration(milliseconds: 20));
+          await tester.pump();
+          expect(lids().where((open) => open > 0).length, lessThan(2));
+          seen.add(lids().reduce(max));
+        } while (motion.isMoving);
+        return seen;
+      }
+
+      // The one that is staged with a card stays as it is, there and back.
+      const card = StagedFromMarket(3, 1);
+      expect(lids()..sort(), [0, 0, 0, 0, 1]);
+      game.stage(card);
+      expect(await watch(), everyElement(1));
+      game.clearStage();
+      expect(await watch(), everyElement(1));
+      // When it is taken it is shut, and the next is opened.
+      game.stage(card);
+      expect(await watch(), everyElement(1));
+      game.play(game.reserveMove!);
+      final taken = await watch();
+      expect(taken.first, 1);
+      expect(taken, contains(0));
+      expect(taken.toSet().length, greaterThan(4));
+      expect(taken.last, 1);
+      expect(lids()..sort(), [0, 0, 0, 1]);
     });
 
     testWidgets('what lies still is one picture for each place, but for the '

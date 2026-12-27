@@ -198,6 +198,61 @@ class Motion extends ChangeNotifier {
   int lyingInPile(int kind) =>
       _piles[kind].where((token) => !token.isTravelling(_now)).length;
 
+  /// The wild tokens, and whether any of them is on its way.
+  Iterable<Sprite> get _wild => sprites.where(
+    (sprite) => sprite.type == PieceType.token && sprite.id == wildKind,
+  );
+  bool get movesWild => _wild.any((sprite) => sprite.isTravelling(_now));
+
+  /// How far open a wild token is, from 0 to 1, in a look where they can be shut. No
+  /// more than one of them is ever open: the one that is staged, or else the one that
+  /// would be taken next. When it is another one's turn, as they are on their way,
+  /// the first shuts, and then the other one opens.
+  double openness(Sprite token) {
+    final wild = _wild.toList();
+    final moving = wild.where((sprite) => sprite.isTravelling(_now));
+    final will = identical(_toOpen(wild, (sprite) => sprite.to), token);
+    if (moving.isEmpty) return will ? 1 : 0;
+    Place before(Sprite sprite) {
+      if (!sprite.isTravelling(_now)) return sprite.to;
+      var place = sprite.from;
+      while (place is Midway) {
+        place = place.from;
+      }
+      return place;
+    }
+
+    final was = identical(_toOpen(wild, before), token);
+    if (was == will) return will ? 1 : 0;
+    final begin = moving.map((sprite) => sprite.begin).reduce(_earlier);
+    final end = moving.map((sprite) => sprite.end).reduce(_later);
+    final done = (_now - begin).inMicroseconds / (end - begin).inMicroseconds;
+    double smooth(double x) => x <= 0
+        ? 0
+        : x >= 1
+        ? 1
+        : x * x * (3 - 2 * x);
+    return will ? smooth((done - 0.55) / 0.45) : 1 - smooth(done / 0.45);
+  }
+
+  static Duration _earlier(Duration a, Duration b) => a < b ? a : b;
+  static Duration _later(Duration a, Duration b) => a > b ? a : b;
+
+  /// Which of the [wild] tokens is the open one if that is where they are.
+  static Sprite? _toOpen(List<Sprite> wild, Place Function(Sprite) placeOf) {
+    Sprite? next;
+    var top = -1;
+    for (final sprite in wild) {
+      final place = placeOf(sprite);
+      if (place is WithStaged) return sprite;
+      if (place case InPile(:final level) when level > top) {
+        top = level;
+        next = sprite;
+      }
+    }
+    return next;
+  }
+
   /// How many cards are on their way back onto the deck of [tier].
   int returningToDeck(int tier) => _leaving.where((sprite) {
     final to = sprite.to;

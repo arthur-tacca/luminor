@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../game/game.dart';
 import '../arrangement.dart';
 import '../board_layout.dart';
+import '../clusters.dart';
 import '../shapes.dart';
 import '../solids.dart';
 import 'brushes.dart';
@@ -49,16 +50,27 @@ abstract class VesselLook extends Look {
     return 'card-${these[card.id % these.length]}-${card.bonus.name}';
   }
 
-  /// The picture of a token. There are three of each kind, which are turned a
-  /// little further to one side or to the other.
-  static String _tokenOf(Resource? resource, int which) =>
-      'token-${resource?.name ?? 'wild'}'
-      '${const ['', '-1', '-2'][which % 3]}';
+  /// From where there are pictures of a kind of token, each by its [Camera.leanAt].
+  /// (These are the places in tool/art that they are made for, SEEN.) They are named
+  /// by their number, but for the first.
+  List<Offset> seenFrom(Resource? resource);
 
-  /// How much further that is, in degrees to the left (TURNS in
-  /// tool/art/vessels.py).
-  static int _turnOf(Resource? resource, int which) =>
-      [0, 14, resource == null ? -7 : -17][which % 3];
+  /// How many pictures there are of each, from open to shut.
+  int lidsOf(Resource? resource) => 1;
+
+  static String _tokenOf(Resource? resource, int view, int lid) =>
+      'token-${resource?.name ?? 'wild'}'
+      '${view == 0 ? '' : '-$view'}${lid == 0 ? '' : '-lid$lid'}';
+
+  /// The one that is made for a place nearest to where the token is seen from.
+  int _viewFor(Resource? resource, Offset lean) {
+    var best = 0;
+    final views = seenFrom(resource);
+    for (final (i, view) in views.indexed) {
+      if ((view - lean).distance < (views[best] - lean).distance) best = i;
+    }
+    return best;
+  }
 
   @override
   Future<void> load() => pictures.fetch([
@@ -74,7 +86,8 @@ abstract class VesselLook extends Look {
     'frame-marked',
     for (final (face, _) in faces) 'avatar-$face',
     for (final kind in [...Resource.values, null])
-      for (var which = 0; which < 3; which++) _tokenOf(kind, which),
+      for (var view = 0; view < seenFrom(kind).length; view++)
+        for (var lid = 0; lid < lidsOf(kind); lid++) _tokenOf(kind, view, lid),
     for (final resource in Resource.values) ...[
       'emblem-${resource.name}',
       for (final scene in scenes.expand((tier) => tier))
@@ -224,16 +237,13 @@ abstract class VesselLook extends Look {
 
   // ---- the tokens
 
-  /// How much higher than a chip a vessel is, as a share of the width of a
-  /// token, and the one for the wild tokens.
-  double get rise;
-  double get wildRise;
+  /// How high a vessel is, and one for the wild tokens.
+  Stature get stature;
+  Stature get wildStature;
 
   @override
-  double tokenRise(Resource? resource) => resource == null ? wildRise : rise;
-
-  @override
-  bool get inClusters => true;
+  Stature statureOf(Resource? resource) =>
+      resource == null ? wildStature : stature;
 
   /// The outline of the wild token.
   Path wildOutline(Rect face);
@@ -249,16 +259,8 @@ abstract class VesselLook extends Look {
   };
 
   @override
-  Path tokenOutline(Size size, Resource? resource, int which) {
+  Path vesselOutline(Size size, Resource? resource) {
     final face = Offset.zero & size;
-    return turned(
-      _outlineOf(resource, face),
-      -_turnOf(resource, which),
-      face.center,
-    );
-  }
-
-  Path _outlineOf(Resource? resource, Rect face) {
     if (resource == null) return wildOutline(face);
     final r = face.width / 2 * _sizes[resource]!;
     if (resource != Resource.white) {
@@ -282,13 +284,26 @@ abstract class VesselLook extends Look {
   }
 
   @override
-  void standingToken(Canvas canvas, Size size, Resource? resource, int which) {
+  void vessel(
+    Canvas canvas,
+    Size size,
+    Resource? resource, {
+    required Offset lean,
+    required double open,
+  }) {
     final w = size.width;
+    final lid = ((1 - open) * (lidsOf(resource) - 1)).round();
     // How far the pictures go (ROOM in tool/art/vessels.py).
-    final place = Rect.fromLTWH(-0.25 * w, -0.175 * w, 1.4 * w, 1.55 * w);
-    if (pictures.draw(canvas, _tokenOf(resource, which), place)) return;
+    final place = Rect.fromLTRB(
+      Look.vesselReach.left * w,
+      Look.vesselReach.top * w,
+      Look.vesselReach.right * w,
+      Look.vesselReach.bottom * w,
+    );
+    final name = _tokenOf(resource, _viewFor(resource, lean), lid);
+    if (pictures.draw(canvas, name, place)) return;
     final ware = wareOf(resource);
-    final outline = tokenOutline(size, resource, which);
+    final outline = vesselOutline(size, resource);
     canvas.drawPath(outline, Paint()..color = finish.vessel);
     canvas.drawPath(outline, stroke(w * 0.03, finish.edgeDeep));
     canvas.save();

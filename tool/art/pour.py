@@ -123,8 +123,11 @@ def pour(area, items, **more):
     path = os.path.join(KEPT, f'pour-{hashlib.sha1(repr(of).encode()).hexdigest()[:16]}.json')
     if not os.path.exists(path):
         os.makedirs(KEPT, exist_ok=True)
-        with open(path, 'w') as f:
+        # Only all of it is ever there to be read by another one that needs it.
+        part = f'{path}.{os.getpid()}'
+        with open(part, 'w') as f:
             json.dump(_pour(area, items, **more), f)
+        os.replace(part, path)
     with open(path) as f:
         got = [(w, Vector(a), Euler(q)) for w, a, q in json.load(f)]
     # Whatever has jumped out is left away.

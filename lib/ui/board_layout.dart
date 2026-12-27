@@ -184,17 +184,18 @@ typedef _Laid = ({Rect view, Rect lane, Rect bar, _Fit fit});
 /// the cards larger. Nothing ever scrolls: the cards are made as large as the
 /// view allows with a good space between and around them.
 ///
-/// In a look whose tokens stand side by side they are not in piles but in clusters
+/// In a look whose tokens are vessels they are not in piles but in clusters
 /// ([Clusters]), which have room for all the tokens that there are in the set-up of
-/// the game. That takes more of the table, and so they are under the market on a
-/// screen that is high enough for it.
+/// the game. Those take more of the table, and so they are under the market on a
+/// screen that is high enough for it. Of all the ways that there are to have them the
+/// best is taken.
 class BoardLayout {
   BoardLayout(
     Size size, {
     required int playerCount,
     required int patronCount,
     this.cornerCount = 2,
-    Setup? inClusters,
+    List<Clusters>? clusters,
   }) {
     final w = size.width;
     final h = size.height;
@@ -332,10 +333,9 @@ class BoardLayout {
     // Clusters take more room, but that is no business of the hands: they are the
     // same in every look.
     final _Laid laid;
-    if (inClusters == null) {
+    if (clusters == null) {
       laid = handsBelow ? bottom : side.laid;
     } else {
-      final ways = Clusters.ways(inClusters);
       laid = around(
         hand.size,
         low: handsBelow,
@@ -344,7 +344,7 @@ class BoardLayout {
           gap,
           menuRoom,
           widest,
-          ways,
+          clusters,
           patrons: patronCount,
           // However many buttons there are, the cards are the same.
           corner: 3 * leastButton + 2 * gap,
@@ -392,10 +392,15 @@ class BoardLayout {
   static const double _tilesApart = 0.1;
   static const double _pilesApart = 0.12;
 
-  /// Between clusters that are under the market and the space at the edge of the
-  /// table, as a share of a token's width. What stands there is seen from above, and
-  /// so a little nearer to that edge than it is.
-  static const double _clusterEdge = 0.15;
+  /// Between the market and what is seen of clusters under it.
+  static const double _clustersUnder = 0.25;
+
+  /// Between clusters beside the market and the near edge of the table.
+  static const double _clusterEdge = 0.14;
+
+  /// How much further apart they are where there is room to spare, as a share of a
+  /// token's width.
+  static const double _clustersLoosened = 0.6;
 
   /// How much further apart cards and rows are where there is room to spare,
   /// and how much more is then left around everything, far and near.
@@ -498,14 +503,17 @@ class BoardLayout {
   /// or two abreast where the table is wide enough for that to cost the cards
   /// nothing.
   ///
-  /// Of clusters it is all that they stand on, and those of two kinds may go into
-  /// the gaps of each other: [reach] says which part is whose.
+  /// Of a cluster it is all that it stands on.
   late final List<Rect> piles;
 
-  /// How the tokens stand side by side, if they do, and where the far left corner
-  /// of each rank of them is.
+  /// How the tokens stand in clusters, if they do, and where the far left corner of
+  /// each rank of them is.
   late final Clusters? clusters;
   late final List<Offset> _ranks;
+
+  /// How far off on the table what is seen of each rank begins, and after those where
+  /// the last ends, with half the space to the next.
+  late final List<double> _borders;
 
   /// How wide a token is, and how thick.
   late final double token;
@@ -629,6 +637,9 @@ class BoardLayout {
             ),
         ],
     ];
+
+    // The eye is placed to see all of this.
+    camera = Camera.over(table, view);
     clusters = fit.clusters;
     if (clusters == null) {
       _layPiles(fit, supplyX, depth, rest);
@@ -636,19 +647,16 @@ class BoardLayout {
       _layClusters(
         supplyX,
         beneath
-            ? gridTop + gridH + cardW * _groupsApart
+            ? gridTop + gridH + cardW * _clustersUnder
             : fit.menuRoom + fit.headroom,
-        beneath ? depth - around - _clusterEdge * token : depth - around * 0.7,
+        depth - (beneath ? around : cardW * _clusterEdge),
       );
     }
 
-    // The eye is placed to see all of this, and the buttons go in the far
-    // right corner of the view.
-    camera = Camera.over(table, view);
-    // Those are over the supply, or over patrons in a column beyond that or
-    // beyond the market. Where a row of patrons reaches under them they are no
-    // wider than they need be.
-    final cornerX = clusters == null || (inRow && !beneath)
+    // The buttons go in the far right corner of the view. They are over the
+    // supply, or over patrons in a column beyond that or beyond the market. Where
+    // a row of patrons reaches under them they are no wider than they need be.
+    final cornerX = !beneath && (inRow || fit.menuRoom > 0)
         ? supplyX
         : inRow
         ? table.right - cardW * 1.4
@@ -743,40 +751,53 @@ class BoardLayout {
     ];
   }
 
-  /// The clusters of tokens from [left] on: beside the rows of the market, or in
-  /// ranks one behind another between [far] and [near], with what there is to
-  /// spare between them.
+  /// The clusters of tokens from [left] on, one rank of them behind another. They
+  /// stand up and are seen further off than they are, and it is what is seen of them
+  /// that begins at [far]. What there is to spare as far as [near] goes between them.
   void _layClusters(double left, double far, double near) {
-    final Clusters(:place, :ranks, :deep, :abreast, :kinds) = clusters!;
-    if (place == ClusterPlace.besideRows) {
-      _ranks = [
-        for (final (rank, long) in ranks.indexed)
-          Offset(
-            left,
-            // They stand up, so they are seen a little further off than they are.
-            decks[tierCount - 1 - rank].center.dy -
-                (long / 2 + const [0.1, 0.05, 0.03][rank]) * token,
-          ),
-      ];
-    } else {
-      final spare = max(0.0, near - far - deep * token);
-      final looser = min(spare / ranks.length, token * 0.6);
-      final apart = Clusters.apart * token + looser;
-      var top = far + (spare - looser * (ranks.length - 1)) / 2;
-      _ranks = [];
-      for (final long in ranks) {
-        _ranks.add(Offset(left, top));
-        top += long * token + apart;
+    final Clusters(:ranks, :deep, :abreast, :kinds) = clusters!;
+    final least = Clusters.apart * token;
+    List<double> from(double first, double apart) =>
+        clusters!.ranksFrom(first, camera, token: token, apart: apart);
+    // They are as far from each other as there is room for, but not too far. Half as
+    // much more is left before the first and after the last.
+    double spare(double more) =>
+        near - more / 2 - from(far + more / 2, least + more).last;
+    var more = token * _clustersLoosened;
+    if (spare(more) < 0) {
+      var most = more;
+      more = 0;
+      while (most - more > 0.1) {
+        final tried = (more + most) / 2;
+        if (spare(tried) < 0) {
+          most = tried;
+        } else {
+          more = tried;
+        }
       }
     }
+    final apart = least + more;
+    final first = far + more / 2 + max(0.0, spare(more) / 2);
+    final places = from(first, apart).take(ranks);
+    _ranks = [for (final y in places) Offset(left, y)];
+    _borders = [
+      first - apart / 2,
+      for (final (rank, y) in places.indexed)
+        y + deep[rank] * token + apart / 2,
+    ];
     piles = [
-      for (final Cluster(:kind, :spots) in kinds)
-        [
-          for (var level = 0; level < spots.length; level++)
-            pileToken(kind, level),
-        ].reduce((a, b) => a.expandToInclude(b)),
+      for (final Cluster(:kind, :foot) in kinds)
+        _measured(foot).shift(_ranks[kind ~/ abreast]),
     ];
   }
+
+  /// What is so large in widths of a token, on the table.
+  Rect _measured(Rect inTokens) => Rect.fromLTRB(
+    inTokens.left * token,
+    inTokens.top * token,
+    inTokens.right * token,
+    inTokens.bottom * token,
+  );
 
   /// Where the tokens of a kind can be tapped. That is where they are seen, which
   /// is some way beyond where they stand if they are high.
@@ -787,19 +808,22 @@ class BoardLayout {
       return Path()
         ..addRect(Rect.fromLTRB(left, top - token * 0.25, right, bottom));
     }
-    final corner = _ranks[kind ~/ clusters.abreast] - Offset(0, token * 0.15);
-    final path = Path();
-    for (final part in clusters.kinds[kind].reach) {
-      path.addRect(
-        Rect.fromLTRB(
-          part.left * token,
-          part.top * token,
-          part.right * token,
-          part.bottom * token,
-        ).shift(corner),
-      );
-    }
-    return path;
+    // From the nearest of their feet to the top of the highest there can be, and half
+    // way to the clusters on every side.
+    final rank = kind ~/ clusters.abreast;
+    final room = _measured(
+      clusters.kinds[kind].room.inflate(Clusters.between / 2),
+    ).shift(_ranks[rank]);
+    final far = _borders[rank];
+    final near = _borders[rank + 1];
+    double above(double x) =>
+        camera.topOf(Offset(x, room.center.dy), clusters.high * token).dx;
+    return Path()..addPolygon([
+      Offset(above(room.left), far),
+      Offset(above(room.right), far),
+      Offset(room.right, near),
+      Offset(room.left, near),
+    ], true);
   }
 
   /// The buttons in the far right corner of the view, over the room kept for
@@ -835,27 +859,60 @@ class BoardLayout {
   /// be, and half way between the hand and the table.
   ///
   /// It is a card by itself that is level with the middle of the hand, or
-  /// three tokens together. The wild token has its place beyond the card.
+  /// three tokens together. The wild token has its place beyond the card. Tokens that
+  /// stand up have room for all that is seen of them.
   void _layStage(Rect lane) {
+    // All of them have as much as whichever is seen to be the highest.
+    final (beyond, before) = [
+      for (final resource in Resource.values) _seenBeyond(resource.index),
+    ].reduce((a, b) => (max(a.$1, b.$1), max(a.$2, b.$2)));
+    final (wildBeyond, wildBefore) = _seenBeyond(wildKind);
+    Rect rimIn(Rect spot, double beyond) =>
+        spot.topLeft.translate(0, beyond) & tokenSize;
     stages = [
       for (final panel in panels)
         () {
           final [card, wild] = _inLane(lane, panel, [
             this.card,
-            tokenSize,
+            Size(token, wildBeyond + token + wildBefore),
           ], level: 1);
+          final tokens = _inLane(
+            lane,
+            panel,
+            List.filled(takeLimit, Size(token, beyond + token + before)),
+            level: takeLimit,
+          );
           return StageSpots(
             card: card,
-            wild: wild,
-            tokens: _inLane(
-              lane,
-              panel,
-              List.filled(takeLimit, tokenSize),
-              level: takeLimit,
-            ),
+            wild: rimIn(wild, wildBeyond),
+            tokens: [for (final spot in tokens) rimIn(spot, beyond)],
           );
         }(),
     ];
+  }
+
+  /// From where a kind of token is seen, on the table and wherever it goes from there:
+  /// how far a point of it is seen from what is one unit under it.
+  Offset leanOf(int kind) => camera.leanAt(piles[kind].center);
+
+  /// How much more is seen of a token than there would be of a chip, beyond that and
+  /// before it: what is higher than its rim, and its side.
+  (double, double) _seenBeyond(int kind) {
+    if (clusters == null) return (0, 0);
+    final (:rim, step: _, :top) = clusters!.kinds[kind].stature;
+    final lean = leanOf(kind).dy.abs() * token;
+    return ((top - rim) * lean, rim * lean);
+  }
+
+  /// All that is seen of a token of that [kind] that is staged in a [spot].
+  Rect stagedIn(Rect spot, int kind) {
+    final (beyond, before) = _seenBeyond(kind);
+    return Rect.fromLTRB(
+      spot.left,
+      spot.top - beyond,
+      spot.right,
+      spot.bottom + before,
+    );
   }
 
   /// Where things of these [sizes] lie one after another along the [lane],
@@ -1068,15 +1125,14 @@ class BoardLayout {
   }
 
   /// Where the token at [level] of a supply pile lies, seen from above.
-  /// Level 0 is on the table. No pile is quite straight. Those that stand side by
-  /// side have levels too: the highest is the first to be taken.
+  /// Level 0 is on the table. No pile is quite straight. Those in a cluster have
+  /// levels too: the highest is the first to be taken.
   Rect pileToken(int kind, int level) {
     if (clusters case final clusters?) {
-      final spots = clusters.kinds[kind].spots;
       return Rect.fromCenter(
         center:
             _ranks[kind ~/ clusters.abreast] +
-            spots[level % spots.length] * token,
+            _spotOf(clusters, kind, level).at * token,
         width: token,
         height: token,
       );
@@ -1088,6 +1144,17 @@ class BoardLayout {
       height: token,
     );
   }
+
+  static Spot _spotOf(Clusters clusters, int kind, int level) {
+    final spots = clusters.kinds[kind].spots;
+    return spots[level % spots.length];
+  }
+
+  /// How high what it stands or lies on is.
+  double pileLift(int kind, int level) => switch (clusters) {
+    null => level * tokenThickness,
+    final clusters => _spotOf(clusters, kind, level).lift * token,
+  };
 
   /// Where a place is, for a piece of the given type.
   Pose poseOf(Place place, PieceType type) {
@@ -1177,7 +1244,7 @@ class BoardLayout {
           tilt: _tilt(index + 40) * 0.6,
         );
       case InPile(:final kind, :final level):
-        final under = clusters == null ? level * tokenThickness : 0.0;
+        final under = pileLift(kind, level);
         return Pose(pileToken(kind, level).center, lift: under, ground: under);
       case AmongStaged(:final player, :final index):
         return held(
@@ -1229,20 +1296,20 @@ class BoardLayout {
   }
 
   /// Where the number of tokens of a kind is, on the table and above it, if there
-  /// are so many of them: over the far left of the top of their pile, or in a gap
-  /// at the left of their cluster. They are [rise] higher than a chip.
-  (Offset, double) countAt(int kind, int count, double rise) {
+  /// are so many of them: over the far left of the top of their pile, or before the
+  /// left side of their cluster, wherever that ends.
+  (Offset, double) countAt(int kind, int count) {
     if (clusters case final clusters?) {
-      final at = clusters.kinds[kind].label * token;
+      final Cluster(:label, :stature) = clusters.kinds[kind];
       return (
-        _ranks[kind ~/ clusters.abreast] + at,
-        tokenThickness + rise * 0.6,
+        _ranks[kind ~/ clusters.abreast] + label * token,
+        stature.rim * token * 0.63,
       );
     }
     final top = pileToken(kind, count - 1);
     return (
       top.center - Offset(0.33, 0.33) * top.width,
-      count * tokenThickness + rise,
+      count * tokenThickness,
     );
   }
 
@@ -1270,20 +1337,33 @@ class BoardLayout {
     _ => 500,
   };
 
-  /// How many of the tokens that stand side by side are behind each of them: those
-  /// that are further off, and of those in line the ones further out, as whatever
-  /// stands up leans outward.
+  /// How many of the tokens in clusters are behind each of them, or under it.
   late final Map<(int, int), int> _behind = () {
-    final near = <(int, int), double>{};
-    for (final Cluster(:kind, :spots) in clusters?.kinds ?? const <Cluster>[]) {
-      for (var level = 0; level < spots.length; level++) {
-        final at = pileToken(kind, level).center;
-        near[(kind, level)] = at.dy - (at.dx - camera.lookAt.dx).abs() * 0.2;
-      }
+    final clusters = this.clusters;
+    if (clusters == null) return const <(int, int), int>{};
+    // Whatever stands up leans outward, so of two side by side the outer is behind.
+    double outward(Offset at) => (at.dx - camera.lookAt.dx).abs();
+    int compare((int, int) a, (int, int) b) {
+      final ((kind, level), (other, higher)) = (a, b);
+      final here = pileToken(kind, level).center;
+      final there = pileToken(other, higher).center;
+      return [
+        if (kind != other) ...[
+          kind ~/ clusters.abreast - other ~/ clusters.abreast,
+          outward(piles[other].center).compareTo(outward(piles[kind].center)),
+        ],
+        pileLift(kind, level).compareTo(pileLift(other, higher)),
+        (here.dy - outward(here) * 0.2).compareTo(
+          there.dy - outward(there) * 0.2,
+        ),
+      ].firstWhere((order) => order != 0, orElse: () => 0);
     }
-    final order = near.keys.toList()
-      ..sort((a, b) => near[a]!.compareTo(near[b]!));
-    return {for (final (i, token) in order.indexed) token: i};
+
+    final all = [
+      for (final Cluster(:kind, :spots) in clusters.kinds)
+        for (var level = 0; level < spots.length; level++) (kind, level),
+    ]..sort(compare);
+    return {for (final (i, token) in all.indexed) token: i};
   }();
 
   /// Nothing put down by hand lies quite straight.
@@ -1483,6 +1563,11 @@ class _ScoreLayout {
   }
 }
 
+/// One of the ways to set out a table with the tokens in clusters: which way those
+/// are, whether the patrons are in a row, how much depth is kept for the buttons in
+/// the corner, and how wide the cards are.
+typedef _Setting = ({Clusters way, bool inRow, double menu, double card});
+
 /// How large the cards and the tokens can be on a table of a given size,
 /// and how the table is best set out for that.
 class _Fit {
@@ -1527,7 +1612,10 @@ class _Fit {
     required int patrons,
     required double corner,
   }) {
-    ({Clusters way, bool inRow, double menu, double card, double token})? best;
+    // How high things are seen to be goes by how deep the table is. They need the
+    // most room on the deepest.
+    final camera = Camera.over(Offset.zero & room, Offset.zero & room);
+    ({_Setting where, double token})? best;
     var good = 0.0;
     // First with tokens that are large enough to see what is in them, then with
     // whatever there is room for.
@@ -1537,61 +1625,63 @@ class _Fit {
         final most = min(widest, (room.height / _deep(inRow)).floorToDouble());
         for (final way in ways) {
           final beside = way.place == ClusterPlace.beside;
-          for (final menu in [if (!beside) 0.0, leastMenu]) {
+          // With the patrons in a column beyond the clusters the buttons can be over
+          // that alone.
+          for (final menu in [if (!beside || !inRow) 0.0, leastMenu]) {
             for (var card = most; card >= 8; card--) {
               final weight = pow(card, _cardsCount).toDouble();
               // With cards that small it is no better however large the tokens.
               if (weight * card * _suitedToken <= good) break;
-              final token = _tokenBeside(way, card, inRow: inRow, menu: menu);
-              if (token <= card * least || weight * token <= good) continue;
               if (inRow) {
                 // They are over the supply, or beside the patrons.
                 if (menu == 0 &&
-                    way.place == ClusterPlace.under &&
                     _lineOf(patrons) * card + corner > room.width) {
                   continue;
                 }
               } else {
                 // They are over the patrons, which are not to be too small for it.
-                final less = menu == 0 ? leastMenu : 0.0;
+                final less = beside || menu == 0 ? leastMenu : 0.0;
                 if (_tileIn(card, patrons, less: less) < _leastTile) continue;
                 if (menu == 0 &&
                     Camera.reachOver(room, corner) > card * _besideMarket) {
                   continue;
                 }
               }
-              good = weight * token;
-              best = (
-                way: way,
-                inRow: inRow,
-                menu: menu,
-                card: card,
-                token: token,
+              final tried = (way: way, inRow: inRow, menu: menu, card: card);
+              final token = _tokenIn(
+                tried,
+                camera,
+                larger: max(card * least, good / weight),
               );
+              if (token == null) continue;
+              good = weight * token;
+              best = (where: tried, token: token);
             }
           }
         }
       }
     }
-    final (:way, :inRow, :menu, :card, :token) =
+    final (:where, :token) =
         best ??
-        (way: ways.first, inRow: true, menu: leastMenu, card: 8.0, token: 4.0);
+        (
+          where: (way: ways.first, inRow: true, menu: leastMenu, card: 8.0),
+          token: 4.0,
+        );
+    final (:way, :inRow, :menu, :card) = where;
     clusters = way;
     patronsInRow = inRow;
     cardWidth = card;
     this.token = token;
-    supplyWidth = way.wide * token;
+    supplyWidth = way.place == ClusterPlace.beside
+        ? _acrossOf(where, camera, token)
+        : way.wide * token;
+    menuRoom = menu;
+    final (:from, :end, :after) = _alongOf(where, camera, token);
     final beside = way.place == ClusterPlace.beside;
     menuBeyondAll = !beside;
-    menuRoom = menu;
-    headroom = beside ? token * _headroom : 0.0;
-    supplyDepth = beside
-        ? menuRoom + headroom + way.deep * token + card * BoardLayout._around
-        : 0.0;
-    supplyUnder = way.place == ClusterPlace.under
-        ? card * BoardLayout._groupsApart +
-              (way.deep + BoardLayout._clusterEdge) * token
-        : 0.0;
+    headroom = beside ? from - menu : 0;
+    supplyDepth = beside ? end + after : 0;
+    supplyUnder = beside ? 0 : end + after - menu - card * _deep(inRow);
   }
 
   /// The stretch of table there is room for.
@@ -1645,7 +1735,7 @@ class _Fit {
   static const double _leastToken = 0.42;
 
   /// And how wide a patron tile has to be, as a share of a card's width.
-  static const double _leastTile = 0.74;
+  static const double _leastTile = 0.71;
 
   /// What there is beyond the market, or beyond the clusters beside that, with
   /// patrons in a column, in cards. A little of it is left clear.
@@ -1666,7 +1756,10 @@ class _Fit {
   /// over that.
   double _tileIn(double card, int patrons, {double less = 0}) {
     const market = 3 / cardShape + 2 * BoardLayout._rowsApart;
-    final over = max(0.0, less / card - BoardLayout._around);
+    // There is as much between them and the buttons as from one to the next.
+    final over = less == 0
+        ? 0.0
+        : max(0.0, less / card + BoardLayout._tilesApart - BoardLayout._around);
     return (market - over - (patrons - 1) * BoardLayout._tilesApart) / patrons;
   }
 
@@ -1686,38 +1779,82 @@ class _Fit {
       (beside ? BoardLayout._groupsApart : 0) +
       (inRow ? 0 : BoardLayout._groupsApart + BoardLayout._tileShare);
 
-  /// How wide a token can be in one of the ways to have them side by side, with
-  /// cards of that width.
-  double _tokenBeside(
-    Clusters way,
-    double card, {
-    required bool inRow,
-    required double menu,
-  }) {
-    final under = way.place == ClusterPlace.under;
+  /// How wide a token can be at the most with the clusters like that, if that is
+  /// [larger] than so much.
+  double? _tokenIn(_Setting where, Camera camera, {required double larger}) {
+    final (:way, :inRow, :menu, :card) = where;
+    final beside = way.place == ClusterPlace.beside;
     final wide =
         room.width -
-        card * _across(inRow, beside: !under) -
+        card * _across(inRow, beside: beside) -
         4 * max(gap, card * BoardLayout._cardsApart);
+    if (wide < 0) return null;
+    if (room.height < (beside ? 0 : menu) + card * _deep(inRow)) return null;
+    final across = beside ? wide : room.width;
+    bool fits(double token) {
+      if (_acrossOf(where, camera, token) > across) return false;
+      final (from: _, :end, :after) = _alongOf(where, camera, token);
+      return end + after <= room.height;
+    }
+
+    final suited = card * _suitedToken;
+    var token = larger + 0.01;
+    if (token > suited || !fits(token)) return null;
+    if (fits(suited)) return suited;
+    var tooWide = suited;
+    while (tooWide - token > 0.05) {
+      final tried = (token + tooWide) / 2;
+      if (fits(tried)) {
+        token = tried;
+      } else {
+        tooWide = tried;
+      }
+    }
+    return token;
+  }
+
+  /// How much of the width of the table clusters like that take. They lean outward,
+  /// and are not to be seen beyond its edge, nor over the patrons.
+  double _acrossOf(_Setting where, Camera camera, double token) {
+    final (:way, :inRow, menu: _, :card) = where;
+    final wide = way.wide * token;
+    if (way.place == ClusterPlace.under) {
+      return wide +
+          2 * way.overhang((room.width + wide) / 2, camera, token) +
+          card * BoardLayout._around;
+    }
+    final clear =
+        card * (inRow ? BoardLayout._around : BoardLayout._groupsApart * 0.6);
+    final beyond = inRow
+        ? BoardLayout._around
+        : BoardLayout._around +
+              BoardLayout._tileShare +
+              BoardLayout._groupsApart;
+    final lean = way.overhang(room.width - card * beyond, camera, token);
+    return wide + max(0.0, lean - clear);
+  }
+
+  /// From where to where they are seen on the table, from its far edge on, and how
+  /// much there has to be after that.
+  ({double from, double end, double after}) _alongOf(
+    _Setting where,
+    Camera camera,
+    double token,
+  ) {
+    final (:way, :inRow, :menu, :card) = where;
     final beside = way.place == ClusterPlace.beside;
-    final deep = room.height - card * _deep(inRow) - (beside ? 0 : menu);
-    if (wide < 0 || deep < 0) return 0;
-    final across = under ? room.width - 2 * card * BoardLayout._around : wide;
-    final along = switch (way.place) {
-      ClusterPlace.beside =>
-        (room.height - menu - card * BoardLayout._around) /
-            (way.deep + _headroom),
-      // One rank of them for each row, with the space between two of those.
-      ClusterPlace.besideRows =>
-        (card / cardShape +
-                card * BoardLayout._rowsApart +
-                min(deep / (inRow ? 3 : 2), card * BoardLayout._rowsLoosened)) /
-            (way.ranks.first + Clusters.apart),
-      ClusterPlace.under =>
-        (deep - card * BoardLayout._groupsApart) /
-            (way.deep + BoardLayout._clusterEdge),
-    };
-    return [card * _suitedToken, across / way.wide, along].reduce(min);
+    final from = beside
+        ? max(menu, card * BoardLayout._clusterEdge) + token * Clusters.apart
+        : menu +
+              card *
+                  (_deep(inRow) -
+                      BoardLayout._around +
+                      BoardLayout._clustersUnder);
+    return (
+      from: from,
+      end: way.endFrom(from, camera, token),
+      after: card * (beside ? BoardLayout._clusterEdge : BoardLayout._around),
+    );
   }
 
   /// The best that can be done with the patrons one way or the other.

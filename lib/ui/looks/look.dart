@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../game/game.dart';
 import '../board_layout.dart';
+import '../clusters.dart';
 import '../pictured.dart';
 import 'looks.dart';
 
@@ -124,27 +125,33 @@ abstract class Look {
   /// The face of a token, or of a wild one where there is no [resource].
   void token(Canvas canvas, Size size, Resource? resource);
 
-  /// How much higher than a chip a token stands, as a share of its width. There
-  /// may be more than that in a look whose tokens are no chips at all. The whole
-  /// of such a token is drawn by [standingToken], and none of it by [token].
-  double tokenRise(Resource? resource) => 0;
+  /// How high a token is, in a look where it is no chip but a vessel. Those of a kind
+  /// do not lie on one another in a pile then, but stand in a cluster ([Clusters]).
+  /// Clusters take more room, so this is the one thing in which a look has a say in
+  /// where things are. All of such a token is drawn by [vessel], and nothing of it by
+  /// [token].
+  Stature? statureOf(Resource? resource) => null;
 
-  /// Whether the tokens of a kind stand side by side in a cluster, as something
-  /// like that does, rather than lie on one another in a pile. Clusters take more
-  /// room, so this is the one thing in which a look has a say in where things are.
-  bool get inClusters => false;
-
-  /// A token that stands higher than a chip, sides and all, the way it is seen
-  /// from in front of the table. It is drawn as if it were painted on something
-  /// flat at the level of its rim, where [size] is the room for the token. It may
-  /// go on beyond that by two fifths of its width.
+  /// A token that is a vessel, sides and all, the way it is seen from in front of the
+  /// table. It is drawn as if it were painted on something flat at the level of its
+  /// rim, where [size] is the room for the token. It may go on beyond that as far as
+  /// [vesselReach] says.
   ///
-  /// Each has a number of its own, whatever that is, which says [which] of them it
-  /// is. So those that stand side by side need not all look the same.
-  void standingToken(Canvas canvas, Size size, Resource? resource, int which) {}
+  /// How far a point of it is seen from what is one unit under it is the [lean]
+  /// ([Camera.leanAt]). How far it is [open], if it can be shut, goes from 0 to 1.
+  void vessel(
+    Canvas canvas,
+    Size size,
+    Resource? resource, {
+    required Offset lean,
+    required double open,
+  }) {}
+
+  /// How far that may go, in widths of a token.
+  static const Rect vesselReach = Rect.fromLTRB(-0.475, -0.35, 1.475, 1.825);
 
   /// The outline of such a token, from straight above, which is that of its shadow.
-  Path tokenOutline(Size size, Resource? resource, int which) =>
+  Path vesselOutline(Size size, Resource? resource) =>
       Path()..addOval(Offset.zero & size);
 
   /// Whether there are lights in the tokens. They can go up and down (see

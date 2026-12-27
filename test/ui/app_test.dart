@@ -3496,7 +3496,7 @@ void main() {
     testWidgets('one with clusters has every token taken by a tap on it, where '
         'the clusters go into each other as well', (tester) async {
       final handle = tester.ensureSemantics();
-      final look = looks.firstWhere((look) => look.inClusters);
+      final look = looks.firstWhere((look) => look.statureOf(null) != null);
       await pumpApp(
         tester,
         look: look.id,
@@ -3670,7 +3670,7 @@ void main() {
                 line.startsWith(RegExp('PlayerPanel|AvatarDisc')))
               line,
         ];
-        Map<String, List<String>>? inClusters;
+        var withClusters = 0;
         for (final look in looks.skip(1)) {
           String called(String line) => Resource.values.fold(
             line,
@@ -3680,7 +3680,7 @@ void main() {
           final screens = await screensOf(look);
           for (final MapEntry(:key, :value) in as_.entries) {
             final reason = '$key, in ${look.name}';
-            if (look.inClusters) {
+            if (look.statureOf(null) != null) {
               expect(
                 besideTable(screens[key]!),
                 besideTable(value).map(called),
@@ -3690,13 +3690,12 @@ void main() {
               expect(screens[key], value.map(called), reason: reason);
             }
           }
-          // They are all in the same place in every one that has clusters.
-          if (look.inClusters) {
-            expect(screens, inClusters ??= screens);
+          if (look.statureOf(null) != null) {
+            withClusters++;
             expect(screens['the game'], isNot(as_['the game']));
           }
         }
-        expect(inClusters, isNotNull);
+        expect(withClusters, greaterThan(0));
         handle.dispose();
       });
     }

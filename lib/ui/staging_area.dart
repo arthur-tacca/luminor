@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../game/game.dart';
+import 'arrangement.dart';
 import 'board_layout.dart';
 import 'controls.dart';
 import 'game_controller.dart';
@@ -176,7 +177,7 @@ class StagingArea extends StatelessWidget {
         for (var place = 0; place < tokens.length; place++)
           if (tokens[place] case final resource?)
             Positioned.fromRect(
-              rect: spots.tokens[place],
+              rect: layout.stagedIn(spots.tokens[place], resource.index),
               child: Tappable(
                 label: 'Staged: ${look.wordFor(resource)} token',
                 onTap: () => game.putBack(place),
@@ -202,7 +203,7 @@ class StagingArea extends StatelessWidget {
       ),
       if (game.stagesWild)
         Positioned.fromRect(
-          rect: spots.wild,
+          rect: layout.stagedIn(spots.wild, wildKind),
           child: Tappable(
             label: 'Staged: wild token',
             onTap: game.clearStage,
