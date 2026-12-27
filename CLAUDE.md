@@ -670,10 +670,10 @@ token is the thing itself and no picture of it on a chip.
 
 - The resources are what pirates carry off, in open barrels of the shapes that the
   resources have: three halves of coconuts in the white one, all with the white side
-  up, two bottles of rum in the blue one, limes in the green one, two of them cut,
-  apples in the red one and eight cannonballs in the black one. The wild token is an
-  open chest of doubloons, which buy anything in any port. Round barrels were tried
-  as well, and the shaped ones were chosen.
+  up, two bottles of rum in the blue one, limes in the green one, two of them cut, two
+  rolls of silk in the red one and eight cannonballs in the black one. The wild token
+  is an open chest of doubloons, which buy anything in any port. Round barrels were
+  tried as well, and the shaped ones were chosen.
 - A barrel is as high for its width as a real one is, and has a belly as well. It has
   staves of plain wood and bright hoops at both ends in the colour of the resource,
   and a dark line goes round all of it, to tell it from those beside it. All of that
@@ -683,6 +683,10 @@ token is the thing itself and no picture of it on a chip.
 - A barrel is only 5 mm across on a phone, and what is in it is to be told there. So
   there are a few large things in each, and nothing that is small. There were
   pearls and cakes of indigo at first, and nobody could make those out.
+- The loose end of one of the rolls hangs over the side of the barrel. That was asked
+  for. It gives that barrel an outline of its own, and the gold along its edges and
+  across its end is what shows that it is cloth. There were apples at first. Of seven
+  things to have there instead, the rolls were chosen.
 - The cannonballs are black, and each has a soft shine on it that fades out towards
   its edge, as that is what makes them round. That was chosen out of six ways to light
   them. They have a light of their own for it, which falls on nothing else (`shine` in

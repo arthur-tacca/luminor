@@ -87,6 +87,11 @@ def barrel(line, kind):
 # ---- what is in them. Each is told the outline and from where it is seen, and leaves
 # its things about the origin. The rim is at HIGH.
 
+# All of it was laid out for barrels with ends that are not as narrow, and is made
+# smaller by this.
+FIT = (1 - BULGE) / (1 - 0.115)
+
+
 class Sight:
     """From where a barrel is looked at, as in SEEN. Some of what is in them is laid for
     that, as a label is to be read and what lies higher is seen further off."""
@@ -282,33 +287,6 @@ def limes(line, sight):
         group([half] + face, (*at(x, y), HIGH + 0.12), turn, size)
 
 
-def ripe(m, big):
-    """Yellow in the hollow at the top."""
-    n, l = m.node_tree.nodes, m.node_tree.links
-    b = next(x for x in n if x.type == 'BSDF_PRINCIPLED')
-    was = b.inputs['Base Color'].links[0].from_socket
-    place, sep, ramp, mix = n.new('ShaderNodeTexCoord'), n.new('ShaderNodeSeparateXYZ'), n.new('ShaderNodeMapRange'), n.new('ShaderNodeMix')
-    rim, flat, above, both = n.new('ShaderNodeVectorMath'), n.new('ShaderNodeVectorMath'), n.new('ShaderNodeMath'), n.new('ShaderNodeMath')
-    rim.operation, flat.operation = 'LENGTH', 'MULTIPLY'
-    flat.inputs[1].default_value = (1, 1, 0)
-    l.new(place.outputs['Object'], flat.inputs[0])
-    l.new(flat.outputs[0], rim.inputs[0])
-    l.new(place.outputs['Object'], sep.inputs[0])
-    ramp.inputs['From Min'].default_value, ramp.inputs['From Max'].default_value = 0.62 * big, 0.26 * big
-    l.new(rim.outputs['Value'], ramp.inputs['Value'])
-    above.operation, above.inputs[1].default_value = 'GREATER_THAN', 0.3 * big
-    l.new(sep.outputs['Z'], above.inputs[0])
-    both.operation = 'MULTIPLY'
-    l.new(ramp.outputs[0], both.inputs[0])
-    l.new(above.outputs[0], both.inputs[1])
-    mix.data_type = 'RGBA'
-    l.new(both.outputs[0], mix.inputs['Factor'])
-    l.new(was, mix.inputs[6])
-    mix.inputs[7].default_value = rgb('#e8c545')
-    l.new(mix.outputs[2], b.inputs['Base Color'])
-    return m
-
-
 def straw(line, z, tones=('#e9cf8f', '#d3b064', '#f3e0ad')):
     """What they are packed in: pale, so that they are seen on it."""
     r = random.Random(9)
@@ -326,29 +304,82 @@ def straw(line, z, tones=('#e9cf8f', '#d3b064', '#f3e0ad')):
         strands(lines, paint(tone, rough=0.6, coat=0.1), 0.014)
 
 
-def apple(big, i=0):
-    """An apple, the stalk it hangs by and a leaf, each about the origin."""
-    curve = np.array([(0, -0.675), (0.15, -0.7), (0.35, -0.825), (0.6, -0.76), (0.85, -0.475), (0.98, -0.05), (1.0, 0.25), (0.9, 0.575), (0.675, 0.79), (0.45, 0.825), (0.25, 0.74), (0.1, 0.56), (0, 0.5)])
-    for _ in range(2):
-        curve = np.concatenate([curve[:1]] + [np.stack([p * 0.75 + q * 0.25, p * 0.25 + q * 0.75]) for p, q in zip(curve, curve[1:])] + [curve[-1:]])
-    skin = grained('#b00d17', '#ee4030', (5, 5, 0.6), 0.03, 0.18, coat=1, spread=(0.36, 0.9), offset=(i * 7, 0, 0), deep=0.01)
-    fruit = lathe([tuple(p * big) for p in curve], (0, 0, -9), ripe(skin, big), steps=64)
-    leaf = solid(moved(lens(big * 1.05, big * 0.52), 0, big * 0.5), 0.012, (0, 0, -9), paint('#58b030', rough=0.35, coat=0.4), 0.004)[0]
-    stalk = strands([[(0, 0, 0.45 * big), (0.03 * big, 0, 0.85 * big), (0.18 * big, 0.05 * big, 1.32 * big)]], paint('#4a2e17', rough=0.8, coat=0), 0.1 * big, (0, 0, -9))
-    return fruit, stalk, leaf
+CLOTH, GOLD = '#d10d1c', '#f3bd4a'
 
 
-def apples(line, sight):
-    big, r, at_ = 0.36, random.Random(5), aslant('red')
-    kinds = [apple(big, i) for i in range(3)]
-    straw(line, HIGH - 0.42)
-    for i, (x, y) in enumerate(at_(u, v) for u in (-0.375, 0.375) for v in (-0.375, 0.375)):
-        at = Vector((x, y, HIGH - 0.06 + r.uniform(-0.02, 0.02)))
-        turn = Euler((math.radians(r.uniform(6, 22)), math.radians(r.uniform(-20, 20)), r.uniform(0, 6)))
-        fruit, stalk, leaf = kinds[i % 3]
-        laid(fruit, [(at, turn, 1)])
-        laid(stalk, [(at, turn, 1)])
-        laid(leaf, [(at + turn.to_matrix() @ Vector((0.02, 0.0, big * 0.98)), (turn[0] + 0.32, turn[1], turn[2] + (0.4, 2.6, 4.6, 1.2)[i]), 1)])
+def satin():
+    return mat('satin', lambda: toned(0.3, 0.0, Specular_IOR_Level=0.75, Specular_Tint=rgb('#ff8f7c')))
+
+
+def bolt(r, long, seed):
+    """A roll of silk that lies along x, with gold round both of its ends."""
+    x, a = np.linspace(-long / 2, long / 2, 420), np.linspace(0, TAU, 360, endpoint=False)
+    # The outermost layer ends somewhere, which makes a step.
+    layer = lambda a: r - 0.03 + 0.03 * ((a - 2.2) % TAU) / TAU
+    X, A = np.meshgrid(x, a, indexing='ij')
+    far = layer(A) + 0.007 * np.sin(X * 8 + 2.5 * np.sin(A + seed)) + 0.006 * np.sin(5 * A + 4 * X + seed)
+    edge = long / 2 - np.abs(X)
+    tone = np.where(((edge > 0.03) & (edge < 0.085))[..., None], lin(GOLD), lin(CLOTH))
+    made = [net(np.stack([X, far * np.cos(A), far * np.sin(A)], -1), tone, satin(), (False, True))]
+    # All the layers are seen at its ends.
+    Q, A = np.meshgrid(np.linspace(0.02, 1, 260), a, indexing='ij')
+    out = np.clip(1 - np.abs((Q * 7 - A / TAU) % 1 - 0.5) * 2, 0, 1) ** 0.5
+    tone = lin('#5e0410') * (1 - out[..., None]) + lin('#ef3a42') * out[..., None]
+    for side in (-1, 1):
+        p = np.stack([side * (long / 2 - 0.028 + 0.028 * out), Q * layer(A) * np.cos(A), Q * layer(A) * np.sin(A)], -1)
+        made.append(net(p[::side], tone[::side], satin(), (False, True)))
+    return made
+
+
+def loose_end(line):
+    """What has come off a roll: it goes over the rim in front and hangs down there, in
+    folds that are ever deeper. The gold across its end shows that it is cloth."""
+    from scipy.interpolate import CubicSpline, PchipInterpolator
+    t = -math.radians(leds.TILT['red'])
+    front = max(x * math.sin(t) - y * math.cos(t) for x, y in line.area(0).exterior.coords)
+    # The way it takes: how far towards the front, how high above the rim, how wide it is
+    # there and how deep its folds are.
+    way = [(-0.1, -0.22, 0.98, 0.02), (0.12, -0.2, 0.98, 0.05), (0.42, -0.09, 0.96, 0.07), (0.64, 0.02, 0.92, 0.06), (0.735, 0.05, 0.92, 0.06), (0.835, 0.01, 0.92, 0.06)]
+    # Outside it keeps clear of the hoops.
+    way += [((front - inwards(HIGH + z * FIT) + 0.04) / FIT + 0.035, z, w, d) for z, w, d in np.linspace((-0.14, 0.98, 0.13), (-1.2, 1.16, 0.22), 6)]
+    way = np.array(way)
+    far = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(way[:, :2], axis=0).T))])
+    fine = np.linspace(0, far[-1], 2000)
+    y, z = CubicSpline(far, way[:, :2])(fine).T
+    gone = np.concatenate([[0], np.cumsum(np.hypot(np.diff(y), np.diff(z)))])
+    long, wide = gone[-1], 1.04
+    # Evenly along it, and across.
+    T, W = np.meshgrid(np.linspace(0, 1, 520), np.linspace(-0.5, 0.5, 420), indexing='ij')
+    at = np.interp(T[:, 0] * long, gone, fine)
+    y, z = np.interp(at, fine, y), np.interp(at, fine, z)
+    broad, deep = (v[:, None] for v in PchipInterpolator(far, way[:, 2:])(at).T)
+    dy, dz = np.gradient(y), np.gradient(z)
+    # The folds are round, with wide hollows between them, and no two of them are alike.
+    turn = math.pi * (4.4 * W + 0.42 * np.sin(6.1 * W + 1) + 0.34 * np.sin(4.2 * T + 5 * W + 2) * T)
+    ridge = np.abs(np.cos(turn)) ** 2.7
+    lift = deep * ridge * (0.62 + 0.38 * np.sin(10.12 * W + 1.7 + 2.2 * T))
+    x = W * broad + 0.17 * deep * np.sin(2 * turn) + 0.05 * T ** 2
+    y = y[:, None] + (-dz / np.hypot(dy, dz))[:, None] * lift
+    z = z[:, None] + (dy / np.hypot(dy, dz))[:, None] * lift - 0.05 * np.sin(5.2 * W + 1) * np.clip((T - 0.55) / 0.45, 0, 1) ** 2
+    end = long * (1 - T)
+    edge = np.minimum(wide * (0.5 - np.abs(W)), end)
+    gold = (edge > 0.02) & ((edge < 0.075) | (end < 0.19) | (end > 0.24) & (end < 0.275))
+    # It is darker in the hollows.
+    tone = np.where(gold[..., None], lin(GOLD), lin(CLOTH)) * (1 - 0.35 * (1 - ridge) ** 2 * np.clip(deep / 0.06, 0, 1))[..., None]
+    o = net(np.stack([x * math.cos(t) + y * math.sin(t), x * math.sin(t) - y * math.cos(t), HIGH + z], -1), tone, satin())
+    thick = o.modifiers.new('thick', 'SOLIDIFY')
+    thick.thickness, thick.offset = 0.014, 1
+
+
+def silk(line, sight):
+    """Two rolls. The loose end of the one in front hangs over the side of the barrel."""
+    low, at, t = HIGH - 0.6, aslant('red'), 180 - leds.TILT['red']
+    floor_(line, inwards(low) + WALL + 0.01, low, paint('#2a0a0c', rough=0.95, coat=0))
+    # Where the middle of the left end is, which is the higher one.
+    for r, long, x, y, up, turn, rise, seed in ((0.215, 1.08, -0.56, 0.4, 0.03, 0, 6, 2), (0.29, 1.24, -0.68, -0.08, 0.42, 3, 8, 0)):
+        lies = Matrix.Rotation(math.radians(t + turn), 4, 'Z') @ Matrix.Rotation(-math.radians(rise), 4, 'Y')
+        put(bolt(r, long, seed), Matrix.Translation((*at(x, y), HIGH + up)) @ lies @ Matrix.Translation((-long / 2, 0, 0)))
+    loose_end(line)
 
 
 # How much a cannonball gives back of the light that falls on it.
@@ -590,19 +621,18 @@ def doubloons(draft=False):
         placed(o, got)
 
 
-FULL_OF = {'white': coconuts, 'blue': rum, 'green': limes, 'red': apples, 'black': shot}
+FULL_OF = {'white': coconuts, 'blue': rum, 'green': limes, 'red': silk, 'black': shot}
 
 # The strength of the light of the sky that they are seen in.
 SKY = 0.62
 
 
 def filled(kind, line, sight):
-    """What is in it. All of that was laid out for barrels with ends that are not as
-    narrow, and so it is somewhat smaller here."""
+    """What is in it."""
     before = set(bpy.data.objects)
     FULL_OF[kind](line, sight)
     bpy.context.view_layer.update()
-    about = Matrix.Translation((0, 0, HIGH)) @ Matrix.Scale((1 - BULGE) / (1 - 0.115), 4) @ Matrix.Translation((0, 0, -HIGH))
+    about = Matrix.Translation((0, 0, HIGH)) @ Matrix.Scale(FIT, 4) @ Matrix.Translation((0, 0, -HIGH))
     for o in bpy.data.objects:
         if o not in before and o.parent is None:
             o.matrix_world = about @ o.matrix_world

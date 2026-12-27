@@ -12,7 +12,7 @@ import 'vessels.dart';
 /// A game of pirates, on the deck of a ship.
 ///
 /// The resources are barrels, each in the shape of its resource and full of what
-/// is worth stealing: coconuts, rum, limes, apples and cannonballs. The wild
+/// is worth stealing: coconuts, rum, limes, silk and cannonballs. The wild
 /// token is a chest of doubloons, which buy anything in any port. The cards show
 /// what a pirate needs, lying on a chart, then what a ship needs, and then what
 /// there is out at sea. The players are captains of every kind, each in a
