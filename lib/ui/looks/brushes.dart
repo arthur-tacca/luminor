@@ -24,7 +24,8 @@ Paint downward(Rect place, Color top, Color foot) => Paint()
   ]);
 
 /// Light that spreads from the edge of a shape, or shade, and has gone
-/// [reach] away from it. The shape itself is to be drawn over it.
+/// [reach] away from it. The shape itself is to be drawn over it. Shade may lie
+/// lower than the shape by [down], and there is no gap between the two then.
 ///
 /// It is made of triangles whose colours fade, as anything blurred would have
 /// to be blurred again for every frame.
@@ -34,10 +35,15 @@ void spread(
   double reach,
   Color colour, {
   double strength = 0.5,
+  double down = 0,
 }) {
   // Rings of points round the shape, each fainter than the one inside it,
-  // with the colour going evenly from one to the next.
-  const rings = 5;
+  // with the colour going evenly from one to the next: how far out each is, as
+  // a share of [reach], and how much lower than the shape.
+  final rings = [
+    if (down > 0) (0.0, 0.0),
+    for (var ring = 0; ring <= 5; ring++) (ring / 5, down),
+  ];
   const turns = 6;
   const around = 4 * (turns + 1);
   // What is thin is no rounder at its ends than that lets it be.
@@ -54,17 +60,18 @@ void spread(
   final points = <Offset>[];
   final colours = <Color>[];
   final triangles = <int>[];
-  for (var ring = 0; ring <= rings; ring++) {
-    final far = ring / rings;
+  for (final (ring, (far, low)) in rings.indexed) {
     final light = colour.withValues(alpha: strength * pow(1 - far, 2));
     for (var i = 0; i < around; i++) {
       final quarter = i ~/ (turns + 1);
       final angle = (quarter + i % (turns + 1) / turns) * pi / 2;
       points.add(
-        corners[quarter] + Offset.fromDirection(angle, corner + reach * far),
+        corners[quarter] +
+            Offset(0, low) +
+            Offset.fromDirection(angle, corner + reach * far),
       );
       colours.add(light);
-      if (ring == rings) continue;
+      if (ring == rings.length - 1) continue;
       final a = ring * around + i;
       final b = ring * around + (i + 1) % around;
       triangles.addAll([a, b, a + around, b, a + around, b + around]);

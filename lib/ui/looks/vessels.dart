@@ -587,8 +587,7 @@ abstract class VesselLook extends Look {
     if (marked) {
       spread(canvas, shape, 11, finish.mark, strength: 0.95);
     } else {
-      final under = shape.shift(const Offset(0, 1.5));
-      spread(canvas, under, 5, finish.shade, strength: 0.6);
+      spread(canvas, shape, 5, finish.shade, strength: 0.6, down: 1.5);
     }
     board(canvas, shape);
     if (marked) {
@@ -694,8 +693,7 @@ abstract class VesselLook extends Look {
   void button(Canvas canvas, Size size, {required bool strong}) {
     final high = size.height;
     final shape = rounded(Offset.zero & size, high * 0.24);
-    final under = shape.shift(const Offset(0, 1.5));
-    spread(canvas, under, 4, finish.shade, strength: 0.6);
+    spread(canvas, shape, 4, finish.shade, strength: 0.6, down: 1.5);
     final line = max(1.2, high * 0.04);
     if (!strong) {
       board(canvas, shape);
@@ -724,8 +722,7 @@ abstract class VesselLook extends Look {
   @override
   void cornerButton(Canvas canvas, Size size) {
     final shape = rounded(Offset.zero & size, 9);
-    final under = shape.shift(const Offset(0, 1.5));
-    spread(canvas, under, 4, finish.shade, strength: 0.6);
+    spread(canvas, shape, 4, finish.shade, strength: 0.6, down: 1.5);
     board(canvas, shape);
     edging(canvas, shape, 1.3);
   }
@@ -736,8 +733,7 @@ abstract class VesselLook extends Look {
   @override
   void sheet(Canvas canvas, Size size, {required double corner}) {
     final shape = rounded(Offset.zero & size, corner);
-    final under = shape.shift(const Offset(0, 3));
-    spread(canvas, under, 14, finish.shade, strength: 0.6);
+    spread(canvas, shape, 14, finish.shade, strength: 0.6, down: 3);
     canvas.drawRRect(shape, Paint()..color = ground);
     if (pictures.repeated('sheet', Offset.zero, 460) case final picture?) {
       canvas.drawRRect(shape, picture);

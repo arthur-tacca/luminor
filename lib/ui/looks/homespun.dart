@@ -897,7 +897,7 @@ class Homespun extends Look {
       Rect.fromLTRB(0, 0, size.width, high * 0.94),
       high * 0.24,
     );
-    spread(canvas, shape.shift(const Offset(0, 1.5)), 4, _shade, strength: 0.4);
+    spread(canvas, shape, 4, _shade, strength: 0.4, down: 1.5);
     canvas.drawRRect(shape, Paint()..color = strong ? _pinkDeep : _denimDeep);
     if (strong) {
       // Of felt, and stuffed.
@@ -928,7 +928,7 @@ class Homespun extends Look {
   @override
   void cornerButton(Canvas canvas, Size size) {
     final shape = rounded(Offset.zero & size, 9);
-    spread(canvas, shape.shift(const Offset(0, 1.5)), 4, _shade, strength: 0.4);
+    spread(canvas, shape, 4, _shade, strength: 0.4, down: 1.5);
     canvas.drawRRect(shape, Paint()..color = _denim);
     _weave(canvas, 'twill', shape, 36);
     _sew(canvas, shape.deflate(3), _orange, 1.1);
@@ -940,7 +940,7 @@ class Homespun extends Look {
   @override
   void sheet(Canvas canvas, Size size, {required double corner}) {
     final shape = rounded(Offset.zero & size, corner);
-    spread(canvas, shape.shift(const Offset(0, 3)), 14, _shade, strength: 0.35);
+    spread(canvas, shape, 14, _shade, strength: 0.35, down: 3);
     canvas.drawRRect(shape, Paint()..color = _binding);
     _weave(canvas, 'cotton', shape, 42);
     final wide = min(6.0, size.shortestSide * 0.06);
