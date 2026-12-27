@@ -1,7 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- As a game, it is kept on its side on a tablet too. Other apps are not, from Android 16 on. -->
     <application
-        android:label="Luminor"
+        android:label="Plunder"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:appCategory="game">

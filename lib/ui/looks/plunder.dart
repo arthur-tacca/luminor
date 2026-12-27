@@ -29,6 +29,11 @@ class Plunder extends VesselLook {
   @override
   String get name => 'Plunder';
 
+  /// The game goes by the name of this look wherever there is only one: in the tab
+  /// of a browser and on the screen of a phone.
+  @override
+  String get gameName => name;
+
   @override
   List<List<String>> get scenes => const [
     ['spyglass', 'cutlass', 'compass', 'hourglass'],
@@ -181,10 +186,10 @@ class Plunder extends VesselLook {
   double get figureHeight => 0.78;
 
   @override
-  Rect get titleLetters => const Rect.fromLTRB(29, 91, 871, 259);
+  Rect get titleLetters => const Rect.fromLTRB(29, 90, 871, 260);
 
   @override
-  double get titleSize => 190;
+  double get titleSize => 189;
 
   // ---- what is behind everything
 

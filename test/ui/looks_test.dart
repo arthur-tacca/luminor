@@ -153,6 +153,16 @@ void main() {
     expect(defaultLook.id, 'plunder');
   });
 
+  test(
+    'the game is called Plunder in the look of that name, and Luminor, as it '
+    'was at first, in every other',
+    () {
+      for (final look in looks) {
+        expect(look.gameName, look.id == 'plunder' ? 'Plunder' : 'Luminor');
+      }
+    },
+  );
+
   test('a look is found by its id, and one that there is not is the '
       'default', () {
     for (final look in looks) {
@@ -222,7 +232,7 @@ void main() {
               child: Center(child: look.title(56)),
             ),
           );
-          expect(find.bySemanticsLabel('Luminor'), findsOneWidget);
+          expect(find.bySemanticsLabel(look.gameName), findsOneWidget);
           expect(find.byType(Text), ready ? findsNothing : findsOneWidget);
         }
         handle.dispose();

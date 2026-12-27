@@ -1,11 +1,11 @@
 {
-    "name": "Luminor",
-    "short_name": "Luminor",
+    "name": "Plunder",
+    "short_name": "Plunder",
     "start_url": ".",
     "display": "fullscreen",
     "background_color": "#123F4B",
     "theme_color": "#123F4B",
-    "description": "Luminor, a pass-and-play board game.",
+    "description": "Plunder, a pass-and-play board game.",
     "orientation": "landscape",
     "prefer_related_applications": false,
     "icons": [

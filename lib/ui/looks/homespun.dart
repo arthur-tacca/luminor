@@ -985,6 +985,7 @@ class Homespun extends Look {
   @override
   Widget title(double size, {Alignment alignment = Alignment.center}) =>
       PictureOfName(
+        gameName,
         _pictures['title'],
         letters: _letters,
         scale: size / _lettersSize,

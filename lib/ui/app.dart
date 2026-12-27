@@ -94,7 +94,9 @@ class _Shell extends StatelessWidget {
   Widget build(BuildContext context) {
     final look = lookOf(context);
     return MaterialApp(
-      title: 'Luminor',
+      // Whatever it is called in the look: this is said in the tab of a browser
+      // and among the open apps of a phone, where the icon is always the same too.
+      title: 'Plunder',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         fontFamily: look.font,

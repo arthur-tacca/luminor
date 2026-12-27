@@ -1081,6 +1081,7 @@ class Starlight extends Look {
   @override
   Widget title(double size, {Alignment alignment = Alignment.center}) =>
       PictureOfName(
+        gameName,
         pictures['title'],
         letters: _letters,
         scale: size / _lettersSize,

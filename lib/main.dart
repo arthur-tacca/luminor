@@ -60,7 +60,7 @@ class _Broken extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Text(
-              'Luminor could not start.\n\n$problem',
+              '${defaultLook.gameName} could not start.\n\n$problem',
               style: TextStyle(fontSize: 16, color: defaultLook.words),
             ),
           ),

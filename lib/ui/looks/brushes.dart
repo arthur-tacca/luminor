@@ -159,11 +159,12 @@ void cord(
   );
 }
 
-/// The name of the game as a [picture], or in the letters that everything is
+/// The [name] of the game as a [picture], or in the letters that everything is
 /// written in while that is not there. They are [size] large, and stand where
 /// letters would: whatever goes on beyond them in the picture does so here.
 class PictureOfName extends StatelessWidget {
   const PictureOfName(
+    this.name,
     this.picture, {
     super.key,
     required this.letters,
@@ -172,6 +173,7 @@ class PictureOfName extends StatelessWidget {
     required this.alignment,
   });
 
+  final String name;
   final ui.Image? picture;
 
   /// Where the letters are in the picture, and how large it is to be drawn for
@@ -186,13 +188,13 @@ class PictureOfName extends StatelessWidget {
   Widget build(BuildContext context) {
     final picture = this.picture;
     if (picture == null) {
-      return FitText('Luminor', size: size, bold: true, alignment: alignment);
+      return FitText(name, size: size, bold: true, alignment: alignment);
     }
     return FittedBox(
       fit: BoxFit.scaleDown,
       alignment: alignment,
       child: Semantics(
-        label: 'Luminor',
+        label: name,
         child: Drawn(
           (_, canvas, _) => canvas.drawImageRect(
             picture,

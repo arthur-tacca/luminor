@@ -778,6 +778,7 @@ abstract class VesselLook extends Look {
   @override
   Widget title(double size, {Alignment alignment = Alignment.center}) =>
       PictureOfName(
+        gameName,
         pictures['title'],
         letters: titleLetters,
         scale: size / titleSize,

@@ -1,8 +1,11 @@
-# Luminor
+# Plunder
 
 A pass-and-play digital board game for two to four players, built with
 [Flutter](https://flutter.dev). Everything runs locally on one device: there
 are no accounts and no network play.
+
+It was called Luminor at first. That is why the addresses have that name in
+them, and the themes other than the pirates still show it.
 
 **Current build:** https://arthur-tacca.github.io/luminor/
 

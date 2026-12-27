@@ -90,12 +90,12 @@ class OpenElsewhere extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const _Notice(
+    return _Notice(
       children: [
-        _Title(),
-        SizedBox(height: 12),
+        const _Title(),
+        const SizedBox(height: 12),
         _Words([
-          'Luminor is open on another tab',
+          '${lookOf(context).gameName} is open on another tab',
           'Close that tab to play here',
         ]),
       ],

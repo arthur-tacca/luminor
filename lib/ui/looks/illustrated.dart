@@ -53,10 +53,10 @@ abstract class IllustratedLook extends Look {
   Widget title(double size, {Alignment alignment = Alignment.center}) {
     final image = pictures['title'];
     if (image == null) {
-      return FitText('Luminor', size: size, alignment: alignment, bold: true);
+      return FitText(gameName, size: size, alignment: alignment, bold: true);
     }
     return Semantics(
-      label: 'Luminor',
+      label: gameName,
       child: FittedBox(
         alignment: alignment,
         fit: BoxFit.scaleDown,

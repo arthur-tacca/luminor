@@ -80,30 +80,29 @@ def seen(area, margin=(0.1, 0.1), wide=1800, high=700):
 
 # ---- Plunder
 
-def plunder():
-    """Letters of gold on a board of dark wood, and a doubloon for the "o"."""
+def plunder(stamp):
+    """Letters of gold on a board of dark wood, and a doubloon for the bowl of the "P", with
+    that [stamp] on it."""
     import barrels
     from vessels import lit
     lit(strength=0.75, sun=2.7, soft=9)
     f = font('tradewinds/TradeWinds-Regular.ttf')
-    got = word(f, 'Luminor', 0.012)
     gilt = brass('#f7b83c', 0.28)
-    areas = []
-    for c, a in got:
-        if c == 'o':
-            x0, y0, x1, y1 = a.bounds
-            at, r = ((x0 + x1) / 2 + 0.006, (y0 + y1) / 2 + 0.004), 0.56 * (y1 - y0)
-            areas.append(circle(r, *at))
-            barrels.set_down(barrels.coin(r, 0.07), (*at, 0.17), (9, -5, -8))
-            continue
-        areas.append(a)
+    at, r = (0.52, 0.475), 0.262
+    barrels.set_down(barrels.coin(r, 0.07, stamp=stamp), (*at, 0.17), (9, -5, -8))
+    letters = []
+    for c, a in word(f, 'Plunder', 0.012):
+        if c == 'P':
+            # Only its stem, a little way from the doubloon, and nothing that is thin.
+            a = a.difference(circle(r + 0.024, *at)).buffer(-0.012, 8).buffer(0.012, 8)
+            a = max(parts(a), key=lambda part: part.area)
+        letters.append(a)
         solid(a, 0.09, (0, 0, 0.07), gilt, 0.012)
-    whole = unary_union(areas)
+    whole = unary_union([*letters, circle(r, *at)])
     back = whole.buffer(0.062, 24).buffer(-0.02).buffer(0.012)
     back = unary_union([Polygon(p.exterior) for p in parts(back)])
     solid(back, 0.1, (0, 0, -0.03), wood(4, '#2b170c', '#5a3218', 'x', 0.45, 0.35), 0.02)
-    letters = unary_union([a for (c, _), a in zip(got, areas) if c in 'Lumin'] + [a for (c, _), a in zip(got, areas) if c in 'or'])
-    return back, letters
+    return back, whole
 
 
 # ---- Bazaar

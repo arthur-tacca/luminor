@@ -255,10 +255,11 @@ Future<FakeHandheld> pumpPhone(
 
 Finder labelled(Pattern label) => find.bySemanticsLabel(label);
 
-/// The name of the game at the head of a screen. It is a picture, with the
-/// name for those who are read to.
+/// The name of the game at the head of a screen, in the look of a first visit.
+/// It is a picture, with the name for those who are read to.
 final Finder title = find.byWidgetPredicate(
-  (widget) => widget is Semantics && widget.properties.label == 'Luminor',
+  (widget) =>
+      widget is Semantics && widget.properties.label == defaultLook.gameName,
 );
 
 /// Everything a screen reader is given at this moment, by its label and in
@@ -446,7 +447,7 @@ void main() {
   });
 
   group('one tab at a time', () {
-    const elsewhere = 'Luminor is open on another tab';
+    const elsewhere = 'Plunder is open on another tab';
     final left = rules.apply(
       game(['Ann', 'Bob']),
       TakeTokens(Counts([1, 0, 1, 1, 0])),
@@ -3613,7 +3614,7 @@ void main() {
     ]) {
       testWidgets('everything is in the same place in all of them, but for the '
           'table where the tokens are in clusters, and is called the same but '
-          'for a colour that is another: '
+          'for the game itself and a colour that is another: '
           '${size.width.round()}x${size.height.round()}', (tester) async {
         final handle = tester.ensureSemantics();
         final playing = game(['Ann', 'Bob', 'Cy'], (state) {
@@ -3725,7 +3726,7 @@ void main() {
         var withClusters = 0;
         for (final look in looks.where((look) => look != first)) {
           String called(String line) => Resource.values.fold(
-            line,
+            line == first.gameName ? look.gameName : line,
             (line, r) => line.replaceAll(first.wordFor(r), look.wordFor(r)),
           );
           final screens = await screensOf(look);
@@ -4690,7 +4691,7 @@ void main() {
       expectInvitation(true);
       // The game is under it, and none of it can be reached: not by a
       // screen reader, and not by a tap where a pile of the supply is.
-      expect(spoken(tester), ['Luminor', 'Full screen', 'Continue']);
+      expect(spoken(tester), ['Plunder', 'Full screen', 'Continue']);
       await tester.tapAt(pile);
       await tester.pumpAndSettle();
       expectInvitation(true);
@@ -4723,7 +4724,7 @@ void main() {
       device.leave();
       await tester.pumpAndSettle();
       expectInvitation(true);
-      expect(spoken(tester), ['Luminor', 'Full screen', 'Continue']);
+      expect(spoken(tester), ['Plunder', 'Full screen', 'Continue']);
 
       await tapOver(tester, 'Full screen');
       expectInvitation(false);
@@ -4833,7 +4834,7 @@ void main() {
       final app = FakeAndroidApp();
       final storage = await pumpApp(tester, immersive: device, androidApp: app);
       expect(spoken(tester), [
-        'Luminor',
+        'Plunder',
         'Full screen',
         'Continue',
         'Install app',
@@ -4979,7 +4980,7 @@ void main() {
     await pumpApp(tester, size: const Size(412, 915), immersive: device);
 
     // The invitation is the same as on its side, with nothing about turning.
-    expect(spoken(tester), ['Luminor', 'Full screen', 'Continue']);
+    expect(spoken(tester), ['Plunder', 'Full screen', 'Continue']);
     await tapLabel(tester, 'Continue');
     // One tap, and nothing more is asked.
     expect(labelled('Continue'), findsNothing);
@@ -5517,7 +5518,7 @@ void main() {
       final device = FakeHandheld();
       await tester.pumpWidget(const SizedBox());
       await pumpApp(tester, immersive: device);
-      expect(spoken(tester), ['Luminor', 'Full screen', 'Continue']);
+      expect(spoken(tester), ['Plunder', 'Full screen', 'Continue']);
       await tester.tapAt(const Offset(880, 30));
       await tester.pumpAndSettle();
       expect(device.entered, 0);

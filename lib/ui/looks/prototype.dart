@@ -594,5 +594,5 @@ class Prototype extends Look {
 
   @override
   Widget title(double size, {Alignment alignment = Alignment.center}) =>
-      FitText('Luminor', size: size, bold: true, alignment: alignment);
+      FitText(gameName, size: size, bold: true, alignment: alignment);
 }

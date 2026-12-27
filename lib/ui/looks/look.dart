@@ -29,6 +29,10 @@ abstract class Look {
   /// What it is called where it is chosen.
   String get name;
 
+  /// What the game is called at the head of a screen, and wherever else it is
+  /// named there. That was its name at first, and is its name in most of them.
+  String get gameName => 'Luminor';
+
   // ---- getting ready
 
   Future<void>? _loading;
@@ -270,7 +274,7 @@ abstract class Look {
   /// The box for a name.
   InputDecoration nameBox(String label);
 
-  /// The name of the game, at the head of a screen, in letters [size] large.
+  /// The [gameName], at the head of a screen, in letters [size] large.
   /// It is made smaller where there is no room for it, at that side of the
   /// room it is given.
   Widget title(double size, {Alignment alignment = Alignment.center});

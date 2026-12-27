@@ -144,5 +144,5 @@ jobs:
         run: |
           gh release create "android-$GITHUB_RUN_NUMBER" luminor.apk \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
-            --title "Luminor for Android, release $GITHUB_RUN_NUMBER" \
+            --title "Plunder for Android, release $GITHUB_RUN_NUMBER" \
             --notes "Built from ${GITHUB_SHA::7}, for phones and tablets with Android 7 or later. Download \`luminor.apk\` on the device and open it. It takes the place of the release that is installed, and the game in progress stays."

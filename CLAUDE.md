@@ -1,10 +1,17 @@
-# Luminor
+# Plunder
 
 A pass-and-play digital board game in Flutter/Dart for two to four players. It
 is fully local: no networking, only pointer input and a little non-critical
 local storage. It is developed as a web page, and there is an Android app of it
 as well, which is the same game built for the phone itself. Expansions to the
 base game are planned for later.
+
+At first it was called Luminor. It still is at the head of its screens in every
+theme but the one that is called Plunder too. That was asked for. The old name also
+stays wherever no player goes by it and something would break: in the address of the
+page, which was asked for as well, and so in that of the repository, in the package,
+in the id and the file of the Android app, and in the names that things are kept
+under.
 
 The design has three parts, and each has a section of its own below:
 
@@ -442,6 +449,10 @@ lie in piles, and vessels stand in clusters.
   a rectangle and red a square with the corners cut off, and black a rectangle
   (`shapeOf`). The gold one can have any shape that suits the theme. Code and
   data use the names of the colours.
+- The game is Plunder in the tab of a browser, on the screen of a phone, among the
+  releases of the app and wherever else it has only one name, whichever theme was
+  chosen. Only what is at the head of its screens goes by the theme: Plunder in the one
+  of that name, and Luminor in all the others.
 - A theme can show a resource in another colour, as Ultraviolet does with the
   black one. It is then called by that colour wherever it is spoken of, but
   keeps its name in code and data. Whatever is said below of the colours of the
@@ -470,8 +481,8 @@ lie in piles, and vessels stand in clusters.
 ### Starlight
 
 The first design that the game was given, and what Ultraviolet is made out of.
-It is made of lights, space, the future and robots, after the name of the game,
-and is meant to be fun.
+It is made of lights, space, the future and robots, after the name that the game
+has in it, and is meant to be fun.
 
 - The resources are lights of the future, each in its shape and colour: white
   a stone cut in steps, blue a dome, green rows of small lights, and red a
@@ -710,8 +721,8 @@ token is the thing itself and no picture of it on a chip.
 - Everything is written in cream, in one heavy weight of Cutlass. That is a font that
   is called Skranji, and whose licence keeps that name for the font as it is. In the
   file here there are only the Latin letters, with edges that are not quite as rough.
-  The name of the game is in letters that are cut out of gold, and has a doubloon in
-  it.
+  The name of the game is in letters that are cut out of gold. The bowl of the "P" is a
+  doubloon, with the skull that is on the icon.
 - The icon of the game and what is shown while the page loads go with this theme,
   whichever is chosen.
 - The icon is a doubloon in a ring of rope, over clear water. The skull on it is larger
@@ -894,6 +905,9 @@ was, for looking at the game with nothing printed on it.
   the places on it look like.
 - What a resource is called is asked of the look (`Look.wordFor`), as it may
   have another colour there. No label goes by the name that it has in the code.
+- So is what the game is called at the head of a screen (`Look.gameName`). The one name
+  that it has everywhere else is in `app.dart`, `web/index.html`, `web/manifest.json`,
+  the manifest of the Android app and the workflow that releases that.
 - A look whose tokens are vessels says how high they are (`Look.statureOf`): up to the
   rim, up to where the next one stands, and in all with the lid open. `Look.vessel`
   draws all of one, sides and all. In a `VesselLook` that is a picture of it as it is
@@ -1092,7 +1106,8 @@ was, for looking at the game with nothing printed on it.
   kept beside it when a game starts, in the order of its players, so those
   that are there always belong to the game that is there. Where any are
   missing, the players are given the first that nobody has (`avatarsFor`).
-- Every one of those names begins with `luminor.`. A browser keeps such
+- Every one of those names begins with `luminor.`, as the game had that name
+  when players began to have something kept. That is to stay. A browser keeps such
   things for a whole site, not for one page of it, and every project on
   `arthur-tacca.github.io` is the same site. What lies under any other name
   is not the game's: it is not read, and it is left as it is.
@@ -1165,8 +1180,9 @@ was, for looking at the game with nothing printed on it.
   environment may not press that button, so whoever asks for a release has to do
   it. The newest release is always at
   https://github.com/arthur-tacca/luminor/releases/latest/download/luminor.apk,
-  which is where the page has it from as well (`AndroidApp.address`).
-- Android knows the app by its name, `io.github.arthur_tacca.luminor`, and by the
+  which is where the page has it from as well (`AndroidApp.address`). So the file is
+  to go on being called that.
+- Android knows the app by its id, `io.github.arthur_tacca.luminor`, and by the
   key that it is signed with. Both are registered with Google, for the few phones
   that have been let in there, as Android is beginning to refuse what is not.
   Neither is ever to change: a phone would not take the new app for the same one.

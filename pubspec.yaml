@@ -1,5 +1,5 @@
 name: luminor
-description: "Luminor, a pass-and-play board game."
+description: "Plunder, a pass-and-play board game."
 publish_to: 'none' # an app, not a package for pub.dev
 version: 0.1.0+1
 

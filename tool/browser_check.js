@@ -36,6 +36,8 @@ const forceJs = args.includes('--js');
 const wholeGame = args.includes('--game');
 const look = option('--look', null);
 const deployed = option('--url', null);
+// What the game is called at the head of its screens.
+const named = look === null || look === 'plunder' ? 'Plunder' : 'Luminor';
 const root = path.resolve(__dirname, '..', 'build', 'web');
 
 const types = {
@@ -889,7 +891,8 @@ async function main() {
   await other.goto(url);
   await open(other);
   const waiting = await labels(other);
-  expect(waiting.includes('Luminor is open on another tab')
+  // That is said in the look of a first visit, whichever was chosen.
+  expect(waiting.includes('Plunder is open on another tab')
       && !waiting.some((label) => /, to play:|^Start game$|: \d+ points/.test(label)),
     'a second tab says that the game is open in another, and shows none of it');
   if (shots) await other.screenshot({ path: path.join(shots, `14-second-tab-${tag}.png`) });
@@ -926,7 +929,7 @@ async function main() {
     const snap = async (name) => { if (shots) await held.screenshot({ path: path.join(shots, `${name}-${tag}.png`) }); };
 
     const invited = (await labels(held)).join(' | ');
-    expect(invited === 'Luminor | Full screen | Continue | Install app',
+    expect(invited === `${named} | Full screen | Continue | Install app`,
       `a phone is first invited to go full screen, and shown nothing else but the offer of the Android app: ${invited}`);
     await snap('16-phone-invitation');
     // The app is not really fetched: something is given out in its place.
@@ -999,7 +1002,7 @@ async function main() {
     await held.goto(url);
     await open(held);
     const invited = (await labels(held)).join(' | ');
-    expect(invited === 'Luminor | Full screen | Continue', `an iPad is invited too, and not offered the Android app: ${invited}`);
+    expect(invited === `${named} | Full screen | Continue`, `an iPad is invited too, and not offered the Android app: ${invited}`);
     await tablet.close();
   }
 
