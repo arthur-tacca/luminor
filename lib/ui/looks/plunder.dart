@@ -17,6 +17,9 @@ import 'vessels.dart';
 /// what a pirate needs, lying on a chart, then what a ship needs, and then what
 /// there is out at sea. The players are captains of every kind, each in a
 /// porthole, and the patrons are harbours that would let them in.
+///
+/// It is what a first visit gets, so the icon of the game and what is shown while
+/// the page loads (web/index.html) go with it.
 class Plunder extends VesselLook {
   Plunder() : super(Pictures('assets/looks/plunder'));
 

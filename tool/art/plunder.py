@@ -7,6 +7,8 @@ It works as `make.py` does, which has the pictures of the other looks.
 """
 import sys
 
+from scipy.ndimage import gaussian_filter, map_coordinates
+
 import ashore
 import barrels
 import captains as crew
@@ -17,7 +19,7 @@ import lettering
 import stuff
 import vessels
 import voyage
-from bench import Bench
+from bench import ROOT, Bench
 from stuff import *
 
 bench = Bench('plunder', raw='plunder')
@@ -290,6 +292,126 @@ def bays(name):
 
 
 bays.names = ['wide', 'tall']
+
+
+# ---- the icon
+
+@makes
+def icons(name):
+    """The icon of the game, which goes with what a first visit gets: a doubloon in a ring
+    of rope, over clear water. For the tab of a browser it is the doubloon alone. They go
+    into `web/icons`, but for the one of the Android app."""
+    size = 768 if name == 'tab' else 1024
+    begin(96, (size, size))
+    if name == 'tab':
+        vessels.lit(strength=0.68, sun=2.4, soft=9)
+        barrels.set_down(barrels.coin(1.0, 0.12, bench.draft, small_skull()), (0, 0, 0))
+    else:
+        vessels.lit(strength=0.8, sun=2.9, soft=9)
+        # For it to gleam with.
+        area((-3.2, 3.4, 3.0), (0, 0, 0), 1.6, 120, '#fff4dc')
+        barrels.set_down(barrels.coin(0.62, 0.12, bench.draft, large_skull()), (0, 0, 0.16), (9, -6, -8))
+        turn = np.linspace(0, TAU, 1200, endpoint=False)
+        out_ = np.column_stack([np.cos(turn), np.sin(turn)])
+        ashore.rope(0.728 * out_, out_, 17, 0.026, 0.055)
+    camera((0, 0, 8), ortho=2.0 * (BEYOND if name == 'app' else 1))
+    shoot(raw(f'icon-{name}'))
+    a = finish.load(raw(f'icon-{name}'))
+    folder = ('android', 'app', 'src', 'main', 'res', 'mipmap-xxxhdpi') if name == 'app' else ('web', 'icons')
+    folder = os.path.join(bench.folder, bench.look, 'icons') if bench.draft else os.path.join(ROOT, *folder)
+    os.makedirs(folder, exist_ok=True)
+    if name == 'tab':
+        for_tab(a, os.path.join(folder, 'Icon-tab-doubloon-'))
+    elif name == 'app':
+        for_app(afloat(a, 1 / BEYOND), os.path.join(folder, 'ic_launcher'))
+    else:
+        for_phone(afloat(a), os.path.join(folder, 'Icon-'))
+
+
+# Of a picture that it cuts to shape, a browser is sure to show the middle 80%, and Android
+# only 66 parts in 108. So the picture for the app goes on for longer.
+BEYOND = 0.8 / (66 / 108)
+
+
+def large_skull():
+    """What is on the doubloon: larger than on those in the game, for it to be told on a phone."""
+    bone = moved(affinity.scale(barrels.skull(), 0.66, 0.66, origin=(0, 0)), 0, 0.02)
+    whole = Polygon(max(parts(bone), key=lambda p: p.area).exterior).buffer(0.04).buffer(-0.04)
+    return bone, whole.difference(bone)
+
+
+def small_skull():
+    """The same for a picture that is only 16 points across. All of it that is upright or
+    level is where one point ends and the next begins, so it is sharp there, and at 32 and
+    48 as well."""
+    def box(left, top, right, foot, r=0.0):
+        """With its corners rounded, and its sides where they are said to be."""
+        return rect(left / 8 - 1, 1 - foot / 8, right / 8 - 1, 1 - top / 8).buffer(-r / 8).buffer(r / 8, 12)
+
+    head = unary_union([box(3, 2, 13, 11, 3.8), box(5, 9, 11, 14, 0.8)]).buffer(0.08).buffer(-0.08)
+    nose = Polygon([(x / 8 - 1, 1 - y / 8) for x, y in ((7.4, 9), (8.6, 9), (9, 10), (7, 10))])
+    holes = unary_union([box(x, 5, x + 3, 8, 1.1) for x in (4, 9)] + [nose] + [box(x, 12, x + 1, 15) for x in (6, 9)])
+    return head.difference(holes), holes.intersection(head)
+
+
+def afloat(a, near=1.0):
+    """Lays it on water, which has its light from the upper left. [near] is how large
+    everything is seen."""
+    size, clear = a.shape[0], a[..., 3:]
+    x, y = grounds.field(size, size)
+    x, y = 0.5 + (x - 0.5) / near, 0.5 + (y - 0.5) / near
+    sea = flat.water(1024)
+    # A part of it that has few of the lines in it that the sun draws, and those are faint.
+    i, j = np.clip(((y * 0.3 + 0.12) * 1024), 0, 1023), np.clip(((x * 0.3 + 0.44) * 1024), 0, 1023)
+    sea = np.dstack([map_coordinates(gaussian_filter(sea[..., c], 1.2) * 0.5 + gaussian_filter(sea[..., c], 40) * 0.5, [i, j], order=1) for c in range(3)])
+    sea = (sea * 1.4 + 0.02) * (1.15 - 0.6 * grounds.smooth(0.1, 0.95, np.hypot(x - 0.4, y - 0.34)))[..., None]
+    wide = round(size * near * 0.026)
+    shade = gaussian_filter(np.pad(a[..., 3], 2 * wide), wide)
+    shade = np.roll(shade, (wide, round(wide * 0.7)), (0, 1))[2 * wide:-2 * wide, 2 * wide:-2 * wide]
+    ground = np.clip(sea, 0, 1) * (1 - 0.62 * shade)[..., None]
+    return np.dstack([a[..., :3] + ground * (1 - clear), np.ones((size, size))]).astype(np.float32)
+
+
+def rounded(a):
+    """With its corners rounded already, for wherever nothing is cut."""
+    size, r = a.shape[0], 0.2
+    x, y = grounds.field(size, size)
+    cx, cy = np.maximum(np.abs(x - 0.5) - (0.5 - r), 0), np.maximum(np.abs(y - 0.5) - (0.5 - r), 0)
+    return a * grounds.smooth(r, r - 2 / size, np.hypot(cx, cy))[..., None]
+
+
+def for_phone(a, path):
+    """For the screen of a phone, which cuts it to a shape of its own: the rope keeps clear
+    of the edges, and the water goes on to them."""
+    for s in (192, 512):
+        finish.save(a, f'{path}maskable-{s}.png', s)
+        finish.save(rounded(a), f'{path}{s}.png', s)
+
+
+def for_app(a, path):
+    """For the Android app: the same, and for phones from before Android 8, which cut nothing,
+    the middle of it."""
+    size = a.shape[0]
+    edge = round(size * (1 - 1 / BEYOND) / 2)
+    finish.save(a, f'{path}_foreground.webp', 432, 90)
+    finish.save(rounded(a[edge:size - edge, edge:size - edge]), f'{path}.webp', 192, 90)
+
+
+def for_tab(a, path):
+    """For the tab of a browser, where it is hardly larger than a letter.
+
+    A browser goes on showing the picture that it has under a name, so they get another name
+    whenever they change, here and in `web/index.html`."""
+    size = a.shape[0]
+    x, y = grounds.field(size, size)
+    # A darker edge, to tell it from a tab that is light.
+    a = a * (1 - np.array([0.28, 0.5, 0.72, 0]) * grounds.smooth(0.43, 0.445, np.hypot(x - 0.5, y - 0.5))[..., None])
+    for s in (16, 32, 48):
+        k = size // s
+        finish.save(a.reshape(s, k, s, k, 4).mean(axis=(1, 3)), f'{path}{s}.png')
+
+
+icons.names = ['phone', 'app', 'tab']
 
 
 if __name__ == '__main__':

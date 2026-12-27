@@ -94,10 +94,7 @@ def plunder():
             x0, y0, x1, y1 = a.bounds
             at, r = ((x0 + x1) / 2 + 0.006, (y0 + y1) / 2 + 0.004), 0.56 * (y1 - y0)
             areas.append(circle(r, *at))
-            bits = barrels.coin(r, 0.07)
-            for o in bits:
-                o.location = (*at, 0.17)
-                o.rotation_euler = (math.radians(9), math.radians(-5), math.radians(-8))
+            barrels.set_down(barrels.coin(r, 0.07), (*at, 0.17), (9, -5, -8))
             continue
         areas.append(a)
         solid(a, 0.09, (0, 0, 0.07), gilt, 0.012)

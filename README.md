@@ -9,10 +9,11 @@ are no accounts and no network play.
 **Android app:** https://github.com/arthur-tacca/luminor/releases/latest/download/luminor.apk
 
 Players collect tokens of five resources, spend them on cards that make later
-cards cheaper, attract patrons, and race to 15 points. The resources are lights
-of the future, the cards show what is built with them, and the players are
-robots. The table is drawn in perspective, with pieces that have some thickness
-and travel when they change place.
+cards cheaper, attract patrons, and race to 15 points. The resources are the
+loot of pirates, in barrels on the deck of a ship, and the players are captains.
+There are other themes to choose from as well. The table is drawn in
+perspective, with pieces that have some thickness and travel when they change
+place.
 
 ## Development
 
@@ -35,11 +36,11 @@ dart run tool/simulate.dart    # thousands of games between simple computer play
   it, and made with a button under the table; the pieces travel to wherever
   the move takes them.
 - `lib/ui/looks/` holds the eight themes. Hold down the cog during a game to
-  choose between Ultraviolet (the default), Starlight (with a black light
-  in place of purple), Homespun (sewn pieces), Afterglow (arcade robots),
-  Bramble (woodland prints), Plunder (pirates, with barrels for tokens),
-  Bazaar (spice merchants, with baskets for tokens) and Prototype (the
-  original plain pieces).
+  choose between Plunder (the default: pirates, with barrels for tokens),
+  Ultraviolet (lights of the future), Starlight (with a black light in place
+  of purple), Homespun (sewn pieces), Afterglow (arcade robots), Bramble
+  (woodland prints), Bazaar (spice merchants, with baskets for tokens) and
+  Prototype (the original plain pieces).
   Each theme is a subclass of `Look` listed in `looks.dart`. The list beside
   them says how the lights in the tokens of Ultraviolet and Starlight go up
   and down, if at all, "Cards too" whether those on the cards do as well, and

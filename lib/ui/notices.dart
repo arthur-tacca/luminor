@@ -35,15 +35,28 @@ class _Title extends StatelessWidget {
       SizedBox(height: 80, child: lookOf(context).title(56));
 }
 
-/// A line of words on such a screen.
+/// Lines of words on such a screen. They are on a sheet, as what is behind
+/// everything may well be as light as they are.
 class _Words extends StatelessWidget {
-  const _Words(this.words);
+  const _Words(this.lines);
 
-  final String words;
+  final List<String> lines;
 
   @override
-  Widget build(BuildContext context) =>
-      Text(words, style: TextStyle(fontSize: 22, color: lookOf(context).words));
+  Widget build(BuildContext context) {
+    final style = TextStyle(fontSize: 22, color: lookOf(context).words);
+    return Drawn(
+      (look, canvas, size) => look.sheet(canvas, size, corner: 12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 6,
+          children: [for (final line in lines) Text(line, style: style)],
+        ),
+      ),
+    );
+  }
 }
 
 /// A button on such a screen. Each is the same size, so that they stand
@@ -81,9 +94,10 @@ class OpenElsewhere extends StatelessWidget {
       children: [
         _Title(),
         SizedBox(height: 12),
-        _Words('Luminor is open on another tab'),
-        SizedBox(height: 6),
-        _Words('Close that tab to play here'),
+        _Words([
+          'Luminor is open on another tab',
+          'Close that tab to play here',
+        ]),
       ],
     );
   }

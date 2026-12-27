@@ -9,6 +9,7 @@ import 'package:luminor/ui/clusters.dart';
 import 'package:luminor/ui/game_controller.dart';
 import 'package:luminor/ui/looks/look.dart';
 import 'package:luminor/ui/looks/prototype.dart';
+import 'package:luminor/ui/looks/starlight.dart';
 import 'package:luminor/ui/motion.dart';
 import 'package:luminor/ui/pictured.dart';
 import 'package:luminor/ui/piece_layer.dart';
@@ -20,6 +21,9 @@ import '../game/data_test.dart' show shippedData;
 final rules = Rules(shippedData());
 
 const screens = [Size(780, 360), Size(1280, 800), Size(412, 915)];
+
+/// A look whose tokens are chips with lights in them.
+final Look withLights = Starlight();
 
 /// A look whose tokens are vessels, of which the wild ones can be shut. They are
 /// drawn as far beyond their room as they may be.
@@ -255,14 +259,17 @@ void main() {
         required bool loose,
       }) async {
         await tester.pumpWidget(
-          Directionality(
-            textDirection: TextDirection.ltr,
-            child: PieceLayer(
-              key: ValueKey(group),
-              motion: motion,
-              layout: layout,
-              data: rules.data,
-              group: group,
+          LookScope(
+            look: withLights,
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: PieceLayer(
+                key: ValueKey(group),
+                motion: motion,
+                layout: layout,
+                data: rules.data,
+                group: group,
+              ),
             ),
           ),
         );
@@ -531,16 +538,19 @@ void main() {
         bool cards = false,
       }) async {
         await tester.pumpWidget(
-          Pulsing(
-            pulse,
-            cards: cards,
-            child: Directionality(
-              textDirection: TextDirection.ltr,
-              child: PieceLayer(
-                motion: motion,
-                layout: layout,
-                data: rules.data,
-                group: group,
+          LookScope(
+            look: withLights,
+            child: Pulsing(
+              pulse,
+              cards: cards,
+              child: Directionality(
+                textDirection: TextDirection.ltr,
+                child: PieceLayer(
+                  motion: motion,
+                  layout: layout,
+                  data: rules.data,
+                  group: group,
+                ),
               ),
             ),
           ),

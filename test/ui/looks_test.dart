@@ -40,12 +40,12 @@ class Late extends Prototype {
 /// How to get each look there is with none of its pictures there yet, by its
 /// id. A new look is to be added here as well.
 final Map<String, Look Function()> fresh = {
+  'plunder': Plunder.new,
   'ultraviolet': () => Ultraviolet(Starlight()),
   'starlight': Starlight.new,
   'homespun': Homespun.new,
   'afterglow': Afterglow.new,
   'bramble': Bramble.new,
-  'plunder': Plunder.new,
   'bazaar': Bazaar.new,
   'prototype': Prototype.new,
 };
@@ -150,7 +150,7 @@ void main() {
     // Each is told from the others by its name where it is chosen.
     expect({for (final look in looks) look.name}, hasLength(looks.length));
     // It is the first of them that a first visit gets.
-    expect(defaultLook.id, 'ultraviolet');
+    expect(defaultLook.id, 'plunder');
   });
 
   test('a look is found by its id, and one that there is not is the '

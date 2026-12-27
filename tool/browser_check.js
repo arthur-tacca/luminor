@@ -647,8 +647,7 @@ async function main() {
     }
     return true;
   };
-  const hasLights = (await find(/^Lights: /)).tappable;
-  if (hasLights) {
+  const tryLights = async () => {
     await tap(/^Lights: /);
     await shot('8-lights');
     const ways = await lightsNow();
@@ -667,8 +666,16 @@ async function main() {
       expect((await standsStill()) !== moves, moves ? 'the lights then go up and down' : 'they then stay as they are');
       await holdCog();
     }
-  }
+  };
+  // It is one of the two looks that are gone through here that has any.
+  let hasLights = (await find(/^Lights: /)).tappable;
+  if (hasLights) await tryLights();
   await tap(exactly(another));
+  if (!hasLights) {
+    await soon(async () => (await labels()).includes(`${another}, chosen`));
+    hasLights = (await find(/^Lights: /)).tappable;
+    if (hasLights) await tryLights();
+  }
   await tap(/^Back to game$/);
   await shot('8-in-the-other-look');
   // Things are read out in the order that they lie in, and tokens in clusters do not

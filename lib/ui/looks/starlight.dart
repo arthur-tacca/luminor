@@ -24,8 +24,8 @@ import 'pictures.dart';
 /// is what has to fit whatever size it gets: the board, the panels, the
 /// buttons and the symbols that count things.
 ///
-/// Another look can be the same but for some of its lights and pictures.
-/// Ultraviolet is, and that is the one that a first visit gets.
+/// Another look can be the same but for some of its lights and pictures, as
+/// Ultraviolet is.
 class Starlight extends Look {
   Starlight() : this.withPictures(Pictures('assets/looks/starlight'));
 

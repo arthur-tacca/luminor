@@ -13,8 +13,8 @@ The design has three parts, and each has a section of its own below:
   the players use them. It is settled too.
 - "The visual design" is how everything looks, within that layout and those
   ways of using it. The eight themes share the same layout, but for the tokens of
-  two of them. A first visit gets Ultraviolet. The other choices are Starlight,
-  Homespun, Afterglow, Bramble, Plunder, Bazaar and Prototype.
+  two of them. A first visit gets Plunder. The other choices are Ultraviolet,
+  Starlight, Homespun, Afterglow, Bramble, Bazaar and Prototype.
 
 ## Working agreement
 
@@ -573,9 +573,9 @@ and is meant to be fun.
 
 ### Ultraviolet
 
-What a first visit gets. It is Starlight with one of the lights changed:
-instead of the black one there is a deep purple one. In everything that is not
-said here it is Starlight, and whatever is changed there changes here as well.
+Starlight with one of the lights changed: instead of the black one there is a
+deep purple one. In everything that is not said here it is Starlight, and
+whatever is changed there changes here as well.
 
 - The purple light has the shape of the black one. It is two glowing tubes in a
   shallow case, like the lamps that make other things shine in the dark. It
@@ -587,15 +587,6 @@ said here it is Starlight, and whatever is changed there changes here as well.
   ones could not be read on it. The backs of the third tier are like graphite,
   and the two robots that are on violet and on purple in Starlight are on greys
   and browns, among the avatars and the patrons alike.
-- The icon of the game and what is shown while the page loads go with this
-  theme, whichever is chosen.
-- The icon is the light bulb in a cell of the board, which has the light of the
-  board round it. On the screen of a phone there are dark cells beyond that one.
-  In the tab of a browser it is by itself, and drawn to be sharp at 16 points
-  across.
-- While the page loads, the lights come on one after another, as plain shapes in
-  their colours: those of the resources, in their order, and then a round one
-  for the wild token.
 
 ### Homespun
 
@@ -662,8 +653,9 @@ The backdrop has a separate version for upright screens.
 
 ### Plunder
 
-A game among pirates, on the deck of a ship. The resources are what they fight
-over, and each token is the thing itself and no picture of it on a chip.
+What a first visit gets. That was asked for: before, it was Ultraviolet. It is a game
+among pirates, on the deck of a ship. The resources are what they fight over, and each
+token is the thing itself and no picture of it on a chip.
 
 - The resources are what pirates carry off, in open barrels of the shapes that the
   resources have: three halves of coconuts in the white one, all with the white side
@@ -720,6 +712,15 @@ over, and each token is the thing itself and no picture of it on a chip.
   file here there are only the Latin letters, with edges that are not quite as rough.
   The name of the game is in letters that are cut out of gold, and has a doubloon in
   it.
+- The icon of the game and what is shown while the page loads go with this theme,
+  whichever is chosen.
+- The icon is a doubloon in a ring of rope, over clear water. The skull on it is larger
+  than on those in the game, and the holes in that are dark, for it to be told when it
+  is small. In the tab of a browser the doubloon is by itself, and the skull is drawn to
+  be sharp at 16 points across.
+- While the page loads, the barrels float on the sea, simply drawn, and a wave goes along
+  under them: those of the resources, in their order, and then a doubloon for the wild
+  token.
 
 ### Bazaar
 
@@ -868,7 +869,9 @@ was, for looking at the game with nothing printed on it.
   `looks.dart`. It is then among those that the cog brings up, and the choice
   of it is kept, under its `id`, which is never to change after that. The first
   in the list is what a first visit gets: should that be another one, the icon
-  and what `web/index.html` shows while the page loads have to go with it. Any
+  and what `web/index.html` shows while the page loads have to go with it, and so
+  has the colour that there is behind that (`Look.ground`), which is in
+  `web/manifest.json` and in `styles.xml` of the Android app as well. Any
   pictures and letters of its own go into a folder under `assets/looks`, which
   has to be named in `pubspec.yaml`. `looks_test.dart` has a list of the looks
   too, and sees to it that what is written can be read in each. Another test
@@ -991,8 +994,9 @@ was, for looking at the game with nothing printed on it.
   `grounds.py` and `finish.py`. The last two share a good deal more: the tokens
   (`vessels.py`), the scenes (`voyage.py`) and how figures are modelled (`sculpt.py`). At
   the foot of `make.py` is which pictures Ultraviolet has of its own: one of those that
-  is changed for Starlight has to be made for both. `font.py` makes the files of
-  letters.
+  is changed for Starlight has to be made for both. The icon of the game is made with
+  the pictures of the look that it goes with, so it is in `plunder.py`. `font.py` makes
+  the files of letters.
 - The pieces on the table are drawn in three steps, each knowing nothing of the
   next. `Arrangement` says where every piece is, in terms of the game: in a
   pile, in a market slot, in a hand. `Motion` is shown each new arrangement and
@@ -1233,7 +1237,7 @@ was, for looking at the game with nothing printed on it.
   graphics chip. The code itself is quicker then, but Firefox takes long to hand
   over each frame (`transferToImageBitmap`), which the other build does without.
 - A browser keeps the icon that it has for an address for a long time. When the
-  ones for its tab are changed, give them other names as well (`make.py` and
+  ones for its tab are changed, give them other names as well (`plunder.py` and
   `web/index.html`), or whoever has been here before goes on seeing the old one.
 - Use only Latin text and icons from the bundled Material icon font. Any other
   symbol makes Flutter fetch a font from another site at run time;

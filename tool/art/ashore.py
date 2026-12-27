@@ -135,6 +135,19 @@ def painted_clay_(r):
     return painted_clay(r, 0.0, 0.5, 0.2)
 
 
+def rope(line, out, turns, thick, high):
+    """One of three strands that are laid round one another. It goes along points on a
+    [line] that comes back to where it began, and [out] is which way is outwards there."""
+    hemp = mat('hemp', lambda: grained('#a07c48', '#ecd6a4', (60, 60, 60), 0.4, 0.85, coat=0, deep=0.01))
+    lines = []
+    for k in range(3):
+        a = TAU * (np.linspace(0, turns, len(line), endpoint=False) + k / 3)
+        side = line + out * thick * np.cos(a)[:, None]
+        pts = np.column_stack([side, high + thick * np.sin(a)])
+        lines.append([tuple(p) for p in np.vstack([pts, pts[:1]])])
+    strands(lines, hemp, 1.2 * thick, smooth=False)
+
+
 def tile_frame():
     """Goes round a harbour: boards with a rope along them, and a plate of brass for what
     it is worth. The tile is 2 units across."""
@@ -145,20 +158,10 @@ def tile_frame():
         # Cut aslant where two of them meet.
         board = Polygon([(-1, 1), (1, 1), (1 - w, 1 - w), (-1 + w, 1 - w)]).buffer(-0.004)
         solid(turned(board, (0, 180, 90, 270)[i]), 0.09, (0, 0, 0), m, 0.012)
-    hemp = mat('hemp', lambda: grained('#a07c48', '#ecd6a4', (60, 60, 60), 0.4, 0.85, coat=0, deep=0.01))
     q = 1 - w - 0.015
-    # Three strands that are laid round one another.
     line = Outline_([(-q, -q), (q, -q), (q, q), (-q, q)], 0.1)
-    n = 900
-    s = np.linspace(0, line.total, n, endpoint=False)
-    p, out = line.at(s), line.out(s)
-    turns = round(line.total / 0.17)
-    ropes = []
-    for k in range(3):
-        a = TAU * (turns * s / line.total + k / 3)
-        pts = np.stack([p[:, 0] + out[:, 0] * 0.02 * np.cos(a), p[:, 1] + out[:, 1] * 0.02 * np.cos(a), 0.06 + 0.02 * np.sin(a)], 1)
-        ropes.append([tuple(v) for v in np.vstack([pts, pts[:1]])])
-    strands(ropes, hemp, 0.024, smooth=False)
+    s = np.linspace(0, line.total, 900, endpoint=False)
+    rope(line.at(s), line.out(s), round(line.total / 0.17), 0.02, 0.06)
     x, y = PLATE
     rod(PLATE_R + 0.045, 0.07, (x, y, 0.09), brass('#e9ab3a', 0.28), round=0.02, sides=96)
     rod(PLATE_R - 0.01, 0.03, (x, y, 0.118), paint('#0f2c35', rough=0.75, coat=0), round=0.005, sides=96)

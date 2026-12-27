@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The dark that the page of the web build has too, until there is something to show. -->
-    <color name="ground">#070916</color>
+    <!-- The colour of the sea, which the page of the web build has too, until there is something to show. -->
+    <color name="ground">#123F4B</color>
 
     <!-- What is behind the game, from the moment that it is started. Android puts the icon in the
          middle of it for as long as nothing is drawn yet. -->

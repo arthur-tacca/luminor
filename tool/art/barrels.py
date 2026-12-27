@@ -416,15 +416,20 @@ def skull():
     return head.difference(unary_union(out))
 
 
-def coin(far, thick, draft=False):
-    """A doubloon: both of its faces and its edge."""
-    n = 150 if draft else 260
+def coin(far, thick, draft=False, stamp=None):
+    """A doubloon: both of its faces and its edge. There is a skull on them, or else what
+    [stamp] has, in units of [far]: what stands out, and the holes in it, which are dark."""
+    n = 150 if draft else 420 if stamp else 260
+    bone, holes = stamp or (affinity.scale(skull(), 0.58, 0.58, origin=(0, 0)), None)
     line = np.linspace(-far, far, n)
     u, v = np.meshgrid(line, line[::-1])
     d = np.hypot(u, v)
     from scipy.ndimage import gaussian_filter
-    face = gaussian_filter(mask(affinity.scale(skull(), 0.58 * far, 0.58 * far, origin=(0, 0)), n, far), n / 220)
+    face = gaussian_filter(mask(bone, n, 1), n / 220)
     z = thick / 2 + far * (0.1 * face + 0.075 * np.clip((d - far * 0.86) / (far * 0.03), 0, 1) - 0.03 * np.clip((d - far * 0.955) / (far * 0.04), 0, 1))
+    if holes:
+        hollow = gaussian_filter(mask(holes, n, 1), n / 220)
+        z -= far * 0.05 * hollow
     keep = d < far * 0.997
     # Not as much of a mirror as gold is, or it would be as dark as what is round it.
     gold = {'Metallic': 0.85, 'Roughness': 0.34}
@@ -432,6 +437,8 @@ def coin(far, thick, draft=False):
     up, down = relief(z, far, struck, (0, 0, -9), keep=keep), relief(z, far, struck, (0, 0, -9), keep=keep)
     light = np.clip(face * 1.4 + np.clip((d - far * 0.85) / (far * 0.02), 0, 1), 0, 1)[..., None]
     tone = lin('#ffdc68') * light + lin('#eaa124') * (1 - light)
+    if holes:
+        tone += (lin('#5a2806') - tone) * hollow[..., None]
     for o in (up, down):
         a = o.data.color_attributes.new('tone', 'FLOAT_COLOR', 'POINT')
         c = np.ones((n * n, 4), np.float32)
@@ -440,6 +447,12 @@ def coin(far, thick, draft=False):
     down.data.transform(Matrix.Rotation(math.pi, 4, 'X'))
     side = lathe([(far * 0.985, -thick / 2 - far * 0.045), (far, -thick / 2), (far, thick / 2), (far * 0.985, thick / 2 + far * 0.045)], (0, 0, -9), mat('edge', lambda: nodes('edge', Base_Color=rgb('#ffc53d'), **gold)[0]))
     return up, down, side
+
+
+def set_down(bits, at, turn=(0, 0, 0)):
+    """A coin where it is to be seen, turned by so many degrees."""
+    for o in bits:
+        o.location, o.rotation_euler = at, [math.radians(a) for a in turn]
 
 
 def eased(got, above, share=0.6, lean=18):

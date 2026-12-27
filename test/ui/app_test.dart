@@ -362,10 +362,18 @@ GameState withTokens(GameState state, Tokens tokens) => state
     .copyWith(supply: state.supply - tokens)
     .withCurrentPlayer(state.currentPlayer.copyWith(tokens: tokens));
 
+/// What the black resource is called in the look of a first visit. It has another
+/// colour in some.
+final black = defaultLook.wordFor(Resource.black);
+
+/// A look that has chips in piles, with lights in them. That of a first visit has
+/// neither.
+final ultraviolet = lookNamed('ultraviolet');
+
 void main() {
   // The page shows nothing before its pictures are there, and nor do these.
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUpAll(() => defaultLook.ready);
+  setUpAll(() => Future.wait([defaultLook.ready, ultraviolet.ready]));
 
   testWidgets('setting up a game: player count, names, start', (tester) async {
     final handle = tester.ensureSemantics();
@@ -474,7 +482,7 @@ void main() {
       );
       expect(
         tester.getSize(title).height,
-        greaterThan(tester.getSize(find.text(elsewhere)).height * 2),
+        greaterThan(tester.getSize(find.text(elsewhere)).height * 1.5),
       );
       expect(labelled('Start game'), findsNothing);
       expect(find.byType(TextField), findsNothing);
@@ -1339,7 +1347,7 @@ void main() {
     await tapLabel(tester, RegExp(r'^Supply: 4 green'));
     final second = staged('green');
     expect(staged('white'), first);
-    expect(second.center.dy, closeTo(hers.center.dy, 0.01));
+    expect(second.center.dy, closeTo(hers.center.dy, second.height * 0.15));
     expect(second.top, greaterThan(first.bottom));
     expect(labelled('Supply: 4 white, 1 picked'), findsOneWidget);
     // Two different is not a complete move while three resources are left.
@@ -1352,8 +1360,8 @@ void main() {
     expect(canTap(tester, 'Supply: 4 white, 1 picked'), isFalse);
     await tapLabel(tester, RegExp(r'^Supply: 4 white'));
     expect(labelled('Staged: white token'), findsOneWidget);
-    await tapLabel(tester, RegExp(r'^Supply: 4 purple'));
-    final third = staged('purple');
+    await tapLabel(tester, RegExp('^Supply: 4 $black'));
+    final third = staged(black);
     expect(staged('white'), first);
     expect(staged('green'), second);
     expect(canTap(tester, 'Take'), isTrue);
@@ -1372,7 +1380,7 @@ void main() {
     expect(labelled('Supply: 4 green'), findsOneWidget);
     expect(canTap(tester, 'Take'), isFalse);
     expect(staged('white'), first);
-    expect(staged('purple'), third);
+    expect(staged(black), third);
     await tapLabel(tester, RegExp(r'^Supply: 4 red'));
     expect(staged('red'), second);
 
@@ -1496,9 +1504,9 @@ void main() {
     expectCount(9, 'with one picked', staged: true);
     expect(tester.getRect(any).left, closeTo(at.left, 0.001));
     await tapLabel(tester, RegExp(r'^Supply: \d+ red$'));
-    await tapLabel(tester, RegExp(r'^Supply: \d+ purple$'));
+    await tapLabel(tester, RegExp('^Supply: \\d+ $black\$'));
     expectCount(11, 'with three', staged: true);
-    await tapLabel(tester, 'Staged: purple token');
+    await tapLabel(tester, 'Staged: $black token');
     expectCount(10, 'with one of them put back', staged: true);
     await tapLabel(tester, 'Cancel move');
     expectCount(8, 'with all of them put back');
@@ -1509,8 +1517,8 @@ void main() {
     await tapLabel(tester, 'Cancel move');
 
     // When the turn passes on it is the next player's.
-    await tapLabel(tester, RegExp(r'^Supply: \d+ purple'));
-    await tapLabel(tester, RegExp(r'^Supply: \d+ purple'));
+    await tapLabel(tester, RegExp('^Supply: \\d+ $black'));
+    await tapLabel(tester, RegExp('^Supply: \\d+ $black'));
     expectCount(10, 'with two of a kind', staged: true);
     await tester.tap(labelled('Take'));
     await tester.pump();
@@ -2298,7 +2306,7 @@ void main() {
     await tester.pumpAndSettle();
     await tapOver(tester, 'Continue');
     await tapLabel(tester, 'Full screen');
-    for (final name in ['white', 'blue', 'purple']) {
+    for (final name in ['white', 'blue', black]) {
       await tapLabel(tester, RegExp('^Supply: \\d+ $name'));
     }
     await tapLabel(tester, 'Take');
@@ -2322,7 +2330,7 @@ void main() {
     await pumpApp(tester, savedGame: start);
     await tester.pumpAndSettle();
 
-    for (final name in ['white', 'blue', 'purple']) {
+    for (final name in ['white', 'blue', black]) {
       await tapLabel(tester, RegExp('^Supply: \\d+ $name'));
     }
     await tapLabel(tester, 'Take');
@@ -2347,7 +2355,7 @@ void main() {
     expect(labelled('Keeping: 3 white'), findsOneWidget);
     expect(labelled(RegExp(r'^Giving back: ')), findsNothing);
     await tapLabel(tester, 'Keeping: 2 green');
-    await tapLabel(tester, 'Keeping: 2 purple');
+    await tapLabel(tester, 'Keeping: 2 $black');
     // A third is not accepted.
     expect(canTap(tester, 'Keeping: 3 blue'), isFalse);
     await tapLabel(tester, 'Keeping: 3 blue');
@@ -3393,13 +3401,13 @@ void main() {
       final handle = tester.ensureSemantics();
       final storage = await pumpApp(tester, savedGame: game(['Ann', 'Bob']));
       await tester.pumpAndSettle();
-      expect(lookNow(tester).name, 'Ultraviolet');
+      expect(lookNow(tester).name, 'Plunder');
       await tapLabel(tester, RegExp(r'^Supply: 4 white'));
 
       await holdCog(tester);
       // It is not the menu that comes up.
       expect(labelled('Undo last move'), findsNothing);
-      expect(over('Theme: Ultraviolet, chosen'), findsOneWidget);
+      expect(over('Theme: Plunder, chosen'), findsOneWidget);
       expect(storage.entries.keys, isNot(contains('luminor.look')));
 
       // The picker stays open while each choice is tried, including
@@ -3699,7 +3707,9 @@ void main() {
           return screens;
         }
 
-        final as_ = await screensOf(looks.first);
+        // One with its tokens in piles, as most have.
+        final first = looks.firstWhere((look) => look.statureOf(null) == null);
+        final as_ = await screensOf(first);
         for (final MapEntry(:key, :value) in as_.entries) {
           expect(value, hasLength(greaterThan(3)), reason: key);
         }
@@ -3713,11 +3723,10 @@ void main() {
               line,
         ];
         var withClusters = 0;
-        for (final look in looks.skip(1)) {
+        for (final look in looks.where((look) => look != first)) {
           String called(String line) => Resource.values.fold(
             line,
-            (line, r) =>
-                line.replaceAll(looks.first.wordFor(r), look.wordFor(r)),
+            (line, r) => line.replaceAll(first.wordFor(r), look.wordFor(r)),
           );
           final screens = await screensOf(look);
           for (final MapEntry(:key, :value) in as_.entries) {
@@ -3758,7 +3767,11 @@ void main() {
     testWidgets('go up and down in the way that is chosen from a list beside '
         'the looks, at once and for the next visit', (tester) async {
       final handle = tester.ensureSemantics();
-      final storage = await pumpApp(tester, savedGame: game(['Ann', 'Bob']));
+      final storage = await pumpApp(
+        tester,
+        look: ultraviolet.id,
+        savedGame: game(['Ann', 'Bob']),
+      );
       await tester.pumpAndSettle();
       await tapLabel(tester, RegExp(r'^Supply: 4 white'));
       await holdCog(tester);
@@ -3787,7 +3800,7 @@ void main() {
         // The list is gone, and the looks are still there.
         expect(over('Close list'), findsNothing);
         expect(over('Lights: ${pulse.title}'), findsOneWidget);
-        expect(over('Theme: Ultraviolet, chosen'), findsOneWidget);
+        expect(over('Theme: ${ultraviolet.name}, chosen'), findsOneWidget);
         now = pulse;
       }
 
@@ -3803,7 +3816,11 @@ void main() {
       tester,
     ) async {
       final handle = tester.ensureSemantics();
-      final storage = await pumpApp(tester, savedGame: game(['Ann', 'Bob']));
+      final storage = await pumpApp(
+        tester,
+        look: ultraviolet.id,
+        savedGame: game(['Ann', 'Bob']),
+      );
       await tester.pumpAndSettle();
       await holdCog(tester);
       final look = tester.getCenter(over('Theme: Homespun'));
@@ -3811,7 +3828,7 @@ void main() {
         // On the board, on the name of the window, and on one of the looks.
         const Offset(12, 200),
         tester.getCenter(find.text('Theme')),
-        tester.getCenter(over('Theme: Ultraviolet, chosen')),
+        tester.getCenter(over('Theme: ${ultraviolet.name}, chosen')),
       ]) {
         await tapThere(tester, 'Lights: Steady');
         expect(over('Close list'), findsOneWidget);
@@ -3819,7 +3836,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(over('Close list'), findsNothing);
         expect(find.byType(LooksSheet), findsOneWidget);
-        expect(over('Theme: Ultraviolet, chosen'), findsOneWidget);
+        expect(over('Theme: ${ultraviolet.name}, chosen'), findsOneWidget);
       }
       expect(pulseNow(tester), Pulse.steady);
       expect(storage.entries.keys, ['luminor.game']);
@@ -3837,6 +3854,7 @@ void main() {
         final storage = await pumpApp(
           tester,
           size: size,
+          look: ultraviolet.id,
           savedGame: game(['Ann', 'Bob']),
         );
         await tester.pumpAndSettle();
@@ -3910,6 +3928,7 @@ void main() {
         final storage = await pumpApp(
           tester,
           size: size,
+          look: ultraviolet.id,
           savedGame: game(['Ann', 'Bob']),
         );
         await tester.pumpAndSettle();
@@ -3948,7 +3967,7 @@ void main() {
         await tapThere(tester, 'Theme: Prototype');
         expect(knob, findsNothing);
         expect(samples(), before);
-        await tapThere(tester, 'Theme: ${defaultLook.name}');
+        await tapThere(tester, 'Theme: ${ultraviolet.name}');
         expect(knob, findsOneWidget);
 
         // It follows the finger, and is at its end when that goes beyond.
@@ -4007,7 +4026,7 @@ void main() {
         expect(canTap(tester, 'Lights on the cards too'), look.hasLights);
         if (look.hasLights) lit.add(look.name);
       }
-      expect(lit, ['Starlight', 'Ultraviolet']);
+      expect(lit, ['Ultraviolet', 'Starlight']);
       handle.dispose();
     });
 
@@ -5213,10 +5232,11 @@ void main() {
       expect(labelled(RegExp(r'^Bob, to play')), findsOneWidget);
       // What is staged now lies beside the next player's hand.
       await tapLabel(tester, RegExp('^Supply: 4 blue'));
-      await tapLabel(tester, RegExp('^Supply: 4 purple'));
+      await tapLabel(tester, RegExp('^Supply: 4 $black'));
+      final staged = tester.getRect(labelled('Staged: $black token'));
       expect(
-        tester.getRect(labelled('Staged: purple token')).center.dy,
-        closeTo(panelOf(tester, 1).center.dy, 0.01),
+        staged.center.dy,
+        closeTo(panelOf(tester, 1).center.dy, staged.height * 0.15),
       );
       handle.dispose();
     });
@@ -5238,7 +5258,7 @@ void main() {
       });
       await pumpApp(tester, savedGame: start);
       await tester.pumpAndSettle();
-      for (final name in ['white', 'blue', 'purple']) {
+      for (final name in ['white', 'blue', black]) {
         await tapLabel(tester, RegExp('^Supply: \\d+ $name'));
       }
 
@@ -5262,7 +5282,7 @@ void main() {
       ], (state) => withTokens(state, Tokens(Counts([2, 2, 2, 1, 1]))));
       await pumpApp(tester, savedGame: start);
       await tester.pumpAndSettle();
-      for (final name in ['white', 'blue', 'purple']) {
+      for (final name in ['white', 'blue', black]) {
         await tapLabel(tester, RegExp('^Supply: \\d+ $name'));
       }
       await tapOnly(tester, 'Take');
@@ -5701,7 +5721,13 @@ void main() {
         testWidgets('${size.width.round()}x${size.height.round()}, '
             '$players players', (tester) async {
           final handle = tester.ensureSemantics();
-          await pumpApp(tester, size: size, savedGame: busy(players));
+          // With the tokens in clusters, or else in piles.
+          await pumpApp(
+            tester,
+            size: size,
+            look: players == 3 ? ultraviolet.id : null,
+            savedGame: busy(players),
+          );
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
 
@@ -5740,6 +5766,7 @@ void main() {
           await (await hold(tester, RegExp(r'^Menu'))).up();
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
+          await tapOver(tester, RegExp('^Theme: ${ultraviolet.name}'));
           await tapOver(tester, 'Lights: Steady');
           expect(tester.takeException(), isNull);
           await tapOver(tester, 'Lights: Steady, chosen');

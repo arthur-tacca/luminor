@@ -12,12 +12,12 @@ final Starlight _starlight = Starlight();
 
 /// Every look there is, in the order they are offered in.
 final List<Look> looks = [
+  Plunder(),
   Ultraviolet(_starlight),
   _starlight,
   Homespun(),
   Afterglow(),
   Bramble(),
-  Plunder(),
   Bazaar(),
   Prototype(),
 ];
