@@ -88,7 +88,7 @@ class _GameScreenState extends State<GameScreen>
   Duration _clock = Duration.zero;
 
   BoardLayout? _layout;
-  (Size, int, Stature?, Stature?)? _laidOutFor;
+  (Size, int, Stature?, Stature?, Footing)? _laidOutFor;
 
   GameController get _game => widget.controller;
   Rules get _rules => _game.rules;
@@ -138,8 +138,9 @@ class _GameScreenState extends State<GameScreen>
     final look = lookOf(context);
     final coloured = look.statureOf(Resource.white);
     final wild = look.statureOf(null);
+    final wildFooting = look.wildFooting;
     final layout = _layout;
-    final laidOutFor = (size, cornerCount, coloured, wild);
+    final laidOutFor = (size, cornerCount, coloured, wild, wildFooting);
     if (layout != null && _laidOutFor == laidOutFor) return layout;
     _laidOutFor = laidOutFor;
     final setup = _rules.data.setupFor(state.players.length);
@@ -150,7 +151,12 @@ class _GameScreenState extends State<GameScreen>
       cornerCount: cornerCount,
       clusters: coloured == null || wild == null
           ? null
-          : Clusters.ways(setup, coloured: coloured, wild: wild),
+          : Clusters.ways(
+              setup,
+              coloured: coloured,
+              wild: wild,
+              wildFooting: wildFooting,
+            ),
     );
   }
 

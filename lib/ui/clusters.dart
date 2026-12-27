@@ -10,6 +10,43 @@ import 'camera.dart';
 /// whatever is open.
 typedef Stature = ({double rim, double step, double top});
 
+/// How much of the table tokens of some shape take when they stand side by side, in
+/// widths of a token.
+class Footing {
+  const Footing({
+    required this.reach,
+    required this.beside,
+    required this.behind,
+    required this.before,
+    this.lid,
+  });
+
+  /// That of anything round.
+  static const Footing round = Footing(
+    reach: Rect.fromLTRB(-0.5, -0.5, 0.5, 0.5),
+    beside: 1.0,
+    behind: 1.0,
+    before: Offset(0.5, 1.0),
+  );
+
+  /// How far one of them reaches from its middle.
+  final Rect reach;
+
+  /// How far apart two of them have to be, side by side and one behind the other.
+  final double beside;
+  final double behind;
+
+  /// Where one stands clear of two that are behind it, and yet on two that are
+  /// straight before those.
+  final Offset before;
+
+  /// How far behind its middle the lid is of one that is open, if they have any.
+  final double? lid;
+
+  /// How far behind its middle there is anything of one as high as it is.
+  double get far => lid ?? -reach.top;
+}
+
 /// Where on the table the clusters of tokens are.
 enum ClusterPlace {
   /// To the right of the market.
@@ -67,17 +104,24 @@ class Clusters {
   }
 
   /// All the ways to set them out if there are as many of them as in that [setup],
-  /// and they are so high. It goes by the screen which of them is the best.
+  /// and they are so high. The wild ones have no shape that is the same everywhere, so
+  /// it has to be said how they stand. It goes by the screen which way is the best.
   static List<Clusters> ways(
     Setup setup, {
     required Stature coloured,
     required Stature wild,
+    required Footing wildFooting,
   }) {
     final alone = [
       for (var kind = 0; kind < tokenKinds; kind++)
         kind == wildKind
-            ? Cluster._(kind, setup.wildTokens, wild)
-            : Cluster._(kind, setup.tokensPerResource, coloured),
+            ? Cluster._(kind, setup.wildTokens, wild, wildFooting)
+            : Cluster._(
+                kind,
+                setup.tokensPerResource,
+                coloured,
+                Cluster._shapes[kind],
+              ),
     ];
     return [
       for (final abreast in const [1, 2])
@@ -117,7 +161,7 @@ class Clusters {
       _highest([
         for (final cluster in kinds.skip(rank * abreast).take(abreast))
           for (final (:at, :lift) in cluster.spots)
-            (at.dy + cluster.reach.top, lift + cluster.stature.top),
+            (at.dy - cluster.footing.far, lift + cluster.stature.top),
       ]),
   ];
 
@@ -186,8 +230,8 @@ typedef Spot = ({Offset at, double lift});
 class Cluster {
   /// So many of a [kind]: two behind, up to two before them, and what there is more
   /// of them on those. Nothing is ever inside anything else.
-  factory Cluster._(int kind, int count, Stature stature) {
-    final (:reach, :beside, :behind, :before) = _shapes[kind];
+  factory Cluster._(int kind, int count, Stature stature, Footing footing) {
+    final Footing(:reach, :beside, :behind, :before) = footing;
     final right = Offset(beside, 0);
     final near = Offset(0, behind);
     final back = [Offset.zero, right];
@@ -207,6 +251,7 @@ class Cluster {
     return Cluster._at(
       kind,
       stature,
+      footing,
       [
         for (final at in foot) (at: at, lift: 0.0),
         for (final at in above) (at: at, lift: stature.step),
@@ -216,7 +261,14 @@ class Cluster {
     );
   }
 
-  Cluster._at(this.kind, this.stature, this.spots, this.foot, this.room);
+  Cluster._at(
+    this.kind,
+    this.stature,
+    this.footing,
+    this.spots,
+    this.foot,
+    this.room,
+  );
 
   /// The same in the middle of that [room].
   Cluster _in(Rect room) {
@@ -224,59 +276,50 @@ class Cluster {
     return Cluster._at(
       kind,
       stature,
+      footing,
       [for (final (:at, :lift) in spots) (at: at + by, lift: lift)],
       foot.shift(by),
       room,
     );
   }
 
-  /// How far each shape reaches from its middle; how far apart two of them have to
-  /// be, side by side and one behind the other; and where one stands clear of two
-  /// that are behind it, and yet on two that are straight before those.
-  ///
-  /// A chest needs room for its lid behind it.
-  static const List<({Rect reach, double beside, double behind, Offset before})>
-  _shapes = [
-    (
+  /// How each of the shapes stands that the resources have.
+  static const List<Footing> _shapes = [
+    Footing(
       reach: Rect.fromLTRB(-0.56, -0.56, 0.46, 0.45),
       beside: 1.04,
       behind: 1.03,
       before: Offset(0.52, 0.93),
     ),
-    (
+    Footing(
       reach: Rect.fromLTRB(-0.53, -0.41, 0.53, 0.41),
       beside: 1.07,
       behind: 0.84,
       before: Offset(0.5, 0.83),
     ),
-    (
+    Footing(
       reach: Rect.fromLTRB(-0.54, -0.44, 0.54, 0.44),
       beside: 1.09,
       behind: 0.79,
       before: Offset(0.6, 0.87),
     ),
-    (
+    Footing(
       reach: Rect.fromLTRB(-0.5, -0.5, 0.5, 0.5),
       beside: 0.98,
       behind: 0.98,
       before: Offset(0.44, 0.94),
     ),
-    (
+    Footing(
       reach: Rect.fromLTRB(-0.55, -0.44, 0.55, 0.44),
       beside: 1.05,
       behind: 0.69,
       before: Offset(0.57, 0.85),
     ),
-    (
-      reach: Rect.fromLTRB(-0.5, -0.5, 0.5, 0.5),
-      beside: 1.0,
-      behind: 1.0,
-      before: Offset(0.5, 1.0),
-    ),
   ];
 
   final int kind;
   final Stature stature;
+  final Footing footing;
 
   /// Where each of them is. The first ones stand on the table, and the last is the
   /// first to be taken, so that none is ever taken from under another.
@@ -288,7 +331,7 @@ class Cluster {
   final Rect room;
 
   /// How far each of them reaches from its middle.
-  Rect get reach => _shapes[kind].reach;
+  Rect get reach => footing.reach;
 
   /// How high all of them are.
   double get high => spots.map((spot) => spot.lift + stature.top).reduce(max);

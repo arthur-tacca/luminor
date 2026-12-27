@@ -486,57 +486,40 @@ def set_down(bits, at, turn=(0, 0, 0)):
         o.location, o.rotation_euler = at, [math.radians(a) for a in turn]
 
 
-def eased(got, above, share=0.6, lean=18):
-    """Those on top show their faces to whoever looks."""
-    out = []
-    want = Quaternion((1, 0, 0), math.radians(lean)) @ Vector((0, 0, 1))
-    for w, at, q in got:
-        q = q.to_quaternion()
-        if (q @ Vector((0, 0, 1))).z < 0:
-            q = q @ Quaternion((1, 0, 0), math.pi)
-        if at.z > above:
-            q = Quaternion().slerp((q @ Vector((0, 0, 1))).rotation_difference(want), share) @ q
-            up = q @ Vector((0, 1, 0))
-            q = q @ Quaternion((0, 0, 1), math.atan2(up.x, up.y) * 0.86)
-        out.append((w, at, q.to_euler()))
-    return out
-
-
-def stacked(got, far, thick, above, most=0.17):
-    """None of those on top goes through another: each is raised until it lies on
-    whatever is under it, and left away if that is too much."""
-    done, out = [], []
-    round_ = [(0.0, 0.0)] + [(a * math.cos(w), a * math.sin(w)) for a in (far * 0.5, far * 0.98) for w in np.linspace(0, TAU, 24, endpoint=False)]
-    for w, at, q in sorted(got, key=lambda g: g[1].z):
-        n = q.to_quaternion() @ Vector((0, 0, 1))
-        n = n if n.z > 0 else -n
-        if at.z > above and n.z > 0.45:
-            need = 0.0
-            for b, m in done:
-                if math.hypot(at.x - b.x, at.y - b.y) >= 2 * far:
-                    continue
-                for u, v in [(at.x + a, at.y + c) for a, c in round_] + [(b.x + a, b.y + c) for a, c in round_]:
-                    if math.hypot(u - b.x, v - b.y) > far or math.hypot(u - at.x, v - at.y) > far:
-                        continue
-                    here = at.z - ((u - at.x) * n.x + (v - at.y) * n.y) / n.z
-                    there = b.z - ((u - b.x) * m.x + (v - b.y) * m.y) / m.z
-                    need = max(need, there + thick * 1.05 - here)
-            if need > most:
-                continue
-            at = Vector((at.x, at.y, at.z + need))
-            done.append((at, n))
-        out.append((w, at, q))
-    return out
+def resting(got, far, thick, at, turn, least):
+    """Where a coin is that is turned like that and lies at [at] on all those that are
+    there: as low as it can be without going through any, but [least] high."""
+    x, y = at
+    q = Euler([math.radians(a) for a in turn])
+    n = q.to_quaternion() @ Vector((0, 0, 1))
+    spots = [(0.0, 0.0)] + [(a * math.cos(w), a * math.sin(w)) for a in (far * 0.35, far * 0.7, far) for w in np.linspace(0, TAU, 48, endpoint=False)]
+    z = least
+    for _, b, e in got:
+        m = e.to_quaternion() @ Vector((0, 0, 1))
+        m = m if m.z > 0 else -m
+        # One that stands on its edge is far down.
+        if m.z < 0.3:
+            continue
+        for u, v in [(x + a, y + c) for a, c in spots] + [(b.x + a, b.y + c) for a, c in spots]:
+            if math.hypot(u - b.x, v - b.y) <= far and math.hypot(u - x, v - y) <= far:
+                there = b.z - ((u - b.x) * m.x + (v - b.y) * m.y) / m.z
+                z = max(z, there + thick * 1.25 + ((u - x) * n.x + (v - y) * n.y) / n.z)
+    return Vector((x, y, z)), q
 
 
 # Half as wide and deep as it is, how high without its lid, and how far towards the
-# viewer its middle is, as its lid lies open behind it. And how high the lid is.
-CHEST = (0.95, 0.62, 1.24, -0.32)
+# viewer its middle is, as its lid lies open behind it. And how high the lid is. It is
+# square, so the lid goes up far when it opens. How much room it needs for that behind
+# it is `Plunder.wildFooting` in the game.
+CHEST = (0.82, 0.82, 1.24, -0.2)
 LID = 0.5
 
 # By how many degrees the lid is open in each of the pictures of a chest. Only one of
 # them is open in the game, and the lids are seen to move.
-LIDS = [105, 84, 62, 40, 20, 0]
+LIDS = [97, 78, 58, 38, 19, 0]
+
+# How far from its middle the two straps are that go over the lid and down the front.
+STRAP = 0.4
 
 
 def chest():
@@ -551,9 +534,9 @@ def chest():
         band(box_, [(-0.02, low), (-0.02, high), (0.035, high), (0.035, low)], brass())
     floor_(box_, 0.02, 0.08, dark)
     for side in (-1, 1):
-        box((0.12, 0.05, h), (side * 0.55, y - d - 0.01, h / 2), brass(), 0.02)
-    box((0.26, 0.07, 0.3), (0, y - d - 0.03, h - 0.12), brass(), 0.03)
-    rod(0.045, 0.03, (0, y - d - 0.07, h - 0.11), paint('#2a1608', rough=0.8, coat=0), (90, 0, 0))
+        box((0.12, 0.05, h), (side * STRAP, y - d - 0.01, h / 2), brass(), 0.02)
+    box((0.28, 0.07, 0.32), (0, y - d - 0.03, h - 0.13), brass(), 0.03)
+    rod(0.05, 0.03, (0, y - d - 0.07, h - 0.12), paint('#2a1608', rough=0.8, coat=0), (90, 0, 0))
 
 
 def lid(open_):
@@ -564,7 +547,7 @@ def lid(open_):
     # As it is when shut: over the box, with its hinge at (y + d, h).
     side = [(0.0, 0.0), (0.0, 0.2), (0.05, 0.36), (0.17, LID)]
     a, b = y - d + side[-1][0], y + d - side[-1][0]
-    line = [(y - d + u, h + v) for u, v in side] + [(a + (b - a) * k / 4, h + LID) for k in range(1, 4)] + [(y + d - u, h + v) for u, v in reversed(side)]
+    line = [(y - d + u, h + v) for u, v in side] + [(a + (b - a) * k / 5, h + LID) for k in range(1, 5)] + [(y + d - u, h + v) for u, v in reversed(side)]
     n = len(line) - 1
     ca, sa = math.cos(math.radians(-open_)), math.sin(math.radians(-open_))
 
@@ -585,8 +568,8 @@ def lid(open_):
     for k in range(n):
         p, q = line[k], line[k + 1]
         board(tuple(a + (b - a) * 0.03 for a, b in zip(p, q)), tuple(b + (a - b) * 0.03 for a, b in zip(p, q)), -w, w, 0.05, inner, k)
-        for x in (-w - 0.012, -0.42, 0.34, w - 0.068):
-            board(*(tuple(a + (a - b) * 0.02 for a, b in zip(r, (y, h))) for r in (p, q)), x, x + 0.08, 0.085, brass(), 1)
+        for x in (-w - 0.012, -STRAP - 0.045, STRAP - 0.045, w - 0.078):
+            board(*(tuple(a + (a - b) * 0.02 for a, b in zip(r, (y, h))) for r in (p, q)), x, x + 0.09, 0.085, brass(), 1)
     for x in (-w, w - 0.05):
         for k in range(n):
             v = [back(a, *s) for a in (x, x + 0.05) for s in ((y, h), line[k], line[k + 1])]
@@ -595,28 +578,31 @@ def lid(open_):
     sheet([back(x, *s) for x in (-w, w) for s in edge], block, [[1] * 3] * 8, brass(), sharp=30)
 
 
+# Those of the doubloons that are seen, from the lowest up: where each lies from the middle
+# of the chest, and how it is turned. There is one by each corner and one on those four.
+ON_TOP = [
+    (-0.31, 0.3, (13, -5, 10)),
+    (0.31, 0.31, (15, 6, -14)),
+    (0.31, -0.31, (17, 4, 12)),
+    (-0.31, -0.3, (18, -6, -9)),
+    (0.0, -0.06, (15, 3, 3)),
+]
+
+
 def doubloons(draft=False):
-    """What the chest is full of. One lies on top of all, with the skull the right
-    way up."""
+    """What the chest is full of: a bed of them as they fell, and on that those that are
+    to be seen, with the skulls the right way up."""
     w, d, rim, y = CHEST
     room = Polygon([(-w + 0.1, y - d + 0.1), (w - 0.1, y - d + 0.1), (w - 0.1, y + d - 0.1), (-w + 0.1, y + d - 0.1)])
-    far, thick = 0.37, 0.07
+    far, thick = 0.4, 0.075
     bits = coin(far, thick, draft)
     falling = rod(far, thick + 0.03, (0, 0, -9), None, sides=20)
     r = random.Random(4)
-    got = pour(room, [(0, far, hull(falling), (r.uniform(-25, 25), r.uniform(-25, 25), r.uniform(0, 360))) for _ in range(26)], floor=rim - 0.62, seed=9, frames=220, layers=0.25)
+    got = pour(room, [(0, far, hull(falling), (r.uniform(-25, 25), r.uniform(-25, 25), r.uniform(0, 360))) for _ in range(27)], floor=rim - 0.62, seed=5, frames=220, layers=0.25)
     falling.hide_render = True
-    inside = room.buffer(-far * 0.86)
-    held = []
-    for w_, at, q in eased([g for g in got if g[1].z < rim + 0.16], rim - 0.15):
-        if at.z > rim - 0.15 and not inside.contains(Point(at.x, at.y)):
-            from shapely.ops import nearest_points
-            p = nearest_points(inside, Point(at.x, at.y))[0]
-            at = Vector((p.x, p.y, at.z + 0.02))
-        held.append((w_, at, q))
-    got = stacked(held, far, thick, rim - 0.3)
-    top = max(at.z for _, at, _ in got if math.hypot(at.x - 0.16, at.y + 0.36) < 0.5)
-    got.append((0, Vector((0.16, -0.36, top + 0.1)), Euler((math.radians(17), math.radians(5), math.radians(-7)))))
+    got = [g for g in got if g[1].z < rim - 0.4]
+    for u, v, turn in ON_TOP:
+        got.append((0, *resting(got, far, thick, (u, y + v), turn, rim - 0.3)))
     for o in bits:
         placed(o, got)
 

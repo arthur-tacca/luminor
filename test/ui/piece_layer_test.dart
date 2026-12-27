@@ -96,6 +96,7 @@ BoardLayout layoutFor(Size size, {Look? vessels}) => BoardLayout(
           rules.data.setupFor(4),
           coloured: vessels.statureOf(Resource.white)!,
           wild: vessels.statureOf(null)!,
+          wildFooting: vessels.wildFooting,
         ),
 );
 

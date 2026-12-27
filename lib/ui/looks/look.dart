@@ -136,6 +136,10 @@ abstract class Look {
   /// [token].
   Stature? statureOf(Resource? resource) => null;
 
+  /// How the wild ones stand beside one another then, if they are not round. The
+  /// others have the shapes of their resources, and stand alike in every look.
+  Footing get wildFooting => Footing.round;
+
   /// A token that is a vessel, sides and all, the way it is seen from in front of the
   /// table. It is drawn as if it were painted on something flat at the level of its
   /// rim, where [size] is the room for the token. It may go on beyond that as far as

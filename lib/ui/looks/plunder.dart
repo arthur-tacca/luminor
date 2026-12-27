@@ -279,7 +279,7 @@ class Plunder extends VesselLook {
   @override
   Stature get stature => (rim: 1.35, step: 1.35, top: 1.35);
   @override
-  Stature get wildStature => (rim: 0.62, step: 0.87, top: 1.22);
+  Stature get wildStature => (rim: 0.62, step: 0.875, top: 1.45);
 
   @override
   int lidsOf(Resource? resource) => resource == null ? 6 : 1;
@@ -314,15 +314,26 @@ class Plunder extends VesselLook {
     null => const [Offset(0.23, -0.245), Offset(0.09, -0.23)],
   };
 
+  /// A chest is square. The two rows of them stand further apart than two that are
+  /// side by side, for the lid of one in front to open.
+  @override
+  Footing get wildFooting => const Footing(
+    reach: Rect.fromLTRB(-0.42, -0.32, 0.42, 0.52),
+    beside: 0.87,
+    behind: 1.12,
+    before: Offset(0.435, 1.12),
+    lid: 0.63,
+  );
+
   @override
   Path wildOutline(Rect face) {
     final r = face.width / 2;
     return Path()..addRRect(
       rounded(
         Rect.fromCenter(
-          center: face.center.translate(0, r * 0.32),
-          width: r * 1.9,
-          height: r * 1.24,
+          center: face.center.translate(0, r * 0.2),
+          width: r * 1.64,
+          height: r * 1.64,
         ),
         r * 0.06,
       ),

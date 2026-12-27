@@ -43,6 +43,7 @@ void main() {
             data.setupFor(players),
             coloured: vessels.statureOf(Resource.white)!,
             wild: vessels.statureOf(null)!,
+            wildFooting: vessels.wildFooting,
           ),
   );
 
@@ -1205,28 +1206,27 @@ void main() {
       everywhere((layout, look, size, players, reason) {
         final clusters = layout.clusters!;
 
-        /// All that is seen of a kind, as far as it covers the table.
-        Rect seenOf(int kind) => [
-          for (final Cluster(:reach) in [clusters.kinds[kind]])
+        /// All that is seen of a kind, as far as it covers the table. Any of them may
+        /// be the one that is open, if they have lids.
+        Rect seenOf(int kind) {
+          final Cluster(:footing, :reach, :stature) = clusters.kinds[kind];
+          final corners = [
+            for (final high in [0.0, stature.rim])
+              for (final far in [reach.top, reach.bottom]) (far, high),
+            if (footing.lid case final lid?) (-lid, stature.top),
+          ];
+          return [
             for (var level = 0; level < countOf(kind, players); level++)
-              for (final height in [
-                layout.pileLift(kind, level),
-                layout.pileLift(kind, level) +
-                    look.statureOf(resourceOf(kind))!.rim * layout.token,
-              ])
-                for (final corner in [
-                  reach.topLeft,
-                  reach.topRight,
-                  reach.bottomLeft,
-                  reach.bottomRight,
-                ])
+              for (final (far, high) in corners)
+                for (final side in [reach.left, reach.right])
                   layout.camera.topOf(
                         layout.pileToken(kind, level).center +
-                            corner * layout.token,
-                        height,
+                            Offset(side, far) * layout.token,
+                        layout.pileLift(kind, level) + high * layout.token,
                       ) &
                       Size.zero,
-        ].reduce((a, b) => a.expandToInclude(b));
+          ].reduce((a, b) => a.expandToInclude(b));
+        }
 
         final all = [
           for (var kind = 0; kind < tokenKinds; kind++) seenOf(kind),

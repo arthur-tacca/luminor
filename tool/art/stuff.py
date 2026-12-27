@@ -10,7 +10,7 @@ import random
 
 import bpy
 import numpy as np
-from mathutils import Euler, Matrix, Quaternion, Vector
+from mathutils import Euler, Matrix, Vector
 from PIL import Image, ImageDraw
 from shapely import affinity
 from shapely.geometry import Point, Polygon, box as rect

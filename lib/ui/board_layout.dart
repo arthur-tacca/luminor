@@ -896,12 +896,15 @@ class BoardLayout {
   Offset leanOf(int kind) => camera.leanAt(piles[kind].center);
 
   /// How much more is seen of a token than there would be of a chip, beyond that and
-  /// before it: what is higher than its rim, and its side.
+  /// before it: what is higher than its rim, and its side. A lid that is open may go
+  /// on beyond the room that a chip has as well.
   (double, double) _seenBeyond(int kind) {
     if (clusters == null) return (0, 0);
-    final (:rim, step: _, :top) = clusters!.kinds[kind].stature;
-    final lean = leanOf(kind).dy.abs() * token;
-    return ((top - rim) * lean, rim * lean);
+    final Cluster(:footing, stature: (:rim, step: _, :top)) =
+        clusters!.kinds[kind];
+    final lean = leanOf(kind).dy.abs();
+    final lid = max(0.0, (footing.lid ?? 0) - 0.5);
+    return ((lid + (top - rim) * lean) * token, rim * lean * token);
   }
 
   /// All that is seen of a token of that [kind] that is staged in a [spot].

@@ -680,6 +680,12 @@ token is the thing itself and no picture of it on a chip.
   was asked for: at first they were little more than a third as high, which looked
   squat, and had one dull hoop, so that they ran together. The chests were made twice as
   high as well, and have a lid that can be shut.
+- The chests are square. That was asked for: at first they were half as wide again as
+  they were deep. In an open one there are five doubloons to be seen, laid like the five
+  on a die, and under them others as they fell. As a chest is as deep as that, its lid
+  goes up high when it opens. So there is more room between the two rows of them than
+  between two that are side by side, and the staged one is that much further from the
+  card.
 - A barrel is only 5 mm across on a phone, and what is in it is to be told there. So
   there are a few large things in each, and nothing that is small. There were
   pearls and cakes of indigo at first, and nobody could make those out.
@@ -924,17 +930,18 @@ was, for looking at the game with nothing printed on it.
   from there (`SEEN` in `tool/art/barrels.py` and `baskets.py`), so the two lists have
   to be changed together. All of a kind have the same one (`BoardLayout.leanOf`), and
   keep it wherever they go.
-- How the clusters are set out goes by how high the tokens are, and by how many there
-  are in the set-up of the game. All the ways to do it are in `Clusters`, which
-  measures in widths of a token and knows nothing of the screen. How far apart two of a
-  kind have to stand is there too, for each shape (`Cluster._shapes`). That has to be
-  found out again if a barrel or a basket is changed. The layout chooses the hands as it
-  does with piles, and then takes the way that is the best balance of the cards and the
-  tokens in the room that is left (`_Fit.clustered`). It sees to it that no cluster
-  hides anything of the one behind it, nor of the cards. A token there has the place
-  `InPile` like any other, and its level says which spot it has: the last ones are on
-  top. What is tapped for a cluster is not a box, but as far as it is seen
-  (`BoardLayout.reach`).
+- How the clusters are set out goes by how high the tokens are, and by how many there are
+  in the set-up of the game. All the ways to do it are in `Clusters`, which measures in
+  widths of a token and knows nothing of the screen. How far apart two of a kind have to
+  stand is there too, for each shape that the resources have (`Cluster._shapes`). The
+  wild ones stand as round things do, unless the look says how else (`Look.wildFooting`),
+  as Plunder does for its chests and their lids. All of that has to be found out again if
+  a barrel, a chest or a basket is changed. The layout chooses the hands as it does with
+  piles, and then takes the way that is the best balance of the cards and the tokens in
+  the room that is left (`_Fit.clustered`). It sees to it that no cluster hides anything
+  of the one behind it, nor of the cards. A token there has the place `InPile` like any
+  other, and its level says which spot it has: the last ones are on top. What is tapped
+  for a cluster is not a box, but as far as it is seen (`BoardLayout.reach`).
 - How far open a wild token is, where it can be shut, is asked of `Motion.openness`,
   and goes by which of them are on their way. There is a picture of the chest for each
   of six steps of that (`LIDS` in `barrels.py`, `lidsOf` in the look).
