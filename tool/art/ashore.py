@@ -29,20 +29,13 @@ def porthole(marked):
         ball(0.046, (x, y, 0.13), brass('#ffcf6a', 0.2), scale=(1, 1, 0.55))
 
 
-def behind(size, colour, seed=0):
-    """What a captain is before: rays, one lighter and the next one darker."""
+def behind(size, colour):
+    """What a captain is before: one colour, a little lighter behind the head and darker
+    towards the edge. With anything more there, they were hard to make out on a phone."""
     from grounds import field, hexed, mix, smooth
     x, y = field(size, size)
-    dx, dy = x - 0.5, y - 0.62
-    a, d = np.arctan2(dy, dx) + 0.13 * seed, np.hypot(dx, dy)
-    n = 14
-    q = np.abs(((a / TAU * n) % 1) - 0.5) * 2
-    soft = np.clip(0.012 / np.maximum(d, 0.02) * n / 6, 0.01, 1)
-    ray = np.clip((q - 0.5) / soft + 0.5, 0, 1)
-    base = hexed(colour)
-    a = mix(base * 0.86, np.clip(base * 1.16 + 0.03, 0, 1), ray)
-    far = np.hypot(x - 0.5, y - 0.45)
-    return a * (1.12 - 0.62 * smooth(0.12, 0.62, far))[..., None]
+    a = np.broadcast_to(hexed(colour), (size, size, 3))
+    return mix(np.clip(a + 0.06, 0, 1), a * 0.84, smooth(0.12, 0.6, np.hypot(x - 0.5, y - 0.42)))
 
 
 # ---- the harbours

@@ -216,6 +216,67 @@ def earring(at, r=0.12):
     return ring(r, 0.024, at, gold(), (90, 0, 78))
 
 
+# ---- mouths
+
+def ivory():
+    return mat('tooth', lambda: paint('#f8efd8', rough=0.3, coat=0.6))
+
+
+def across(c, points):
+    """Each of [points], which are only (x, z), at the front of the face as it is by now."""
+    face, ys = c.shape(), np.linspace(-1.5, 0.3, 721)
+    made = []
+    for x, z in points:
+        d = face.far(np.stack([np.full_like(ys, x), ys, np.full_like(ys, z)], -1)[None])[0]
+        made.append((x, float(ys[(d < 0).argmax()]), z))
+    return made
+
+
+class Mouth:
+    """An open one, between the lines [up] and [low]. Each is a few points (x, z), from
+    one corner to the other, where both are the same. It goes into [c] as far as [deep],
+    with a [lip] of its own round it if there is a colour for that. So the teeth are in
+    it, and only their ends are seen: laid on the face, they look stuck on."""
+
+    def __init__(self, c, up, low, inside='#4a151a', deep=0.3, lip=None, fat=0.03, tongue=None):
+        from scipy.interpolate import CubicSpline
+        self.x0, self.x1 = up[0][0], up[-1][0]
+        xs = np.linspace(self.x0, self.x1, 33)
+        # The upper line is 1 and the lower one -1: where it is, and how far forward the
+        # face is along it.
+        self.edge = {s: CubicSpline(*np.transpose(line)) for s, line in ((1, up), (-1, low))}
+        self.front = {s: np.poly1d(np.polyfit(xs, [y for _, y, _ in across(c, zip(xs, self.edge[s](xs)))], 4)) for s in (1, -1)}
+        if lip:
+            for s in (1, -1):
+                c.add(limb([(x, self.front[s](x) + fat * 0.55, self.edge[s](x) + s * fat * 0.35) for x in xs[::2]], fat), lip, 0.03, 0.02)
+        line = [(x, float(self.edge[1](x))) for x in xs] + [(x, float(self.edge[-1](x))) for x in xs[::-1][1:-1]]
+        mid = lambda x, z: (self.front[1](x) + self.front[-1](x)) / 2
+        c.cut(sheet_(line, 2 * deep, mid, ease=0.7, round=0.01), inside, 0.012)
+        # Where the face goes back further than that, it is as dark there.
+        c.dye(sheet_(line, 2 * deep, lambda x, z: mid(x, z) + 1.6 * deep, ease=0.7, round=0.01), inside, 0.01)
+        if tongue:
+            x = (self.x0 + self.x1) / 2
+            z = float(self.edge[-1](x))
+            c.add(lump((x, mid(x, z) + deep * 0.62, z + 0.015), ((self.x1 - self.x0) * 0.3, deep * 0.4, 0.06)), tongue, 0.02, 0.01)
+
+    def tooth(self, x, s=1, wide=0.08, long=0.07, root=0.045, back=0.05, mat_=None):
+        """One that comes out from behind the upper lip, or for [s] = -1 the lower one."""
+        e, f = self.edge[s], self.front[s]
+        roll, yaw = -math.atan(float(e(x, 1))), math.atan(float(f.deriv()(x)))
+        down = -s * np.array([math.sin(roll), 0, math.cos(roll)]) * (long - root) / 2
+        at = np.array([x, f(x) + back, float(e(x))]) + down
+        return box((wide, 0.07, long + root), tuple(at), mat_ or ivory(), 0.018, turn=(0, math.degrees(roll), math.degrees(yaw)))
+
+    def row(self, n, s=1, span=0.8, long=0.07, golden=None, **more):
+        """[n] of them side by side, over so much of the mouth, shorter towards its corners."""
+        half, mid = (self.x1 - self.x0) / 2, (self.x0 + self.x1) / 2
+        w = 2 * span * half / n
+        for i in range(n):
+            x = mid - span * half + w * (i + 0.5)
+            wide = w * math.sqrt(1 + float(self.edge[s](x, 1)) ** 2 + float(self.front[s].deriv()(x)) ** 2) - 0.01
+            self.tooth(x, s, wide, long * (1 - 0.4 * ((x - mid) / half) ** 2), mat_=gold() if i == golden else None, **more)
+
+
 # ---- the captains
 
 def dog():
@@ -232,8 +293,10 @@ def dog():
     c.add(both(lambda s: lump((s * 0.24, -0.45, 0.88), (0.24, 0.14, 0.08), (0, s * 22, 0))), fawn, 0.06)
     # Folds over the nose.
     c.add([limb([(-0.24, -0.52, 0.64), (0, -0.66, 0.68), (0.24, -0.52, 0.64)], [0.04, 0.06, 0.04])], fawn, 0.04)
-    c.cut(limb([(-0.34, -0.72, 0.13), (-0.14, -0.79, 0.19), (0, -0.8, 0.24), (0.14, -0.79, 0.19), (0.34, -0.72, 0.13)], [0.02, 0.03, 0.03, 0.03, 0.02]), dark, 0.03)
-    c.cut(bar((0, -0.78, 0.24), (0, -0.78, 0.46), 0.018), dark, 0.03)
+    c.cut(limb(across(c, [(0, 0.22), (0, 0.3), (0, 0.38), (0, 0.44)]), 0.022), dark, 0.035)
+    m = Mouth(c, [(-0.43, 0.03), (-0.22, 0.15), (0, 0.235), (0.22, 0.15), (0.43, 0.03)], [(-0.43, 0.03), (-0.22, 0.085), (0, 0.145), (0.22, 0.085), (0.43, 0.03)],
+              '#3a1a16', deep=0.16)
+    c.add(limb([(x, m.front[-1](x) - 0.015, float(m.edge[-1](x)) - 0.045) for x in np.linspace(-0.38, 0.38, 13)], 0.05), pale, 0.05)
     c.dye(both(lambda s: lump((s * 0.27, -0.52, 0.72), (0.2, 0.2, 0.17))), dark, 0.12, 0.55)
     c.cut(both(lambda s: lump((s * 0.27, -0.55, 0.71), 0.125)), dark, 0.05)
     c.add([lid((s * 0.27, -0.5, 0.71), 0.135, 12, s * 16) for s in (-1, 1)], fawn, 0.03)
@@ -249,8 +312,13 @@ def dog():
     n.mesh(clay(rough_=0.2, coat=0.8, wash=0.3, edge=0.1), FINE * 0.8)
     for s in (-1, 1):
         eye((s * 0.27, -0.5, 0.71), 0.13, '#b87a26')
+        # A tusk comes up from behind the lower lip and curves back a little.
         tooth = Clay('#f6ecd2')
-        tooth.add(limb([(s * 0.2, -0.7, 0.1), (s * 0.205, -0.76, 0.2), (s * 0.19, -0.77, 0.31)], [0.06, 0.05, 0.015]))
+        x = s * 0.215
+        a, b, tip = (np.array(q) for q in ((x, m.front[-1](x) + 0.035, 0.05), (x * 1.04, m.front[1](x) - 0.012, 0.18), (x * 0.95, m.front[1](x) - 0.06, 0.34)))
+        ts = np.linspace(0, 1, 10)
+        bend = 2 * b - (a + tip) / 2
+        tooth.add(limb([tuple(a * (1 - t) ** 2 + 2 * bend * t * (1 - t) + tip * t * t) for t in ts], [0.064 * (1 - t ** 2.3) + 0.009 for t in ts]))
         tooth.mesh(clay(rough_=0.25, coat=0.6), FINE * 0.8)
     pirate_hat(1.03)
     coat('#243a63', '#8d2f2a')
@@ -322,7 +390,8 @@ def crab():
         c.add(lump((s * 0.29, -0.48, 0.98), 0.15), shell_, 0.03)
         c.cut(lump((s * 0.29, -0.62, 0.98), 0.115), dark, 0.02)
         c.add(lid((s * 0.29, -0.54, 0.98), 0.145, 26, s * -20), shell_, 0.02)
-    c.cut(limb([(-0.4, -0.55, 0.28), (-0.2, -0.63, 0.16), (0.06, -0.65, 0.12), (0.28, -0.61, 0.2), (0.42, -0.53, 0.35)], [0.025, 0.05, 0.06, 0.05, 0.025]), '#4a1a10', 0.03)
+    m = Mouth(c, [(-0.42, 0.3), (-0.2, 0.215), (0.05, 0.19), (0.28, 0.25), (0.44, 0.38)], [(-0.42, 0.3), (-0.2, 0.105), (0.05, 0.045), (0.28, 0.14), (0.44, 0.38)],
+              '#5a1e14', lip='#eec39a', fat=0.034, tongue='#c4513f')
     c.worked(lambda p: 0.006 * rough(p, 12, 3))
     c.mesh(clay(rough_=0.34, coat=0.5), FINE)
     for s in (-1, 1):
@@ -339,8 +408,8 @@ def crab():
         k.mesh(clay(rough_=0.34, coat=0.5), FINE)
         eye((s * 0.29, -0.54, 0.98), 0.128, '#3b8f86', pupil=0.5, wide=0.8)
     # Teeth, one of them of gold.
-    for i, x in enumerate((-0.12, 0.04, 0.2)):
-        box((0.1, 0.06, 0.1), (x, -0.645, 0.175 + 0.6 * (x - 0.04) ** 2), gold() if i == 1 else mat('tooth', lambda: paint('#f8efd8', rough=0.3, coat=0.6)), 0.015)
+    for i, x in enumerate((-0.17, 0.03, 0.22)):
+        m.tooth(x, 1, 0.105, (0.085, 0.095, 0.08)[i], mat_=gold() if i == 1 else None)
     pirate_hat(1.1, '#3a2a22', '#c9b089', 0.86, 0.5, lean=7, y=0.1, size=0.29)
 
 
@@ -441,8 +510,8 @@ def monkey():
     c.add(lump((0, -0.6, 0.56), (0.13, 0.09, 0.08)), pale, 0.05)
     c.cut(both(lambda s: lump((s * 0.055, -0.69, 0.55), (0.028, 0.04, 0.02))), dark, 0.015)
     # The grin.
-    grin = [(-0.31, -0.6, 0.4), (-0.18, -0.71, 0.3), (0, -0.75, 0.26), (0.18, -0.71, 0.3), (0.31, -0.6, 0.4)]
-    c.cut(limb(grin, [0.03, 0.085, 0.1, 0.085, 0.03]), '#3b1418', 0.03)
+    m = Mouth(c, [(-0.31, 0.43), (-0.17, 0.375), (0, 0.355), (0.17, 0.375), (0.31, 0.43)], [(-0.31, 0.43), (-0.19, 0.245), (0, 0.175), (0.19, 0.245), (0.31, 0.43)],
+              lip='#d79f72', fat=0.034)
     c.cut(both(lambda s: lump((s * 0.19, -0.52, 0.74), 0.115)), dark, 0.03)
     c.add([lid((s * 0.19, -0.47, 0.74), 0.13, 30, s * 8) for s in (-1, 1)], pale, 0.02)
     c.add([lid((s * 0.19, -0.47, 0.74), 0.13, 30, 0, up=False) for s in (-1, 1)], pale, 0.02)
@@ -450,10 +519,8 @@ def monkey():
     c.worked(tufts)
     head = c.shape()
     c.mesh(clay(), FINE)
-    for x in (-0.21, -0.126, -0.042, 0.042, 0.126, 0.21):
-        z = 0.33 + 1.6 * x * x
-        for up in (1, -1):
-            box((0.078, 0.06, 0.09 if up > 0 else 0.075), (x, -0.685 + 0.9 * x * x, z + up * 0.045), gold() if (x > 0.1 and x < 0.2 and up > 0) else mat('tooth', lambda: paint('#f8efd8', rough=0.3, coat=0.6)), 0.016, turn=(0, 0, math.degrees(1.4 * x)))
+    m.row(6, 1, 0.8, long=0.082, golden=4)
+    m.row(6, -1, 0.66, long=0.062, back=0.06)
     for s in (-1, 1):
         eye((s * 0.19, -0.47, 0.74), 0.122, '#8a5420', pupil=0.5, wide=0.74)
     scarf(head, '#0f7f86', z=0.96, lean=-14, knot=-1)
@@ -474,6 +541,9 @@ def bones():
     # The jaw, a little open.
     c.add(limb([(-0.44, -0.0, 0.42), (-0.38, -0.12, 0.1), (-0.2, -0.36, -0.02), (0, -0.42, -0.04), (0.2, -0.36, -0.02), (0.38, -0.12, 0.1), (0.44, -0.0, 0.42)], [0.06, 0.08, 0.1, 0.11, 0.1, 0.08, 0.06]), bone, 0.05)
     c.cut(limb([(-0.4, -0.42, 0.2), (0, -0.6, 0.17), (0.4, -0.42, 0.2)], [0.05, 0.075, 0.05]), dark, 0.03)
+    # What the teeth stand in, above and below.
+    for z, r in ((0.335, 0.058), (0.02, 0.062)):
+        c.add(limb([(x, -0.477 + 1.1 * x * x, z) for x in np.linspace(-0.27, 0.27, 9)], r), bone, 0.04)
     c.cut(limb([(0.22, -0.44, 1.12), (0.3, -0.46, 0.98), (0.27, -0.48, 0.92)], [0.01, 0.014, 0.008]), dark, 0.02)
     c.add(bar((0, 0.1, -0.7), (0, 0.1, 0.3), 0.15), bone, 0.05)
     c.add(block((0, -0.12, 0.24), (0.7, 0.3, 0.4), 0.1), dark, 0.02, 0.01)
@@ -488,9 +558,9 @@ def bones():
     tooth = mat('old tooth', lambda: paint('#f3e6c6', rough=0.35, coat=0.4))
     for i, x in enumerate((-0.235, -0.14, -0.047, 0.047, 0.14, 0.235)):
         y = -0.5 + 1.1 * x * x
-        box((0.082, 0.07, 0.115), (x, y, 0.255), gold() if i == 1 else tooth, 0.02, turn=(0, 0, math.degrees(1.6 * x)))
+        box((0.084, 0.07, 0.13), (x, y + 0.02, 0.265), gold() if i == 1 else tooth, 0.02, turn=(0, 0, math.degrees(1.6 * x)))
         if i != 4:
-            box((0.078, 0.07, 0.1), (x, y - 0.0, 0.1), tooth, 0.02, turn=(0, 0, math.degrees(1.6 * x)))
+            box((0.08, 0.07, 0.12), (x, y + 0.02, 0.1), tooth, 0.02, turn=(0, 0, math.degrees(1.6 * x)))
     for s in (-1, 1):
         ball(0.055, (s * 0.23, -0.36, 0.68), glow('#8ff2dc', 5.0))
     scarf(head, '#8f2a2c', '#efe0bd', z=1.02, lean=6, knot=1, dots=False)
@@ -538,8 +608,10 @@ def walrus():
 
 
 def anchor_(k):
-    from barrels import anchor
-    return anchor(k)
+    """Upright, about two of [k] high, round the origin."""
+    arms = circle(0.62 * k, 0, -0.12 * k).difference(circle(0.42 * k, 0, -0.12 * k)).intersection(rect(-1, -1, 1, -0.2 * k))
+    return unary_union([rect(-0.075 * k, -0.7 * k, 0.075 * k, 0.4 * k), rect(-0.34 * k, 0.17 * k, 0.34 * k, 0.32 * k),
+                        circle(0.2 * k, 0, 0.52 * k).difference(circle(0.085 * k, 0, 0.52 * k)), arms])
 
 
 def shark():
@@ -552,9 +624,9 @@ def shark():
     under = lambda p, was, out: was + (lin(pale) - was) * (np.clip((0.5 - 0.22 * p[:, 1] - p[:, 2] - 0.25 * np.abs(p[:, 0]) - 0.05) / 0.06, 0, 1) * (p[:, 1] < 0.1))[:, None]
     c.dyed(under)
     # A mouth full of teeth.
-    mouth = [(-0.5, -0.34, 0.36), (-0.3, -0.52, 0.27), (0, -0.6, 0.23), (0.3, -0.52, 0.27), (0.5, -0.34, 0.36)]
     c.add(limb([(-0.42, -0.24, 0.12), (0, -0.48, 0.02), (0.42, -0.24, 0.12)], [0.16, 0.2, 0.16]), pale, 0.08)
-    c.cut(limb(mouth, [0.05, 0.12, 0.14, 0.12, 0.05]), '#5a1a22', 0.03)
+    jaws = Mouth(c, [(-0.52, 0.43), (-0.28, 0.375), (0, 0.355), (0.28, 0.375), (0.52, 0.43)], [(-0.52, 0.43), (-0.32, 0.17), (0, 0.075), (0.32, 0.17), (0.52, 0.43)],
+                 '#6b1f2a', deep=0.26, lip='#c9ccc8', fat=0.026, tongue='#c0505a')
     # The fin that is always seen first.
     fin = [tuple(p) for p in smoothed([(-0.42, 0), (-0.3, 0.3), (-0.04, 0.6), (0.2, 0.68), (0.13, 0.36), (0.22, 0)], 2)]
     m = sheet_(fin, 0.12, None, (0, 0.05, 1.06), (0, 0, 32), 0.05)
@@ -569,22 +641,22 @@ def shark():
     c.worked(lambda p: 0.004 * rough(p, 18, 5))
     head = c.shape()
     c.mesh(clay(rough_=0.36, coat=0.4), FINE)
-    r = random.Random(2)
     t = Clay('#fbf6e6')
-    from scipy.interpolate import CubicSpline
-    curve = CubicSpline(np.linspace(0, 1, 5), np.array(mouth))
     golden = None
-    for up in (1, -1):
-        for i in range(11):
-            q = 0.08 + 0.84 * (i + (0.5 if up < 0 else 0)) / 10.5
-            x, y, z = curve(q)
-            big = 0.05 + 0.045 * math.sin(math.pi * q)
-            a, b = (x, y - 0.03, z + up * big * 1.45), (x, y - 0.07, z + up * big * -0.35)
+    for up, n, span in ((1, 10, 0.43), (-1, 9, 0.36)):
+        for i in range(n):
+            x = span * (2 * i / (n - 1) - 1)
+            k = 1 - 0.5 * (x / 0.5) ** 2
+            e, y = float(jaws.edge[up](x)), float(jaws.front[up](x))
+            lean = up * float(jaws.edge[up](x, 1)) * 0.5
+            long = (0.15 if up > 0 else 0.115) * k
+            a, b = (x + lean * 0.05, y + 0.06, e + up * 0.05), (x + lean * long, y + 0.035, e - up * long)
+            one = spike(a, b, 0.05 * (0.6 + 0.4 * k), 0.006)
             if up > 0 and i == 3:
                 golden = Clay('#e0a02c')
-                golden.add(bar(a, b, big * 0.5, 0.006))
+                golden.add(one)
                 continue
-            t.add(bar(a, b, big * 0.5, 0.006), None, 0.004)
+            t.add(one, None, 0.004)
     t.mesh(clay(rough_=0.2, coat=0.8, wash=0.4), FINE * 0.8)
     golden.mesh(gold(), FINE * 0.8)
     for s in (-1, 1):
@@ -664,7 +736,8 @@ def rat():
     c.add(limb([(0, -0.1, 0.6), (0, -0.5, 0.5), (0, -0.82, 0.42)], [0.42, 0.25, 0.12]), fur, 0.1)
     c.add(both(lambda s: lump((s * 0.3, -0.24, 0.46), (0.26, 0.26, 0.22))), fur, 0.1)
     c.add(both(lambda s: lump((s * 0.1, -0.74, 0.38), (0.12, 0.13, 0.1))), '#b8a392', 0.04, 0.08)
-    c.add(lump((0, -0.6, 0.27), (0.12, 0.14, 0.08)), '#b8a392', 0.04, 0.08)
+    c.add(lump((0, -0.6, 0.24), (0.13, 0.15, 0.08)), '#b8a392', 0.04, 0.08)
+    c.cut(lump((0, -0.75, 0.292), (0.105, 0.14, 0.036)), '#3a1a1a', 0.015)
     c.add(lump((0, -0.93, 0.46), (0.065, 0.055, 0.055)), '#e08f8b', 0.02, 0.015)
     for s in (-1, 1):
         at, turn = (s * 0.52, 0.12, 1.12), (0, s * 24, s * -16)
@@ -679,7 +752,7 @@ def rat():
     c.mesh(clay(), FINE)
     for s in (-1, 1):
         eye((s * 0.24, -0.41, 0.76), 0.112, '#e3a72e', pupil=0.5, wide=0.9)
-        box((0.062, 0.035, 0.17), (s * 0.034, -0.83, 0.25), gold() if s > 0 else mat('tooth', lambda: paint('#f8ecc8', rough=0.3, coat=0.6)), 0.014, turn=(8, 0, 0))
+        box((0.066, 0.04, 0.19), (s * 0.036, -0.792, 0.245), gold() if s > 0 else mat('tooth', lambda: paint('#f8ecc8', rough=0.3, coat=0.6)), 0.014, turn=(8, 0, 0))
     white = mat('whisker', lambda: paint('#efe6da', rough=0.4, coat=0.2))
     strands([[(s * 0.14, -0.78, 0.4 - 0.03 * i), (s * 0.44, -0.84, 0.44 - 0.1 * i), (s * 0.78, -0.7, 0.46 - 0.18 * i)] for s in (-1, 1) for i in range(3)], white, 0.01)
     scarf(lump((0, 0.12, 0.68), (0.585, 0.585, 0.53)), '#c99a2b', '#7a3b16', z=0.98, lean=-16, knot=1)

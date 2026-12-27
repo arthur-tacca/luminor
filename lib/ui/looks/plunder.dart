@@ -35,18 +35,18 @@ class Plunder extends VesselLook {
 
   @override
   List<(String, Color)> get faces => const [
-    ('dog', Color(0xFF4F8F8C)),
-    ('cat', Color(0xFFC08A4A)),
-    ('crab', Color(0xFF5B7D86)),
-    ('parrot', Color(0xFFC9895E)),
-    ('octopus', Color(0xFF5F8F83)),
-    ('monkey', Color(0xFF8A5F7E)),
-    ('bones', Color(0xFF7A4F66)),
-    ('walrus', Color(0xFFB98D6A)),
-    ('shark', Color(0xFFC7A05C)),
-    ('turtle', Color(0xFFA8705A)),
-    ('rat', Color(0xFF8D7A9C)),
-    ('puffin', Color(0xFFD0A070)),
+    ('dog', Color(0xFF8FC3C0)),
+    ('cat', Color(0xFFE2B374)),
+    ('crab', Color(0xFFA9CFD0)),
+    ('parrot', Color(0xFFECC9A0)),
+    ('octopus', Color(0xFFA8CDB8)),
+    ('monkey', Color(0xFFE9D9B4)),
+    ('bones', Color(0xFF8A6259)),
+    ('walrus', Color(0xFF9CC0C8)),
+    ('shark', Color(0xFFEFC78A)),
+    ('turtle', Color(0xFFE6B79A)),
+    ('rat', Color(0xFFC4D0A4)),
+    ('puffin', Color(0xFFEAB183)),
   ];
 
   // ---- colours

@@ -695,9 +695,15 @@ over, and each token is the thing itself and no picture of it on a chip.
 - The backs are of leather with a pattern pressed into it: teal with waves for the
   first tier, brown with a net for the second and aubergine with the stars of a
   compass for the third. The dots are studs of brass.
-- The avatars are twelve captains, animals all but one, who is only bones. Each looks
-  out of a porthole. The patrons are ten of them before the harbour that welcomes
-  them, in a frame of boards with a rope round it and a plate of brass for the points.
+- The avatars are twelve captains, animals all but one, who is only bones. Twelve
+  people were tried as well, and the animals were chosen. Each looks out of a porthole,
+  and there is nothing behind them but one plain colour, which is pale for most. That was
+  asked for: there were rays at first, before which they were hard to make out on a
+  phone. Teeth are in a mouth that is really open, and come out from behind its lips
+  (`Mouth` in `tool/art/captains.py`). Laid on the face, as they were at first, they
+  looked stuck on.
+- The patrons are ten of them before the harbour that welcomes them, which is out of
+  focus, in a frame of boards with a rope round it and a plate of brass for the points.
   Which one is on which tile is fixed (`VISITORS` in `tool/art/plunder.py`) and means
   nothing, as in Starlight.
 - The table is the deck of a ship with a rail round it, over clear water. A place is

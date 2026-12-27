@@ -85,10 +85,11 @@ def captains(name):
 
 captains.names = list(crew.CAPTAINS)
 
-# The colour that each of them is before. None of them is that of a resource.
+# The colour that each of them is before. None of them is that of a resource, and all
+# but one are paler than whoever is before them.
 BEFORE = {
-    'dog': '#4f8f8c', 'cat': '#c08a4a', 'crab': '#5b7d86', 'parrot': '#c9895e', 'octopus': '#5f8f83', 'monkey': '#8a5f7e',
-    'bones': '#7a4f66', 'walrus': '#b98d6a', 'shark': '#c7a05c', 'turtle': '#a8705a', 'rat': '#8d7a9c', 'puffin': '#d0a070',
+    'dog': '#8fc3c0', 'cat': '#e2b374', 'crab': '#a9cfd0', 'parrot': '#ecc9a0', 'octopus': '#a8cdb8', 'monkey': '#e9d9b4',
+    'bones': '#8a6259', 'walrus': '#9cc0c8', 'shark': '#efc78a', 'turtle': '#e6b79a', 'rat': '#c4d0a4', 'puffin': '#eab183',
 }
 
 
@@ -113,25 +114,26 @@ def avatars(name):
     a = finish.load(raw(f'captain-{name}'))
     # In the porthole there is only so much of it to be seen. The smaller heads are
     # seen from nearer.
-    near = {'cat': 1.12, 'monkey': 1.17, 'rat': 1.13, 'puffin': 1.1, 'shark': 1.06}.get(name, 1.0)
+    near = {'monkey': 1.3, 'rat': 1.17, 'cat': 1.16, 'puffin': 1.12, 'shark': 1.12, 'bones': 1.07}.get(name, 1.04)
     across = round(size * crew.ACROSS * 1.2 / (crew.ACROSS * 0.99) * near)
-    one = grounds.placed(a, (size, size), across, (round((size - across) / 2), round(size * 0.47 - across * 0.458)))
-    picture = grounds.over(shaded(ashore.behind(size, BEFORE[name], len(name)), one), one)
+    face = 0.478 if name == 'monkey' else 0.458
+    one = grounds.placed(a, (size, size), across, (round((size - across) / 2), round(size * 0.48 - across * face)))
+    picture = grounds.over(shaded(ashore.behind(size, BEFORE[name]), one), one)
     # The rim of the porthole throws its shade on it.
     x, y = grounds.field(size, size)
-    far = np.hypot(x - 0.5 - 0.02, y - 0.5 - 0.028)
-    picture = picture * (1 - 0.55 * grounds.smooth(0.42, 0.5, far))[..., None]
+    picture = picture * (1 - 0.32 * grounds.smooth(0.44, 0.5, np.hypot(x - 0.512, y - 0.518)))[..., None]
     finish.save(np.dstack([picture, np.ones((size, size))]), out(f'avatar-{name}'), None, 88)
 
 
 avatars.names = captains.names
 
 
-def shaded(ground, a, much=0.4):
+def shaded(ground, a):
     """The shadow that [a] throws on what is behind it."""
     size = ground.shape[1]
-    by = np.roll(a[..., 3], (round(size * 0.035), round(size * 0.025)), (0, 1))
-    return ground * (1 - much * grounds.blurred(by, size * 0.035))[..., None]
+    down, right = round(size * 0.03), round(size * 0.02)
+    by = np.pad(a[..., 3], ((down, 0), (right, 0)))[:size, :size]
+    return ground * (1 - 0.3 * grounds.blurred(by, size * 0.03))[..., None]
 
 
 # ---- the harbours
@@ -169,12 +171,14 @@ def patrons(number):
     name, size = VISITORS[int(number)][0], 400
     behind = finish.load(raw(f'harbour-{number}'))
     behind = np.dstack([np.asarray(Image.fromarray(behind[..., i]).resize((size, size), Image.LANCZOS)) for i in range(3)])
-    behind = finish.blur(np.clip(behind, 0, 1), size / 260)
+    # It is out of focus and a little paler, so that it is not in the way.
+    behind = finish.blur(np.clip(behind, 0, 1), size / 68)
+    behind += (behind.mean((0, 1)) - behind) * 0.25
     a = finish.load(raw(f'captain-{name}'))
     across = round(size * 0.94 * crew.ACROSS * 1.2 / crew.ACROSS)
     face, there = (0.62, 0.40), (0.5, 0.5)
     one = grounds.placed(a, (size, size), across, tuple(round(size * f - across * t) for f, t in zip(face, there)))
-    picture = grounds.over(shaded(behind, one, 0.3), one)
+    picture = grounds.over(shaded(behind, one), one)
     picture = grounds.over(picture, grounds.placed(finish.load(raw('frame-tile')), (size, size), size, (0, 0)))
     finish.save(np.dstack([picture, np.ones((size, size))]), out(f'patron-{number}'), None, 86)
 
