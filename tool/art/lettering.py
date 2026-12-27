@@ -80,25 +80,16 @@ def seen(area, margin=(0.1, 0.1), wide=1800, high=700):
 
 # ---- Plunder
 
-def plunder(stamp):
-    """Letters of gold on a board of dark wood, and a doubloon for the bowl of the "P", with
-    that [stamp] on it."""
-    import barrels
+def plunder():
+    """Letters of gold on a board of dark wood."""
     from vessels import lit
     lit(strength=0.75, sun=2.7, soft=9)
     f = font('tradewinds/TradeWinds-Regular.ttf')
     gilt = brass('#f7b83c', 0.28)
-    at, r = (0.52, 0.475), 0.262
-    barrels.set_down(barrels.coin(r, 0.07, stamp=stamp), (*at, 0.17), (9, -5, -8))
-    letters = []
-    for c, a in word(f, 'Plunder', 0.012):
-        if c == 'P':
-            # Only its stem, a little way from the doubloon, and nothing that is thin.
-            a = a.difference(circle(r + 0.024, *at)).buffer(-0.012, 8).buffer(0.012, 8)
-            a = max(parts(a), key=lambda part: part.area)
-        letters.append(a)
+    letters = [a for _, a in word(f, 'Plunder', 0.012)]
+    for a in letters:
         solid(a, 0.09, (0, 0, 0.07), gilt, 0.012)
-    whole = unary_union([*letters, circle(r, *at)])
+    whole = unary_union(letters)
     back = whole.buffer(0.062, 24).buffer(-0.02).buffer(0.012)
     back = unary_union([Polygon(p.exterior) for p in parts(back)])
     solid(back, 0.1, (0, 0, -0.03), wood(4, '#2b170c', '#5a3218', 'x', 0.45, 0.35), 0.02)

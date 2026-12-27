@@ -266,7 +266,7 @@ casks.names = ['casks']
 @makes
 def title(name):
     begin(96, (1800, 700))
-    back, letters = lettering.plunder(large_skull())
+    back, letters = lettering.plunder()
     place, k = lettering.seen(back)
     shoot(raw('title'))
     a = finish.load(raw('title'))

@@ -721,8 +721,8 @@ token is the thing itself and no picture of it on a chip.
 - Everything is written in cream, in one heavy weight of Cutlass. That is a font that
   is called Skranji, and whose licence keeps that name for the font as it is. In the
   file here there are only the Latin letters, with edges that are not quite as rough.
-  The name of the game is in letters that are cut out of gold. The bowl of the "P" is a
-  doubloon, with the skull that is on the icon.
+  The name of the game is in letters that are cut out of gold, and there is no doubloon
+  in it. That was asked for: one was tried as the bowl of the "P".
 - The icon of the game and what is shown while the page loads go with this theme,
   whichever is chosen.
 - The icon is a doubloon in a ring of rope, over clear water. The skull on it is larger
