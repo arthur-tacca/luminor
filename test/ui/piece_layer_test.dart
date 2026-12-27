@@ -51,6 +51,41 @@ class Tall extends Prototype {
   );
 }
 
+/// The same, and it remembers what it has drawn: the cards, the patrons and the
+/// resources of the tokens, with null for each wild one.
+class Remembering extends Tall {
+  final List<Object?> drawn = [];
+
+  @override
+  void cardFace(Canvas canvas, Size size, GameCard card, double strip) {
+    drawn.add(card);
+    super.cardFace(canvas, size, card, strip);
+  }
+
+  @override
+  void patronTile(
+    Canvas canvas,
+    Size size,
+    Patron patron, {
+    required bool chosen,
+  }) {
+    drawn.add(patron);
+    super.patronTile(canvas, size, patron, chosen: chosen);
+  }
+
+  @override
+  void vessel(
+    Canvas canvas,
+    Size size,
+    Resource? resource, {
+    required Offset lean,
+    required double open,
+  }) {
+    drawn.add(resource);
+    super.vessel(canvas, size, resource, lean: lean, open: open);
+  }
+}
+
 BoardLayout layoutFor(Size size, {Look? vessels}) => BoardLayout(
   size,
   playerCount: 4,
@@ -518,6 +553,69 @@ void main() {
       expect(taken.toSet().length, greaterThan(4));
       expect(taken.last, 1);
       expect(lids()..sort(), [0, 0, 0, 1]);
+    });
+
+    testWidgets('what lies still is not drawn again when a vessel that can be '
+        'shut sets off or arrives, on $name', (tester) async {
+      final look = Remembering();
+      final layout = layoutFor(size, vessels: look);
+      final game = GameController(
+        rules,
+        rules.newGame(names: ['A', 'B', 'C', 'D'], random: Random(1)),
+      );
+      final motion = Motion(layout.wayBetween)..show(Arrangement.of(game));
+      addTearDown(motion.dispose);
+      addTearDown(game.dispose);
+      game.addListener(() => motion.show(Arrangement.of(game)));
+      motion.advance(const Duration(seconds: 20));
+      await tester.pumpWidget(
+        LookScope(
+          look: look,
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: ListenableBuilder(
+              listenable: motion,
+              builder: (context, _) => PieceLayer(
+                motion: motion,
+                layout: layout,
+                data: rules.data,
+                group: PieceGroup.onTable,
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(
+        look.drawn.whereType<GameCard>(),
+        hasLength(tierCount * marketSize),
+      );
+      expect(look.drawn.whereType<Patron>(), hasLength(5));
+      expect(look.drawn.whereType<Resource>(), hasLength(5 * 7));
+
+      /// Lets everything arrive, and gives what is drawn on the table until then.
+      /// The wild tokens are, as one of them has come or gone, and are left out.
+      Future<List<Object?>> watch() async {
+        look.drawn.clear();
+        do {
+          motion.advance(motion.now + const Duration(milliseconds: 20));
+          await tester.pump();
+        } while (motion.isMoving);
+        expect(look.drawn, contains(null));
+        return look.drawn.nonNulls.toList();
+      }
+
+      // Of all the others there is only the card that comes to lie in the place of
+      // the one that was taken.
+      const taken = StagedFromMarket(3, 1);
+      GameCard there() => rules.data.card(game.state.market[2][1]!);
+      game.stage(taken);
+      expect(await watch(), isEmpty);
+      game.clearStage();
+      expect(await watch(), [there()]);
+      game.stage(taken);
+      expect(await watch(), isEmpty);
+      game.play(game.reserveMove!);
+      expect(await watch(), [there()]);
     });
 
     testWidgets('what lies still is one picture for each place, but for the '

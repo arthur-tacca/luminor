@@ -256,24 +256,27 @@ class PieceLayer extends StatelessWidget {
 
   bool get _moving => group == PieceGroup.moving;
 
+  /// What a layer listens to that does not go by the clock.
+  static final Listenable _nothing = Listenable.merge(const []);
+
   @override
   Widget build(BuildContext context) {
     final lights = Pulsing.lightsOf(context);
     final look = lookOf(context);
+    final goesByClock =
+        _moving ||
+        group == PieceGroup.onShow ||
+        group == PieceGroup.onTable && _hasLids(look) && motion.movesWild;
     return IgnorePointer(
       child: ExcludeSemantics(
         child: RepaintBoundary(
-          child:
-              _moving ||
-                  group == PieceGroup.onShow ||
-                  group == PieceGroup.onTable &&
-                      _hasLids(look) &&
-                      motion.movesWild
-              ? ListenableBuilder(
-                  listenable: motion.ticks,
-                  builder: (context, _) => _pieces(look, lights),
-                )
-              : _pieces(look, lights),
+          // This is here whether the layer goes by the clock or not. If it came and
+          // went, all the pieces would be made again each time, pictures and all,
+          // which takes so long that whatever is on its way is held up.
+          child: ListenableBuilder(
+            listenable: goesByClock ? motion.ticks : _nothing,
+            builder: (context, _) => _pieces(look, lights),
+          ),
         ),
       ),
     );
