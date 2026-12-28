@@ -486,12 +486,12 @@ piles, and vessels stand in clusters.
 - It is a real board game: cards, round tokens a bit like poker chips, and a
   slight depth to everything. In Plunder the tokens are small barrels instead, and
   in Bazaar small baskets, in the shapes of the resources. That was asked for.
-- The resources are white, blue, green, red and black, in that order, and the
-  wild token is gold, a slightly dark yellow. Each resource has a shape as
-  well: white a triangle standing on one of its sides, blue an ellipse, green
-  a rectangle and red a square with the corners cut off, and black a rectangle
-  (`shapeOf`). The gold one can have any shape that suits the theme. Code and
-  data use the names of the colours.
+- The resources are white, blue, green, red and black, in that order, and the wild token
+  is gold, a slightly dark yellow, or a bright one in Plunder. Each resource has a shape
+  as well: white a triangle standing on one of its sides, blue an ellipse, green a
+  rectangle and red a square with the corners cut off, and black a rectangle (`shapeOf`).
+  The gold one can have any shape that suits the theme. Code and data use the names of the
+  colours.
 - The game is Plunder in the tab of a browser, on the screen of a phone, among the
   releases of the app and wherever else it has only one name, whichever theme was
   chosen. Only what is at the head of its screens goes by the theme: Plunder in the one
@@ -802,15 +802,23 @@ token is the thing itself and no picture of it on a chip.
   were a raised frame of wood, a plate of brass and a rope round each slot. For a while
   the piles were at their full height, in low trays of oak. Then it was asked for that they
   stand as they do in the other themes.
+- The doubloons are of a bright, strong and golden yellow. That was asked for: at first
+  they were a duller gold, and more of an orange. It was chosen out of four, of which one
+  was yellower still and one was paler. A fine orange line goes round whatever stands out
+  on one, or nobody could make out the skull at the size of a phone. So yellow a metal is
+  green with a blue sky in it. Those in the chests are hardly a mirror for that reason.
+  The coin on the icon and the ring of the player to move would look flat like that, so
+  they are metal and have a warm sky. All brass is duller than that, so that the coins,
+  and what is marked with their gold, stand out from it.
 - The gold of the doubloons marks the player to move, the button to press and whatever is
-  chosen. All of that is made like one of them, with a pale rim that stands out, and the
-  button has the amber that is in the middle of one. There is a thin dark line on either
-  side of the rim, as it could hardly be told from the planks without that. The words on
-  the button are dark, as white ones could not be read on it. All of that was asked for:
-  at first it was violet, and then gold like the brass round the slots of the draw piles.
-  White, turquoise and orange were tried as well. It is not to be taken for the wild
-  tokens all the same: those are only ever chests, coins and numbers, never a frame or a
-  button.
+  chosen. All of that is made like one of them, with a rim of a lighter yellow that stands
+  out, and the button has the deeper one that is in the middle of one. There is a thin
+  dark line on either side of the rim, as it could hardly be told from the planks without
+  that. The words on the button are dark, as white ones could not be read on it. All of
+  that was asked for: at first it was violet, and then gold like the brass round the slots
+  of the draw piles. White, turquoise and orange were tried as well. It is not to be taken
+  for the wild tokens all the same: those are only ever chests, coins and numbers, never a
+  frame or a button.
 - What the players use is of dark wood edged with brass, and what comes up over the game
   is a chart of the sea with a rope round it.
 - The hands, the buttons and the number of tokens are quieter than that: a brown that
@@ -819,11 +827,11 @@ token is the thing itself and no picture of it on a chip.
 - What a player has is in the full colour of the resource, and no line goes round the
   number. For a while those colours were duller than anywhere else. When the numbers filled
   the symbols it could not be told at a glance which colour each of them was for.
-- Everything is written in cream, in one heavy weight of Cutlass. That is a font that
-  is called Skranji, and whose licence keeps that name for the font as it is. In the
-  file here there are only the Latin letters, with edges that are not quite as rough.
-  The name of the game is in letters that are cut out of gold, and there is no doubloon
-  in it. That was asked for: one was tried as the bowl of the "P".
+- Everything is written in cream, in one heavy weight of Cutlass. That is a font that is
+  called Skranji, and whose licence keeps that name for the font as it is. In the file
+  here there are only the Latin letters, with edges that are not quite as rough. The name
+  of the game is in letters that are cut out of the same gold as the doubloons, and there
+  is none of those in it. That was asked for: one was tried as the bowl of the "P".
 - The icon of the game and what is shown while the page loads go with this theme,
   whichever is chosen.
 - The icon is a doubloon in a ring of rope, over clear water. The skull on it is larger
