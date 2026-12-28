@@ -541,6 +541,52 @@ void main() {
     }
   });
 
+  testWidgets(
+    'a draw pile has the back of any other card in Plunder alone, with '
+    'nothing but the light on it',
+    (tester) async {
+      // How far apart two pictures are, on average, in each of their colours.
+      double apart(List<int> one, List<int> other) {
+        var sum = 0;
+        for (final (i, a) in one.indexed) {
+          for (var bits = 0; bits < 24; bits += 8) {
+            sum += ((a >> bits & 0xFF) - (other[i] >> bits & 0xFF)).abs();
+          }
+        }
+        return sum / one.length / 3;
+      }
+
+      const part = 0.87;
+      for (final MapEntry(key: id, value: make) in fresh.entries) {
+        final look = make();
+        for (final ready in [false, true]) {
+          if (ready) await tester.runAsync(() => look.ready);
+          for (final tier in [1, 2, 3]) {
+            final card = await seen(
+              tester,
+              look,
+              Drawn((look, canvas, size) {
+                look.cardBack(canvas, size, tier);
+                look.deckLight(canvas, size, part);
+              }, of: tier),
+            );
+            final pile = await seen(
+              tester,
+              look,
+              DeckFace(tier: tier, part: part),
+            );
+            expect(
+              apart(card, pile),
+              // Its picture is laid on more than once, so that no line of it falls apart.
+              id == 'plunder' ? lessThan(ready ? 2.5 : 0.001) : greaterThan(3),
+              reason: '$id, tier $tier, ${ready ? 'with' : 'without'} pictures',
+            );
+          }
+        }
+      }
+    },
+  );
+
   testWidgets('a look that has all it draws with is not waited for, and one '
       'that is stuck not for ever', (tester) async {
     final late_ = Late();

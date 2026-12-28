@@ -143,7 +143,6 @@ abstract class Look {
   /// aslant. So the dots of its tier are there, one after another along it, and what is in
   /// the middle of a [cardBack] is left out.
   void deckFace(Canvas canvas, Size size, int tier, double part) {
-    final face = Offset.zero & size;
     final Size(:width, :height) = size;
     for (final way in const [1.0, -1.0]) {
       canvas.save();
@@ -155,18 +154,8 @@ abstract class Look {
       cardBack(canvas, size, tier);
       canvas.restore();
     }
-    // The light falls on it, but what it stands in keeps some of that from its foot.
+    deckLight(canvas, size, part);
     final seen = width * part;
-    canvas.drawRect(
-      face,
-      Paint()
-        ..shader = ui.Gradient.linear(
-          Offset.zero,
-          Offset(seen * 1.05, 0),
-          const [Color(0x1FFFF2D0), Color(0x0FFFF2D0), Color(0x59000000)],
-          const [0, 0.48, 1],
-        ),
-    );
     for (var i = 0; i < tier; i++) {
       deckDot(
         canvas,
@@ -182,6 +171,18 @@ abstract class Look {
       );
     }
   }
+
+  /// How the light falls on that. What it stands in keeps some of it from its foot.
+  void deckLight(Canvas canvas, Size size, double part) => canvas.drawRect(
+    Offset.zero & size,
+    Paint()
+      ..shader = ui.Gradient.linear(
+        Offset.zero,
+        Offset(size.width * part * 1.05, 0),
+        const [Color(0x1FFFF2D0), Color(0x0FFFF2D0), Color(0x59000000)],
+        const [0, 0.48, 1],
+      ),
+  );
 
   /// One of the dots on that.
   void deckDot(Canvas canvas, Rect place, int tier);

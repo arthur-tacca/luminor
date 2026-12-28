@@ -275,6 +275,26 @@ class Plunder extends VesselLook {
   @override
   Color get deckOutline => Tray.outline;
 
+  /// Nearly all of a card is seen that stands in one of those. So its back is the one
+  /// that it has anywhere else. But it is seen so much aslant that the thin line on it
+  /// would come out as a row of dots. So its picture is laid on three times, a hair apart
+  /// and each as strong as the others.
+  @override
+  void deckFace(Canvas canvas, Size size, int tier, double part) {
+    cardBack(canvas, size, tier);
+    final w = size.width;
+    final face = Offset.zero & size;
+    final edge = w * 0.015;
+    final within = rounded(face.deflate(edge), w * CardPiece.roundness - edge);
+    for (final (i, by) in const [-0.0055, 0.0055].indexed) {
+      final picture = pictures.on('back-$tier', face.shift(Offset(w * by, 0)));
+      if (picture == null) break;
+      picture.color = const Color(0xFF000000).withValues(alpha: 1 / (i + 2));
+      canvas.drawRRect(within, picture);
+    }
+    deckLight(canvas, size, part);
+  }
+
   @override
   void holder(
     Canvas canvas,

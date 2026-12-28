@@ -126,9 +126,10 @@ to the visual design.
   bottom right corner.
 - A draw pile stands on its long edge, with its back towards the market, so that it
   takes hardly any room beside that. That was asked for: at first it lay flat. It is as
-  thick as the cards in it, and shows no number. The dots of its tier are one after
-  another along the back, as only the upper part of that is seen. It stands in a slot in
-  the table, which hides more than half of it, or in Plunder in a tray.
+  thick as the cards in it, and shows no number. It stands in a slot in the table, which
+  hides more than half of it. So the dots of its tier are one after another along the
+  upper part of its back. In Plunder it stands in a tray, where nearly all of it is seen,
+  and its back is that of any other card.
 - A pile of tokens is a stack of chips with a small label saying how many.
 - Where a theme has vessels instead of chips, as Plunder and Bazaar do, they are
   not in piles but in clusters. That is the one thing that is laid out otherwise in
@@ -760,7 +761,9 @@ token is the thing itself and no picture of it on a chip.
   faint as well. Behind the set-up screen is a bay, with an island like a skull and two
   ships.
 - The draw piles stand at their full height in low trays of oak. That was asked for, in
-  the place of the slots that there are in the other themes.
+  the place of the slots that there are in the other themes. So was that they have the
+  backs that the cards have anywhere else. At first there were other dots on them, which
+  were stretched to make up for how much aslant they are seen. They looked odd.
 - Violet marks the player to move, the button to press and whatever is chosen. What
   the players use is of dark wood edged with brass, and what comes up over the game is
   a chart of the sea with a rope round it.
@@ -1110,7 +1113,8 @@ was, for looking at the game with nothing printed on it.
   else is drawn by `Look.holder`, once behind the pile and once before it, as `Tray` does
   for Plunder. `Look.deckFace` is the back of the pile, which goes by `Look.cardBack`, and
   `Look.deckDot` is one of its dots. A card that comes out of a pile has that back at
-  first, and turns into the one that it has anywhere else.
+  first, and turns into the one that it has anywhere else. In Plunder the two are the
+  same, but for how the light falls on a pile (`Look.deckLight`).
 - A table that has no end says so (`Look.endless`) and fills the screen, also beside a
   camera that is let into it, where nothing else is. What dims the table goes as far
   (`Dimness`).
