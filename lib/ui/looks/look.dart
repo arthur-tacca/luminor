@@ -194,10 +194,6 @@ abstract class Look {
   /// others have the shapes of their resources, and stand alike in every look.
   Footing get wildFooting => Footing.round;
 
-  /// How much more there is between any two of the others than there has to be for them
-  /// not to touch, in widths of a token.
-  double get vesselSpace => 0;
-
   /// A token that is a vessel, sides and all, the way it is seen from in front of the
   /// table. It is drawn as if it were painted on something flat at the level of its
   /// rim, where [size] is the room for the token. It may go on beyond that as far as

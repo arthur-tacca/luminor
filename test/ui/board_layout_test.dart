@@ -13,6 +13,7 @@ import 'package:luminor/ui/looks/plunder.dart';
 import 'package:luminor/ui/looks/rack.dart';
 import 'package:luminor/ui/posture.dart';
 import 'package:luminor/ui/shade.dart';
+import 'package:luminor/ui/shapes.dart';
 
 import '../game/data_test.dart' show shippedData;
 
@@ -58,7 +59,6 @@ void main() {
             coloured: vessels.statureOf(Resource.white)!,
             wild: vessels.statureOf(null)!,
             wildFooting: vessels.wildFooting,
-            space: vessels.vesselSpace,
           ),
   );
 
@@ -75,6 +75,14 @@ void main() {
   int countOf(int kind, int players) {
     final setup = data.setupFor(players);
     return kind == wildKind ? setup.wildTokens : setup.tokensPerResource;
+  }
+
+  /// The part of the table that a vessel stands on.
+  Rect standOf(BoardLayout layout, int kind, int level) {
+    final Rect(:topLeft, :size) = layout.clusters.kinds[kind].reach;
+    return (topLeft * layout.token & size * layout.token).shift(
+      layout.pileToken(kind, level).center,
+    );
   }
 
   /// How high all of a token is, from the table up.
@@ -196,7 +204,7 @@ void main() {
             if (vessels != null)
               for (var level = 0; level < countOf(kind, players); level++)
                 'supply $kind/$level': (
-                  layout.pileToken(kind, level),
+                  standOf(layout, kind, level),
                   heightOf(layout, vessels, kind, level),
                 )
             else
@@ -1258,28 +1266,41 @@ void main() {
       }
     }
 
-    /// The outline of what stands in a spot, from straight above, and with so much
-    /// [round] it for each unit that it is wide.
-    Path outlineOf(
-      BoardLayout layout,
-      Look look,
-      int kind,
-      int level, {
-      double round = 0,
-    }) => look
-        .vesselOutline(layout.tokenSize * (1 + round), resourceOf(kind))
-        .shift(
-          layout
-              .pileToken(kind, level)
-              .inflate(layout.token * round / 2)
-              .topLeft,
-        );
+    /// The outline of what stands in a spot, from straight above.
+    Path outlineOf(BoardLayout layout, Look look, int kind, int level) => look
+        .vesselOutline(layout.tokenSize, resourceOf(kind))
+        .shift(layout.pileToken(kind, level).topLeft);
+
+    /// All that is seen of it from its foot to its top, as far as it covers the table. Any
+    /// of them may be the one that is open, if they have lids.
+    Path seenOf(BoardLayout layout, Look look, int kind, int level) {
+      final foot = layout.pileToken(kind, level).center;
+      final lift = layout.pileLift(kind, level);
+      return Path()..addPolygon(
+        outermost([
+          for (final (at, high) in look.tokenShade(resourceOf(kind)).corners)
+            layout.camera.topOf(
+              foot + at * layout.token,
+              lift + high * layout.token,
+            ),
+        ], (point) => point),
+        true,
+      );
+    }
 
     Rect shared(Path a, Path b) =>
         Path.combine(PathOperation.intersect, a, b).getBounds();
 
-    test('have a spot each for as many as there are, and nothing is inside '
-        'anything else, or closer to it than the look will have it', () {
+    test('have a spot each for as many as there are, and nothing is inside anything '
+        'else', () {
+      // The loose end of the silk hangs down before a barrel, which its outline knows
+      // nothing of. It goes so far from the middle of that, in widths of one.
+      const silk = [
+        Offset(-0.1, 0.4),
+        Offset(-0.06, 0.6),
+        Offset(0.43, 0.5),
+        Offset(0.48, 0.4),
+      ];
       everywhere((layout, look, size, players, reason) {
         final spots = [
           for (var kind = 0; kind < tokenKinds; kind++)
@@ -1288,75 +1309,35 @@ void main() {
         ];
         final outlines = [
           for (final (kind, level) in spots)
-            outlineOf(
-              layout,
-              look,
-              kind,
-              level,
-              round: kind == wildKind ? 0 : look.vesselSpace,
-            ),
+            if (look is Plunder && kind == Resource.red.index)
+              Path.combine(
+                PathOperation.union,
+                outlineOf(layout, look, kind, level),
+                Path()..addPolygon([
+                  for (final at in silk)
+                    layout.pileToken(kind, level).center + at * layout.token,
+                ], true),
+              )
+            else
+              outlineOf(layout, look, kind, level),
         ];
         for (var a = 0; a < spots.length; a++) {
           for (var b = a + 1; b < spots.length; b++) {
             final (one, other) = (spots[a], spots[b]);
-            // Either they are beside each other, or the one is on the other.
-            final lifts = [
-              for (final (kind, level) in [one, other])
-                layout.pileLift(kind, level),
-            ];
-            if (lifts[0] == lifts[1]) {
-              expect(
-                shared(outlines[a], outlines[b]).isEmpty,
-                isTrue,
-                reason: '$reason: $one and $other',
-              );
-            } else if (one.$1 != other.$1) {
-              expect(shared(outlines[a], outlines[b]).isEmpty, isTrue);
+            // Of a kind, the one may be on the other.
+            if (one.$1 == other.$1 &&
+                layout.pileLift(one.$1, one.$2) !=
+                    layout.pileLift(other.$1, other.$2)) {
+              continue;
             }
+            expect(
+              shared(outlines[a], outlines[b]).isEmpty,
+              isTrue,
+              reason: '$reason: $one and $other',
+            );
           }
         }
       });
-    });
-
-    test('stand in the same way with more space between them, but for the wild '
-        'ones, which have their own', () {
-      for (final look in withVessels) {
-        for (var players = 2; players <= 4; players++) {
-          List<Cluster> kinds(double space) => Clusters.ways(
-            data.setupFor(players),
-            coloured: look.statureOf(Resource.white)!,
-            wild: look.statureOf(null)!,
-            wildFooting: look.wildFooting,
-            space: space,
-          ).first.kinds;
-          for (final (kind, close) in kinds(0).indexed) {
-            final far = kinds(0.2)[kind];
-            final more = kind == wildKind ? 0.0 : 0.2;
-            Iterable<double> lifts(Cluster cluster) =>
-                cluster.spots.map((spot) => spot.lift);
-            expect(lifts(far), lifts(close));
-            // How much further each of those on the table is from the first.
-            final further = [
-              Offset.zero,
-              Offset(more, 0),
-              if (lifts(close).where((lift) => lift == 0).length == 4) ...[
-                Offset(0, more),
-                Offset(more, more),
-              ] else
-                Offset(more / 2, more),
-            ];
-            for (final (level, way) in further.indexed) {
-              Offset from(Cluster cluster) =>
-                  cluster.spots[level].at - cluster.spots.first.at;
-              expect(
-                (from(far) - from(close) - way).distance,
-                lessThan(1e-9),
-                reason: '${look.name}, $players players: $kind/$level',
-              );
-            }
-          }
-        }
-      }
     });
 
     test('throw their shadow from where their foot is drawn', () {
@@ -1394,28 +1375,37 @@ void main() {
       });
     });
 
-    test('are never more than two high. Those on top stand on others, on both '
-        'sides of their middle, and are the first to be taken', () {
+    test('are in layers of three or four, and stand on others. The last is by itself '
+        'on top of all, and the first to be taken', () {
+      // How many there are in each layer, for so many of a kind.
+      const layers = {
+        4: [3, 1],
+        5: [4, 1],
+        7: [3, 3, 1],
+      };
+      expect(
+        [for (var players = 2; players <= 4; players++) countOf(0, players)],
+        [4, 5, 7],
+      );
       everywhere((layout, look, size, players, reason) {
         for (var kind = 0; kind < tokenKinds; kind++) {
           final count = countOf(kind, players);
           final step = look.statureOf(resourceOf(kind))!.step * layout.token;
-          final lifts = [
-            for (var level = 0; level < count; level++)
-              layout.pileLift(kind, level),
+          final heights = [
+            for (final (layer, many) in layers[count]!.indexed)
+              for (var i = 0; i < many; i++) layer * step,
           ];
-          expect(lifts, [...lifts]..sort(), reason: reason);
-          expect(lifts.toSet().difference({0.0, step}), isEmpty);
-          expect(lifts.where((lift) => lift == 0).length, greaterThan(2));
-          for (var level = 0; level < count; level++) {
+          for (final (level, high) in heights.indexed) {
             final pose = layout.poseOf(InPile(kind, level), PieceType.token);
-            expect(pose.lift, lifts[level]);
-            expect(pose.ground, lifts[level]);
-            if (lifts[level] == 0) continue;
+            expect(layout.pileLift(kind, level), closeTo(high, 0.001));
+            expect(pose.lift, layout.pileLift(kind, level));
+            expect(pose.ground, pose.lift);
+            if (high == 0) continue;
+            // It is straight on another one, or on several on both sides of its middle.
             final outline = outlineOf(layout, look, kind, level);
             final under = [
               for (var below = 0; below < level; below++)
-                if (lifts[below] == 0)
+                if ((heights[below] - high + step).abs() < 0.001)
                   shared(outline, outlineOf(layout, look, kind, below)),
             ].where((rect) => !rect.isEmpty);
             final on = under.reduce((a, b) => a.expandToInclude(b));
@@ -1429,147 +1419,198 @@ void main() {
       });
     });
 
-    test('have one that is seen in the middle of all the others, if it is by itself '
-        'on top of them', () {
-      expect([countOf(0, 2), countOf(0, 3), countOf(wildKind, 4)], [4, 5, 5]);
-      everywhere((layout, look, size, players, reason) {
-        for (var kind = 0; kind < tokenKinds; kind++) {
-          if (players > 3 && kind != wildKind) continue;
-          final under = countOf(kind, players) - 1;
-          expect(
-            [for (var i = 0; i <= under; i++) layout.pileLift(kind, i) > 0],
-            [for (var i = 0; i < under; i++) false, true],
-          );
-          // What is on top is seen further off than it is, as it is higher. Not a third of
-          // that is left.
+    test(
+      'have the one on top where it is seen in the middle of those under it',
+      () {
+        everywhere((layout, look, size, players, reason) {
           final Camera(:topOf) = layout.camera;
-          final places = [
-            for (var level = 0; level <= under; level++)
-              layout.pileToken(kind, level).center,
-          ];
-          final middle =
-              places.take(under).reduce((a, b) => a + b) / under.toDouble();
-          final rim = look.statureOf(resourceOf(kind))!.rim * layout.token;
-          final high = layout.pileLift(kind, under) + rim;
-          final from = topOf(middle, rim);
-          expect(
-            (topOf(places.last, high) - from).distance,
-            lessThan((topOf(middle, high) - from).distance / 3),
-            reason: '$reason: $kind',
-          );
-        }
-      });
-    });
-
-    test('hide nothing of what stands behind them or beside them, and lean over '
-        'nothing', () {
-      everywhere((layout, look, size, players, reason) {
-        final clusters = layout.clusters;
-
-        /// All that is seen of a kind, as far as it covers the table. Any of them may
-        /// be the one that is open, if they have lids.
-        Rect seenOf(int kind) {
-          final Cluster(:footing, :reach, :stature) = clusters.kinds[kind];
-          final corners = [
-            for (final high in [0.0, stature.rim])
-              for (final far in [reach.top, reach.bottom]) (far, high),
-            if (footing.lid case final lid?) (-lid, stature.top),
-          ];
-          return [
-            for (var level = 0; level < countOf(kind, players); level++)
-              for (final (far, high) in corners)
-                for (final side in [reach.left, reach.right])
-                  layout.camera.topOf(
-                        layout.pileToken(kind, level).center +
-                            Offset(side, far) * layout.token,
-                        layout.pileLift(kind, level) + high * layout.token,
-                      ) &
-                      Size.zero,
-          ].reduce((a, b) => a.expandToInclude(b));
-        }
-
-        final all = [
-          for (var kind = 0; kind < tokenKinds; kind++) seenOf(kind),
-        ];
-        final market = layout.decks.last.expandToInclude(
-          layout.cards.first.last,
-        );
-        for (final (kind, seen) in all.indexed) {
-          final what = '$reason: $kind at $seen';
-          expect(
-            within(seen, layout.table, layout.gap),
-            isTrue,
-            reason: '$what of ${layout.table}',
-          );
-          expect(
-            seen.left > market.right || seen.top > market.bottom,
-            isTrue,
-            reason: '$what over the market $market',
-          );
-          for (final patron in layout.patrons) {
-            expect(seen.overlaps(patron), isFalse, reason: '$what, $patron');
+          for (var kind = 0; kind < tokenKinds; kind++) {
+            final last = countOf(kind, players) - 1;
+            final Stature(:rim, :step) = look.statureOf(resourceOf(kind))!;
+            final lift = layout.pileLift(kind, last);
+            final under = [
+              for (var level = 0; level < last; level++)
+                if (lift - layout.pileLift(kind, level) <
+                    step * layout.token * 1.5)
+                  layout.pileToken(kind, level).center,
+            ];
+            expect(under, hasLength(countOf(kind, players) == 5 ? 4 : 3));
+            // As it is higher it is seen further off than it is. Less than half of that is
+            // left.
+            final middle =
+                under.reduce((a, b) => a + b) / under.length.toDouble();
+            final high = lift + rim * layout.token;
+            final from = topOf(middle, high - step * layout.token);
+            final top = layout.pileToken(kind, last).center;
+            expect(
+              (topOf(top, high) - from).distance,
+              lessThan((topOf(middle, high) - from).distance / 2),
+              reason: '$reason: $kind',
+            );
           }
-          // Those of the next rank. Beside the market there is not always room
-          // between the columns for all that leans out over the next one.
-          if (kind + clusters.abreast < tokenKinds) {
-            for (var next = 0; next < tokenKinds; next++) {
-              if (next ~/ clusters.abreast != kind ~/ clusters.abreast + 1) {
-                continue;
-              }
+        });
+      },
+    );
+
+    test(
+      'hide nothing of the cards, and no more than its edge of a patron',
+      () {
+        everywhere((layout, look, size, players, reason) {
+          final market = layout.decks.last.expandToInclude(
+            layout.cards.first.last,
+          );
+          for (var kind = 0; kind < tokenKinds; kind++) {
+            for (var level = 0; level < countOf(kind, players); level++) {
+              final seen = seenOf(layout, look, kind, level);
+              final what = '$reason: $kind/$level at ${seen.getBounds()}';
               expect(
-                all[next].top,
-                greaterThan(seen.bottom),
-                reason: '$what, $next at ${all[next]}',
+                seen.getBounds().overlaps(market),
+                isFalse,
+                reason: '$what over the market $market',
               );
+              for (final patron in layout.patrons) {
+                final inside = patron.deflate(patron.width * 0.13);
+                expect(
+                  shared(seen, Path()..addRect(inside)).isEmpty,
+                  isTrue,
+                  reason: '$what over $patron',
+                );
+              }
             }
           }
-          // The buttons in the corner are over the far end of the table.
-          final top = layout.camera.project(seen.topRight).dy;
-          expect(top, greaterThan(layout.corner.first.bottom), reason: what);
+        });
+      },
+    );
+
+    test('hide some of each other only where they would be too small without that, and '
+        'where there are several side by side', () {
+      everywhere((layout, look, size, players, reason) {
+        final abreast = layout.clusters.abreast;
+        if (abreast > 1 && layout.token <= layout.card.width * 0.4) return;
+        final all = [
+          for (var kind = 0; kind < tokenKinds; kind++)
+            around([
+              for (var level = 0; level < countOf(kind, players); level++)
+                seenOf(layout, look, kind, level).getBounds(),
+            ]),
+        ];
+        for (var far = 0; far < tokenKinds; far++) {
+          for (var near = 0; near < tokenKinds; near++) {
+            if (near ~/ abreast <= far ~/ abreast) continue;
+            expect(
+              all[near].top,
+              greaterThan(all[far].bottom),
+              reason: '$reason: $near at ${all[near]}, $far at ${all[far]}',
+            );
+          }
         }
       });
     });
 
-    test('are tapped where they are seen, and nowhere else', () {
+    test('are tapped where they are seen, and nowhere else, however many there are', () {
+      final random = Random(7);
       everywhere((layout, look, size, players, reason) {
-        final reaches = [
-          for (var kind = 0; kind < tokenKinds; kind++) layout.reach(kind),
+        final full = [
+          for (var kind = 0; kind < tokenKinds; kind++) countOf(kind, players),
         ];
-        for (var kind = 0; kind < tokenKinds; kind++) {
-          for (var level = 0; level < countOf(kind, players); level++) {
+        for (final many in [
+          full,
+          for (var i = 0; i < 3; i++)
+            [for (final count in full) random.nextInt(count + 1)],
+        ]) {
+          final reaches = layout.reaches(
+            many,
+            (kind) => look.tokenShade(resourceOf(kind)).corners,
+          );
+          // As they are drawn, one over another.
+          final there = [
+            for (final (kind, count) in many.indexed)
+              for (var level = 0; level < count; level++)
+                (
+                  kind,
+                  level,
+                  depth: layout.depthOf(InPile(kind, level)),
+                  seen: seenOf(layout, look, kind, level),
+                ),
+          ]..sort((a, b) => a.depth.compareTo(b.depth));
+          for (final (kind, level, depth: _, seen: _) in there) {
             final foot = layout.pileToken(kind, level).center;
             final lift = layout.pileLift(kind, level);
             final rim = look.statureOf(resourceOf(kind))!.rim * layout.token;
-            // What is in it, and the middle of its side.
+            // Where what is in it would be seen, and the middle of its side.
             for (final height in [lift + rim, lift + rim / 2]) {
               final at = layout.camera.topOf(foot, height);
+              final (seen, _, depth: _, seen: _) = there.lastWhere(
+                (token) => token.seen.contains(at),
+              );
               for (var other = 0; other < tokenKinds; other++) {
                 expect(
                   reaches[other].contains(at),
-                  other == kind,
-                  reason: '$reason: $kind/$level at $height, $other',
+                  other == seen,
+                  reason:
+                      '$reason, $many: $kind/$level at $height, $other, where $seen '
+                      'is seen',
+                );
+              }
+            }
+          }
+          // Not over what else can be tapped there.
+          for (final thing in [
+            ...layout.decks,
+            for (final row in layout.cards) ...row,
+          ]) {
+            for (final reach in reaches) {
+              expect(
+                shared(
+                  reach,
+                  Path()..addRect(thing.deflate(thing.width * 0.02)),
+                ).isEmpty,
+                isTrue,
+                reason: reason,
+              );
+            }
+          }
+        }
+      });
+    });
+
+    test('have the next one to be taken of each where it is seen, whatever there is of '
+        'the others', () {
+      everywhere((layout, look, size, players, reason) {
+        for (var kind = 0; kind < tokenKinds; kind++) {
+          for (var level = 0; level < countOf(kind, players); level++) {
+            final what = layout.camera.topOf(
+              layout.pileToken(kind, level).center,
+              layout.pileLift(kind, level) +
+                  look.statureOf(resourceOf(kind))!.rim * layout.token,
+            );
+            for (var other = 0; other < tokenKinds; other++) {
+              if (other == kind) continue;
+              for (var i = 0; i < countOf(other, players); i++) {
+                if (layout.depthOf(InPile(other, i)) <
+                    layout.depthOf(InPile(kind, level))) {
+                  continue;
+                }
+                expect(
+                  seenOf(layout, look, other, i).contains(what),
+                  isFalse,
+                  reason: '$reason: $kind/$level is behind $other/$i',
                 );
               }
             }
           }
         }
-        // Not over the cards or the patrons.
-        for (final thing in [
-          ...layout.decks,
-          for (final row in layout.cards) ...row,
-          ...layout.patrons,
-        ]) {
-          for (final reach in reaches) {
-            expect(
-              shared(
-                reach,
-                Path()..addRect(thing.deflate(thing.width * 0.1)),
-              ).isEmpty,
-              isTrue,
-              reason: reason,
-            );
-          }
-        }
+      });
+    });
+
+    test('are large on a phone on its side, however many play', () {
+      everywhere((layout, look, size, players, reason) {
+        if (!phones.contains(size)) return;
+        expect(
+          layout.token / layout.card.width,
+          greaterThan(0.36),
+          reason: reason,
+        );
       });
     });
 

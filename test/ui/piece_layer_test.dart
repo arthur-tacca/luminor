@@ -99,7 +99,6 @@ BoardLayout layoutFor(Size size, {Look? vessels}) => BoardLayout(
           coloured: vessels.statureOf(Resource.white)!,
           wild: vessels.statureOf(null)!,
           wildFooting: vessels.wildFooting,
-          space: vessels.vesselSpace,
         ),
 );
 

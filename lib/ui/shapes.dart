@@ -89,3 +89,32 @@ Path turned(Path path, num degrees, Offset centre) => path.transform(
         ..multiply(Matrix4.translationValues(-centre.dx, -centre.dy, 0)))
       .storage,
 );
+
+/// On which side of a line from [a] to [b] something is: more than nothing for what is to
+/// the right of it, as one goes along it.
+double sideOf(Offset a, Offset b, Offset at) =>
+    (b.dx - a.dx) * (at.dy - a.dy) - (b.dy - a.dy) * (at.dx - a.dx);
+
+/// Those of some [things] that are on the outside of all of them, clockwise as it is seen
+/// on the screen, where y goes down.
+List<T> outermost<T>(Iterable<T> things, Offset Function(T) at) {
+  final all = things.toList()
+    ..sort((a, b) {
+      final order = at(a).dx.compareTo(at(b).dx);
+      return order != 0 ? order : at(a).dy.compareTo(at(b).dy);
+    });
+  // One side of them, without the last there.
+  Iterable<T> side(Iterable<T> things) {
+    final line = <T>[];
+    for (final next in things) {
+      while (line.length > 1 &&
+          sideOf(at(line[line.length - 2]), at(line.last), at(next)) <= 1e-7) {
+        line.removeLast();
+      }
+      line.add(next);
+    }
+    return line.take(max(0, line.length - 1));
+  }
+
+  return [...side(all), ...side(all.reversed)];
+}

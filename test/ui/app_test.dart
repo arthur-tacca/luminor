@@ -3590,7 +3590,7 @@ void main() {
     });
 
     testWidgets('one with clusters has every token taken by a tap on it, where '
-        'the clusters go into each other as well', (tester) async {
+        'they hide some of each other as well', (tester) async {
       final handle = tester.ensureSemantics();
       final look = looks.firstWhere((look) => look.statureOf(null) != null);
       await pumpApp(

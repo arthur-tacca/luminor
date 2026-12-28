@@ -20,6 +20,7 @@ import 'pictured.dart';
 import 'piece_layer.dart';
 import 'pieces.dart';
 import 'player_panel.dart';
+import 'posture.dart';
 import 'sheets.dart';
 import 'solids.dart';
 import 'staging_area.dart';
@@ -141,12 +142,8 @@ class _GameScreenState extends State<GameScreen>
     final coloured = look.statureOf(Resource.white);
     final wild = look.statureOf(null);
     final wildFooting = look.wildFooting;
-    final space = look.vesselSpace;
     final layout = _layout;
-    final laidOutFor = (
-      (size, cornerCount),
-      (coloured, wild, wildFooting, space),
-    );
+    final laidOutFor = ((size, cornerCount), (coloured, wild, wildFooting));
     if (layout != null && _laidOutFor == laidOutFor) return layout;
     _laidOutFor = laidOutFor;
     final setup = _rules.data.setupFor(state.players.length);
@@ -162,7 +159,6 @@ class _GameScreenState extends State<GameScreen>
               coloured: coloured,
               wild: wild,
               wildFooting: wildFooting,
-              space: space,
             ),
     );
   }
@@ -197,7 +193,9 @@ class _GameScreenState extends State<GameScreen>
                   Positioned(
                     left: 0,
                     top: 0,
-                    width: layout.table.width,
+                    // What stands up at the right is seen, and tapped, beyond the
+                    // edge of the table as well.
+                    width: layout.table.width * 2,
                     height: layout.table.height,
                     // Everything in here lies flat on the table, and is
                     // seen, and tapped, through the camera.
@@ -334,8 +332,13 @@ class _GameScreenState extends State<GameScreen>
     final acting = _game.canStage;
     final picked = _game.picked;
     final line = arrangement.patronLine;
-    // Two kinds of token may stand in the gaps of each other, and what stands up is seen
-    // beside its place. So what is tapped is not always as simple as a box.
+    // What stands up is seen beside its place, and may be seen over something else. So what
+    // is tapped is not always as simple as a box. Those that have been picked are still
+    // counted here: a second tap in the same place takes nothing of what is behind them.
+    final reaches = layout.reaches([
+      for (var kind = 0; kind < tokenKinds; kind++)
+        tokensOfKind(state.supply, kind),
+    ], (kind) => look.tokenShade(resourceOf(kind)).corners);
     Widget within(Path reach, {required Tappable child}) {
       final box = reach.getBounds();
       return Positioned.fromRect(
@@ -390,7 +393,7 @@ class _GameScreenState extends State<GameScreen>
 
       for (final r in Resource.values)
         within(
-          layout.reach(r.index),
+          reaches[r.index],
           child: Tappable(
             label:
                 'Supply: ${state.supply.colours[r]} ${look.wordFor(r)}'
@@ -402,7 +405,7 @@ class _GameScreenState extends State<GameScreen>
           ),
         ),
       within(
-        layout.reach(wildKind),
+        reaches[wildKind],
         child: Tappable(
           label:
               'Supply: ${state.supply.wild} wild'

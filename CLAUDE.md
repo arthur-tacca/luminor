@@ -134,22 +134,31 @@ to the visual design.
 - A pile of tokens is a stack of chips with a small label saying how many.
 - Where a theme has vessels instead of chips, as Plunder and Bazaar do, they are
   not in piles but in clusters. That is the one thing that is laid out otherwise in
-  one theme than in another. Those of a kind are in a neat stack, two high at the
-  most: up to four stand on the table, in two rows, and the others on those. Of the
-  wild ones the fifth stands in the middle of the other four. So does that of any other
-  kind with three players, and with two the fourth in the middle of the three under it.
-  All of that was asked for. At first they stood side by side in some disorder. Nothing
-  in a stack goes into anything else, and what is in each can be told. The ones on top are
+  one theme than in another. Those of a kind are in a neat stack, with one by itself in
+  the middle on top. With two players that is the fourth, on three others. With three it
+  is the fifth, on four others, and so it is with the wild ones whoever plays. With four
+  players there are three on the table, three more straight on those, and the seventh on
+  top. All of that was asked for. At first they stood side by side in some disorder. What
+  is in each can be told, but not always at once how many there are. The ones on top are
   the first to be taken, and the others stay where they are. A cluster has a label like
-  that of a pile, and a tap anywhere on it takes one.
+  that of a pile, and a tap on whatever is seen of it takes one.
+- Those of a kind stand as close together as their shapes let them, which was asked for
+  too. So the long ones are closer from front to back than side by side. But nothing ever
+  goes into anything else.
 - The middle that one of them stands in by itself is the one that the eye sees, which was
   asked for as well. Whatever is higher is seen further off than it is, and further out. So
   one that was right in the middle looked as if it stood on the two at the back. It is
-  nearer now, by three quarters of what its height does. With all of it, it would hide the
-  one before it.
+  nearer now, by a little under two thirds of what its height does. With all of it, it
+  would hide the one before it.
 - Clusters need more of the table than piles, but are in the same places. The cards are
-  hardly any smaller for it. The tokens are, where there is little room, though never too
-  small for what is in them to be told. The hands are the same as ever.
+  hardly any smaller for it, and the hands are the same as ever. The tokens are to be
+  about two fifths as wide as a card, however many play. Where there is too little room
+  for that, a stack is seen over some of the one behind it, and over the very edge of a
+  patron. What leans outward goes on as far as the edge of the screen, but all of them
+  stand on the table. All of that was asked for: while nothing hid anything, the tokens
+  were a quarter smaller with three or four players than with two. Of the cards nothing
+  is ever hidden, and what is on top of each stack is always seen. Where there is more
+  room no stack hides anything.
 - Where the wild tokens can be shut, as the chests in Plunder can, no more than one
   is ever open: the one that is staged with a card, or else the top one in the
   supply. When that has been reserved it shuts on its way to the hand, and then the
@@ -718,13 +727,13 @@ token is the thing itself and no picture of it on a chip.
   they were deep. In an open one there are five doubloons to be seen, laid like the five
   on a die, and under them others as they fell. As a chest is as deep as that, its lid
   goes up high when it opens. So the staged one is that much further from the card.
-- A little of the deck is seen between any two of those that stand on it. That was
-  asked for: at first the ones that were side by side ran together, and then there was
-  twice as much between them.
-- So it is with the barrels, as they all but touched when they got their straight sides
-  (`vesselSpace`). They are a little smaller for that. With each of those on top straight
-  on another one, all that is in them would be seen. That was tried and not wanted: they
-  stand as they did.
+- A little of the deck is seen between any two chests that stand on it. That was asked
+  for: at first the ones that were side by side ran together, and then there was twice as
+  much between them.
+- The barrels all but touch. For a while there was as much between them as between the
+  chests. Then it was asked for that they are tightly packed, and it is the dark line round
+  each that tells it from the next. The red ones are a little further apart from front to
+  back than their shape needs, as the silk hangs down there.
 - A barrel is only 5 mm across on a phone, and what is in it is to be told there. So
   there are a few large things in each, and nothing that is small. There were
   pearls and cakes of indigo at first, and nobody could make those out.
@@ -987,21 +996,28 @@ was, for looking at the game with nothing printed on it.
   keep it wherever they go.
 - How the clusters are set out goes by how high the tokens are, and by how many there
   are in the set-up of the game. All the ways to do it are in `Clusters`, which measures
-  in widths of a token and knows nothing of the screen. How far apart two of a kind have
-  to stand is there too, for each shape that the resources have (`Cluster._shapes`), and
-  a look can have more space than that between them (`Look.vesselSpace`). The wild ones
-  stand as round things do, unless the look says how else (`Look.wildFooting`), as Plunder
-  does for its chests and their lids. All of that has
-  to be found out again if a barrel, a chest or a basket is changed. The layout tries
-  all of them, in each of the ways to share out the screen, and takes the best balance
-  of the cards and the tokens, in which the cards count for a good deal more
+  in widths of a token and knows nothing of the screen. Where three of a kind stand, and
+  where four do, is there too, for each shape that the resources have (`Cluster._shapes`).
+  The wild ones stand as round things do, unless the look says how else
+  (`Look.wildFooting`), as Plunder does for its chests and their lids. All of that has
+  to be found out again if a barrel, a chest or a basket is changed. Whether any of them
+  goes into another can only be told from the models: `tool/art/apart.py` tries that. The
+  layout tries all of the ways, in each of those to share out the screen, and takes the
+  best balance of the cards and the tokens, in which the cards count for a good deal more
   (`_Search`). Piles are clusters as well, that can be in as many places
-  (`Clusters.piles`). It sees to it that no cluster hides anything of the one behind it,
-  nor of the cards. A token there has the place `InPile` like any other, and its level
+  (`Clusters.piles`).
+- The ranks of the clusters are far enough apart for nothing to be hidden, if there is room
+  for that. If there is not, they are only as much closer as it takes (`Clusters.spread`),
+  and never so close that their feet would touch. That is only for tokens that are no wider
+  than they are to be (`BoardLayout.closest`), and not for a single column of them, where
+  nearly all would be partly hidden.
+- A token of a cluster has the place `InPile` like any other, and its level
   says which spot it has: the last ones are on top. One that is to be seen in the middle of
   the others stands nearer than that (`Cluster.standing`). How much nearer goes by where it
   is seen from, which only the layout knows. What is tapped for a cluster is not a box, but
-  as far as it is seen (`BoardLayout.reach`).
+  what is seen of it and a little round that (`BoardLayout.reaches`). That goes by the
+  corners of the tokens (`Shade.corners`), and by how many there are of each. It can be
+  beyond the edge of the table, so what has the places to tap in it is wider than that.
 - How far open a wild token is, where it can be shut, is asked of `Motion.openness`,
   and goes by which of them are on their way. There is a picture of the chest for each
   of six steps of that (`LIDS` in `barrels.py`, `lidsOf` in the look).

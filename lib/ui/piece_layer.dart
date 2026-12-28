@@ -473,27 +473,37 @@ class PieceLayer extends StatelessWidget {
             ),
       ];
     }
-    bool isUp(Sprite token) => _poseAtRest(token).ground > 0;
-    final upper = tokens.where(isUp).toList();
-    final lower = tokens.where((token) => !isUp(token)).toList();
+    // One layer on another, each of them with the shadows of all that is higher.
+    final layers = <double, List<Sprite>>{};
+    for (final token in tokens) {
+      (layers[_poseAtRest(token).ground] ??= []).add(token);
+    }
+    final grounds = layers.keys.toList()..sort();
     return [
-      for (final token in lower) _token(look, token, _poseAtRest(token)),
-      if (upper.isNotEmpty && lower.isNotEmpty)
-        _onTable(
-          'shadow on others',
-          layout.camera,
-          high: _poseAtRest(upper.first).ground,
-          Shades(
-            [for (final token in upper) _casterOf(look, token)],
-            unit: _acrossFoot(
-              look,
-              upper.first,
-              _poseAtRest(upper.first).ground,
+      for (final (i, ground) in grounds.indexed) ...[
+        if (i > 0)
+          _onTable(
+            ('shadow on others', i),
+            layout.camera,
+            high: ground,
+            Shades(
+              [
+                for (final higher in grounds.skip(i))
+                  for (final token in layers[higher]!)
+                    _casterOf(
+                      look,
+                      token,
+                      above:
+                          (higher - ground) / _acrossFoot(look, token, ground),
+                    ),
+              ],
+              unit: _acrossFoot(look, tokens.first, ground),
+              on: _insideOf(look, layers[grounds[i - 1]]!),
             ),
-            on: _insideOf(look, lower),
           ),
-        ),
-      for (final token in upper) _token(look, token, _poseAtRest(token)),
+        for (final token in layers[ground]!)
+          _token(look, token, _poseAtRest(token)),
+      ],
     ];
   }
 

@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
 
 import 'board_layout.dart';
+import 'shapes.dart';
 
 /// A point on the outside of something solid: where it is as seen from straight above,
 /// and how high over the foot of the thing.
@@ -21,7 +22,8 @@ class Shade {
   /// That of a thing by its corners. If it has hollows it is in several parts that have
   /// none, and stands on the first.
   Shade(List<List<Corner>> parts)
-    : _parts = [for (final corners in parts) _Part(corners)],
+    : corners = [for (final part in parts) ...part],
+      _parts = [for (final corners in parts) _Part(corners)],
       _foot = _Part([
         for (final corner in parts.first)
           if (corner.$2 == 0) corner,
@@ -51,6 +53,9 @@ class Shade {
               (corner, up),
         ],
       ]);
+
+  /// Those of the thing itself.
+  final List<Corner> corners;
 
   final List<_Part> _parts;
   final _Part _foot;
@@ -140,18 +145,11 @@ typedef _Edge = ({Offset at, double soft});
 class _Part {
   _Part(List<Corner> corners) {
     // Where the light takes each of them on the ground.
-    final all =
-        [for (final (at, high) in corners) (at + lightSlant * high, high)]
-          ..sort((a, b) {
-            final order = a.$1.dx.compareTo(b.$1.dx);
-            return order != 0 ? order : a.$1.dy.compareTo(b.$1.dy);
-          });
-    // Clockwise as it is seen on the screen, where y goes down.
+    final all = [
+      for (final (at, high) in corners) (at + lightSlant * high, high),
+    ];
     _outline.addAll(
-      _distinct([
-        ..._chain(all),
-        ..._chain(all.reversed),
-      ], (corner) => corner.$1),
+      _distinct(outermost(all, (corner) => corner.$1), (corner) => corner.$1),
     );
   }
 
@@ -173,25 +171,6 @@ class _Part {
       apart.removeLast();
     }
     return apart.length < 3 ? const [] : apart;
-  }
-
-  /// On which side of a line from [a] to [b] something is: more than nothing for what is
-  /// to the right of it, as one goes along it.
-  static double _side(Offset a, Offset b, Offset at) =>
-      (b.dx - a.dx) * (at.dy - a.dy) - (b.dy - a.dy) * (at.dx - a.dx);
-
-  /// One side of the outline of some points, without the last of them.
-  static List<Corner> _chain(Iterable<Corner> points) {
-    final line = <Corner>[];
-    for (final next in points) {
-      while (line.length > 1 &&
-          _side(line[line.length - 2].$1, line.last.$1, next.$1) <= 1e-7) {
-        line.removeLast();
-      }
-      line.add(next);
-    }
-    if (line.isNotEmpty) line.removeLast();
-    return line;
   }
 
   /// The way out from the side of a shape that goes from [a] to [b].
@@ -272,7 +251,7 @@ class _Part {
       final next = <_Edge>[];
       for (final (j, one) in left.indexed) {
         final other = left[(j + 1) % left.length];
-        final (here, there) = (_side(a, b, one.at), _side(a, b, other.at));
+        final (here, there) = (sideOf(a, b, one.at), sideOf(a, b, other.at));
         if (here >= 0) next.add(one);
         if (here * there < 0) {
           final way = here / (here - there);

@@ -13,50 +13,36 @@ typedef Stature = ({double rim, double step, double top});
 /// and before it, in widths of a token.
 typedef Seen = ({double beyond, double before});
 
-/// How much of the table tokens of some shape take when they stand side by side, in
-/// widths of a token.
+/// How tokens of some shape stand side by side, as close together as they can, in widths of
+/// a token.
 class Footing {
   const Footing({
     required this.reach,
-    required this.beside,
-    required this.behind,
-    required this.before,
+    required this.three,
+    required this.four,
     this.lid,
   });
 
   /// That of anything round.
   static const Footing round = Footing(
     reach: Rect.fromLTRB(-0.5, -0.5, 0.5, 0.5),
-    beside: 1.0,
-    behind: 1.0,
-    before: Offset(0.5, 1.0),
+    three: [Offset.zero, Offset(1, 0), Offset(0.5, 0.87)],
+    four: [Offset.zero, Offset(1, 0), Offset(0, 1), Offset(1, 1)],
   );
 
   /// How far one of them reaches from its middle.
   final Rect reach;
 
-  /// How far apart two of them have to be, side by side and one behind the other.
-  final double beside;
-  final double behind;
-
-  /// Where one stands clear of two that are behind it, and yet on two that are
-  /// straight before those.
-  final Offset before;
+  /// Where three of them stand, and where four do: the two at the back first, and then
+  /// what is before those.
+  final List<Offset> three;
+  final List<Offset> four;
 
   /// How far behind its middle the lid is of one that is open, if they have any.
   final double? lid;
 
   /// How far behind its middle there is anything of one as high as it is.
   double get far => lid ?? -reach.top;
-
-  /// The same with so much [more] between any two of them.
-  Footing looser(double more) => Footing(
-    reach: reach,
-    beside: beside + more,
-    behind: behind + more,
-    before: before + Offset(more / 2, more),
-    lid: lid,
-  );
 }
 
 /// Where on the table the clusters of tokens are.
@@ -69,8 +55,8 @@ enum ClusterPlace {
 }
 
 /// How the tokens stand on the table, each kind in a place of its own. Chips lie on one
-/// another in a pile. Vessels are in a neat stack, which is never more than two high.
-/// Everything here is in widths of a token.
+/// another in a pile. Vessels are in a neat stack ([Cluster]). Everything here is in
+/// widths of a token.
 ///
 /// The clusters are in ranks, one rank behind another, with as many of them in
 /// each. What stands up is seen further off than it is, the more the higher, so how
@@ -95,11 +81,12 @@ class Clusters {
       for (var rank = 0; rank < ranks; rank++)
         most((foot) => foot.height, (kind) => kind ~/ abreast == rank),
     ];
-    var right = -between - more;
+    final space = (piled ? between : _betweenStacks) + more;
+    var right = -space;
     final columns = [
       for (var column = 0; column < abreast; column++)
         (
-          left: right += between + more,
+          left: right += space,
           right: right += most(
             (foot) => foot.width,
             (kind) => kind % abreast == column,
@@ -122,14 +109,12 @@ class Clusters {
 
   /// All the ways to set out vessels if there are as many of them as in that [setup],
   /// and they are so high. The wild ones have no shape that is the same everywhere, so
-  /// it has to be said how they stand. Between any two of the others there can be so much
-  /// more [space] than they need. It goes by the screen which way is the best.
+  /// it has to be said how they stand. It goes by the screen which way is the best.
   static List<Clusters> ways(
     Setup setup, {
     required Stature coloured,
     required Stature wild,
     required Footing wildFooting,
-    double space = 0,
   }) => _ways(piled: false, [
     for (var kind = 0; kind < tokenKinds; kind++)
       kind == wildKind
@@ -138,7 +123,7 @@ class Clusters {
               kind,
               setup.tokensPerResource,
               coloured,
-              Cluster._shapes[kind].looser(space),
+              Cluster._shapes[kind],
             ),
   ]);
 
@@ -172,6 +157,13 @@ class Clusters {
   static const double between = 0.32;
   static const double apart = 0.1;
 
+  /// Between two stacks there is less than that, as the number of one can be over the
+  /// other.
+  static const double _betweenStacks = 0.2;
+
+  /// How much further apart the ranks are where there is room to spare.
+  static const double _loosened = 0.6;
+
   final ClusterPlace place;
 
   /// Whether they are chips, which lie on one another in piles.
@@ -200,11 +192,24 @@ class Clusters {
   late final List<List<(double, double)>> _tops = [
     for (var rank = 0; rank < ranks; rank++)
       _highest([
-        for (final cluster in kinds.skip(rank * abreast).take(abreast))
+        for (final cluster in _inRank(rank))
           for (final (:at, :lift, :nearer) in cluster.spots)
             (at.dy - cluster.footing.far, lift - nearer + cluster.stature.top),
       ]),
   ];
+
+  /// How far anything of a rank is beyond where that begins, as the lid of one that is
+  /// open may be.
+  late final List<double> _beyond = [
+    for (var rank = 0; rank < ranks; rank++)
+      [
+        for (final cluster in _inRank(rank))
+          for (final spot in cluster.spots) cluster.footing.far - spot.at.dy,
+      ].fold(0, max),
+  ];
+
+  Iterable<Cluster> _inRank(int rank) =>
+      kinds.skip(rank * abreast).take(abreast);
 
   /// Those of so many [tops] that can be seen beyond all the others.
   static List<(double, double)> _highest(List<(double, double)> tops) => [
@@ -218,32 +223,35 @@ class Clusters {
   ];
 
   /// Where each rank begins on a table that is seen by [camera], and after those
-  /// where the last ends, if the tokens are [token] wide. Nothing of the first is
-  /// seen any further off than [from], and there is [apart] between any two.
+  /// where the last ends, if the tokens are [token] wide. What is behind the first ends at
+  /// [from], and there is [apart] between any two.
+  ///
+  /// Nothing of a rank is seen over what is behind it, unless they are to be [closer]
+  /// than that. At 1 they are as close together as they can stand. What is behind the
+  /// first is never hidden any further than [over].
   List<double> ranksFrom(
     double from,
     Camera camera, {
     required double token,
     required double apart,
+    double closer = 0,
+    double over = 0,
   }) {
     final places = <double>[];
-    var seen = from;
+    var end = from;
     for (var rank = 0; rank < ranks; rank++) {
-      final place = _rankFrom(seen, rank, camera, token);
+      final standing = end + _beyond[rank] * token;
+      final place = rank == 0
+          ? max(standing, _rankFrom(end - over * closer, rank, camera, token))
+          : lerpDouble(
+              max(standing, _rankFrom(end, rank, camera, token)),
+              standing,
+              closer,
+            )!;
       places.add(place);
-      seen = place + deep[rank] * token + apart;
+      end = place + deep[rank] * token + apart;
     }
-    return places..add(seen - apart);
-  }
-
-  /// Only where the last of them ends, with the least there is between them.
-  double endFrom(double from, Camera camera, double token) {
-    var seen = from;
-    for (var rank = 0; rank < ranks; rank++) {
-      final place = _rankFrom(seen, rank, camera, token);
-      seen = place + (deep[rank] + apart) * token;
-    }
-    return seen - apart * token;
+    return places..add(end - apart);
   }
 
   /// Where a rank begins if nothing of it is to be [seen] any further off.
@@ -257,10 +265,114 @@ class Clusters {
     return seen + least * token;
   }
 
-  /// How far the highest of them is seen to lean out beyond its foot, if that is at
-  /// [edge] on either side of the table.
-  double overhang(double edge, Camera camera, double token) =>
-      (camera.topOf(Offset(edge, 0), high * token).dx - edge).abs();
+  /// Only where the last of them ends, with the least there is between them.
+  double endFrom(
+    double from,
+    Camera camera,
+    double token, {
+    double closer = 0,
+    double over = 0,
+  }) => ranksFrom(
+    from,
+    camera,
+    token: token,
+    apart: apart * token,
+    closer: closer,
+    over: over,
+  ).last;
+
+  /// Where the ranks begin if they share out what there is on the table from [far] to
+  /// [near], and how much there is between two of them. If all of them cannot be seen
+  /// there, they are only as much closer as it takes, and no more than so much
+  /// ([closest]).
+  ({List<double> places, double apart}) spread(
+    double far,
+    double near,
+    Camera camera, {
+    required double token,
+    double closest = 0,
+    double over = 0,
+  }) {
+    final least = apart * token;
+    List<double> from(double first, double more, double closer) => ranksFrom(
+      first,
+      camera,
+      token: token,
+      apart: least + more,
+      closer: closer,
+      over: over,
+    );
+    // They are as far from each other as there is room for, but not too far. Half as
+    // much more is left before the first and after the last.
+    double spare(double more, [double closer = 0]) =>
+        near - more / 2 - from(far + more / 2, more, closer).last;
+    // The most for which there is something to spare, if there is for nothing at all.
+    double search(double most, double Function(double) spare) {
+      if (spare(most) >= 0) return most;
+      var (fits, tooMuch) = (0.0, most);
+      while (tooMuch - fits > most / 200) {
+        final tried = (fits + tooMuch) / 2;
+        spare(tried) < 0 ? tooMuch = tried : fits = tried;
+      }
+      return fits;
+    }
+
+    final more = search(token * _loosened, spare);
+    final closer =
+        closest - search(closest, (less) => spare(more, closest - less));
+    final first = far + more / 2 + max(0.0, spare(more, closer) / 2);
+    return (
+      places: from(first, more, closer).take(ranks).toList(),
+      apart: least + more,
+    );
+  }
+
+  /// How far any of them is seen to lean out beyond the feet of all, if those go on to
+  /// one side as far as [edge].
+  double overhang(double edge, Camera camera, double token) => [
+    for (final (inside, high) in _outer)
+      camera.topOf(Offset(edge - inside * token, 0), high * token).dx - edge,
+  ].reduce(max);
+
+  /// How far inside those feet each of them ends, on the side where it is nearer to that,
+  /// and how high it is.
+  late final List<(double, double)> _outer = piled
+      ? [(0, high)]
+      : _highest([
+          for (final Cluster(:foot, :reach, :stature, :spots) in _alone)
+            for (final (:at, :lift, nearer: _) in spots)
+              (
+                min(
+                  at.dx + reach.left - foot.left,
+                  foot.right - at.dx - reach.right,
+                ),
+                lift + stature.top,
+              ),
+        ]);
+
+  /// How much further to the right they could stand before any is seen beyond [edge], a
+  /// place on the screen, if they begin at [left] and their ranks at those [places].
+  double roomBeside(
+    double edge,
+    Camera camera, {
+    required double token,
+    required double left,
+    required List<double> places,
+  }) {
+    var room = double.infinity;
+    for (final Cluster(:kind, :spots, :reach, :stature) in kinds) {
+      if (kind % abreast != abreast - 1) continue;
+      for (final (:at, :lift, nearer: _) in spots) {
+        final foot = Offset(left, places[kind ~/ abreast]) + at * token;
+        final most =
+            camera.lookAt.dx +
+            (edge - camera.centre.dx) /
+                camera.scaleAt(foot, (lift + stature.top) * token);
+        room = min(room, most - foot.dx - reach.right * token);
+      }
+    }
+    return room;
+  }
 }
 
 /// Where a token of a cluster stands, and how high what it stands on is. It is so much
@@ -271,37 +383,32 @@ typedef Spot = ({Offset at, double lift, double nearer});
 /// How the tokens of one kind stand: by themselves, or from the far left corner of
 /// their rank.
 class Cluster {
-  /// So many of a [kind]: two behind, up to two before them, and what there is more
-  /// of them on those. Nothing is ever inside anything else.
+  /// So many of a [kind]. Three stand on the table, with three more straight on those for
+  /// as long as there are as many, and one by itself in the middle on top. Of five it is
+  /// four that stand on the table, for there to be one like that as well. Nothing is ever
+  /// inside anything else.
   factory Cluster._(int kind, int count, Stature stature, Footing footing) {
-    final Footing(:reach, :beside, :behind, :before) = footing;
-    final right = Offset(beside, 0);
-    final near = Offset(0, behind);
-    final back = [Offset.zero, right];
-    final four = [...back, near, near + right];
-    final foot = count < 5 ? [...back, before] : four;
-    // One by itself is in the middle of all the others.
-    final above = switch (count - foot.length) {
-      <= 0 => const <Offset>[],
-      1 => [foot.reduce((a, b) => a + b) / foot.length.toDouble()],
-      2 => back,
-      3 => [...back, before],
-      _ => four,
-    };
-    final all = foot.map(reach.shift).reduce((a, b) => a.expandToInclude(b));
+    final foot = count == 5 ? footing.four : footing.three;
+    final all = foot
+        .map(footing.reach.shift)
+        .reduce((a, b) => a.expandToInclude(b));
+    Spot spot(int i) {
+      final layer = i ~/ foot.length;
+      final alone = layer > 0 && i % foot.length == 0 && i == count - 1;
+      return (
+        at: alone
+            ? foot.reduce((a, b) => a + b) / foot.length.toDouble()
+            : foot[i % foot.length],
+        lift: layer * stature.step,
+        nearer: alone ? stature.step * _madeUp : 0,
+      );
+    }
+
     return Cluster._at(
       kind,
       stature,
       footing,
-      [
-        for (final at in foot) (at: at, lift: 0.0, nearer: 0.0),
-        for (final at in above)
-          (
-            at: at,
-            lift: stature.step,
-            nearer: above.length == 1 ? stature.step * _madeUp : 0.0,
-          ),
-      ],
+      [for (var i = 0; i < count; i++) spot(i)],
       all,
       all,
     );
@@ -360,40 +467,62 @@ class Cluster {
   /// Whatever is higher is seen further off than it is, and further out. So one that stood
   /// right in the middle of the others would look as if it were on those at the back. It
   /// makes up for that much of it by standing nearer. With all of it, it would hide the
-  /// one before it.
-  static const double _madeUp = 0.75;
+  /// one before it, and stand on hardly any other.
+  static const double _madeUp = 0.62;
 
-  /// How each of the shapes stands that the resources have.
+  /// How each of the shapes stands that the resources have. They are in line with the
+  /// slant that each has, with hardly any space between them.
   static const List<Footing> _shapes = [
     Footing(
       reach: Rect.fromLTRB(-0.56, -0.56, 0.46, 0.45),
-      beside: 1.04,
-      behind: 1.03,
-      before: Offset(0.52, 0.93),
+      three: [Offset.zero, Offset(1.06, 0.26), Offset(0.3, 1.05)],
+      four: [
+        Offset.zero,
+        Offset(0.96, -0.26),
+        Offset(-0.26, 0.96),
+        Offset(0.71, 0.71),
+      ],
     ),
     Footing(
       reach: Rect.fromLTRB(-0.53, -0.41, 0.53, 0.41),
-      beside: 1.07,
-      behind: 0.84,
-      before: Offset(0.5, 0.83),
+      three: [Offset.zero, Offset(1.06, -0.43), Offset(0.8, 0.44)],
+      four: [
+        Offset.zero,
+        Offset(1.11, -0.2),
+        Offset(0.11, 0.82),
+        Offset(1.22, 0.62),
+      ],
     ),
     Footing(
       reach: Rect.fromLTRB(-0.54, -0.44, 0.54, 0.44),
-      beside: 1.09,
-      behind: 0.79,
-      before: Offset(0.6, 0.87),
+      three: [Offset.zero, Offset(1.01, 0.29), Offset(0.3, 0.87)],
+      four: [
+        Offset.zero,
+        Offset(1.01, 0.29),
+        Offset(-0.21, 0.73),
+        Offset(0.8, 1.02),
+      ],
     ),
+    // Before one of those there is room for the silk that hangs over the side in Plunder.
     Footing(
-      reach: Rect.fromLTRB(-0.5, -0.5, 0.5, 0.5),
-      beside: 0.98,
-      behind: 0.98,
-      before: Offset(0.44, 0.94),
+      reach: Rect.fromLTRB(-0.5, -0.5, 0.5, 0.6),
+      three: [Offset.zero, Offset(0.93, -0.21), Offset(0.8, 0.9)],
+      four: [
+        Offset.zero,
+        Offset(0.93, -0.21),
+        Offset(0.24, 1.03),
+        Offset(1.17, 0.82),
+      ],
     ),
     Footing(
       reach: Rect.fromLTRB(-0.55, -0.44, 0.55, 0.44),
-      beside: 1.05,
-      behind: 0.69,
-      before: Offset(0.57, 0.85),
+      three: [Offset.zero, Offset(0.95, -0.31), Offset(0.68, 0.48)],
+      four: [
+        Offset.zero,
+        Offset(0.95, -0.31),
+        Offset(0.2, 0.63),
+        Offset(1.15, 0.32),
+      ],
     ),
   ];
 
@@ -436,5 +565,5 @@ class Cluster {
   double get high => spots.map((spot) => spot.lift + stature.top).reduce(max);
 
   /// Where the number of them is: at the left, before the first of them.
-  Offset get label => foot.topLeft + Offset(-0.13, foot.height * 0.42);
+  Offset get label => foot.topLeft + Offset(-0.04, foot.height * 0.42);
 }

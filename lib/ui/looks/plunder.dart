@@ -370,18 +370,13 @@ class Plunder extends VesselLook {
     ];
   }
 
-  /// A little of the deck is seen between any two barrels as well.
-  @override
-  double get vesselSpace => 0.16;
-
   /// A chest is square. A little of the deck is seen between any two of them, and there
   /// is just enough room behind each for its lid to open.
   @override
   Footing get wildFooting => const Footing(
     reach: Rect.fromLTRB(-0.42, -0.32, 0.42, 0.52),
-    beside: 1.13,
-    behind: 1.11,
-    before: Offset(0.565, 1.11),
+    three: [Offset.zero, Offset(1.13, 0), Offset(0.565, 1.11)],
+    four: [Offset.zero, Offset(1.13, 0), Offset(0, 1.11), Offset(1.13, 1.11)],
     lid: 0.63,
   );
 
