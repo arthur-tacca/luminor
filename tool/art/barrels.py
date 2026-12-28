@@ -23,6 +23,10 @@ SEEN = {
 # that the resource has everywhere else.
 PAINT = {'white': '#fffdf8', 'blue': '#0c44d4', 'green': '#00932f', 'red': '#c60004', 'black': '#030304'}
 
+# The two dark ones have a paler edge on it, as if the light caught it there. Without that
+# their rims ran together with the dark line that goes round the whole barrel.
+EDGE = {'blue': '#6a90f8', 'black': '#5d5f67'}
+
 # A barrel is as high as real ones are, and has straight sides.
 HIGH, WALL = 2.7, 0.085
 
@@ -58,13 +62,18 @@ def hoop(line, z0, z1, thick, m):
     band(line, [(-thick * 0.6, z0), (-thick, z0 + 0.012), (-thick, z1 - 0.012), (-thick * 0.6, z1), (0.03, z1), (0.03, z0)], m)
 
 
-def rim(line, m):
-    """A broad flat ring that lies on the staves, and goes some way down the outside."""
-    (a, b), r = RIM, 0.018
-    band(line, [(a, HIGH - COLLAR), (a, HIGH - r), (a + r, HIGH), (b - r, HIGH), (b, HIGH - r), (b, HIGH - 0.12), (0.03, HIGH - 0.12), (0.03, HIGH - COLLAR)], m)
+def rim(line, kind, edged):
+    """A broad flat ring that lies on the staves, and goes some way down the outside. The
+    edge that it can have lies over its outer corner, and makes it no larger."""
+    (a, b), r, low = RIM, 0.018, 0.0
+    if edged:
+        low, wide = 0.006, 0.045
+        band(line, [(a, HIGH - wide), (a, HIGH - r), (a + r, HIGH), (a + wide, HIGH), (a + wide, HIGH - 0.03), (a + 0.03, HIGH - wide)], gloss(EDGE[kind]))
+    c, top = a + low, HIGH - low
+    band(line, [(c, HIGH - COLLAR), (c, top - r), (c + r, top), (b - r, top), (b, top - r), (b, HIGH - 0.12), (0.03, HIGH - 0.12), (0.03, HIGH - COLLAR)], gloss(PAINT[kind]))
 
 
-def barrel(line, kind):
+def barrel(line, kind, edged):
     """Its rim is in the colour of the resource and is the outline by which its shape is
     known. Nothing else on it has a colour. The black one is on paler wood than the others,
     so that it is seen to be black."""
@@ -78,7 +87,7 @@ def barrel(line, kind):
     brown = mat('hoops', lambda: paint('#2e2119', rough=0.5, coat=0.15))
     for low, wide in ((0.045, 0.25), (0.538, 0.22), (HIGH - 0.538 - 0.22, 0.22)):
         hoop(line, low, low + wide, 0.04, brown)
-    rim(line, gloss(PAINT[kind]))
+    rim(line, kind, edged)
     floor_(line, 0.14, 0.12, paint('#2b190d', rough=0.95, coat=0))
 
 
@@ -241,7 +250,7 @@ def rum(line, sight):
 
 
 def lime_skin(i):
-    return grained('#2f8a1e', '#7fc433', (3, 3, 3), 0.08, 0.28, coat=0.5, spread=(0.3, 0.8), offset=(i * 9, 0, 0), deep=0.02)
+    return grained('#74ab1f', '#bfe046', (3, 3, 3), 0.08, 0.28, coat=0.5, spread=(0.3, 0.8), offset=(i * 9, 0, 0), deep=0.02)
 
 
 LIME = [(0, -1.09), (0.13, -1.08), (0.21, -1.0), (0.41, -0.88), (0.68, -0.65), (0.88, -0.31), (0.93, 0.0), (0.88, 0.31), (0.70, 0.63), (0.46, 0.85), (0.26, 0.98), (0.18, 1.09), (0.11, 1.16), (0, 1.17)]
@@ -250,7 +259,7 @@ LIME = [(0, -1.09), (0.13, -1.08), (0.21, -1.0), (0.41, -0.88), (0.68, -0.65), (
 def lime_face():
     """The inside of one that is cut."""
     n = 700
-    im = Image.new('RGB', (n, n), '#4f9a26')
+    im = Image.new('RGB', (n, n), '#67a220')
     d, c = ImageDraw.Draw(im), n / 2
     for far, tone in ((0.94, '#f3f7cf'), (0.84, '#e4f0a4')):
         d.ellipse((c - c * far, c - c * far, c + c * far, c + c * far), fill=tone)
@@ -645,7 +654,9 @@ def vessel(kind, sight, draft=False, open_=LIDS[0]):
     if kind == 'wild':
         return Vessel(collected(lambda: (chest(), lid(open_), doubloons(draft) if open_ else None)), CHEST[2])
     line = outline_of(kind)
-    return Vessel(collected(lambda: (barrel(line, kind), filled(kind, line, sight))), HIGH)
+    # The black one has a light line round it on the cards, which does for the edge there.
+    edged = kind in EDGE and not (kind == 'black' and sight is ABOVE)
+    return Vessel(collected(lambda: (barrel(line, kind, edged), filled(kind, line, sight))), HIGH)
 
 
 def casks():

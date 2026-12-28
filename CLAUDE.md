@@ -741,6 +741,11 @@ token is the thing itself and no picture of it on a chip.
   In one of the others what is in there was a little smaller and kept clear of it, one had
   a pale line round it, and one was a thick rope. A white line in the place of the dark one
   was tried too, round the blue and the black ones.
+- The rim of the blue ones has a thin edge of light blue along the outside, and that of the
+  black ones a grey one, as if the light caught it there. That was asked for: those two are
+  so dark that they ran together with the dark line. White edges were tried first, and stood
+  out too much. Barrels without the dark line were tried as well. They had black edges on
+  their rims instead, for which the blue and the black had to be lighter.
 - For a while the barrels had a belly, as real ones do. The straight sides were asked
   for, and that they are as wide from the foot to the rim as the belly was, as what is in
   them is larger then. Ones that are as narrow as the rim was were tried too.
@@ -767,13 +772,16 @@ token is the thing itself and no picture of it on a chip.
   across its end is what shows that it is cloth. It hangs close to the side, or it would
   go into the barrel before it. There were apples at first. Of seven things to have there
   instead, the rolls were chosen.
+- The limes are of a yellowish green. That was asked for: at first they were nearly as green
+  as the rim round them, and could hardly be told from it. Darker ones were tried too, but
+  those ran together with the dark inside of the barrel.
 - The cannonballs are black, and each has a soft shine on it that fades out towards
   its edge, as that is what makes them round. That was chosen out of six ways to light
   them. They have a light of their own for it, which falls on nothing else (`shine` in
   `tool/art/barrels.py`): in that of everything else they were a flat dark grey. There
   were three larger ones for a while, and the eight were asked for again. The rim
-  of their crate is as black as can be, which was asked for as well, and its wood is paler
-  than that of the others, for that to be seen.
+  of their crate is as black as can be within its edge, which was asked for as well, and its
+  wood is paler than that of the others, for that to be seen.
 - The fronts of the cards are whole scenes in the light of the resource, which the
   chart has that things lie on, or the sky and the sea. In the first tier they are
   what a pirate needs (a spyglass, a cutlass, a compass, an hourglass), in the second
