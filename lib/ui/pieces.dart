@@ -35,15 +35,21 @@ class TokenDot extends StatelessWidget {
   /// small one.
   final bool filled;
 
-  /// In a hand, where some looks have it quieter.
+  /// In a hand, where some looks have it quieter. The number is larger still, as the
+  /// hands are small. Where there are none there is no number at all, so that what
+  /// somebody has is seen at once.
   final bool held;
 
   @override
   Widget build(BuildContext context) {
     final look = lookOf(context);
-    final ink = held
-        ? look.heldCount(resource, lit: !faded)
-        : look.count(resource, lit: !faded);
+    final ink = look.count(resource, lit: !faded);
+    // The size of the number, and the room round it, as shares of the whole.
+    final (number, edge) = switch (this) {
+      TokenDot(held: true) => (0.95, 0.04),
+      TokenDot(filled: true) => (0.88, 0.1),
+      _ => (0.64, 0.1),
+    };
     return Opacity(
       opacity: faded ? look.unlit : 1,
       child: SizedBox.square(
@@ -53,18 +59,18 @@ class TokenDot extends StatelessWidget {
               ? look.heldDot(canvas, size, resource, lit: !faded)
               : look.dot(canvas, size, resource, lit: !faded),
           of: (resource, faded, held),
-          child: text.isEmpty
+          child: text.isEmpty || held && faded
               ? null
               : Center(
                   child: Padding(
-                    padding: EdgeInsets.all(size * 0.1),
+                    padding: EdgeInsets.all(size * edge),
                     child: FitText(
                       text,
-                      size: size * (filled ? 0.88 : 0.64),
+                      size: size * number,
                       colour: ink.colour,
                       outline: ink.line,
                       bold: true,
-                      figures: filled,
+                      figures: held || filled,
                     ),
                   ),
                 ),
@@ -91,7 +97,8 @@ class TokenPile extends StatelessWidget {
 }
 
 /// A small card-shaped chip of one colour with a number on it. Stands for
-/// cards owned: a player's bonuses, or what a patron requires.
+/// cards owned: a player's bonuses, or what a patron requires. The number is as
+/// large as there is room for, so that it can be read on a low one.
 class BonusChip extends StatelessWidget {
   const BonusChip({
     super.key,
@@ -99,7 +106,6 @@ class BonusChip extends StatelessWidget {
     required this.count,
     required this.width,
     required this.height,
-    this.filled = false,
     this.held = false,
   });
 
@@ -108,10 +114,6 @@ class BonusChip extends StatelessWidget {
   final double width;
   final double height;
 
-  /// With a number as large as there is room for, so that it can be read on a
-  /// low one.
-  final bool filled;
-
   /// As in [TokenDot.held].
   final bool held;
 
@@ -119,9 +121,7 @@ class BonusChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final look = lookOf(context);
     final lit = count > 0;
-    final ink = held
-        ? look.heldCount(resource, lit: lit)
-        : look.count(resource, lit: lit);
+    final ink = look.count(resource, lit: lit);
     return Opacity(
       opacity: lit ? 1 : look.unlit,
       child: SizedBox(
@@ -132,21 +132,23 @@ class BonusChip extends StatelessWidget {
               ? look.heldChip(canvas, size, resource, lit: lit)
               : look.chip(canvas, size, resource, lit: lit),
           of: (resource, lit, held),
-          child: Center(
-            child: Padding(
-              padding: EdgeInsets.all(min(width, height) * 0.08),
-              child: FitText(
-                '$count',
-                size: filled
-                    ? min(height * 1.12, width)
-                    : min(height * 0.7, width * 0.8),
-                colour: ink.colour,
-                outline: ink.line,
-                bold: true,
-                figures: filled,
-              ),
-            ),
-          ),
+          child: held && !lit
+              ? null
+              : Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(
+                      min(width, height) * (held ? 0.04 : 0.08),
+                    ),
+                    child: FitText(
+                      '$count',
+                      size: held ? height * 0.9 : min(height * 1.12, width),
+                      colour: ink.colour,
+                      outline: ink.line,
+                      bold: true,
+                      figures: true,
+                    ),
+                  ),
+                ),
         ),
       ),
     );
@@ -400,7 +402,6 @@ class PatronTile extends StatelessWidget {
                               count: patron.requirement[r],
                               width: side * _chipWidth,
                               height: max(0, high),
-                              filled: true,
                             ),
                         ],
                       ),

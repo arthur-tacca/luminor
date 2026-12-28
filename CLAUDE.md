@@ -206,6 +206,10 @@ to the visual design.
   with the bonuses over the tokens. One more column has the reserved cards, in a small
   fan, over the wild tokens. All of it stands close together. A hand is as large as it
   takes to be read, and grows a good deal less than the screen does.
+- The numbers of the bonuses and the tokens fill their symbols. Where a player has none
+  there is only the empty symbol, with no number on it. Both were asked for. Before, the
+  numbers were a third smaller and there was a zero wherever there was nothing, and they
+  were hard to read.
 - A reserved card in a hand has the dots of its tier down its left edge, where
   another card over it leaves them to be seen.
 
@@ -811,8 +815,8 @@ token is the thing itself and no picture of it on a chip.
   is a chart of the sea with a rope round it.
 - The hands, the buttons and the number of tokens are quieter than that: a brown that
   the planks are seen through, without an edge. The colours in the hands are duller than
-  anywhere else, and a zero can hardly be seen. That was asked for, as the hands were too
-  colourful beside the market.
+  anywhere else, and an empty symbol can hardly be seen. That was asked for, as the hands
+  were too colourful beside the market.
 - Everything is written in cream, in one heavy weight of Cutlass. That is a font that
   is called Skranji, and whose licence keeps that name for the font as it is. In the
   file here there are only the Latin letters, with edges that are not quite as rough.

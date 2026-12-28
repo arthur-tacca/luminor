@@ -10,7 +10,6 @@ import '../shade.dart';
 import '../shapes.dart';
 import '../solids.dart';
 import 'brushes.dart';
-import 'look.dart';
 import 'pictures.dart';
 import 'rack.dart';
 import 'vessels.dart';
@@ -516,7 +515,7 @@ class Plunder extends VesselLook {
     if (!lit) {
       canvas.drawRRect(
         shape.deflate(size.shortestSide * 0.08),
-        Paint()..color = _quiet(main).withValues(alpha: 0.2),
+        Paint()..color = _quiet(main).withValues(alpha: 0.32),
       );
       return;
     }
@@ -529,11 +528,6 @@ class Plunder extends VesselLook {
       stroke(line, _quiet(edge).withValues(alpha: 0.6)),
     );
   }
-
-  @override
-  Lettering heldCount(Resource? resource, {required bool lit}) => lit
-      ? count(resource, lit: true)
-      : (colour: finish.lesserWords.withValues(alpha: 0.42), line: null);
 
   // ---- what the players use
 

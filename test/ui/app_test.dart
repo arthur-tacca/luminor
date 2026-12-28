@@ -1546,6 +1546,79 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets(
+    'a number in a hand fills its symbol, and there is none where the '
+    'player has nothing',
+    (tester) async {
+      final handle = tester.ensureSemantics();
+      final start = game(['Ann', 'Bob'], (state) {
+        final anns = Tokens(Counts([2, 0, 3, 0, 1]));
+        final bobs = Tokens(Counts([0, 1, 0, 0, 0]), 1);
+        final hers = rules.data.cards.firstWhere(
+          (card) => card.tier == 1 && card.bonus == Resource.green,
+        );
+        return state.copyWith(
+          supply: state.supply - anns - bobs,
+          decks: [
+            for (final deck in state.decks)
+              [
+                for (final id in deck)
+                  if (id != hers.id) id,
+              ],
+          ],
+          market: [
+            for (final row in state.market)
+              [for (final id in row) id == hers.id ? null : id],
+          ],
+          players: [
+            state.players[0].copyWith(tokens: anns, cards: [hers.id]),
+            state.players[1].copyWith(tokens: bobs),
+          ],
+        );
+      });
+      await pumpApp(tester, savedGame: start);
+      await tester.pumpAndSettle();
+      for (final (player, bonuses, tokens) in [
+        (0, ['', '', '1', '', ''], ['2', '', '3', '', '1', '']),
+        (1, ['', '', '', '', ''], ['', '1', '', '', '', '1']),
+      ]) {
+        for (final (type, numbers) in [
+          (BonusChip, bonuses),
+          (TokenDot, tokens),
+        ]) {
+          final symbols = find.descendant(
+            of: find.byType(PlayerPanel).at(player),
+            matching: find.byType(type),
+          );
+          expect(symbols, findsNWidgets(numbers.length));
+          for (final (i, number) in numbers.indexed) {
+            final symbol = symbols.at(i);
+            final written = find.descendant(
+              of: symbol,
+              matching: find.byType(Text),
+            );
+            final reason = '$type $i of player $player';
+            if (number.isEmpty) {
+              expect(written, findsNothing, reason: reason);
+              continue;
+            }
+            expect(tester.widget<Text>(written).data, number, reason: reason);
+            final (room, size) = (
+              tester.getRect(symbol),
+              tester.getRect(written),
+            );
+            expect(size.width, greaterThan(room.width * 0.9), reason: reason);
+            expect(room.expandToInclude(size), room, reason: reason);
+          }
+        }
+      }
+      // Whoever cannot see that there is nothing is told so.
+      expect(labelled('Ann: 0 blue bonuses, 0 blue tokens'), findsOneWidget);
+      expect(labelled('Ann: 0 wild tokens'), findsOneWidget);
+      handle.dispose();
+    },
+  );
+
   testWidgets('while a move is carried out only the hands that it changes are '
       'built again, and the table never is', (tester) async {
     final handle = tester.ensureSemantics();
