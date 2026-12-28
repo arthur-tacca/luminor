@@ -183,7 +183,7 @@ def edged(a, colour, wide):
 
 # Which way the light goes. It comes from the top right, as it does in the game, so that
 # shadows fall alike (`lightSlant` in lib/ui/board_layout.dart). For what is seen of it as a
-# reflection it comes from further to the right: whatever is flat, such as the hoop of a
+# reflection it comes from further to the right: whatever is flat, such as the rim of a
 # barrel, would throw it straight into the eye otherwise, and be white.
 SUN, GLEAM = Vector((-0.3, -0.42, -1)), Vector((-0.76, -0.42, -1))
 

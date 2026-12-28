@@ -342,7 +342,7 @@ class Plunder extends VesselLook {
   @override
   List<List<Corner>> solid(Resource? resource, {required double open}) {
     if (resource != null) {
-      // A barrel has straight sides, and hoops that stand out from them a little.
+      // A barrel has straight sides, and its rim and hoops stand out from them a little.
       return [
         [
           for (final high in [0.0, stature.rim])

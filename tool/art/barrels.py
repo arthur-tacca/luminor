@@ -19,11 +19,16 @@ SEEN = {
     'wild': [(0.255, 0.245), (0.105, 0.23)],
 }
 
-# The colour of the hoops of each. They are the outline by which its shape is known.
-HOOP = {'white': '#ffffff', 'blue': '#1552ff', 'green': '#0fae3c', 'red': '#f3121f'}
+# What the rim of each is painted with. In the light here that comes out as the colour
+# that the resource has everywhere else.
+PAINT = {'white': '#fffdf8', 'blue': '#0c44d4', 'green': '#00932f', 'red': '#c60004', 'black': '#030304'}
 
 # A barrel is as high as real ones are, and has straight sides.
 HIGH, WALL = 2.7, 0.085
+
+# From where to where the rim goes, inwards from the outline, and how far it reaches down
+# the side. The hoops stand out as far.
+RIM, COLLAR = (-0.04, 0.21), 0.3
 
 
 def opening(line, more=0.0):
@@ -42,33 +47,38 @@ def iron():
     return mat('iron', lambda: nodes('iron', Base_Color=rgb('#4b4e56'), Metallic=0.85, Roughness=0.38)[0])
 
 
-def enamel(colour):
-    """Paint that keeps its colour in the shade as well."""
+def gloss(colour):
+    """Paint that is hardly paler where the sky is seen in it, and keeps its colour in the
+    shade as well."""
     c = rgb(colour)
-    return mat('enamel ' + colour, lambda: nodes('enamel ' + colour, Base_Color=c, Roughness=0.3, Coat_Weight=0.5, Coat_Roughness=0.12, Emission_Color=c, Emission_Strength=0.18)[0])
-
-
-def jet():
-    return mat('jet', lambda: nodes('jet', Base_Color=rgb('#020203'), Roughness=0.5, Specular_IOR_Level=0.22)[0])
+    return mat('gloss ' + colour, lambda: nodes('gloss ' + colour, Base_Color=c, Roughness=0.45, Specular_IOR_Level=0.1, Coat_Weight=0, Emission_Color=c, Emission_Strength=0.2)[0])
 
 
 def hoop(line, z0, z1, thick, m):
     band(line, [(-thick * 0.6, z0), (-thick, z0 + 0.012), (-thick, z1 - 0.012), (-thick * 0.6, z1), (0.03, z1), (0.03, z0)], m)
 
 
+def rim(line, m):
+    """A broad flat ring that lies on the staves, and goes some way down the outside."""
+    (a, b), r = RIM, 0.018
+    band(line, [(a, HIGH - COLLAR), (a, HIGH - r), (a + r, HIGH), (b - r, HIGH), (b, HIGH - r), (b, HIGH - 0.12), (0.03, HIGH - 0.12), (0.03, HIGH - COLLAR)], m)
+
+
 def barrel(line, kind):
-    """Its hoops are all in the colour of the resource. The black ones are on paler wood
-    than the others, so that they are seen to be black."""
-    black = kind == 'black'
-    section = [(0.0, 0.0), (0.0, 1.0), (0.002, HIGH - 0.018), (0.016, HIGH), (WALL - 0.02, HIGH), (WALL, HIGH - 0.022), (WALL, 0.08)]
-    walls(line, round(line.total / 0.37), section, pale_oak() if black else oak(), 0.028, seed=KINDS.index(kind) + 3)
+    """Its rim is in the colour of the resource and is the outline by which its shape is
+    known. Nothing else on it has a colour. The black one is on paler wood than the others,
+    so that it is seen to be black."""
+    top = HIGH - 0.03
+    section = [(0.0, 0.0), (0.0, 1.0), (0.002, top - 0.018), (0.016, top), (WALL - 0.02, top), (WALL, top - 0.022), (WALL, 0.08)]
+    walls(line, round(line.total / 0.37), section, pale_oak() if kind == 'black' else oak(), 0.028, seed=KINDS.index(kind) + 3)
     # No light comes through between the staves.
     core = mat('core', lambda: paint('#1d1108', rough=0.95, coat=0))
-    band(line, [(0.035, 0.02), (0.035, HIGH - 0.05), (0.05, HIGH - 0.05), (0.05, 0.02)], core)
-    # Two hoops near each end and none about its middle, as a real one has them.
-    for far, wide in ((0.045, 0.25), (0.538, 0.22)):
-        for low in (far, HIGH - far - wide):
-            hoop(line, low, low + wide, 0.04, jet() if black else enamel(HOOP[kind]))
+    band(line, [(0.035, 0.02), (0.035, HIGH - 0.08), (0.05, HIGH - 0.08), (0.05, 0.02)], core)
+    # Two hoops at the foot, one near the rim and none about its middle.
+    brown = mat('hoops', lambda: paint('#2e2119', rough=0.5, coat=0.15))
+    for low, wide in ((0.045, 0.25), (0.538, 0.22), (HIGH - 0.538 - 0.22, 0.22)):
+        hoop(line, low, low + wide, 0.04, brown)
+    rim(line, gloss(PAINT[kind]))
     floor_(line, 0.14, 0.12, paint('#2b190d', rough=0.95, coat=0))
 
 
@@ -320,16 +330,17 @@ def bolt(r, long, seed):
 
 
 def loose_end(line):
-    """What has come off a roll: it goes over the rim in front and hangs down there, in
-    folds that are ever deeper. The gold across its end shows that it is cloth."""
+    """What has come off a roll: it goes over all of the rim in front and hangs down there,
+    in folds that are ever deeper. The gold across its end shows that it is cloth."""
     from scipy.interpolate import CubicSpline, PchipInterpolator
     t = -math.radians(leds.TILT['red'])
     front = max(x * math.sin(t) - y * math.cos(t) for x, y in line.area(0).exterior.coords)
     # The way it takes: how far towards the front, how high above the rim, how wide it is
     # there and how deep its folds are.
-    way = [(-0.1, -0.22, 0.98, 0.02), (0.12, -0.2, 0.98, 0.05), (0.42, -0.09, 0.96, 0.07), (0.64, 0.02, 0.92, 0.06), (0.735, 0.05, 0.92, 0.06), (0.835, 0.01, 0.92, 0.06)]
-    # Outside it keeps clear of the hoops, and hangs so close to them that it does not
-    # go into the barrel before it either.
+    way = [(-0.1, -0.22, 0.98, 0.02), (0.1, -0.2, 0.98, 0.05)]
+    way += [((front + y) / FIT, z, w, d) for y, z, w, d in ((-0.42, -0.12, 0.96, 0.07), (-0.25, 0.032, 0.92, 0.06), (-0.1, 0.05, 0.92, 0.06), (0.03, 0.03, 0.92, 0.06))]
+    # Outside it keeps clear of the rim, and hangs so close to it that it does not go
+    # into the barrel before it either.
     way += [((front + 0.04) / FIT + 0.035, z, w, d) for z, w, d in np.linspace((-0.14, 0.98, 0.1), (-1.2, 1.16, 0.15), 6)]
     way = np.array(way)
     far = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(way[:, :2], axis=0).T))])

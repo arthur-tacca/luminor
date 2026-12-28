@@ -729,11 +729,18 @@ token is the thing itself and no picture of it on a chip.
   is an open chest of doubloons, which buy anything in any port. Round barrels were
   tried as well, and the shaped ones were chosen.
 - A barrel is as high for its width as a real one is, but has straight sides. It has
-  staves of plain wood and bright hoops at both ends in the colour of the resource,
-  and a dark line goes round all of it, to tell it from those beside it. All of that
-  was asked for: at first they were little more than a third as high, which looked
-  squat, and had one dull hoop, so that they ran together. The chests were made twice as
-  high as well, and have a lid that can be shut.
+  staves of plain wood, and a dark line goes round all of it, to tell it from those
+  beside it. All of that was asked for: at first they were little more than a third as
+  high, which looked squat, and ran together. The chests were made twice as high as well,
+  and have a lid that can be shut.
+- Round the top of a barrel goes a broad flat rim in the colour of the resource. That is
+  what shows its shape on a phone, so nothing else on it has a colour: the hoops are of a
+  dark brown. What is in there is as large as ever and lies over the rim here and there.
+  All of that was asked for. Before, there were bright hoops in the colour at both ends,
+  and what one saw from above were the ends of the staves. The rim was chosen out of four.
+  In one of the others what is in there was a little smaller and kept clear of it, one had
+  a pale line round it, and one was a thick rope. A white line in the place of the dark one
+  was tried too, round the blue and the black ones.
 - For a while the barrels had a belly, as real ones do. The straight sides were asked
   for, and that they are as wide from the foot to the rim as the belly was, as what is in
   them is larger then. Ones that are as narrow as the rim was were tried too.
@@ -764,9 +771,9 @@ token is the thing itself and no picture of it on a chip.
   its edge, as that is what makes them round. That was chosen out of six ways to light
   them. They have a light of their own for it, which falls on nothing else (`shine` in
   `tool/art/barrels.py`): in that of everything else they were a flat dark grey. There
-  were three larger ones for a while, and the eight were asked for again. Their crate is
-  of paler wood than the others and its hoops are all black, or it would run together
-  with them. That was asked for as well.
+  were three larger ones for a while, and the eight were asked for again. The rim
+  of their crate is as black as can be, which was asked for as well, and its wood is paler
+  than that of the others, for that to be seen.
 - The fronts of the cards are whole scenes in the light of the resource, which the
   chart has that things lie on, or the sky and the sea. In the first tier they are
   what a pirate needs (a spyglass, a cutlass, a compass, an hourglass), in the second
