@@ -4,6 +4,8 @@
     python tool/art/plunder.py [--draft] <what> [<which> ...]
 
 It works as `make.py` does, which has the pictures of the other looks.
+The pictures that are there were made with bpy 5.3.1. Another version may make them a
+little different.
 """
 import sys
 

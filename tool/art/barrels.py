@@ -292,7 +292,7 @@ def straw(line, z, tones=('#e9cf8f', '#d3b064', '#f3e0ad')):
         strands(lines, paint(tone, rough=0.6, coat=0.1), 0.014)
 
 
-CLOTH, GOLD = '#d10d1c', '#f3bd4a'
+CLOTH, TRIM = '#d10d1c', '#f3bd4a'
 
 
 def satin():
@@ -307,7 +307,7 @@ def bolt(r, long, seed):
     X, A = np.meshgrid(x, a, indexing='ij')
     far = layer(A) + 0.007 * np.sin(X * 8 + 2.5 * np.sin(A + seed)) + 0.006 * np.sin(5 * A + 4 * X + seed)
     edge = long / 2 - np.abs(X)
-    tone = np.where(((edge > 0.03) & (edge < 0.085))[..., None], lin(GOLD), lin(CLOTH))
+    tone = np.where(((edge > 0.03) & (edge < 0.085))[..., None], lin(TRIM), lin(CLOTH))
     made = [net(np.stack([X, far * np.cos(A), far * np.sin(A)], -1), tone, satin(), (False, True))]
     # All the layers are seen at its ends.
     Q, A = np.meshgrid(np.linspace(0.02, 1, 260), a, indexing='ij')
@@ -354,7 +354,7 @@ def loose_end(line):
     edge = np.minimum(wide * (0.5 - np.abs(W)), end)
     gold = (edge > 0.02) & ((edge < 0.075) | (end < 0.19) | (end > 0.24) & (end < 0.275))
     # It is darker in the hollows.
-    tone = np.where(gold[..., None], lin(GOLD), lin(CLOTH)) * (1 - 0.35 * (1 - ridge) ** 2 * np.clip(deep / 0.06, 0, 1))[..., None]
+    tone = np.where(gold[..., None], lin(TRIM), lin(CLOTH)) * (1 - 0.35 * (1 - ridge) ** 2 * np.clip(deep / 0.06, 0, 1))[..., None]
     o = net(np.stack([x * math.cos(t) + y * math.sin(t), x * math.sin(t) - y * math.cos(t), HIGH + z], -1), tone, satin())
     thick = o.modifiers.new('thick', 'SOLIDIFY')
     thick.thickness, thick.offset = 0.014, 1
