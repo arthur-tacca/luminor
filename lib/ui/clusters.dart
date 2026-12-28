@@ -280,14 +280,10 @@ class Cluster {
     final back = [Offset.zero, right];
     final four = [...back, near, near + right];
     final foot = count < 5 ? [...back, before] : four;
-    // One by itself is in the middle of all the others, but for the fifth of anything that
-    // is not wild. That stands on the two at the back.
-    final central =
-        count - foot.length == 1 && (foot.length == 3 || kind == wildKind);
+    // One by itself is in the middle of all the others.
     final above = switch (count - foot.length) {
       <= 0 => const <Offset>[],
-      1 when central => [foot.reduce((a, b) => a + b) / foot.length.toDouble()],
-      1 => [right / 2],
+      1 => [foot.reduce((a, b) => a + b) / foot.length.toDouble()],
       2 => back,
       3 => [...back, before],
       _ => four,
@@ -303,7 +299,7 @@ class Cluster {
           (
             at: at,
             lift: stature.step,
-            nearer: central ? stature.step * _madeUp : 0.0,
+            nearer: above.length == 1 ? stature.step * _madeUp : 0.0,
           ),
       ],
       all,

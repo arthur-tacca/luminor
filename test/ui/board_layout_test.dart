@@ -1429,12 +1429,12 @@ void main() {
       });
     });
 
-    test('have one that is seen in the middle of all the others, if there are four of '
-        'a kind or it is a wild one', () {
-      expect([countOf(0, 2), countOf(wildKind, 2)], [4, 5]);
+    test('have one that is seen in the middle of all the others, if it is by itself '
+        'on top of them', () {
+      expect([countOf(0, 2), countOf(0, 3), countOf(wildKind, 4)], [4, 5, 5]);
       everywhere((layout, look, size, players, reason) {
         for (var kind = 0; kind < tokenKinds; kind++) {
-          if (players > 2 && kind != wildKind) continue;
+          if (players > 3 && kind != wildKind) continue;
           final under = countOf(kind, players) - 1;
           expect(
             [for (var i = 0; i <= under; i++) layout.pileLift(kind, i) > 0],
