@@ -211,9 +211,13 @@ class Bazaar extends VesselLook {
   bool get grounded => true;
 
   @override
+  RRect tableShape(BoardLayout layout) =>
+      rounded(layout.table, layout.card.width * 0.2);
+
+  @override
   void table(Canvas canvas, BoardLayout layout, Rect screen) {
     final unit = layout.card.width;
-    final shape = rounded(layout.table, unit * 0.2);
+    final shape = tableShape(layout);
     final camera = layout.camera.matrix;
 
     // The edge of the cloth, as far as that is seen from here.
@@ -252,7 +256,7 @@ class Bazaar extends VesselLook {
     for (var tier = 0; tier < tierCount; tier++) {
       slot(
         canvas,
-        layout.decks[tier],
+        layout.deckSlot(tier + 1),
         unit,
         inside: Color.lerp(_hem, const Color(0xFF000000), 0.6)!,
         line: _thread.withValues(alpha: 0.75),

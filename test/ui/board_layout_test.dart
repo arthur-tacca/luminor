@@ -58,7 +58,6 @@ void main() {
             wildFooting: vessels.wildFooting,
             space: vessels.vesselSpace,
           ),
-    holding: vessels?.holding ?? BoardLayout.inSlot,
   );
 
   // Those that have vessels. They are not equally high.
@@ -114,23 +113,20 @@ void main() {
     );
   }
 
-  /// The outline on the screen of a full draw pile and its holder.
+  /// The outline on the screen of a full draw pile.
   Path seenPile(BoardLayout layout, int tier) {
+    final under = layout.pileOf(tier, fullDecks[tier - 1]);
     final corners =
         [
-          for (final (:under, :from, :to) in layout.blocksOf(
-            tier,
-            fullDecks[tier - 1],
-          ))
-            for (final at in [
-              under.topLeft,
-              under.topRight,
-              under.bottomRight,
-              under.bottomLeft,
-            ]) ...[
-              layout.camera.project(at, from),
-              layout.camera.project(at, to),
-            ],
+          for (final at in [
+            under.topLeft,
+            under.topRight,
+            under.bottomRight,
+            under.bottomLeft,
+          ]) ...[
+            layout.camera.project(at),
+            layout.camera.project(at, layout.deckHigh),
+          ],
         ]..sort(
           (a, b) => a.dx != b.dx ? a.dx.compareTo(b.dx) : a.dy.compareTo(b.dy),
         );
@@ -187,10 +183,7 @@ void main() {
         /// Everything that stands or lies on the table, with how high it is.
         Map<String, (Rect, double)> onTable(BoardLayout layout) => {
           for (var tier = 1; tier <= tierCount; tier++)
-            'deck $tier': (
-              layout.holderOf(tier),
-              layout.card.width * layout.holding.top,
-            ),
+            'deck $tier': (layout.deckSlot(tier), layout.deckHigh),
           for (var t = 0; t < tierCount; t++)
             for (var s = 0; s < marketSize; s++)
               'card ${t + 1}/$s': (layout.cards[t][s], layout.cardThickness),
@@ -907,7 +900,7 @@ void main() {
           }
           if (t > 0) {
             clear(layout.cards[t - 1][0].top - row[0].bottom, 0.14);
-            clear(layout.holderOf(t).top - layout.holderOf(t + 1).bottom, 0.05);
+            clear(layout.deckSlot(t).top - layout.deckSlot(t + 1).bottom, 0.05);
           }
         }
         for (var i = 1; i < layout.patrons.length; i++) {
@@ -915,7 +908,7 @@ void main() {
           clear(max(next.left - one.right, next.top - one.bottom), 0.07);
         }
         final market = layout
-            .holderOf(tierCount)
+            .deckSlot(tierCount)
             .expandToInclude(layout.cards.first.last);
         final supply = around(layout.piles);
         final patrons = around(layout.patrons);
@@ -1584,12 +1577,12 @@ void main() {
   });
 
   test(
-    'a draw pile is thicker the more cards are in it, and its front, which is '
-    'the back of the first card, stays where it is',
+    'a draw pile stands half in the table. It is thicker the more cards are in '
+    'it, and its front, which is the back of the first card, stays where it is',
     () {
       for (final vessels in tokens) {
         final layout = layoutFor(const Size(915, 412), 2, vessels: vessels);
-        final (:top, :rim, :wall) = layout.holding;
+        expect(layout.deckHigh, closeTo(layout.card.width / 2, 0.001));
         expect(layout.deckThickness(0), 0);
         expect(layout.deckThickness(1), layout.cardThickness);
         expect(layout.deckThickness(41), greaterThan(layout.deckThickness(20)));
@@ -1599,32 +1592,22 @@ void main() {
             final pile = layout.pileOf(tier, cards);
             expect(pile.right, front);
             expect(pile.width, closeTo(layout.deckThickness(cards), 0.001));
-            expect(within(pile, layout.holderOf(tier)), isTrue);
-            final block = layout.blocksOf(tier, cards).first;
-            expect(block.under, pile);
-            expect(block.from, closeTo(layout.card.width * rim, 0.001));
-            expect(block.to, closeTo(layout.card.width * top, 0.001));
+            expect(within(pile, layout.deckSlot(tier)), isTrue);
             // The first card stands there on its edge, with its back to the market.
             final pose = layout.poseOf(OnDeck(tier, cards), PieceType.card);
             expect(pose.centre, pile.centerRight);
             expect((pose.turned, pose.over), (0.5, const Offset(-1, 0)));
             expect(pose.isOnEdge, isTrue);
-            // What is not out of sight ends where the pile does.
+            // It is as high as the pile, and the rest of it is out of sight.
             expect(
               pose.lift + layout.cardThickness + layout.card.width / 2,
-              closeTo(block.to, 0.001),
+              closeTo(layout.deckHigh, 0.001),
             );
             expect(
               layout.card.width - pose.sunk,
-              closeTo(block.to - block.from, 0.001),
+              closeTo(layout.deckHigh, 0.001),
             );
           }
-          // Without any cards there is only what they stand in, if that is not the table.
-          expect(layout.blocksOf(tier, 0), hasLength(rim > 0 ? 2 : 0));
-          expect(
-            layout.holderOf(tier).height,
-            closeTo(layout.card.height + 2 * layout.card.width * wall, 0.001),
-          );
         }
       }
     },
@@ -1638,15 +1621,14 @@ void main() {
       for (final (players, vessels) in tables) {
         final layout = layoutFor(size, players, vessels: vessels);
         for (var tier = 1; tier <= tierCount; tier++) {
-          for (final (:under, from: _, :to) in layout.blocksOf(tier, 41)) {
-            final shadow = Shade.box(under, to).reach(Offset.zero, 1, 0);
-            for (final row in layout.cards) {
-              expect(
-                shadow.right,
-                lessThan(row.first.left),
-                reason: '$size, $players players, ${vessels?.name}',
-              );
-            }
+          final pile = Shade.box(layout.pileOf(tier, 41), layout.deckHigh);
+          final shadow = pile.reach(Offset.zero, 1, 0);
+          for (final row in layout.cards) {
+            expect(
+              shadow.right,
+              lessThan(row.first.left),
+              reason: '$size, $players players, ${vessels?.name}',
+            );
           }
         }
       }
@@ -1699,7 +1681,6 @@ void main() {
         (const Size(412, 915), 3),
       ]) {
         final layout = layoutFor(size, players, vessels: vessels);
-        final high = layout.card.width * layout.holding.top;
         for (final (type, from, to) in [
           for (var player = 0; player < players; player++) ...[
             for (var kind = 0; kind < tokenKinds; kind++)
@@ -1723,7 +1704,7 @@ void main() {
               over++;
               expect(
                 pose.lift,
-                greaterThan(high),
+                greaterThan(layout.deckHigh),
                 reason: '$from -> $to at $i%, $size, ${vessels?.name}',
               );
             }

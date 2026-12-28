@@ -542,21 +542,29 @@ void main() {
   });
 
   testWidgets(
-    'a draw pile has the back of any other card in Plunder alone, with '
-    'nothing but the light on it',
+    'a draw pile has the back of any other card, with nothing but the '
+    'light on it',
     (tester) async {
-      // How far apart two pictures are, on average, in each of their colours.
+      // How much two pictures differ in one of their colours at the most. It goes by small
+      // squares of them, as no line is as sharp where it is laid on more than once.
       double apart(List<int> one, List<int> other) {
-        var sum = 0;
-        for (final (i, a) in one.indexed) {
-          for (var bits = 0; bits < 24; bits += 8) {
-            sum += ((a >> bits & 0xFF) - (other[i] >> bits & 0xFF)).abs();
+        const wide = 90, square = 6;
+        var most = 0.0;
+        for (var bits = 0; bits < 24; bits += 8) {
+          final sums = <(int, int), int>{};
+          for (final (i, a) in one.indexed) {
+            final at = (i % wide ~/ square, i ~/ wide ~/ square);
+            final more = (a >> bits & 0xFF) - (other[i] >> bits & 0xFF);
+            sums.update(at, (sum) => sum + more, ifAbsent: () => more);
+          }
+          for (final sum in sums.values) {
+            most = max(most, sum.abs() / (square * square));
           }
         }
-        return sum / one.length / 3;
+        return most;
       }
 
-      const part = 0.87;
+      const out = BoardLayout.deckOut;
       for (final MapEntry(key: id, value: make) in fresh.entries) {
         final look = make();
         for (final ready in [false, true]) {
@@ -567,18 +575,17 @@ void main() {
               look,
               Drawn((look, canvas, size) {
                 look.cardBack(canvas, size, tier);
-                look.deckLight(canvas, size, part);
+                look.deckLight(canvas, size, out);
               }, of: tier),
             );
             final pile = await seen(
               tester,
               look,
-              DeckFace(tier: tier, part: part),
+              DeckFace(tier: tier, out: out),
             );
             expect(
               apart(card, pile),
-              // Its picture is laid on more than once, so that no line of it falls apart.
-              id == 'plunder' ? lessThan(ready ? 2.5 : 0.001) : greaterThan(3),
+              lessThan(12),
               reason: '$id, tier $tier, ${ready ? 'with' : 'without'} pictures',
             );
           }
@@ -718,7 +725,6 @@ void main() {
                       wildFooting: look.wildFooting,
                       space: look.vesselSpace,
                     ),
-              holding: look.holding,
             );
             final recorder = ui.PictureRecorder();
             final canvas = Canvas(recorder);

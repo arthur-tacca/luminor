@@ -237,9 +237,8 @@ backs.names = ['1', '2', '3']
 
 # ---- what is under the cards and behind the table
 
-# What the table is of, what the draw piles stand in, and what whatever comes up over the
-# game is on.
-FLATS = {'table': (flat.planks, 82), 'oak': (flat.oak, 90), 'sheet': (flat.chart, 78)}
+# What the table is of, and what whatever comes up over the game is on.
+FLATS = {'table': (flat.planks, 82), 'sheet': (flat.chart, 78)}
 
 
 @makes

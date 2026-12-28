@@ -11,7 +11,6 @@ import '../solids.dart';
 import 'brushes.dart';
 import 'look.dart';
 import 'pictures.dart';
-import 'tray.dart';
 import 'vessels.dart';
 
 /// A game of pirates, on the deck of a ship.
@@ -45,9 +44,6 @@ class Plunder extends VesselLook {
     ['cannon', 'wheel', 'flag', 'anchor'],
     ['galleon', 'kraken', 'island', 'fort'],
   ];
-
-  @override
-  List<String> get ownPictures => const ['oak'];
 
   @override
   List<(String, Color)> get faces => const [
@@ -254,6 +250,15 @@ class Plunder extends VesselLook {
     for (final at in layout.patrons) {
       place(at, at.width * TilePiece.roundness);
     }
+    for (var tier = 1; tier <= tierCount; tier++) {
+      slot(
+        canvas,
+        layout.deckSlot(tier),
+        unit,
+        inside: const Color(0xFF1E1008),
+        line: const Color(0xFF6B4629),
+      );
+    }
     marks(canvas, layout);
     canvas.restore();
   }
@@ -268,48 +273,9 @@ class Plunder extends VesselLook {
     );
   }
 
-  /// The draw piles are in trays of oak.
+  /// Next to the planks black would be too much.
   @override
-  Holding get holding => Tray.holding;
-
-  @override
-  Color get deckOutline => Tray.outline;
-
-  /// Nearly all of a card is seen that stands in one of those. So its back is the one
-  /// that it has anywhere else. But it is seen so much aslant that the thin line on it
-  /// would come out as a row of dots. So its picture is laid on three times, a hair apart
-  /// and each as strong as the others.
-  @override
-  void deckFace(Canvas canvas, Size size, int tier, double part) {
-    cardBack(canvas, size, tier);
-    final w = size.width;
-    final face = Offset.zero & size;
-    final edge = w * 0.015;
-    final within = rounded(face.deflate(edge), w * CardPiece.roundness - edge);
-    for (final (i, by) in const [-0.0055, 0.0055].indexed) {
-      final picture = pictures.on('back-$tier', face.shift(Offset(w * by, 0)));
-      if (picture == null) break;
-      picture.color = const Color(0xFF000000).withValues(alpha: 1 / (i + 2));
-      canvas.drawRRect(within, picture);
-    }
-    deckLight(canvas, size, part);
-  }
-
-  @override
-  void holder(
-    Canvas canvas,
-    BoardLayout layout,
-    int tier, {
-    required bool before,
-  }) {
-    final tray = Tray(
-      canvas,
-      layout,
-      tier,
-      wood: (from, across) => pictures.repeated('oak', from, across),
-    );
-    before ? tray.paintBefore() : tray.paintBehind();
-  }
+  Color get deckOutline => const Color(0xBF4A3420);
 
   // ---- the tokens
 

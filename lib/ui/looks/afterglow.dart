@@ -63,7 +63,7 @@ class Afterglow extends IllustratedLook with AfterglowLights {
     canvas.transform(layout.camera.matrix.storage);
     final rect = layout.table;
     final w = layout.card.width;
-    final body = IllustratedLook.rounded(rect, w * 0.24);
+    final body = tableShape(layout);
     canvas.drawRRect(
       body,
       IllustratedLook.vertical(rect, [trim, ink, deckLine]),

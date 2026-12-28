@@ -311,17 +311,17 @@ class CardBack extends StatelessWidget {
 
 /// The back of a card the way it is in a draw pile, where it stands on its edge.
 class DeckFace extends StatelessWidget {
-  const DeckFace({super.key, required this.tier, required this.part});
+  const DeckFace({super.key, required this.tier, required this.out});
 
   final int tier;
 
-  /// How much of its width is to be seen there.
-  final double part;
+  /// How much of its width is out of the table.
+  final double out;
 
   @override
   Widget build(BuildContext context) => Drawn(
-    (look, canvas, size) => look.deckFace(canvas, size, tier, part),
-    of: (tier, part),
+    (look, canvas, size) => look.deckFace(canvas, size, tier, out),
+    of: (tier, out),
     size: Size.infinite,
   );
 }

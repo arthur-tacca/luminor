@@ -120,15 +120,19 @@ abstract class IllustratedLook extends Look {
   static RRect cardOutline(Size size) =>
       rounded(Offset.zero & size, size.width * CardPiece.roundness);
 
+  @override
+  RRect tableShape(BoardLayout layout) =>
+      rounded(layout.table, layout.card.width * 0.24);
+
   /// Where a card, a patron or a token was before it left the table, and the slots
   /// that the draw piles stand in.
   void places(Canvas canvas, BoardLayout layout, Color colour) {
     final w = layout.card.width;
     final mark = line(colour, w * 0.013);
-    for (final (tier, r) in layout.decks.indexed) {
+    for (var tier = 0; tier < tierCount; tier++) {
       slot(
         canvas,
-        r,
+        layout.deckSlot(tier + 1),
         w,
         inside: Color.lerp(ink, const Color(0xFF000000), 0.45)!,
         line: Color.lerp(backs[tier], paper, 0.3)!,
@@ -274,12 +278,6 @@ abstract class IllustratedLook extends Look {
     canvas.drawRRect(box, vertical(box.outerRect, [backs[tier - 1], ink]));
     canvas.drawRRect(box.deflate(w * 0.025), line(trim, w * 0.05));
     pips(canvas, size, tier, held: true);
-  }
-
-  @override
-  void deckDot(Canvas canvas, Rect place, int tier) {
-    canvas.drawOval(place.inflate(place.height * 0.23), Paint()..color = ink);
-    canvas.drawOval(place, Paint()..color = paper);
   }
 
   void pips(Canvas canvas, Size size, int tier, {bool held = false}) {

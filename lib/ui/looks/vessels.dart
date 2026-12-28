@@ -45,7 +45,7 @@ abstract class VesselLook extends Look {
   List<Color> get backs;
 
   /// The names of the pictures that only this one has.
-  List<String> get ownPictures;
+  List<String> get ownPictures => const [];
 
   /// The cards that give the same bonus follow one another in each tier, so
   /// this shares the pictures out evenly.
@@ -137,28 +137,6 @@ abstract class VesselLook extends Look {
     canvas.drawRect(
       place,
       pictures.on(name, farFrom.inscribe(whole, place)) ?? Paint(),
-    );
-  }
-
-  @override
-  void deckDot(Canvas canvas, Rect place, int tier) {
-    canvas.drawOval(
-      place.inflate(place.height * 0.14),
-      Paint()..color = finish.metalDeep,
-    );
-    canvas.drawOval(
-      place,
-      Paint()
-        ..shader = ui.Gradient.linear(
-          place.topLeft,
-          place.bottomRight,
-          [
-            Color.lerp(finish.stud, const Color(0xFFFFFFFF), 0.35)!,
-            finish.stud,
-            Color.lerp(finish.stud, finish.metalDeep, 0.45)!,
-          ],
-          const [0, 0.4, 1],
-        ),
     );
   }
 

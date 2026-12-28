@@ -345,7 +345,7 @@ class Homespun extends Look {
   @override
   void table(Canvas canvas, BoardLayout layout, Rect screen) {
     final unit = layout.card.width;
-    final shape = rounded(layout.table, unit * 0.3);
+    final shape = tableShape(layout);
     final camera = layout.camera.matrix;
 
     // What is under the surface: the binding, that goes round the edge of the
@@ -403,7 +403,7 @@ class Homespun extends Look {
         wool,
         max(1.0, unit * 0.028),
       );
-      _buttonhole(canvas, deck, unit, wool);
+      _buttonhole(canvas, layout.deckSlot(tier + 1), unit, wool);
       for (final slot in cards) {
         _bay(canvas, slot, unit * CardPiece.roundness, unit, _white);
       }
@@ -607,16 +607,6 @@ class Homespun extends Look {
         Paint()..color = _cream,
       );
     }
-  }
-
-  @override
-  void deckDot(Canvas canvas, Rect place, int tier) {
-    final line = place.height * 0.14;
-    canvas.drawOval(
-      place.inflate(line),
-      Paint()..color = _shade.withValues(alpha: 0.55),
-    );
-    canvas.drawOval(place, Paint()..color = _cream);
   }
 
   @override

@@ -94,12 +94,6 @@ def planks():
     return boards(1024, 9, '#c9ae84', '#2a1d13', 3)
 
 
-def oak():
-    """What the draw piles stand in. It is pale, as each side of that is painted with it in
-    a colour of its own."""
-    return boards(512, 1, '#dcd3c6', None, 23, lengths=1, rough=1.9)
-
-
 def water(n=1024):
     """Clear water with the sun in it, dark enough to stay behind everything."""
     _, a = web(n, 150, 5, 34 * n / 1024, 62 * n / 1024)

@@ -1,4 +1,3 @@
-import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
@@ -107,27 +106,20 @@ abstract class Look {
   /// flat on the screen.
   bool get endless => false;
 
-  /// Whether what is seen beyond the table is hardly any lower than that, so that the
-  /// shadows of pieces in the air fall there as well.
+  /// Whether what is seen beyond the table is hardly any lower than that, so that shadows
+  /// fall there as well. Otherwise they end where the table does ([tableShape]).
   bool get grounded => endless;
 
-  /// The table with nothing on it, the marks where things go, and the slots for the
-  /// draw piles if that is what those stand in. The camera of the [layout] says how it
-  /// is seen. One that is [endless] fills the [screen].
+  /// The outline of the table, as on a plan.
+  RRect tableShape(BoardLayout layout) => RRect.fromRectAndRadius(
+    layout.table,
+    Radius.circular(layout.card.width * 0.3),
+  );
+
+  /// The table with nothing on it, the marks where things go, and the slots that the draw
+  /// piles stand in. The camera of the [layout] says how it is seen. One that is [endless]
+  /// fills the [screen].
   void table(Canvas canvas, BoardLayout layout, Rect screen);
-
-  /// How the draw piles stand on their long edge. Where it is not in slots, there is
-  /// a [holder] for each.
-  Holding get holding => BoardLayout.inSlot;
-
-  /// What holds the draw pile of a tier: whatever is seen [before] the pile, or else what
-  /// is behind it.
-  void holder(
-    Canvas canvas,
-    BoardLayout layout,
-    int tier, {
-    required bool before,
-  }) {}
 
   // ---- the pieces, each seen from straight above
 
@@ -138,54 +130,36 @@ abstract class Look {
   /// The back of a card, with the dots of its tier.
   void cardBack(Canvas canvas, Size size, int tier);
 
-  /// The back of the first card of a draw pile, as it stands there with its left edge up.
-  /// No more than a [part] of its width is above what it stands in, and it is seen much
-  /// aslant. So the dots of its tier are there, one after another along it, and what is in
-  /// the middle of a [cardBack] is left out.
-  void deckFace(Canvas canvas, Size size, int tier, double part) {
-    final Size(:width, :height) = size;
-    for (final way in const [1.0, -1.0]) {
-      canvas.save();
-      canvas.translate(0, height / 2);
-      canvas.scale(1, way);
-      canvas.clipRect(Rect.fromLTRB(0, -height / 2, width, 0.2));
-      canvas.translate(0, -height / 2);
-      canvas.scale(1.24);
+  /// The back of the first card of a draw pile, as it stands there with its left edge up
+  /// and no more than such a share of its width [out] of the table. It is the back that a
+  /// card has anywhere else. But it is seen so much aslant that a thin line on it would
+  /// come out as a row of dots. So it is laid on three times, a hair apart and each as
+  /// strong as the others.
+  void deckFace(Canvas canvas, Size size, int tier, double out) {
+    cardBack(canvas, size, tier);
+    for (final (i, by) in const [-0.0055, 0.0055].indexed) {
+      canvas.saveLayer(
+        Offset.zero & size,
+        Paint()..color = Color.fromRGBO(0, 0, 0, 1 / (i + 2)),
+      );
+      canvas.translate(size.width * by, 0);
       cardBack(canvas, size, tier);
       canvas.restore();
     }
-    deckLight(canvas, size, part);
-    final seen = width * part;
-    for (var i = 0; i < tier; i++) {
-      deckDot(
-        canvas,
-        Rect.fromCenter(
-          center: Offset(
-            seen * 0.48,
-            height * (0.5 + (i - (tier - 1) / 2) * 0.17),
-          ),
-          width: min(seen * 0.6, width * 0.38),
-          height: height * 0.08,
-        ),
-        tier,
-      );
-    }
+    deckLight(canvas, size, out);
   }
 
-  /// How the light falls on that. What it stands in keeps some of it from its foot.
-  void deckLight(Canvas canvas, Size size, double part) => canvas.drawRect(
+  /// How the light falls on that. There is least of it where the card goes into the table.
+  void deckLight(Canvas canvas, Size size, double out) => canvas.drawRect(
     Offset.zero & size,
     Paint()
       ..shader = ui.Gradient.linear(
         Offset.zero,
-        Offset(size.width * part * 1.05, 0),
+        Offset(size.width * out * 1.05, 0),
         const [Color(0x1FFFF2D0), Color(0x0FFFF2D0), Color(0x59000000)],
         const [0, 0.48, 1],
       ),
   );
-
-  /// One of the dots on that.
-  void deckDot(Canvas canvas, Rect place, int tier);
 
   /// The back of a card in a hand. The dots are down its left edge, as the
   /// rest of it may be under another card.

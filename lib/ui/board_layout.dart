@@ -173,16 +173,6 @@ class Pose {
       t < 0.5 ? 4 * t * t * t : 1 - pow(-2 * t + 2, 3) / 2;
 }
 
-/// How a draw pile stands on its long edge, in widths of a card: how far it stands out
-/// over the table, and as far as what height nothing can be seen of it for the holder that
-/// it stands in, if that is no slot in the table. The holder reaches so far beyond it at
-/// both ends as its [wall] is thick.
-typedef Holding = ({double top, double rim, double wall});
-
-/// A part of a draw pile and its holder that stands up from the table, as a box: what is
-/// under it, and from what height to what height it goes.
-typedef Block = ({Rect under, double from, double to});
-
 /// The ways to share the screen out between the hands, what is staged with the
 /// buttons that make a move of it, and the table, which gets all the rest.
 enum Sharing {
@@ -271,7 +261,6 @@ class BoardLayout {
     required int patronCount,
     this.cornerCount = 2,
     List<Clusters>? clusters,
-    this.holding = inSlot,
   }) {
     final short = size.shortestSide;
     _across = size.bottomRight(Offset.zero).distance;
@@ -287,7 +276,6 @@ class BoardLayout {
       inner: inner,
       players: playerCount,
       patrons: patronCount,
-      holding: holding,
       ways:
           clusters ??
           Clusters.piles(
@@ -416,9 +404,10 @@ class BoardLayout {
   static const double _beforeDeck = 0.05;
   static const double _deckNearer = 0.035;
 
-  /// How the piles stand where nothing else is said: in slots in the table, that are
-  /// deeper than half a card is wide.
-  static const Holding inSlot = (top: 0.42, rim: 0, wall: 0);
+  /// How much of a card in a draw pile stands out over the table, as a share of its width.
+  /// The rest is in a slot, and that is a little longer than the pile at both ends.
+  static const double deckOut = 0.5;
+  static const double _slotLonger = 0.022;
 
   /// How wide a patron tile is at the most, as a share of a card's width. It is
   /// square on every screen, wherever it lies.
@@ -489,9 +478,8 @@ class BoardLayout {
   late final Size card;
   late final double cardThickness;
 
-  /// The room that each draw pile has to stand in, tier 1 first, and how it does.
+  /// The room that each draw pile has to stand in, tier 1 first.
   late final List<Rect> decks;
-  final Holding holding;
 
   /// The market slots of each tier, tier 1 first.
   late final List<List<Rect>> cards;
@@ -523,6 +511,9 @@ class BoardLayout {
   late final double patron;
 
   Size get patronSize => Size.square(patron);
+
+  /// How high the draw piles are over the table.
+  double get deckHigh => card.width * deckOut;
 
   /// How thick a draw pile of this many cards is.
   double deckThickness(int cards) =>
@@ -816,35 +807,11 @@ class BoardLayout {
     );
   }
 
-  /// What the holder of a draw pile stands on, if there is one.
-  Rect holderOf(int tier) {
+  /// The slot in the table that it stands in.
+  Rect deckSlot(int tier) {
     final Rect(:left, :top, :right, :bottom) = decks[tier - 1];
-    final wall = card.width * holding.wall;
-    return Rect.fromLTRB(left, top - wall, right, bottom + wall);
-  }
-
-  /// What stands up there with so many [cards] in the pile, as far as it can be seen: the
-  /// pile, and of its holder what is towards the market and towards the viewer.
-  List<Block> blocksOf(int tier, int cards) {
-    final rim = card.width * holding.rim;
-    final wall = card.width * holding.wall;
-    final Rect(:left, :top, :right, :bottom) = holderOf(tier);
-    return [
-      if (cards > 0)
-        (under: pileOf(tier, cards), from: rim, to: card.width * holding.top),
-      if (rim > 0) ...[
-        (
-          under: Rect.fromLTRB(right - wall, top, right, bottom),
-          from: 0,
-          to: rim,
-        ),
-        (
-          under: Rect.fromLTRB(left, bottom - wall, right - wall, bottom),
-          from: 0,
-          to: rim,
-        ),
-      ],
-    ];
+    final longer = card.width * _slotLonger;
+    return Rect.fromLTRB(left, top - longer, right, bottom + longer);
   }
 
   /// Where a draw pile can be tapped. That too is where it is seen, half way to the
@@ -852,17 +819,16 @@ class BoardLayout {
   Path deckReach(int tier) {
     final deck = decks[tier - 1];
     final right = (deck.right + cards[tier - 1].first.left) / 2;
-    final high = card.width * holding.top;
     final (far, near) = (
-      camera.topOf(deck.topLeft, high),
-      camera.topOf(deck.bottomLeft, high),
+      camera.topOf(deck.topLeft, deckHigh),
+      camera.topOf(deck.bottomLeft, deckHigh),
     );
     return Path()..addPolygon([
       Offset(right, deck.bottom),
       Offset(min(deck.left, near.dx), deck.bottom),
       near,
       far,
-      camera.topOf(deck.topRight, high),
+      camera.topOf(deck.topRight, deckHigh),
       Offset(right, deck.top),
     ], true);
   }
@@ -1084,8 +1050,8 @@ class BoardLayout {
           front.centerRight,
           turned: 0.5,
           over: const Offset(-1, 0),
-          lift: card.width * (holding.top - 0.5) - cardThickness,
-          sunk: card.width * (1 - holding.top + holding.rim),
+          lift: card.width * (deckOut - 0.5) - cardThickness,
+          sunk: card.width * (1 - deckOut),
         );
       case InMarket(:final tier, :final slot):
         return Pose(
@@ -1182,7 +1148,7 @@ class BoardLayout {
       PieceType.token => tokenSize,
       PieceType.patron => patronSize,
     };
-    final high = card.width * (holding.top + 0.1);
+    final high = deckHigh + card.width * 0.1;
     var most = 0.0;
     for (final deck in decks) {
       if (deck.contains(a.centre) || deck.contains(b.centre)) continue;
@@ -1806,7 +1772,6 @@ class _Search {
     required this.inner,
     required this.players,
     required this.patrons,
-    required this.holding,
     required this.ways,
     required this.gap,
     required this.press,
@@ -1820,9 +1785,6 @@ class _Search {
 
   final int players;
   final int patrons;
-
-  /// How the draw piles stand.
-  final Holding holding;
 
   /// All the ways that there are for the tokens to stand.
   final List<Clusters> ways;
@@ -2063,7 +2025,7 @@ abstract class _Plan {
       card *
       max(
         BoardLayout._leftOfDecks,
-        -camera.leanAt(Offset(0, room.height)).dx * search.holding.top - 0.03,
+        -camera.leanAt(Offset(0, room.height)).dx * BoardLayout.deckOut - 0.03,
       );
 
   /// The space between two patrons.

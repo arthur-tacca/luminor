@@ -130,10 +130,7 @@ class Prototype extends Look {
 
     // The cloth, lit from above the middle.
     final cloth = layout.table;
-    final edge = RRect.fromRectAndRadius(
-      cloth,
-      Radius.circular(layout.card.width * 0.3),
-    );
+    final edge = tableShape(layout);
     canvas.drawRRect(
       edge,
       Paint()
@@ -156,7 +153,7 @@ class Prototype extends Look {
     for (var tier = 0; tier < tierCount; tier++) {
       slot(
         canvas,
-        layout.decks[tier],
+        layout.deckSlot(tier + 1),
         layout.card.width,
         inside: const Color(0xFF101114),
         line: _mark,
@@ -235,10 +232,6 @@ class Prototype extends Look {
       );
     }
   }
-
-  @override
-  void deckDot(Canvas canvas, Rect place, int tier) =>
-      canvas.drawOval(place, Paint()..color = _white);
 
   @override
   void heldCardBack(Canvas canvas, Size size, int tier) {

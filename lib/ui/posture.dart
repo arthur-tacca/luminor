@@ -24,11 +24,8 @@ bool showsFace(Camera camera, Pose pose) {
 
 /// How much of a card is out of the draw pile that it comes from or goes into, from 0 to
 /// 1. Whatever is not in one is all out.
-double outOfPile(BoardLayout layout, Pose pose) {
-  if (pose.sunk <= 0) return 1;
-  final (:top, :rim, wall: _) = layout.holding;
-  return (1 - pose.sunk / (layout.card.width * (1 - top + rim))).clamp(0, 1);
-}
+double outOfPile(BoardLayout layout, Pose pose) =>
+    (1 - pose.sunk / (layout.card.width - layout.deckHigh)).clamp(0, 1);
 
 /// How far a piece on its way has left the table for what is flat on the screen, or how
 /// far it still belongs to that: the hands, and whatever is held up over the dimmed table.

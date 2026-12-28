@@ -103,7 +103,7 @@ class CardPiece extends StatelessWidget {
     this.light,
     this.inAir = false,
     this.asInPile = 0,
-    this.seenInPile = 1,
+    this.out = 1,
   });
 
   /// How round the corners of a card are.
@@ -120,9 +120,9 @@ class CardPiece extends StatelessWidget {
   final bool inAir;
 
   /// How much its back looks as it does in a draw pile, from 0 to 1, and how much of its
-  /// width is to be seen there.
+  /// width is out of the table there.
   final double asInPile;
-  final double seenInPile;
+  final double out;
 
   @override
   Widget build(BuildContext context) {
@@ -151,7 +151,7 @@ class CardPiece extends StatelessWidget {
             borderRadius: BorderRadius.circular(
               constraints.biggest.shortestSide * roundness,
             ),
-            child: DeckFace(tier: tier, part: seenInPile),
+            child: DeckFace(tier: tier, out: out),
           ),
         ),
       ],

@@ -19,9 +19,9 @@ The design has three parts, and each has a section of its own below:
 - "The table" is how the table and the hands are laid out on the screen, and how
   the players use them. It is settled too.
 - "The visual design" is how everything looks, within that layout and those ways of
-  using it. The eight themes share the same layout, but for the tokens of two of them,
-  and for what the draw piles stand in. A first visit gets Plunder. The other choices
-  are Ultraviolet, Starlight, Homespun, Afterglow, Bramble, Bazaar and Prototype.
+  using it. The eight themes share the same layout, but for the tokens of two of them.
+  A first visit gets Plunder. The other choices are Ultraviolet, Starlight, Homespun,
+  Afterglow, Bramble, Bazaar and Prototype.
 
 ## Working agreement
 
@@ -127,9 +127,10 @@ to the visual design.
 - A draw pile stands on its long edge, with its back towards the market, so that it
   takes hardly any room beside that. That was asked for: at first it lay flat. It is as
   thick as the cards in it, and shows no number. It stands in a slot in the table, which
-  hides more than half of it. So the dots of its tier are one after another along the
-  upper part of its back. In Plunder it stands in a tray, where nearly all of it is seen,
-  and its back is that of any other card.
+  hides half of it, and its back is the one that the cards of that tier have anywhere
+  else. So the dots, which are in the middle of that, are partly in the slot. All of that
+  was asked for, and for every theme. Before, there were other dots on the piles, that
+  were stretched to make up for how much aslant they are seen, and those looked odd.
 - A pile of tokens is a stack of chips with a small label saying how many.
 - Where a theme has vessels instead of chips, as Plunder and Bazaar do, they are
   not in piles but in clusters. That is the one thing that is laid out otherwise in
@@ -155,8 +156,8 @@ to the visual design.
   - With three or four players on a screen on its side, in a strip between the hands
     and the table, as wide as a card.
   - With two of them, under their hands, as there is room to spare there. So the table
-    begins right beside the hands and the cards are larger still. The far draw pile is
-    cut off by the top of the screen then, in Plunder. That was preferred to smaller
+    begins right beside the hands and the cards are larger still. A little of the far
+    draw pile is cut off by the top of the screen then. That was preferred to smaller
     cards.
   - On an upright screen, in a band between the table and the hands.
 - The hands are down the left side on a wide screen. On an upright one, where
@@ -449,8 +450,8 @@ How everything looks, within the layout and the ways of using it above. It
 comes in themes. A theme says what is printed on the pieces, how the table and
 what is behind it look, what the avatars are, which letters are used, and how
 the hands, the buttons and the other controls look, outside the game itself as
-well. It does not say where any of that is, but for how high its tokens and its draw piles
-are: chips lie in piles, and vessels stand in clusters.
+well. It does not say where any of that is, but for how high its tokens are: chips lie in
+piles, and vessels stand in clusters.
 
 ### What every theme keeps to
 
@@ -478,7 +479,8 @@ are: chips lie in piles, and vessels stand in clusters.
   cards have a light of their own.
 - The shadow of whatever stands on the table is sharp where that touches it, and the
   softer the higher the part is that throws it. It is a little darker still right round
-  the foot. With shadows that were as soft all over, the tokens seemed to hover.
+  the foot. With shadows that were as soft all over, the tokens seemed to hover. It ends
+  where the table does, unless there is something right under that for it to fall on.
 - Shadows are not very dark: 30%, but for right round the foot. That was asked for: what
   makes them look real is how their sharpness varies, not how dark they are. With 52%
   they were too much.
@@ -760,10 +762,9 @@ token is the thing itself and no picture of it on a chip.
   faint darker patch, and under the last token of each kind its shape in paint, which is
   faint as well. Behind the set-up screen is a bay, with an island like a skull and two
   ships.
-- The draw piles stand at their full height in low trays of oak. That was asked for, in
-  the place of the slots that there are in the other themes. So was that they have the
-  backs that the cards have anywhere else. At first there were other dots on them, which
-  were stretched to make up for how much aslant they are seen. They looked odd.
+- The draw piles stand in slots that are cut into the planks. For a while they were at
+  their full height, in low trays of oak. Then it was asked for that they stand as they do
+  in the other themes.
 - Violet marks the player to move, the button to press and whatever is chosen. What
   the players use is of dark wood edged with brass, and what comes up over the game is
   a chart of the sea with a rope round it.
@@ -1094,27 +1095,27 @@ was, for looking at the game with nothing printed on it.
   lies flat (`PieceGroup.onTable`), the draw piles (`DrawPile`), the tokens
   (`PieceGroup.supply`), whatever is staged, and over everything what is on its way. The
   shadows of the last are not drawn with it, as they are under other things
-  (`AirShades`): one layer of them is on the table, and one on what stands there, going
-  up its sides. For that `BoardLayout.blocksOf` says what a draw pile and its tray are as
-  boxes. How a piece is held at some moment, for whatever draws it or its shadow, is in
-  `posture.dart`.
+  (`AirShades`): one layer of them is on the table, and one on the draw piles, going up
+  the side of those. How a piece is held at some moment, for whatever draws it or its
+  shadow, is in `posture.dart`.
 - The shadow of something solid is a `Shade` (`shade.dart`), which goes by the corners of
   the thing and how high they are. It is made of triangles, so nothing is blurred for
   it. How dark all shadows are, those of the cards too, is `Shade.darkness`. A look says
   what the shadow of its tokens is (`Look.tokenShade`). `lightSlant`, in
   `board_layout.dart`, is where the light comes from. The pictures of the barrels and the
   baskets have the same (`SUN` in `tool/art/vessels.py`), so the two have to be changed
-  together.
+  together. Where the table ends is `Look.tableShape`, and `Look.grounded` says that there
+  is something under it for a shadow to fall on.
 - The shadow of a vessel begins at its foot as that is drawn. All of its picture lies at
   the level of its rim, so its foot is seen a little larger than it is (`footSize` in
   `posture.dart`).
-- How the draw piles stand is up to the look (`Look.holding`): how much of a card is to
-  be seen, and what holds it. A slot is a part of the table (`Look.table`), and anything
-  else is drawn by `Look.holder`, once behind the pile and once before it, as `Tray` does
-  for Plunder. `Look.deckFace` is the back of the pile, which goes by `Look.cardBack`, and
-  `Look.deckDot` is one of its dots. A card that comes out of a pile has that back at
-  first, and turns into the one that it has anywhere else. In Plunder the two are the
-  same, but for how the light falls on a pile (`Look.deckLight`).
+- How far the draw piles stand out of the table is `BoardLayout.deckOut`, which is the same
+  for every look. Their slots are a part of the table (`Look.table`), each in the place
+  that `BoardLayout.deckSlot` gives it. The back of a pile is `Look.deckFace`. That is
+  `Look.cardBack`, laid on three times a hair apart: so much aslant, a thin line on it
+  would come out as a row of dots. Over that is how the light falls on it
+  (`Look.deckLight`), which is darkest where the card goes into the slot, also while one
+  comes up out of there. It loses that as it turns over.
 - A table that has no end says so (`Look.endless`) and fills the screen, also beside a
   camera that is let into it, where nothing else is. What dims the table goes as far
   (`Dimness`).

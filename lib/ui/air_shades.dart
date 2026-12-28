@@ -71,17 +71,6 @@ class _AirPainter extends CustomPainter {
         if (sprite.isTravelling(now)) ?_flying(sprite, now),
     ];
     if (flying.isEmpty) return;
-    canvas.save();
-    if (!look.grounded) {
-      // There is nothing for them to fall on beyond the edge of the table.
-      final Rect(:topLeft, :topRight, :bottomRight, :bottomLeft) = layout.table;
-      canvas.clipPath(
-        Path()..addPolygon([
-          for (final corner in [topLeft, topRight, bottomRight, bottomLeft])
-            layout.camera.project(corner),
-        ], true),
-      );
-    }
     for (final piece in flying) {
       if (air.onTops) {
         _overDecks(canvas, piece);
@@ -89,11 +78,11 @@ class _AirPainter extends CustomPainter {
       } else {
         canvas.save();
         canvas.transform(layout.camera.matrix.storage);
+        if (!look.grounded) canvas.clipRRect(look.tableShape(layout));
         piece.draw(canvas, 0);
         canvas.restore();
       }
     }
-    canvas.restore();
   }
 
   /// A piece on its way, if there is anything to be seen of its shadow here.
@@ -170,15 +159,11 @@ class _AirPainter extends CustomPainter {
   /// over that.
   void _overDecks(Canvas canvas, _Flying piece) {
     for (var tier = tierCount; tier >= 1; tier--) {
-      final cards = air.decks[tier - 1];
-      if (cards == null || piece.belongsTo(tier)) continue;
-      final blocks = layout.blocksOf(tier, cards);
-      for (final block in blocks) {
-        _onSide(canvas, piece, block);
-      }
-      for (final (:under, from: _, :to) in blocks) {
-        _onTop(canvas, piece, Path()..addRect(under), to);
-      }
+      final cards = air.decks[tier - 1] ?? 0;
+      if (cards == 0 || piece.belongsTo(tier)) continue;
+      final under = layout.pileOf(tier, cards);
+      _onSide(canvas, piece, under);
+      _onTop(canvas, piece, Path()..addRect(under), layout.deckHigh);
     }
   }
 
@@ -227,24 +212,24 @@ class _AirPainter extends CustomPainter {
     canvas.restore();
   }
 
-  /// On the side of a box that is towards the market, which is where the light comes from.
+  /// On the side of a draw pile that is towards the market, which is where the light comes
+  /// from.
   ///
-  /// What falls there would fall on the table further on if the box were not there. So it is
+  /// What falls there would fall on the table further on if the pile were not there. So it is
   /// drawn as it would be on the table, and then moved to the side along the way that the
   /// light goes.
-  void _onSide(Canvas canvas, _Flying piece, Block block) {
-    final (:under, :from, :to) = block;
+  void _onSide(Canvas canvas, _Flying piece, Rect under) {
+    final high = layout.deckHigh;
     final Offset(:dx, :dy) = lightSlant;
     final x = under.right;
-    if (dx >= 0 || piece.at.dx < x && piece.lift < to) return;
-    Offset onTable(double y, double high) =>
-        Offset(x + dx * high, y + dy * high);
+    if (dx >= 0 || piece.at.dx < x && piece.lift < high) return;
+    Offset onTable(double y, double up) => Offset(x + dx * up, y + dy * up);
     final face = Path()
       ..addPolygon([
-        onTable(under.top, from),
-        onTable(under.top, to),
-        onTable(under.bottom, to),
-        onTable(under.bottom, from),
+        onTable(under.top, 0),
+        onTable(under.top, high),
+        onTable(under.bottom, high),
+        onTable(under.bottom, 0),
       ], true);
     if (!piece.reach(0).overlaps(face.getBounds())) return;
     canvas.save();
@@ -273,7 +258,7 @@ class _AirPainter extends CustomPainter {
           .storage,
     );
     canvas.clipPath(face);
-    piece.draw(canvas, 0, nearer: (from + to) / 2);
+    piece.draw(canvas, 0, nearer: high / 2);
     canvas.restore();
   }
 }

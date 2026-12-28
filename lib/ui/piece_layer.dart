@@ -681,8 +681,8 @@ class PieceLayer extends StatelessWidget {
         // The face of a card lying face down is not drawn at all.
         final face = showsFace(layout.camera, pose) ? card : null;
         final thickness = layout.deckThickness(cards);
-        final (:top, :rim, wall: _) = layout.holding;
         final asInPile = face == null ? _asInPile(sprite, pose) : 0.0;
+        final out = ((1 - pose.sunk / layout.card.width) * 16).round() / 16;
         return flat(
           size: layout.card,
           thickness: thickness,
@@ -694,7 +694,7 @@ class PieceLayer extends StatelessWidget {
             size: layout.card,
             thickness: thickness,
             child: Lasting(
-              of: (face, thickness, sprite.light, inAir, asInPile),
+              of: (face, thickness, sprite.light, inAir, asInPile, out),
               builder: () => CardPiece(
                 card: face,
                 tier: card.tier,
@@ -702,7 +702,7 @@ class PieceLayer extends StatelessWidget {
                 light: sprite.light,
                 inAir: inAir,
                 asInPile: asInPile,
-                seenInPile: top - rim,
+                out: out,
               ),
             ),
           ),
@@ -780,9 +780,9 @@ class PieceLayer extends StatelessWidget {
 
   double _across(Pose pose) => layout.token * pose.scale;
 
-  /// How much a card that is seen from behind looks as it does in its draw pile, where
-  /// its back has the dots along the edge. That is only for one that comes from there or
-  /// goes back, and it is not to be another picture at every moment.
+  /// How much a card that is seen from behind looks as it does in its draw pile
+  /// ([Look.deckFace]). That is only for one that comes from there or goes back, and it is
+  /// not to be another picture at every moment.
   static double _asInPile(Sprite sprite, Pose pose) {
     final isOfPile = [
       sprite.from,

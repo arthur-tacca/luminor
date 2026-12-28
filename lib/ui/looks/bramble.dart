@@ -65,7 +65,7 @@ class Bramble extends IllustratedLook with BrambleTokens {
     canvas.transform(layout.camera.matrix.storage);
     final rect = layout.table;
     final w = layout.card.width;
-    final board = IllustratedLook.rounded(rect, w * 0.24);
+    final board = tableShape(layout);
     canvas.drawRRect(
       board,
       IllustratedLook.vertical(rect, [_bark, _walnut, ink]),

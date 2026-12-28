@@ -129,6 +129,12 @@ BoardLayout layoutFor(Size size, {Look? vessels}) => BoardLayout(
   );
 }
 
+/// The number of the sprite that is drawn there, if it is one.
+int? _serialOf(Positioned piece) => switch (piece.key) {
+  ValueKey(:final int value) => value,
+  _ => null,
+};
+
 void main() {
   for (final size in screens) {
     final name = '${size.width.round()}x${size.height.round()}';
@@ -812,8 +818,8 @@ void main() {
       }
     });
 
-    testWidgets('while the market is dealt the top card of a deck goes first, '
-        'and no card passes through another, on $name', (tester) async {
+    /// A new game, with its market about to be dealt.
+    Future<Motion> dealt(WidgetTester tester) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -840,7 +846,42 @@ void main() {
           ),
         ),
       );
+      return motion;
+    }
 
+    testWidgets('a card that comes up out of its draw pile is darkest where it '
+        'goes into the table, on $name', (tester) async {
+      final motion = await dealt(tester);
+      final seen = <double>{};
+      while (motion.isMoving) {
+        for (final sprite in motion.sprites) {
+          final piece = find.descendant(
+            of: find.byWidgetPredicate(
+              (piece) =>
+                  piece is Positioned && _serialOf(piece) == sprite.serial,
+            ),
+            matching: find.byType(CardPiece),
+          );
+          if (piece.evaluate().isEmpty) continue;
+          final CardPiece(:asInPile, :out) = tester.widget(piece);
+          final pose = onTheWay(
+            sprite.from,
+            sprite.to,
+            sprite.progress(motion.now),
+          );
+          expect(out, closeTo(1 - pose.sunk / layout.card.width, 0.04));
+          if (pose.sunk > 0) expect(asInPile, 1);
+          if (asInPile > 0) seen.add(out);
+        }
+        motion.advance(motion.now + const Duration(milliseconds: 10));
+        await tester.pump();
+      }
+      expect(seen, containsAll([BoardLayout.deckOut, 0.75, 1]));
+    });
+
+    testWidgets('while the market is dealt the top card of a deck goes first, '
+        'and no card passes through another, on $name', (tester) async {
+      final motion = await dealt(tester);
       final cards = {
         for (final sprite in motion.sprites)
           if (sprite.type == PieceType.card) sprite.serial: sprite,
@@ -853,7 +894,7 @@ void main() {
           for (final piece in tester.widgetList<Positioned>(
             find.byType(Positioned),
           ))
-            if (piece.key case ValueKey(:final int value)) cards[value]!,
+            if (_serialOf(piece) case final serial?) cards[serial]!,
         ];
         Offset at(Sprite card) =>
             onTheWay(card.from, card.to, card.progress(motion.now)).centre;
