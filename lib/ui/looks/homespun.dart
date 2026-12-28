@@ -800,7 +800,7 @@ class Homespun extends Look {
   }
 
   @override
-  void label(Canvas canvas, Size size) {
+  void label(Canvas canvas, Size size, Resource? resource) {
     final at = size.center(Offset.zero);
     final r = size.shortestSide / 2;
     canvas.drawCircle(at, r, Paint()..color = _thread);
@@ -808,7 +808,7 @@ class Homespun extends Look {
   }
 
   @override
-  Lettering get labelInk => (colour: _ink, line: null);
+  Lettering labelInk(Resource? resource) => (colour: _ink, line: null);
 
   // ---- the hands
 

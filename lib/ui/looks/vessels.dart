@@ -458,9 +458,12 @@ abstract class VesselLook extends Look {
       return;
     }
     canvas.drawRRect(shape, Paint()..color = ware.edge);
-    final face = shape.deflate(line);
+    _face(canvas, shape.deflate(line), ware);
+  }
+
+  /// What the number is on. The light falls on it from above.
+  static void _face(Canvas canvas, RRect face, Ware ware) {
     canvas.drawRRect(face, Paint()..color = ware.main);
-    // The light falls on it from above.
     canvas.drawRRect(
       face,
       Paint()
@@ -493,16 +496,20 @@ abstract class VesselLook extends Look {
     }
   }
 
+  /// It looks like what a card costs. As it lies over vessels of the same colour, there is
+  /// a pale line round it, and a thin dark one round that.
   @override
-  void label(Canvas canvas, Size size) {
+  void label(Canvas canvas, Size size, Resource? resource) {
     final at = size.center(Offset.zero);
     final r = size.shortestSide / 2;
-    canvas.drawCircle(at, r, Paint()..color = finish.metal);
-    canvas.drawCircle(at, r * 0.87, Paint()..color = finish.boardDeep);
+    canvas.drawCircle(at, r, Paint()..color = finish.shade);
+    canvas.drawCircle(at, r * 0.94, Paint()..color = finish.words);
+    final face = Rect.fromCircle(center: at, radius: r * 0.83);
+    _face(canvas, rounded(face, face.width / 2), wareOf(resource));
   }
 
   @override
-  Lettering get labelInk => (colour: finish.words, line: null);
+  Lettering labelInk(Resource? resource) => count(resource, lit: true);
 
   // ---- the hands
 

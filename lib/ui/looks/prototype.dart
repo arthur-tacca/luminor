@@ -449,11 +449,11 @@ class Prototype extends Look {
   }
 
   @override
-  void label(Canvas canvas, Size size) =>
+  void label(Canvas canvas, Size size, Resource? resource) =>
       _box(canvas, size, BoxDecoration(color: ground, shape: BoxShape.circle));
 
   @override
-  Lettering get labelInk => (colour: _white, line: null);
+  Lettering labelInk(Resource? resource) => (colour: _white, line: null);
 
   // ---- the hands
 

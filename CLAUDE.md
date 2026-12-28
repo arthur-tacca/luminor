@@ -145,8 +145,13 @@ to the visual design.
   players there are three on the table, three more straight on those, and the seventh on
   top. All of that was asked for. At first they stood side by side in some disorder. What
   is in each can be told, but not always at once how many there are. The ones on top are
-  the first to be taken, and the others stay where they are. A cluster has a label like
-  that of a pile, and a tap on whatever is seen of it takes one.
+  the first to be taken, and the others stay where they are. A tap on whatever is seen of
+  a cluster takes one, and so does one on its label.
+- That label is by the left side of the stack, in the colour of what is in it. It is at the
+  least as large as the numbers in what a card costs, and larger where the tokens are. Both
+  were asked for: at first it was small, and the same for all of them. It is low enough to
+  hide nothing of what is in the vessels, and keeps clear of the cards. The label of a pile
+  of chips lies on those, and has no need of a colour.
 - Those of a kind stand as close together as their shapes let them, which was asked for
   too. So the long ones are closer from front to back than side by side. But nothing ever
   goes into anything else.
@@ -739,6 +744,10 @@ token is the thing itself and no picture of it on a chip.
   chests. Then it was asked for that they are tightly packed, and it is the dark line round
   each that tells it from the next. The red ones are a little further apart from front to
   back than their shape needs, as the silk hangs down there.
+- The number by a stack looks like one in what a card costs, with the colour of the resource
+  behind it. As it lies over barrels of the same colour, there is a pale line round it. It
+  was left open whether the colour is to be behind it or round it. With only a line in
+  the colour round something dark it was not told as quickly.
 - A barrel is only 5 mm across on a phone, and what is in it is to be told there. So
   there are a few large things in each, and nothing that is small. There were
   pearls and cakes of indigo at first, and nobody could make those out.
@@ -1028,6 +1037,7 @@ was, for looking at the game with nothing printed on it.
   what is seen of it and a little round that (`BoardLayout.reaches`). That goes by the
   corners of the tokens (`Shade.corners`), and by how many there are of each. It can be
   beyond the edge of the table, so what has the places to tap in it is wider than that.
+  The label of each (`BoardLayout.countAt`) is over all of them, and counts for its own.
 - How far open a wild token is, where it can be shut, is asked of `Motion.openness`,
   and goes by which of them are on their way. There is a picture of the chest for each
   of six steps of that (`LIDS` in `barrels.py`, `lidsOf` in the look).

@@ -565,5 +565,5 @@ class Cluster {
   double get high => spots.map((spot) => spot.lift + stature.top).reduce(max);
 
   /// Where the number of them is: at the left, before the first of them.
-  Offset get label => foot.topLeft + Offset(-0.04, foot.height * 0.42);
+  Offset get label => foot.topLeft + Offset(-0.04, foot.height * 0.52);
 }

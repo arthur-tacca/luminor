@@ -355,29 +355,41 @@ class _ShadowPainter extends CustomPainter {
       old.shadow.darkness != shadow.darkness;
 }
 
-/// A small round label with a number: how many tokens a pile holds.
+/// A small round label with a number: how many tokens there are of a resource in the
+/// supply, or of the wild ones.
 class CountBadge extends StatelessWidget {
-  const CountBadge(this.count, {super.key});
+  const CountBadge(
+    this.count, {
+    super.key,
+    required this.resource,
+    this.filled = false,
+  });
 
   final int count;
+  final Resource? resource;
+
+  /// With a number as large as there is room for.
+  final bool filled;
 
   @override
   Widget build(BuildContext context) {
-    final ink = lookOf(context).labelInk;
+    final ink = lookOf(context).labelInk(resource);
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = constraints.biggest.shortestSide;
         return Drawn(
-          (look, canvas, size) => look.label(canvas, size),
+          (look, canvas, size) => look.label(canvas, size, resource),
+          of: resource,
           child: Center(
             child: Padding(
-              padding: EdgeInsets.all(size * 0.14),
+              padding: EdgeInsets.all(size * (filled ? 0.12 : 0.14)),
               child: FitText(
                 '$count',
-                size: size * 0.66,
+                size: size * (filled ? 0.78 : 0.66),
                 colour: ink.colour,
                 outline: ink.line,
                 bold: true,
+                figures: filled,
               ),
             ),
           ),

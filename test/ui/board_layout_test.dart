@@ -1540,6 +1540,21 @@ void main() {
       });
     });
 
+    /// Whether what is seen at a point of the table is the label with a number, to the very
+    /// edge of that or [but] for so much of it.
+    bool isLabel(
+      BoardLayout layout,
+      int kind,
+      int count,
+      Offset at, {
+      double but = 0,
+    }) {
+      if (count == 0) return false;
+      final label = layout.countAt(kind, count);
+      final seen = layout.camera.project(at, 0);
+      return (seen - label.center).distance < label.width / 2 * (1 - but);
+    }
+
     test('are tapped where they are seen, and nowhere else, however many there are', () {
       final random = Random(7);
       everywhere((layout, look, size, players, reason) {
@@ -1573,9 +1588,15 @@ void main() {
             // Where what is in it would be seen, and the middle of its side.
             for (final height in [lift + rim, lift + rim / 2]) {
               final at = layout.camera.topOf(foot, height);
-              final (seen, _, depth: _, seen: _) = there.lastWhere(
-                (token) => token.seen.contains(at),
-              );
+              // The labels are over all of them.
+              bool under(int kind, {double but = 0}) =>
+                  isLabel(layout, kind, many[kind], at, but: but);
+              final kinds = [for (var i = 0; i < tokenKinds; i++) i];
+              // Nobody can tell what is right at the edge of one.
+              if (kinds.any((i) => under(i) != under(i, but: 0.04))) continue;
+              final seen =
+                  kinds.where(under).firstOrNull ??
+                  there.lastWhere((token) => token.seen.contains(at)).$1;
               for (var other = 0; other < tokenKinds; other++) {
                 expect(
                   reaches[other].contains(at),
@@ -1602,6 +1623,97 @@ void main() {
                 reason: reason,
               );
             }
+          }
+        }
+      });
+    });
+
+    test('have their number by them, at least as large as what a card costs, where it '
+        'hides nothing of what is in them. A tap on it takes one of them', () {
+      everywhere((layout, look, size, players, reason) {
+        final many = [
+          for (var kind = 0; kind < tokenKinds; kind++) countOf(kind, players),
+        ];
+        final reaches = layout.reaches(
+          many,
+          (kind) => look.tokenShade(resourceOf(kind)).corners,
+        );
+        final labels = [
+          for (final (kind, count) in many.indexed) layout.countAt(kind, count),
+        ];
+        final far = layout.camera.scaleAt(Offset.zero, 0);
+        // The middle of all that is in one of them, wherever that is seen.
+        final there = [
+          for (final (kind, count) in many.indexed)
+            for (var level = 0; level < count; level++)
+              (
+                depth: layout.depthOf(InPile(kind, level)),
+                seen: seenOf(layout, look, kind, level),
+                what: layout.camera.topOf(
+                  layout.pileToken(kind, level).center,
+                  layout.pileLift(kind, level) +
+                      look.statureOf(resourceOf(kind))!.rim * layout.token,
+                ),
+              ),
+        ];
+        final contents = [
+          for (final (:depth, seen: _, :what) in there)
+            if (!there.any(
+              (other) => other.depth > depth && other.seen.contains(what),
+            ))
+              what,
+        ];
+        expect(contents.length, greaterThanOrEqualTo(tokenKinds));
+        for (final (kind, label) in labels.indexed) {
+          expect(label.width, closeTo(label.height, 0.001));
+          expect(
+            label.width,
+            greaterThan(max(12.99, layout.card.width * far * 0.279)),
+            reason: reason,
+          );
+          expect(within(label, layout.view), isTrue, reason: '$reason: $kind');
+          for (final (other, another) in labels.indexed) {
+            if (other == kind) continue;
+            expect(
+              (another.center - label.center).distance,
+              greaterThan((another.width + label.width) / 2),
+              reason: '$reason: $kind and $other',
+            );
+          }
+          final at = layout.camera.unproject(label.center);
+          for (final (other, reach) in reaches.indexed) {
+            expect(
+              reach.contains(at),
+              other == kind,
+              reason: '$reason: the number of $kind, and $other',
+            );
+          }
+          for (final what in contents) {
+            expect(
+              isLabel(layout, kind, many[kind], what),
+              isFalse,
+              reason: '$reason: what is seen at $what, behind that of $kind',
+            );
+          }
+          // Not even close to a card, on the table that is seen there.
+          for (final card in [for (final row in layout.cards) ...row]) {
+            final seen = [
+              for (final corner in [
+                card.topLeft,
+                card.topRight,
+                card.bottomRight,
+                card.bottomLeft,
+              ])
+                layout.camera.project(corner, 0),
+            ];
+            expect(
+              shared(
+                Path()..addPolygon(seen, true),
+                Path()..addOval(label.inflate(1)),
+              ).isEmpty,
+              isTrue,
+              reason: '$reason: $kind and the card at $card',
+            );
           }
         }
       });

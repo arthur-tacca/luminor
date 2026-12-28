@@ -331,7 +331,7 @@ abstract class IllustratedLook extends Look {
   }
 
   @override
-  void label(Canvas canvas, Size size) {
+  void label(Canvas canvas, Size size, Resource? resource) {
     final box = Offset.zero & size;
     canvas.drawOval(box, Paint()..color = ink);
     canvas.drawOval(
@@ -341,7 +341,7 @@ abstract class IllustratedLook extends Look {
   }
 
   @override
-  Lettering get labelInk => (colour: paper, line: null);
+  Lettering labelInk(Resource? resource) => (colour: paper, line: null);
 
   @override
   void sign(Canvas canvas, Size size) {

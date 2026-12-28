@@ -400,6 +400,16 @@ class BoardLayout {
   /// How far round a stack a tap counts as well, in widths of a token.
   static const double _roundStacks = 0.16;
 
+  /// How wide the label is with the number of tokens: on a pile and by a stack, as a share
+  /// of a token's width. By a stack it is no less than that share of a card's width, which
+  /// is what each number has in what a card costs. And how high up it is there, for as much
+  /// as a vessel is: that low it lies over the sides of them and not over what is in them.
+  static const double _countOnPile = 0.42;
+  static const double _countByStack = 0.6;
+  static const double _costOnCard = 0.28;
+  static const double _leastCount = 13;
+  static const double _countUp = 0.2;
+
   /// How much further apart clusters are that are side by side under the market, where
   /// there is room to spare, as a share of a token's width.
   static const double _columnsLoosened = 1.2;
@@ -823,7 +833,7 @@ class BoardLayout {
 
   /// Stacks may hide some of each other. All that is seen of one is its own, and so are a
   /// little round that and where the ones have stood that are gone, but not what is seen
-  /// of others there.
+  /// of others there. The number of each lies over all of them, and is its own as well.
   List<Path> _reachesOfStacks(
     List<int> many,
     List<(Offset, double)> Function(int kind) cornersOf,
@@ -887,14 +897,31 @@ class BoardLayout {
         shown[kind] = without(shown[kind], whole[nearer]);
       }
     }
+    final counts = [
+      for (final (kind, count) in many.indexed)
+        count > 0 ? _under(countAt(kind, count)) : Path(),
+    ];
     return [
       for (final (kind, path) in wider.indexed)
-        [
-          for (final (other, theirs) in shown.indexed)
-            if (other != kind) theirs,
-        ].fold(path, without),
+        Path.combine(
+          PathOperation.union,
+          [
+            for (var other = 0; other < tokenKinds; other++)
+              if (other != kind) ...[shown[other], counts[other]],
+          ].fold(path, without),
+          counts[kind],
+        ),
     ];
   }
+
+  /// The part of the table that a circle on the screen lies over.
+  Path _under(Rect circle) => Path()
+    ..addPolygon([
+      for (var i = 0; i < 16; i++)
+        camera.unproject(
+          circle.center + Offset.fromDirection(i * pi / 8, circle.width / 2),
+        ),
+    ], true);
 
   /// What a draw pile of so many [cards] stands on. Its front, which is the back of the
   /// first card, is always in the same place, at the side of the market.
@@ -1285,21 +1312,31 @@ class BoardLayout {
     return (seen(to) - seen(from)).distance / _across;
   }
 
-  /// Where the number of tokens of a kind is, on the table and above it, if there
-  /// are so many of them: over the far left of the top of their pile, or before the
-  /// left side of their cluster, wherever that ends.
-  (Offset, double) countAt(int kind, int count) {
-    if (clusters.piled) {
-      final top = pileToken(kind, count - 1);
-      return (
-        top.center - Offset(0.33, 0.33) * top.width,
-        count * tokenThickness,
-      );
-    }
+  /// Where the number of tokens of a kind is on the screen, if there are so many of
+  /// them: over the far left of the top of their pile, or before the left side of their
+  /// stack, wherever that ends. It keeps clear of the cards, and of the edge of the view.
+  Rect countAt(int kind, int count) {
     final Cluster(:label, :stature) = clusters.kinds[kind];
-    return (
-      _ranks[kind ~/ clusters.abreast] + label * token,
-      stature.rim * token * 0.63,
+    final (at, height, wide) = clusters.piled
+        ? (
+            pileToken(kind, count - 1).center - Offset(0.33, 0.33) * token,
+            count * tokenThickness,
+            token * _countOnPile,
+          )
+        : (
+            _ranks[kind ~/ clusters.abreast] + label * token,
+            stature.rim * token * _countUp,
+            max(token * _countByStack, card.width * _costOnCard),
+          );
+    final radius = max(_leastCount, wide * camera.scaleAt(at, height)) / 2;
+    final seen = camera.project(at, height);
+    final market = Offset(cards.first.last.right, camera.unproject(seen).dy);
+    final edge = clusters.place == ClusterPlace.beside
+        ? camera.project(market).dx + gap
+        : view.left;
+    return Rect.fromCircle(
+      center: Offset(max(seen.dx, edge + radius), seen.dy),
+      radius: radius,
     );
   }
 

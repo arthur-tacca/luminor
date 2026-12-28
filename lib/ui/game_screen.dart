@@ -627,32 +627,29 @@ class _GameScreenState extends State<GameScreen>
     );
   }
 
-  /// The numbers on the supply piles: how many tokens lie in each, unless
-  /// it is empty. They are labels, not part of the table: each stands
-  /// upright at the far left of the top of its pile, or at the edge of its
-  /// cluster.
+  /// The numbers of the tokens in the supply: how many there are of each kind,
+  /// unless there are none. They are labels, not part of the table: each stands
+  /// upright on its pile, or by its stack, where it has the colour of that.
   List<Widget> _counts(BoardLayout layout) {
-    final camera = layout.camera;
+    final byStacks = !layout.clusters.piled;
     return [
       for (var kind = 0; kind < tokenKinds; kind++)
         if (_motion.lyingInPile(kind) case final count when count > 0)
           () {
-            final (corner, height) = layout.countAt(kind, count);
-            final size = max(
-              13.0,
-              layout.token * camera.scaleAt(corner, height) * 0.42,
-            );
+            final place = layout.countAt(kind, count);
             return Positioned.fromRect(
-              rect: Rect.fromCenter(
-                center: camera.project(corner, height),
-                width: size,
-                height: size,
-              ),
+              rect: place,
               child: IgnorePointer(
                 child: ExcludeSemantics(
                   child: Lasting(
-                    of: (count, size),
-                    builder: () => Pictured(child: CountBadge(count)),
+                    of: (kind, count, place.size, byStacks),
+                    builder: () => Pictured(
+                      child: CountBadge(
+                        count,
+                        resource: resourceOf(kind),
+                        filled: byStacks,
+                      ),
+                    ),
                   ),
                 ),
               ),

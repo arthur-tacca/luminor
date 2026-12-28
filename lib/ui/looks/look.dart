@@ -307,9 +307,10 @@ abstract class Look {
   /// A few tokens one over another, of no kind in particular.
   void anyTokens(Canvas canvas, Size size);
 
-  /// The label on a pile of tokens, with their number.
-  void label(Canvas canvas, Size size);
-  Lettering get labelInk;
+  /// The label with the number of tokens of a resource that there are in the supply, or of
+  /// the wild ones. It is on their pile, or by their stack.
+  void label(Canvas canvas, Size size, Resource? resource);
+  Lettering labelInk(Resource? resource);
 
   // ---- the hands
 
