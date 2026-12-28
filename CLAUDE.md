@@ -104,12 +104,17 @@ to the visual design.
   makes room for it now.
 - On the table, the market is four cards for each tier, with the draw piles to the
   left of it. The supply is to the right of it, two piles abreast, and the patrons are
-  beyond that, under the buttons in the corner, in rows of two or three. On a screen
-  that is held upright, and on any other where that leaves the cards larger, the
-  supply is under the market and the patrons are in a row beyond it. The piles are
-  most often three abreast there, and share out the width of the market.
-- A tile is four fifths as wide as a card at the most. It is smaller where the cards
-  need the room, but always large enough to be read.
+  beyond that, under the buttons in the corner, in rows of two or three. Where they are
+  larger for it, the first is by itself beside those buttons. On a screen that is held
+  upright, and on any other where that leaves the cards larger, the supply is under the
+  market and the patrons are in a row beyond it. The piles are most often three abreast
+  there, and share out the width of the market.
+- A tile is to be four fifths as wide as a card, and is never wider. The cards come
+  first: they are as large as if the tiles took hardly any room. What those leave is
+  shared by the tiles and the tokens. Where it is not enough, both are smaller than they
+  are to be by about the same share. That was asked for: beside the market the tiles were
+  only half as wide as a card with three or four players. The tokens were to make room for
+  them, but the cards were not.
 - Things lie loosely on the table, with some space between them and around them all,
   and more between the market, the supply and the patrons. How much each gets is in
   one place in `BoardLayout`, as shares of a card's width. Where there is room to
@@ -152,13 +157,13 @@ to the visual design.
   would hide the one before it.
 - Clusters need more of the table than piles, but are in the same places. The cards are
   hardly any smaller for it, and the hands are the same as ever. The tokens are to be
-  about two fifths as wide as a card, however many play. Where there is too little room
-  for that, a stack is seen over some of the one behind it, and over the very edge of a
-  patron. What leans outward goes on as far as the edge of the screen, but all of them
-  stand on the table. All of that was asked for: while nothing hid anything, the tokens
-  were a quarter smaller with three or four players than with two. Of the cards nothing
-  is ever hidden, and what is on top of each stack is always seen. Where there is more
-  room no stack hides anything.
+  about two fifths as wide as a card, however many play, or about a third where the
+  patrons need the room. Where there is too little of that, a stack is seen over some of
+  the one behind it, and over the very edge of a patron. What leans outward goes on as
+  far as the edge of the screen, but all of them stand on the table. All of that was
+  asked for: while nothing hid anything, the tokens were a quarter smaller with three or
+  four players than with two. Of the cards nothing is ever hidden, and what is on top of
+  each stack is always seen. Where there is more room no stack hides anything.
 - Where the wild tokens can be shut, as the chests in Plunder can, no more than one
   is ever open: the one that is staged with a card, or else the top one in the
   supply. When that has been reserved it shuts on its way to the hand, and then the
@@ -930,8 +935,8 @@ was, for looking at the game with nothing printed on it.
   nothing of the platform. The game has `Immersive` itself. It tells the
   layout how many buttons there are in its corner (`cornerCount`), and gets a
   place for each (`BoardLayout.corner`), the last one furthest right. They change
-  nothing about the table: should there be too little room beside the cards, they are
-  narrower.
+  nothing about the table: should there be too little room beside the cards or a patron,
+  they are narrower.
 - `FinalRoundNotice` announces the final round. It goes by the game changing
   while it is on show, so a game that is come back to does not announce it
   again, though the hands still say who has finished. That is a rule
@@ -1006,6 +1011,11 @@ was, for looking at the game with nothing printed on it.
   best balance of the cards and the tokens, in which the cards count for a good deal more
   (`_Search`). Piles are clusters as well, that can be in as many places
   (`Clusters.piles`).
+- The patrons need little room in all that. How large they are is found out after it, with
+  cards of the size that they have by then (`_Search._withLargerTiles`). That goes through
+  how many of them are side by side and whether the first is beside the buttons in the
+  corner, and takes the best balance of them and the tokens. So a change there never makes
+  a card any smaller.
 - The ranks of the clusters are far enough apart for nothing to be hidden, if there is room
   for that. If there is not, they are only as much closer as it takes (`Clusters.spread`),
   and never so close that their feet would touch. That is only for tokens that are no wider

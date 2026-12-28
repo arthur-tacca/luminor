@@ -849,8 +849,8 @@ void main() {
   });
 
   test(
-    'the patrons are beyond the supply and under the buttons in the corner, or '
-    'in a row beyond the market',
+    'the patrons are beyond the supply, in rows under the buttons in the corner '
+    'or with the first beside those, or all in one row beyond the market',
     () {
       for (final size in sizes) {
         for (final (players, vessels) in tables) {
@@ -858,24 +858,40 @@ void main() {
           final patrons = layout.patrons;
           final reason = '$size, $players players, ${vessels?.name}';
           expect(patrons, hasLength(players + 1));
-          for (final patron in patrons) {
-            expect(patron.width, closeTo(layout.patron, 0.001));
-          }
           final market = layout.cards.last.first.expandToInclude(
             layout.cards.first.last,
           );
           if (layout.clusters.place == ClusterPlace.beside) {
-            final rows = {for (final patron in patrons) patron.top};
-            expect(rows, hasLength(players == 2 ? 1 : 2), reason: reason);
-            final under = layout.camera.unproject(
-              layout.corner.last.bottomLeft,
-            );
-            for (final patron in patrons) {
+            final under = layout.camera
+                .unproject(layout.corner.last.bottomLeft)
+                .dy;
+            final first = patrons.first;
+            final besideButtons = first.top < under;
+            for (final (i, patron) in patrons.indexed) {
               expect(patron.left, greaterThan(market.right), reason: reason);
-              expect(patron.top, greaterThan(under.dy), reason: reason);
               for (final pile in layout.piles) {
                 expect(patron.bottom, lessThan(pile.top), reason: reason);
               }
+              if (i == 0) continue;
+              expect(patron.top, greaterThan(under), reason: reason);
+              // One after another from the left, and then on in the next row.
+              final last = patrons[i - 1];
+              if (patron.top == last.top) {
+                expect(patron.left, greaterThan(last.right), reason: reason);
+              } else {
+                expect(patron.top, greaterThan(last.bottom), reason: reason);
+                expect(patron.left, lessThan(last.right), reason: reason);
+              }
+            }
+            final rows = [
+              for (final top in {for (final patron in patrons) patron.top})
+                patrons.where((patron) => patron.top == top).length,
+            ];
+            expect(rows.reduce(max), inInclusiveRange(2, 3), reason: reason);
+            if (besideButtons) {
+              // By itself there, and in line with those that are under it.
+              expect(rows.first, 1, reason: reason);
+              expect(first.left, closeTo(patrons[1].left, 0.001));
             }
           } else {
             for (final (i, patron) in patrons.indexed) {
@@ -888,6 +904,23 @@ void main() {
               }
             }
           }
+        }
+      }
+    },
+  );
+
+  test(
+    'the patrons are large next to the cards on a phone on its side, however '
+    'many play',
+    () {
+      for (final size in phones) {
+        for (final (players, vessels) in tables) {
+          final layout = layoutFor(size, players, vessels: vessels);
+          expect(
+            layout.patron / layout.card.width,
+            greaterThan(0.6),
+            reason: '$size, $players players, ${vessels?.name}',
+          );
         }
       }
     },
@@ -1608,7 +1641,7 @@ void main() {
         if (!phones.contains(size)) return;
         expect(
           layout.token / layout.card.width,
-          greaterThan(0.36),
+          greaterThan(0.31),
           reason: reason,
         );
       });

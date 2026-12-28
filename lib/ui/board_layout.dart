@@ -247,10 +247,11 @@ class MoveButtons {
 /// The market is a draw pile and four cards for each tier. A pile stands on its
 /// long edge at the left end of its row, with the backs of the cards towards
 /// the market, and so it takes little of the width. The supply is to the right
-/// of the market, with the patrons beyond it under the buttons in the corner.
-/// Or, where that leaves the cards larger, the supply is under the market and
-/// the patrons are in a row beyond it. Nothing ever scrolls: the cards are made
-/// as large as the view allows.
+/// of the market, with the patrons beyond it, in rows under the buttons in the
+/// corner or the first of them beside those. Or, where that leaves the cards
+/// larger, the supply is under the market and the patrons are in a row beyond
+/// it. Nothing ever scrolls: the cards are made as large as the view allows, and
+/// the patrons as large as that leaves room for.
 ///
 /// How the tokens stand is a matter of the look: chips lie in piles, and vessels
 /// stand in neat stacks ([Clusters]). Of all the ways that there are to have them
@@ -298,7 +299,7 @@ class BoardLayout {
     hand = fit.hand;
     view = fit.view;
     panels = _layPanels(inner, playerCount);
-    _layTable(fit, patronCount, (_corner * growth).roundToDouble());
+    _layTable(fit, (_corner * growth).roundToDouble());
 
     Seen seen(int kind) => this.clusters.kinds[kind].seenFrom(leanOf(kind));
     final all = [for (final resource in Resource.values) seen(resource.index)];
@@ -368,7 +369,7 @@ class BoardLayout {
   static const double _before = 0.11;
 
   /// Between the market and what is to the right of it. Vessels can stand closer to it, as
-  /// they lean away from it.
+  /// they lean away from it, and so can a patron beside the buttons in the corner.
   static const double _groupsApart = 0.24;
   static const double _vesselsApart = 0.16;
 
@@ -377,6 +378,10 @@ class BoardLayout {
   static const double _tilesApart = 0.1;
   static const double _underCorner = 0.05;
   static const double _underTiles = 0.12;
+
+  /// Between a patron that is beside those buttons and the far edge of the table. Most
+  /// tables have a border there, that is as wide as [_around].
+  static const double _tileFromEdge = 0.15;
 
   /// Between patrons that are beyond the market and that, and between the market and
   /// what is seen of a supply under it.
@@ -418,9 +423,14 @@ class BoardLayout {
   static const double deckOut = 0.5;
   static const double _slotLonger = 0.022;
 
-  /// How wide a patron tile is at the most, as a share of a card's width. It is
-  /// square on every screen, wherever it lies.
+  /// How wide a patron tile is to be, and is at the most, as a share of a card's
+  /// width. It is square on every screen, wherever it lies.
   static const double _tileShare = 0.8;
+
+  /// How wide the buttons in the corner are for their height, where there is room for
+  /// that, and how wide they are at the least if a patron is beside them.
+  static const double _cornerShape = 1.25;
+  static const double _cornerLeast = 0.9;
 
   /// How far what is staged is from what is behind it, as a share of a
   /// card's height: enough for it to throw a little shadow there. And how
@@ -549,7 +559,7 @@ class BoardLayout {
     ];
   }
 
-  void _layTable(_Fit fit, int patronCount, double cornerHigh) {
+  void _layTable(_Fit fit, double cornerHigh) {
     final room = Camera.roomIn(view.size);
     table = Offset.zero & room;
     camera = Camera.over(table, view);
@@ -558,9 +568,9 @@ class BoardLayout {
     cardThickness = max(1.6, card.height * 0.02);
     token = fit.token;
     if (fit.way.place == ClusterPlace.beside) {
-      _layBeside(fit, room, patronCount);
+      _layBeside(fit, room);
     } else {
-      _layUnder(fit, room, patronCount);
+      _layUnder(fit, room);
     }
     patron = patrons.first.width;
     patronThickness = max(2.0, patron * 0.08);
@@ -585,9 +595,6 @@ class BoardLayout {
         ),
     ];
   }
-
-  /// How wide a button in the corner is for its height, where there is room for that.
-  static const double _cornerShape = 1.25;
 
   /// The market, with its draw piles to the left of it.
   void _layMarket(
@@ -614,7 +621,7 @@ class BoardLayout {
   }
 
   /// The supply to the right of the market, and the patrons beyond it.
-  void _layBeside(_Fit fit, Size room, int patronCount) {
+  void _layBeside(_Fit fit, Size room) {
     final Size(:width, :height) = card;
     clusters = fit.way;
 
@@ -631,17 +638,9 @@ class BoardLayout {
 
     // Of the width, what the supply and the patrons do not need goes between the
     // columns first.
-    final tile = fit.tile;
-    final between = max(gap, width * _tilesApart);
-    final inRow = _Search.tilesInRow(patronCount);
+    final (wide: tile, :abreast, :beside) = fit.tiles;
     final leastGap = max(gap, width * _cardsApart);
-    final spareW = [
-      _Search.besideMarket(room, width, gap, fit.left) -
-          inRow * tile -
-          (inRow - 1) * between +
-          width * _around / 2,
-      fit.spare,
-    ].reduce(min);
+    final spareW = min(fit.spare, fit.spareTiles);
     final colGap = (leastGap + (spareW / 7).clamp(0.0, width * _cardsLoosened))
         .floorToDouble();
     _layMarket(fit.left, top, colGap: colGap, rowGap: rowGap);
@@ -653,31 +652,39 @@ class BoardLayout {
     final middle = (market + room.width) / 2;
     final centred = middle - clusters.wide * token / 2;
     final least = market + width * _vesselsApart;
-    final most = least + fit.spare - marketSize * (colGap - leastGap);
+    final taken = marketSize * (colGap - leastGap);
+    final most = least + fit.spare - taken;
     _layClusters(
       clusters.piled ? centred : max(least, min(most, centred + token * 0.1)),
       fit.supplyFrom,
       room.height - width * _clusterEdge,
       over: overTiles(width, tile),
     );
+
+    // A patron beside the buttons in the corner is in line with the first of the rows
+    // under it, and all of them are as far to the left as it takes for that.
+    final between = max(gap, width * _tilesApart);
+    double line(int count) => count * tile + (count - 1) * between;
+    final first = min(
+      middle - line(abreast) / 2,
+      least + fit.spareTiles - taken,
+    );
     patrons = [
-      for (var i = 0; i < patronCount; i++)
-        () {
-          final row = i ~/ inRow;
-          final count = min(inRow, patronCount - row * inRow);
-          final line = count * tile + (count - 1) * between;
-          return Rect.fromLTWH(
-            middle - line / 2 + (i % inRow) * (tile + between),
-            fit.tilesFrom + row * (tile + between),
+      for (final (row, (:from, :count)) in fit.tileRows.indexed)
+        for (var i = 0; i < count; i++)
+          Rect.fromLTWH(
+            first +
+                (beside && row == 0 ? 0 : (line(abreast) - line(count)) / 2) +
+                i * (tile + between),
+            from,
             tile,
             tile,
-          );
-        }(),
+          ),
     ];
   }
 
   /// The supply under the market, and the patrons in a row beyond that.
-  void _layUnder(_Fit fit, Size room, int patronCount) {
+  void _layUnder(_Fit fit, Size room) {
     final Size(:width, :height) = card;
     final leastGap = max(gap, width * _cardsApart);
     final deck = (width * _deckRoom).roundToDouble();
@@ -702,18 +709,17 @@ class BoardLayout {
     // The depth that there is to spare goes between the rows, and between the market
     // and what is beyond it and before it.
     final least = 3 * height + 2 * width * _rowsApart;
+    final tile = fit.tiles.wide;
+    final row = fit.tileRows.single;
     final end = clusters.endFrom(
-      fit.tilesFrom +
-          fit.tile +
-          width * (_tilesBeyond + _clustersUnder) +
-          least,
+      row.from + tile + width * (_tilesBeyond + _clustersUnder) + least,
       camera,
       token,
       closer: closest(fit.way, width, token),
     );
     final spareH = max(0.0, room.height - width * _clusterEdge - end);
     final looser = min(spareH / 7, width * _rowsLoosened);
-    final top = (fit.tilesFrom + fit.tile + width * _tilesBeyond + 1.5 * looser)
+    final top = (row.from + tile + width * _tilesBeyond + 1.5 * looser)
         .floorToDouble();
     final rowGap = (width * _rowsApart + looser).floorToDouble();
     _layMarket(left, top, colGap: colGap, rowGap: rowGap);
@@ -726,16 +732,16 @@ class BoardLayout {
     // The patrons begin over the first card, as the far pile is seen to stand out over
     // what is beyond it.
     final between = max(gap, width * _tilesApart);
-    final line = patronCount * fit.tile + (patronCount - 1) * between;
+    final line = row.count * tile + (row.count - 1) * between;
     final from = cards.last.first.left;
     final first = max(from, min(fit.tilesTo, cards.last.last.right) - line);
     patrons = [
-      for (var i = 0; i < patronCount; i++)
+      for (var i = 0; i < row.count; i++)
         Rect.fromLTWH(
-          (from + first) / 2 + i * (fit.tile + between),
-          fit.tilesFrom,
-          fit.tile,
-          fit.tile,
+          (from + first) / 2 + i * (tile + between),
+          row.from,
+          tile,
+          tile,
         ),
     ];
   }
@@ -1833,10 +1839,11 @@ class _Fit {
     required this.card,
     required this.token,
     required this.left,
-    required this.tile,
-    required this.tilesFrom,
-    required this.tilesTo,
+    required this.tiles,
+    required this.tileRows,
     required this.supplyFrom,
+    this.tilesTo = 0,
+    this.spareTiles = 0,
     this.spare = 0,
   }) : sharing = shares.sharing,
        hand = shares.hand,
@@ -1853,31 +1860,40 @@ class _Fit {
   /// How the tokens stand.
   final Clusters way;
 
-  /// How wide a card, a token and a patron tile are.
+  /// How wide a card and a token are.
   final double card;
   final double token;
-  final double tile;
 
   /// How much there is at the least to the left of the draw piles.
   final double left;
 
-  /// How far off the patrons begin, and how far to the right they can go if they are
-  /// in a row beyond the market. And how far off the supply is seen to begin, if that
-  /// is beside it.
-  final double tilesFrom;
+  /// How the patrons lie, how far off each row of them begins and how many are in it. And
+  /// how far to the right they can go if they are in one beyond the market.
+  final _Tiles tiles;
+  final List<({double from, int count})> tileRows;
   final double tilesTo;
+
+  /// How far off the supply is seen to begin, if that is beside the market.
   final double supplyFrom;
 
-  /// How much further from the market a supply beside that could be.
+  /// How much further from the market a supply beside that could be, and the patrons.
   final double spare;
+  final double spareTiles;
 }
+
+/// How wide the patrons are, how many of them are side by side, and whether they begin
+/// beside the buttons in the corner and not under those. Next to the market that is only
+/// the first of them, and the others are in rows under it.
+typedef _Tiles = ({double wide, int abreast, bool beside});
 
 /// The screen shared out for cards of some size.
 typedef _Shares = ({Sharing sharing, PanelLayout hand, Rect view, Rect stage});
 
 /// Looks for the best way to lay everything out: the one with the largest cards. The
 /// larger those are, the less room is left to the tokens, so it is a balance of the
-/// two, in which the cards count for a good deal more.
+/// two, in which the cards count for a good deal more. The patrons need little room at
+/// first. How large they are to be is a matter between them and the tokens alone, once the
+/// size of the cards is settled.
 class _Search {
   _Search({
     required this.inner,
@@ -1915,6 +1931,12 @@ class _Search {
   /// How much more the size of the cards counts than that of the tokens.
   static const double _cardsCount = 4;
 
+  /// Of the patrons and the tokens, how much the one counts that is nearer to the width it
+  /// is to have than the other. And how good patrons are that do not fill their last row,
+  /// next to those that do.
+  static const double _otherCounts = 0.4;
+  static const double _ragged = 0.9;
+
   /// How much larger the cards have to be for what is staged to have a strip of its own,
   /// or for the hands to go along the bottom.
   static double _worth(Sharing sharing) => switch (sharing) {
@@ -1935,7 +1957,14 @@ class _Search {
   /// often height to spare then.
   static const double _larger = 1.25;
 
+  /// The size of the cards is found first, and nothing makes them smaller after that.
   _Fit get best {
+    final fit = _withLargestCards;
+    return fit == null ? _tiny : _withLargerTiles(fit);
+  }
+
+  /// The best balance of the cards and the tokens, with patrons that need little room.
+  _Fit? get _withLargestCards {
     _Fit? best;
     var good = 0.0;
     // First with patrons and tokens that are large enough to see what is on them, and in
@@ -1961,9 +1990,7 @@ class _Search {
             if (shares == null) continue;
             for (final way in ways) {
               final tile = leastTile * leastTileFor(card);
-              final plan = way.place == ClusterPlace.beside
-                  ? _Beside(this, shares, way, card, tile)
-                  : _Under(this, shares, way, card, tile);
+              final plan = _Plan.of(this, shares, way, card, leastTile: tile);
               final token = plan.largest(max(card * least, good / weight));
               if (token == null) continue;
               good = weight * token;
@@ -1973,7 +2000,54 @@ class _Search {
         }
       }
     }
-    return best ?? _tiny;
+    return best;
+  }
+
+  /// The same cards with larger patrons, for which the tokens may have to be smaller. Each
+  /// of the two has a width that it is to have: patrons and chips the most that they may
+  /// have, and vessels that up to which they can hide some of each other. Where there is
+  /// too little room for that, both are smaller by about the same share.
+  _Fit _withLargerTiles(_Fit fit) {
+    final _Fit(:sharing, :hand, :view, :stage, :card) = fit;
+    final shares = (sharing: sharing, hand: hand, view: view, stage: stage);
+    final beside = fit.way.place == ClusterPlace.beside;
+    final fullTile = (card * BoardLayout._tileShare).floorToDouble();
+    final fullToken =
+        card * (fit.way.piled ? _suitedToken : BoardLayout._fullVessel);
+    final leastToken = fit.token < card * _leastToken
+        ? 0.0
+        : card * _leastToken;
+
+    // The one that is further from its width counts for the most.
+    double rated(double token, double tile) {
+      final (one, other) = (token / fullToken, tile / fullTile);
+      return min(one, other) * pow(max(one, other), _otherCounts);
+    }
+
+    var best = fit;
+    var good = rated(fit.token, fit.tiles.wide);
+    for (final way in ways.where((way) => way.place == fit.way.place)) {
+      for (final abreast in beside ? const [2, 3] : [patrons]) {
+        for (final besideCorner in const [false, true]) {
+          final inRows = patrons - (beside && besideCorner ? 1 : 0);
+          final liked = inRows % abreast == 0 ? 1.0 : _ragged;
+          for (var wide = fullTile; wide > fit.tiles.wide; wide--) {
+            // With patrons that small it is no better however large the tokens.
+            if (liked * rated(card * _suitedToken, wide) <= good) break;
+            final tiles = (wide: wide, abreast: abreast, beside: besideCorner);
+            final plan = _Plan.of(this, shares, way, card, tiles: tiles);
+            final token = plan.largest(leastToken);
+            if (token == null) continue;
+            final now = liked * rated(token, wide);
+            // Of those that are as good as each other the first is taken.
+            if (now < good * 1.002) continue;
+            good = now;
+            best = plan.withTokens(token);
+          }
+        }
+      }
+    }
+    return best;
   }
 
   /// What there is on a screen that has no room for anything.
@@ -1993,9 +2067,8 @@ class _Search {
     card: 8,
     token: 4,
     left: 2,
-    tile: 6,
-    tilesFrom: 0,
-    tilesTo: 8,
+    tiles: (wide: 6, abreast: patrons, beside: false),
+    tileRows: [(from: 0, count: patrons)],
     supplyFrom: 8,
   );
 
@@ -2092,9 +2165,6 @@ class _Search {
     }
   }
 
-  /// How many patrons lie side by side beyond a supply that is beside the market.
-  static int tilesInRow(int patrons) => patrons == 4 ? 2 : 3;
-
   /// What there is for them to the right of the market, on a table that has so much
   /// [room], if the columns of that are as close together as they may be.
   static double besideMarket(Size room, double card, double gap, double left) =>
@@ -2110,18 +2180,39 @@ class _Search {
 
 /// The table set out in one of the ways there are, with cards of some size.
 abstract class _Plan {
-  _Plan(this.search, this.shares, this.way, this.card, this.leastTile)
-    : room = Camera.roomIn(shares.view.size) {
+  _Plan(
+    this.search,
+    this.shares,
+    this.way,
+    this.card,
+    this._asked,
+    this.leastTile,
+  ) : room = Camera.roomIn(shares.view.size) {
     camera = Camera.over(Offset.zero & room, shares.view);
   }
+
+  factory _Plan.of(
+    _Search search,
+    _Shares shares,
+    Clusters way,
+    double card, {
+    _Tiles? tiles,
+    double leastTile = 0,
+  }) => way.place == ClusterPlace.beside
+      ? _Beside(search, shares, way, card, tiles, leastTile)
+      : _Under(search, shares, way, card, tiles, leastTile);
 
   final _Search search;
   final _Shares shares;
   final Clusters way;
   final double card;
 
-  /// The least that a patron may be.
+  /// How the patrons lie: as they are asked to, or else so that they need little room. And
+  /// the least that they may be wide then.
+  final _Tiles? _asked;
   final double leastTile;
+  late final _Tiles tiles = _asked ?? small;
+  _Tiles get small;
 
   /// How much of the table there is to be seen, and how.
   final Size room;
@@ -2146,6 +2237,25 @@ abstract class _Plan {
   late final double underCorner = camera
       .unproject(shares.view.topCenter.translate(0, search.corner))
       .dy;
+
+  /// As far to the right as this there is room beside the buttons in the corner, however
+  /// many those are, if they are no more than so wide for their height.
+  double leftOfCorner(double shape) => camera
+      .unproject(
+        Offset(
+          shares.view.right - 3 * (search.corner * shape + gap),
+          shares.view.top + search.corner,
+        ),
+      )
+      .dx;
+
+  /// How far off the first of the patrons begin. Any that are beside the buttons in the
+  /// corner are level with those, but not so near to the edge of the table as that would
+  /// have them if they are large.
+  double get tilesFrom => tiles.beside
+      ? max(card * fromEdge, (underCorner - tiles.wide) / 2).floorToDouble()
+      : underCorner + card * BoardLayout._underCorner;
+  double get fromEdge => BoardLayout._around;
 
   /// How far off the supply is seen to begin.
   double get supplyFrom;
@@ -2202,37 +2312,90 @@ abstract class _Plan {
 
 /// The supply to the right of the market, and the patrons beyond that.
 class _Beside extends _Plan {
-  _Beside(super.search, super.shares, super.way, super.card, super.leastTile);
+  _Beside(
+    super.search,
+    super.shares,
+    super.way,
+    super.card,
+    super._asked,
+    super.leastTile,
+  );
 
   late final double wide = _Search.besideMarket(room, card, gap, left);
 
-  /// Three are side by side in a row, whether or not there are as many.
-  late final double tile = min(
-    card * BoardLayout._tileShare,
-    (wide + card * BoardLayout._around / 2 - 2 * between) / 3,
-  ).floorToDouble();
+  @override
+  double get fromEdge => BoardLayout._tileFromEdge;
 
-  late final double tilesFrom = underCorner + card * BoardLayout._underCorner;
+  /// They are in two rows at the most, and there is room for three side by side even if
+  /// there are only two in each. So there is room for two that are a good deal larger.
+  @override
+  _Tiles get small => (
+    wide: min(
+      card * BoardLayout._tileShare,
+      (wide + card * BoardLayout._around / 2 - 2 * between) / 3,
+    ).floorToDouble(),
+    abreast: search.patrons == 4 ? 2 : 3,
+    beside: false,
+  );
+
+  /// How far off each row of the patrons begins, and how many are in it.
+  late final List<({double from, int count})> tileRows = () {
+    final (wide: tile, :abreast, :beside) = tiles;
+    final under = beside
+        ? max(
+            tilesFrom + tile + between,
+            underCorner + card * BoardLayout._underCorner,
+          )
+        : tilesFrom;
+    final rest = search.patrons - (beside ? 1 : 0);
+    return [
+      if (beside) (from: tilesFrom, count: 1),
+      for (var i = 0; i * abreast < rest; i++)
+        (
+          from: under + i * (tile + between),
+          count: min(abreast, rest - i * abreast),
+        ),
+    ];
+  }();
+
+  /// How much further from the market the patrons could be.
+  late final double spareTiles = () {
+    final (wide: tile, :abreast, :beside) = tiles;
+    final inRow =
+        wide +
+        card * BoardLayout._around / 2 -
+        abreast * tile -
+        (abreast - 1) * between;
+    return beside
+        ? min(inRow, leftOfCorner(BoardLayout._cornerLeast) - closest - tile)
+        : inRow;
+  }();
+
+  /// The nearest to the market that the supply can begin, and a patron that is beside the
+  /// buttons in the corner.
+  late final double closest =
+      room.width -
+      wide -
+      card *
+          (BoardLayout._around +
+              BoardLayout._groupsApart -
+              BoardLayout._vesselsApart);
 
   @override
-  late final double supplyFrom = () {
-    final rows = (search.patrons / _Search.tilesInRow(search.patrons)).ceil();
-    return tilesFrom +
-        rows * (tile + between) -
-        between +
-        card * BoardLayout._underTiles;
-  }();
+  late final double supplyFrom =
+      tileRows.last.from + tiles.wide + card * BoardLayout._underTiles;
 
   @override
   bool get holdsCards =>
-      tile >= leastTile &&
+      tiles.wide >= leastTile &&
+      spareTiles >= 0 &&
       card * (3 / cardShape + 2 * BoardLayout._rowsApart + BoardLayout._ends) <=
           room.height;
 
   /// As far as this the supply can go on.
   late final double near = room.height - card * BoardLayout._clusterEdge;
 
-  late final double over = BoardLayout.overTiles(card, tile);
+  late final double over = BoardLayout.overTiles(card, tiles.wide);
 
   @override
   bool holds(double token) =>
@@ -2255,17 +2418,12 @@ class _Beside extends _Plan {
       final lean = way.overhang(room.width - around, camera, token);
       return wide - way.wide * token - max(0.0, lean - around);
     }
-    final left =
-        room.width -
-        wide -
-        around -
-        card * (BoardLayout._groupsApart - BoardLayout._vesselsApart);
-    final onTable = room.width - around / 2 - left - way.wide * token;
+    final onTable = room.width - around / 2 - closest - way.wide * token;
     final inView = way.roomBeside(
       shares.view.right,
       camera,
       token: token,
-      left: left,
+      left: closest,
       places: way
           .spread(
             supplyFrom,
@@ -2287,17 +2445,24 @@ class _Beside extends _Plan {
     card: card,
     token: token,
     left: left,
-    tile: tile,
-    tilesFrom: tilesFrom,
-    tilesTo: room.width,
+    tiles: tiles,
+    tileRows: tileRows,
     supplyFrom: supplyFrom,
+    spareTiles: spareTiles,
     spare: way.piled ? wide - way.wide * token - card * 0.12 : spare(token),
   );
 }
 
 /// The supply under the market, and the patrons in a row beyond that.
 class _Under extends _Plan {
-  _Under(super.search, super.shares, super.way, super.card, super.leastTile);
+  _Under(
+    super.search,
+    super.shares,
+    super.way,
+    super.card,
+    super._asked,
+    super.leastTile,
+  );
 
   late final double market =
       card * (BoardLayout._deckRoom + marketSize) +
@@ -2307,46 +2472,40 @@ class _Under extends _Plan {
   late final double beside =
       room.width - market - left - card * BoardLayout._around;
 
-  /// How large the patrons can be, how far off they begin and how far to the right they
-  /// can go. They are beside the buttons in the corner, however many those are, or if
-  /// they were too small for that under them.
-  late final ({double tile, double from, double to}) row = () {
-    final first =
-        left +
-        card * BoardLayout._deckRoom +
-        beside / 2 +
-        max(gap, card * BoardLayout._cardsApart);
-    double tileTo(double to) => min(
-      card * BoardLayout._tileShare,
-      (to - first - (search.patrons - 1) * between) / search.patrons,
-    ).floorToDouble();
+  /// The patrons are in one row, which begins here. It can go on as far as the market does,
+  /// or as far as the buttons in the corner if it is beside those.
+  late final double first =
+      left +
+      card * BoardLayout._deckRoom +
+      beside / 2 +
+      max(gap, card * BoardLayout._cardsApart);
+  double tilesTo(bool besideCorner) {
     final last = left + beside / 2 + market;
-    final corner = camera
-        .unproject(
-          Offset(
-            shares.view.right - 3 * search.corner - 3 * gap,
-            shares.view.top + search.corner,
-          ),
-        )
-        .dx;
-    final near = tileTo(min(last, corner));
-    if (near >= leastTile) {
-      final from = max(
-        card * BoardLayout._around,
-        (underCorner - near) / 2,
-      ).floorToDouble();
-      return (tile: near, from: from, to: corner);
-    }
-    return (
-      tile: tileTo(last),
-      from: underCorner + card * BoardLayout._underCorner,
-      to: last,
+    return besideCorner ? min(last, leftOfCorner(1)) : last;
+  }
+
+  double _tileTo(double to) =>
+      (to - first - (search.patrons - 1) * between) / search.patrons;
+
+  /// They are beside the buttons, or under those if they were too small beside them.
+  @override
+  _Tiles get small {
+    _Tiles row(bool beside) => (
+      wide: min(
+        card * BoardLayout._tileShare,
+        _tileTo(tilesTo(beside)),
+      ).floorToDouble(),
+      abreast: search.patrons,
+      beside: beside,
     );
-  }();
+    final near = row(true);
+    return near.wide >= leastTile ? near : row(false);
+  }
 
   /// Where the market begins, at the furthest.
   late final double marketFrom =
-      max(row.from + row.tile, underCorner) + card * BoardLayout._tilesBeyond;
+      max(tilesFrom + tiles.wide, underCorner) +
+      card * BoardLayout._tilesBeyond;
 
   @override
   late final double supplyFrom =
@@ -2356,7 +2515,10 @@ class _Under extends _Plan {
 
   @override
   bool get holdsCards =>
-      beside >= 0 && row.tile >= leastTile && supplyFrom <= room.height;
+      beside >= 0 &&
+      tiles.wide >= leastTile &&
+      tiles.wide <= _tileTo(tilesTo(tiles.beside)) &&
+      supplyFrom <= room.height;
 
   @override
   bool holds(double token) {
@@ -2380,9 +2542,9 @@ class _Under extends _Plan {
     card: card,
     token: token,
     left: left,
-    tile: row.tile,
-    tilesFrom: row.from,
-    tilesTo: row.to,
+    tiles: tiles,
+    tileRows: [(from: tilesFrom, count: search.patrons)],
+    tilesTo: tiles.beside ? leftOfCorner(1) : tilesTo(false),
     supplyFrom: supplyFrom,
   );
 }
