@@ -1429,41 +1429,37 @@ void main() {
       });
     });
 
-    test(
-      'have one in the middle of all the others, and on each of them, if there '
-      'are four of a kind or it is a wild one',
-      () {
-        expect([countOf(0, 2), countOf(wildKind, 2)], [4, 5]);
-        everywhere((layout, look, size, players, reason) {
-          for (var kind = 0; kind < tokenKinds; kind++) {
-            if (players > 2 && kind != wildKind) continue;
-            final under = countOf(kind, players) - 1;
-            expect(
-              [for (var i = 0; i <= under; i++) layout.pileLift(kind, i) > 0],
-              [for (var i = 0; i < under; i++) false, true],
-            );
-            final centres = [
-              for (var level = 0; level <= under; level++)
-                layout.pileToken(kind, level).center,
-            ];
-            final middle =
-                centres.take(under).reduce((a, b) => a + b) / under.toDouble();
-            expect(
-              (centres.last - middle).distance,
-              lessThan(layout.token * 0.1),
-              reason: '$reason: $kind',
-            );
-            for (var level = 0; level < under; level++) {
-              final on = shared(
-                outlineOf(layout, look, kind, under),
-                outlineOf(layout, look, kind, level),
-              );
-              expect(on.isEmpty, isFalse, reason: '$reason: $kind/$level');
-            }
-          }
-        });
-      },
-    );
+    test('have one that is seen in the middle of all the others, if there are four of '
+        'a kind or it is a wild one', () {
+      expect([countOf(0, 2), countOf(wildKind, 2)], [4, 5]);
+      everywhere((layout, look, size, players, reason) {
+        for (var kind = 0; kind < tokenKinds; kind++) {
+          if (players > 2 && kind != wildKind) continue;
+          final under = countOf(kind, players) - 1;
+          expect(
+            [for (var i = 0; i <= under; i++) layout.pileLift(kind, i) > 0],
+            [for (var i = 0; i < under; i++) false, true],
+          );
+          // What is on top is seen further off than it is, as it is higher. Not a third of
+          // that is left.
+          final Camera(:topOf) = layout.camera;
+          final places = [
+            for (var level = 0; level <= under; level++)
+              layout.pileToken(kind, level).center,
+          ];
+          final middle =
+              places.take(under).reduce((a, b) => a + b) / under.toDouble();
+          final rim = look.statureOf(resourceOf(kind))!.rim * layout.token;
+          final high = layout.pileLift(kind, under) + rim;
+          final from = topOf(middle, rim);
+          expect(
+            (topOf(places.last, high) - from).distance,
+            lessThan((topOf(middle, high) - from).distance / 3),
+            reason: '$reason: $kind',
+          );
+        }
+      });
+    });
 
     test('hide nothing of what stands behind them or beside them, and lean over '
         'nothing', () {

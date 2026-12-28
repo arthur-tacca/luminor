@@ -201,8 +201,8 @@ class Clusters {
     for (var rank = 0; rank < ranks; rank++)
       _highest([
         for (final cluster in kinds.skip(rank * abreast).take(abreast))
-          for (final (:at, :lift) in cluster.spots)
-            (at.dy - cluster.footing.far, lift + cluster.stature.top),
+          for (final (:at, :lift, :nearer) in cluster.spots)
+            (at.dy - cluster.footing.far, lift - nearer + cluster.stature.top),
       ]),
   ];
 
@@ -263,8 +263,10 @@ class Clusters {
       (camera.topOf(Offset(edge, 0), high * token).dx - edge).abs();
 }
 
-/// Where a token of a cluster stands, and how high what it stands on is.
-typedef Spot = ({Offset at, double lift});
+/// Where a token of a cluster stands, and how high what it stands on is. It is so much
+/// [nearer] to the eye than that for each unit that it is seen to lean
+/// ([Cluster.standing]).
+typedef Spot = ({Offset at, double lift, double nearer});
 
 /// How the tokens of one kind stand: by themselves, or from the far left corner of
 /// their rank.
@@ -278,14 +280,13 @@ class Cluster {
     final back = [Offset.zero, right];
     final four = [...back, near, near + right];
     final foot = count < 5 ? [...back, before] : four;
+    // One by itself is in the middle of all the others, but for the fifth of anything that
+    // is not wild. That stands on the two at the back.
+    final central =
+        count - foot.length == 1 && (foot.length == 3 || kind == wildKind);
     final above = switch (count - foot.length) {
       <= 0 => const <Offset>[],
-      // One by itself stands in the middle of three. That is a little nearer than their
-      // centre, as some are so shallow that it would not be on the one before otherwise.
-      1 when foot.length == 3 => [Offset.lerp(right / 2, before, 0.4)!],
-      // It does so on four as well if it is as low as a wild one. Any other would hide
-      // too much of those behind it there.
-      1 when kind == wildKind => [(near + right) / 2],
+      1 when central => [foot.reduce((a, b) => a + b) / foot.length.toDouble()],
       1 => [right / 2],
       2 => back,
       3 => [...back, before],
@@ -297,8 +298,13 @@ class Cluster {
       stature,
       footing,
       [
-        for (final at in foot) (at: at, lift: 0.0),
-        for (final at in above) (at: at, lift: stature.step),
+        for (final at in foot) (at: at, lift: 0.0, nearer: 0.0),
+        for (final at in above)
+          (
+            at: at,
+            lift: stature.step,
+            nearer: central ? stature.step * _madeUp : 0.0,
+          ),
       ],
       all,
       all,
@@ -322,6 +328,7 @@ class Cluster {
           (
             at: Offset((kind * 3 % 5 - 2) * 0.012, 0),
             lift: level * stature.step,
+            nearer: 0,
           ),
       ],
       footing.reach,
@@ -345,11 +352,20 @@ class Cluster {
       kind,
       stature,
       footing,
-      [for (final (:at, :lift) in spots) (at: at + by, lift: lift)],
+      [
+        for (final (:at, :lift, :nearer) in spots)
+          (at: at + by, lift: lift, nearer: nearer),
+      ],
       foot.shift(by),
       room,
     );
   }
+
+  /// Whatever is higher is seen further off than it is, and further out. So one that stood
+  /// right in the middle of the others would look as if it were on those at the back. It
+  /// makes up for that much of it by standing nearer. With all of it, it would hide the
+  /// one before it.
+  static const double _madeUp = 0.75;
 
   /// How each of the shapes stands that the resources have.
   static const List<Footing> _shapes = [
@@ -392,6 +408,11 @@ class Cluster {
   /// Where each of them is. The first ones stand on the table, and the last is the
   /// first to be taken, so that none is ever taken from under another.
   final List<Spot> spots;
+
+  /// Where the one in a spot stands if a point there is seen so far from what is one unit
+  /// under it ([Camera.leanAt]).
+  static Offset standing(Spot spot, Offset lean) =>
+      spot.at - lean * spot.nearer;
 
   /// The part of the table that they stand on, and the room that they have there in
   /// their rank.

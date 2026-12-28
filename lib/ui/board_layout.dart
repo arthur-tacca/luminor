@@ -982,7 +982,9 @@ class BoardLayout {
   /// Level 0 is on the table. The highest is the first to be taken, whether they are
   /// chips in a pile or vessels in a cluster.
   Rect pileToken(int kind, int level) => Rect.fromCenter(
-    center: _ranks[kind ~/ clusters.abreast] + _spotOf(kind, level).at * token,
+    center:
+        _ranks[kind ~/ clusters.abreast] +
+        Cluster.standing(_spotOf(kind, level), leanOf(kind)) * token,
     width: token,
     height: token,
   );

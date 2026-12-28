@@ -139,11 +139,15 @@ to the visual design.
   wild ones the fifth stands in the middle of the other four. So does the fourth of any
   other kind in the middle of the three under it, which is what there is with two players.
   All of that was asked for. At first they stood side by side in some disorder. Nothing
-  in a stack goes into anything else, and what is in each can be told. So with three
-  players the fifth of a kind stands on the two at the back: in the middle of all four it
-  would hide too much of them. The ones on top are the first to be taken, and the others
-  stay where they are. A cluster has a label like that of a pile, and a tap anywhere on it
-  takes one.
+  in a stack goes into anything else, and what is in each can be told. The ones on top are
+  the first to be taken, and the others stay where they are. A cluster has a label like
+  that of a pile, and a tap anywhere on it takes one.
+- The middle that one of them stands in by itself is the one that the eye sees, which was
+  asked for as well. Whatever is higher is seen further off than it is, and further out. So
+  one that was right in the middle looked as if it stood on the two at the back. It is
+  nearer now, by three quarters of what its height does. With all of it, it would hide the
+  one before it. With three players the fifth of a kind does stand on the two at the back,
+  as only the stacks for two were asked about.
 - Clusters need more of the table than piles, but are in the same places. The cards are
   hardly any smaller for it. The tokens are, where there is little room, though never too
   small for what is in them to be told. The hands are the same as ever.
@@ -995,8 +999,10 @@ was, for looking at the game with nothing printed on it.
   (`_Search`). Piles are clusters as well, that can be in as many places
   (`Clusters.piles`). It sees to it that no cluster hides anything of the one behind it,
   nor of the cards. A token there has the place `InPile` like any other, and its level
-  says which spot it has: the last ones are on top. What is tapped for a cluster is not
-  a box, but as far as it is seen (`BoardLayout.reach`).
+  says which spot it has: the last ones are on top. One that is to be seen in the middle of
+  the others stands nearer than that (`Cluster.standing`). How much nearer goes by where it
+  is seen from, which only the layout knows. What is tapped for a cluster is not a box, but
+  as far as it is seen (`BoardLayout.reach`).
 - How far open a wild token is, where it can be shut, is asked of `Motion.openness`,
   and goes by which of them are on their way. There is a picture of the chest for each
   of six steps of that (`LIDS` in `barrels.py`, `lidsOf` in the look).
