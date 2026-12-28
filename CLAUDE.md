@@ -136,12 +136,14 @@ to the visual design.
   not in piles but in clusters. That is the one thing that is laid out otherwise in
   one theme than in another. Those of a kind are in a neat stack, two high at the
   most: up to four stand on the table, in two rows, and the others on those. Of the
-  wild ones the fifth stands in the middle of the other four. That was asked for. At
-  first they stood side by side in some disorder. Nothing in a stack goes into
-  anything else, and none hides what is in another. So one by itself on top stands
-  on the two at the back. The ones on top are the first to be taken, and the others
-  stay where they are. A cluster has a label like that of a pile, and a tap anywhere
-  on it takes one.
+  wild ones the fifth stands in the middle of the other four. So does the fourth of any
+  other kind in the middle of the three under it, which is what there is with two players.
+  All of that was asked for. At first they stood side by side in some disorder. Nothing
+  in a stack goes into anything else, and what is in each can be told. So with three
+  players the fifth of a kind stands on the two at the back: in the middle of all four it
+  would hide too much of them. The ones on top are the first to be taken, and the others
+  stay where they are. A cluster has a label like that of a pile, and a tap anywhere on it
+  takes one.
 - Clusters need more of the table than piles, but are in the same places. The cards are
   hardly any smaller for it. The tokens are, where there is little room, though never too
   small for what is in them to be told. The hands are the same as ever.

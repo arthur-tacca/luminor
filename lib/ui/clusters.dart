@@ -280,8 +280,11 @@ class Cluster {
     final foot = count < 5 ? [...back, before] : four;
     final above = switch (count - foot.length) {
       <= 0 => const <Offset>[],
-      // One goes on all of them if it is as low as a wild one. Any other would hide
-      // what is behind it there.
+      // One by itself stands in the middle of three. That is a little nearer than their
+      // centre, as some are so shallow that it would not be on the one before otherwise.
+      1 when foot.length == 3 => [Offset.lerp(right / 2, before, 0.4)!],
+      // It does so on four as well if it is as low as a wild one. Any other would hide
+      // too much of those behind it there.
       1 when kind == wildKind => [(near + right) / 2],
       1 => [right / 2],
       2 => back,

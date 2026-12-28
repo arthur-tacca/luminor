@@ -1429,23 +1429,41 @@ void main() {
       });
     });
 
-    test('are four with one on top of all of them, if they are the five wild '
-        'ones', () {
-      for (final look in withVessels) {
-        final layout = layoutFor(const Size(752, 360), 4, vessels: look);
-        expect(countOf(wildKind, 4), 5);
-        final centres = [
-          for (var level = 0; level < 5; level++)
-            layout.pileToken(wildKind, level).center,
-        ];
-        expect(
-          [for (var i = 0; i < 5; i++) layout.pileLift(wildKind, i) > 0],
-          [false, false, false, false, true],
-        );
-        final middle = centres.take(4).reduce((a, b) => a + b) / 4;
-        expect((centres.last - middle).distance, lessThan(0.001));
-      }
-    });
+    test(
+      'have one in the middle of all the others, and on each of them, if there '
+      'are four of a kind or it is a wild one',
+      () {
+        expect([countOf(0, 2), countOf(wildKind, 2)], [4, 5]);
+        everywhere((layout, look, size, players, reason) {
+          for (var kind = 0; kind < tokenKinds; kind++) {
+            if (players > 2 && kind != wildKind) continue;
+            final under = countOf(kind, players) - 1;
+            expect(
+              [for (var i = 0; i <= under; i++) layout.pileLift(kind, i) > 0],
+              [for (var i = 0; i < under; i++) false, true],
+            );
+            final centres = [
+              for (var level = 0; level <= under; level++)
+                layout.pileToken(kind, level).center,
+            ];
+            final middle =
+                centres.take(under).reduce((a, b) => a + b) / under.toDouble();
+            expect(
+              (centres.last - middle).distance,
+              lessThan(layout.token * 0.1),
+              reason: '$reason: $kind',
+            );
+            for (var level = 0; level < under; level++) {
+              final on = shared(
+                outlineOf(layout, look, kind, under),
+                outlineOf(layout, look, kind, level),
+              );
+              expect(on.isEmpty, isFalse, reason: '$reason: $kind/$level');
+            }
+          }
+        });
+      },
+    );
 
     test('hide nothing of what stands behind them or beside them, and lean over '
         'nothing', () {
