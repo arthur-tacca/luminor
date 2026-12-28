@@ -2,6 +2,7 @@
 looks out of, the harbours, the leather that the cards are backed with, and the bay
 that the game lies in."""
 import galleon as ship
+from barrels import FIELD, GOLD, RAISED
 from sculpt import *
 from vessels import lit
 from voyage import HIGH, daylight, heavens, sea
@@ -10,18 +11,15 @@ from voyage import HIGH, daylight, heavens, sea
 # ---- the porthole
 
 def porthole():
-    """A ring of brass with bolts, whose inside is 0.92 across from the middle. It has a
-    ring of golden enamel let into it, which shines."""
+    """What the player to move looks out of. It is like the rim of a doubloon, with a little
+    of the amber in the middle of one within that and a finer rim round the inside, which
+    is 0.86 across from the middle."""
     lit(strength=0.7, sun=2.8)
-    metal_ = brass('#e9ab3a', 0.27)
-    lathe([(0.86, 0.0), (0.86, 0.06), (0.885, 0.1), (0.905, 0.105), (0.925, 0.075), (1.045, 0.075), (1.06, 0.115), (1.09, 0.12), (1.115, 0.08), (1.12, 0.0)], (0, 0, 0), metal_, steps=160)
-    inlay = mat('inlay', lambda: paint('#e8930c', rough=0.12, coat=1.0, glow='#ffc03a', power=0.62))
-    ring(0.985, 0.052, (0, 0, 0.066), inlay).scale = (1, 1, 0.5)
-    for i in range(8):
-        a = TAU * (i + 0.5) / 8
-        x, y = 0.985 * math.cos(a), 0.985 * math.sin(a)
-        rod(0.074, 0.06, (x, y, 0.1), metal_, sides=6, round=0.012)
-        ball(0.046, (x, y, 0.13), brass('#ffcf6a', 0.2), scale=(1, 1, 0.55))
+    raised = mat('raised', lambda: nodes('raised', Base_Color=rgb(RAISED), **GOLD)[0])
+    field = mat('field', lambda: nodes('field', Base_Color=rgb(FIELD), **GOLD)[0])
+    lathe([(0.86, 0.0), (0.86, 0.065), (1.0, 0.065)], (0, 0, 0), field, steps=200)
+    lathe([(0.965, 0.05), (0.975, 0.09), (0.995, 0.13), (1.015, 0.14), (1.08, 0.14), (1.1, 0.125), (1.12, 0.08), (1.12, 0.0)], (0, 0, 0), raised, steps=200)
+    lathe([(0.855, 0.0), (0.855, 0.085), (0.862, 0.1), (0.876, 0.1), (0.884, 0.085), (0.884, 0.05)], (0, 0, 0), raised, steps=200)
 
 
 def behind(size, colour):

@@ -436,6 +436,12 @@ def skull():
     return head.difference(unary_union(out))
 
 
+# The gold of a doubloon: what stands out on it, and what is between.
+RAISED, FIELD = '#ffdc68', '#eaa124'
+# It is not as much of a mirror as gold is, or it would be as dark as what is round it.
+GOLD = {'Metallic': 0.85, 'Roughness': 0.34}
+
+
 def coin(far, thick, draft=False, stamp=None):
     """A doubloon: both of its faces and its edge. There is a skull on them, or else what
     [stamp] has, in units of [far]: what stands out, and the holes in it, which are dark."""
@@ -451,12 +457,10 @@ def coin(far, thick, draft=False, stamp=None):
         hollow = gaussian_filter(mask(holes, n, 1), n / 220)
         z -= far * 0.05 * hollow
     keep = d < far * 0.997
-    # Not as much of a mirror as gold is, or it would be as dark as what is round it.
-    gold = {'Metallic': 0.85, 'Roughness': 0.34}
-    struck = mat('struck', lambda: shaded(nodes('struck', Base_Color=(1, 1, 1, 1), **gold)[0]))
+    struck = mat('struck', lambda: shaded(nodes('struck', Base_Color=(1, 1, 1, 1), **GOLD)[0]))
     up, down = relief(z, far, struck, (0, 0, -9), keep=keep), relief(z, far, struck, (0, 0, -9), keep=keep)
     light = np.clip(face * 1.4 + np.clip((d - far * 0.85) / (far * 0.02), 0, 1), 0, 1)[..., None]
-    tone = lin('#ffdc68') * light + lin('#eaa124') * (1 - light)
+    tone = lin(RAISED) * light + lin(FIELD) * (1 - light)
     if holes:
         tone += (lin('#5a2806') - tone) * hollow[..., None]
     for o in (up, down):
@@ -465,7 +469,7 @@ def coin(far, thick, draft=False, stamp=None):
         c[:, :3] = tone.reshape(-1, 3)
         a.data.foreach_set('color', c.ravel())
     down.data.transform(Matrix.Rotation(math.pi, 4, 'X'))
-    side = lathe([(far * 0.985, -thick / 2 - far * 0.045), (far, -thick / 2), (far, thick / 2), (far * 0.985, thick / 2 + far * 0.045)], (0, 0, -9), mat('edge', lambda: nodes('edge', Base_Color=rgb('#ffc53d'), **gold)[0]))
+    side = lathe([(far * 0.985, -thick / 2 - far * 0.045), (far, -thick / 2), (far, thick / 2), (far * 0.985, thick / 2 + far * 0.045)], (0, 0, -9), mat('edge', lambda: nodes('edge', Base_Color=rgb('#ffc53d'), **GOLD)[0]))
     return up, down, side
 
 

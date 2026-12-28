@@ -65,17 +65,18 @@ class Plunder extends VesselLook {
 
   // ---- colours
 
-  /// Gold marks the player to move, the button to press and whatever is chosen. The wild
-  /// token is of gold as well, but that is never a frame or a button.
+  /// What marks the player to move, the button to press and whatever is chosen is made
+  /// like a doubloon, with a pale rim that stands out and amber in the middle. The wild
+  /// tokens are chests of those, but never a frame or a button.
   static const Finish _finish = Finish(
     words: Color(0xFFF9ECD2),
     lesserWords: Color(0xFFD9C49C),
     points: Color(0xFFFFE6A6),
-    mark: Color(0xFFEBA92C),
-    markTop: Color(0xFFFFDA74),
-    markPale: Color(0xFFFFF4C4),
-    markDeep: Color(0xFFC98414),
-    markInk: _dark,
+    mark: Color(0xFFF0D25C),
+    markTop: Color(0xFFEDAE34),
+    markPale: Color(0xFFFFF6B8),
+    markDeep: Color(0xFFD48F1C),
+    markInk: Color(0xFF3B1B06),
     metal: Color(0xFFC98F35),
     metalPale: Color(0xFFF6CF7C),
     metalDeep: Color(0xFF7E5218),
@@ -417,26 +418,27 @@ class Plunder extends VesselLook {
   void panel(Canvas canvas, Size size, {required bool marked}) {
     final shape = rounded(Offset.zero & size, 9);
     if (marked) {
-      spread(canvas, shape, 8, const Color(0xFFFFE08A), strength: 1);
+      spread(canvas, shape, 8, const Color(0xFFFFE27A), strength: 1);
     }
     canvas.drawRRect(shape, Paint()..color = _stain);
     if (!marked) return;
     // The wood in the frame is in that light as well.
-    canvas.drawRRect(shape, Paint()..color = const Color(0x45FFA83C));
+    canvas.drawRRect(shape, Paint()..color = const Color(0x45FF9E34));
     marking(canvas, shape, 3.1);
   }
 
-  /// A frame of brass, like those round the slots of the draw piles. There is a thin dark
-  /// line on either side of it, as the wood that it lies on is of much the same colour.
+  /// The rim of a doubloon. There is a thin dark line on either side of it, as the planks
+  /// that it lies on are of much the same colour.
   @override
   void marking(Canvas canvas, RRect shape, double thick) {
-    const line = 0.7;
-    for (final (at, dark) in [
-      (shape.inflate(line / 2), 0.75),
-      (shape.deflate(thick + line / 2), 0.55),
-    ]) {
-      canvas.drawRRect(at, stroke(line, finish.shade.withValues(alpha: dark)));
-    }
+    canvas.drawRRect(
+      shape.inflate(0.35),
+      stroke(0.7, finish.shade.withValues(alpha: 0.75)),
+    );
+    canvas.drawRRect(
+      shape.deflate(thick + 0.45),
+      stroke(0.9, const Color(0xE68E5408)),
+    );
     canvas.drawDRRect(
       shape,
       shape.deflate(thick),
@@ -446,12 +448,12 @@ class Plunder extends VesselLook {
           shape.outerRect.bottomLeft,
           [
             finish.markPale,
-            finish.markTop,
-            finish.mark,
-            finish.markTop,
-            finish.markDeep,
+            const Color(0xFFF7DE72),
+            const Color(0xFFE9CB59),
+            const Color(0xFFF3D868),
+            const Color(0xFFCDA138),
           ],
-          const [0, 0.2, 0.5, 0.72, 1],
+          const [0, 0.18, 0.5, 0.75, 1],
         ),
     );
   }
@@ -547,15 +549,14 @@ class Plunder extends VesselLook {
       shape,
       downward(shape.outerRect, finish.markTop, finish.markDeep),
     );
-    canvas.drawRRect(
-      shape.deflate(0.6),
-      stroke(1.2, finish.markPale.withValues(alpha: 0.75)),
-    );
-    canvas.drawRRect(
-      shape.inflate(0.4),
-      stroke(0.8, finish.shade.withValues(alpha: 0.6)),
-    );
+    marking(canvas, shape, size.height * 0.075);
   }
+
+  /// The amber in the middle of it, half way down.
+  @override
+  Color buttonGround({required bool strong}) => strong
+      ? Color.lerp(finish.markTop, finish.markDeep, 0.5)!
+      : super.buttonGround(strong: strong);
 
   @override
   void cornerButton(Canvas canvas, Size size) =>

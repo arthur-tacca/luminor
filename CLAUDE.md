@@ -798,13 +798,15 @@ token is the thing itself and no picture of it on a chip.
   were a raised frame of wood, a plate of brass and a rope round each slot. For a while
   the piles were at their full height, in low trays of oak. Then it was asked for that they
   stand as they do in the other themes.
-- Gold marks the player to move, the button to press and whatever is chosen. It is in a
-  frame like the brass ones round the slots of the draw piles, with a thin dark line on
-  either side, as it could hardly be told from the planks without that. That was asked
-  for: at first it was violet. White, turquoise and orange were tried as well. The wild
-  tokens are of gold too, but they are only ever chests, coins and numbers, never a frame
-  or a button. The words on the button to press are dark, as white ones could not be read
-  on it.
+- The gold of the doubloons marks the player to move, the button to press and whatever is
+  chosen. All of that is made like one of them, with a pale rim that stands out, and the
+  button has the amber that is in the middle of one. There is a thin dark line on either
+  side of the rim, as it could hardly be told from the planks without that. The words on
+  the button are dark, as white ones could not be read on it. All of that was asked for:
+  at first it was violet, and then gold like the brass round the slots of the draw piles.
+  White, turquoise and orange were tried as well. It is not to be taken for the wild
+  tokens all the same: those are only ever chests, coins and numbers, never a frame or a
+  button.
 - What the players use is of dark wood edged with brass, and what comes up over the game
   is a chart of the sea with a rope round it.
 - The hands, the buttons and the number of tokens are quieter than that: a brown that
