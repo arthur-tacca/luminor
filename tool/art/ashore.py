@@ -6,18 +6,16 @@ from sculpt import *
 from vessels import lit
 from voyage import HIGH, daylight, heavens, sea
 
-VIOLET = '#8b3dff'
-
 
 # ---- the porthole
 
 def porthole():
     """A ring of brass with bolts, whose inside is 0.92 across from the middle. It has a
-    ring of enamel let into it, which shines."""
+    ring of golden enamel let into it, which shines."""
     lit(strength=0.7, sun=2.8)
     metal_ = brass('#e9ab3a', 0.27)
     lathe([(0.86, 0.0), (0.86, 0.06), (0.885, 0.1), (0.905, 0.105), (0.925, 0.075), (1.045, 0.075), (1.06, 0.115), (1.09, 0.12), (1.115, 0.08), (1.12, 0.0)], (0, 0, 0), metal_, steps=160)
-    inlay = mat('inlay', lambda: paint('#5a18e0', rough=0.12, coat=1.0, glow='#8a3dff', power=0.8))
+    inlay = mat('inlay', lambda: paint('#e8930c', rough=0.12, coat=1.0, glow='#ffc03a', power=0.62))
     ring(0.985, 0.052, (0, 0, 0.066), inlay).scale = (1, 1, 0.5)
     for i in range(8):
         a = TAU * (i + 0.5) / 8

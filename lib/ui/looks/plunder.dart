@@ -65,17 +65,17 @@ class Plunder extends VesselLook {
 
   // ---- colours
 
-  /// Violet silk marks the player to move, the button to press and whatever is
-  /// chosen: neither the sea nor anything aboard is of that colour.
+  /// Gold marks the player to move, the button to press and whatever is chosen. The wild
+  /// token is of gold as well, but that is never a frame or a button.
   static const Finish _finish = Finish(
     words: Color(0xFFF9ECD2),
     lesserWords: Color(0xFFD9C49C),
     points: Color(0xFFFFE6A6),
-    mark: Color(0xFF8B45F0),
-    markTop: Color(0xFFA166FF),
-    markPale: Color(0xFFD9BEFF),
-    markDeep: Color(0xFF6A2AD0),
-    markInk: Color(0xFFFFFFFF),
+    mark: Color(0xFFEBA92C),
+    markTop: Color(0xFFFFDA74),
+    markPale: Color(0xFFFFF4C4),
+    markDeep: Color(0xFFC98414),
+    markInk: _dark,
     metal: Color(0xFFC98F35),
     metalPale: Color(0xFFF6CF7C),
     metalDeep: Color(0xFF7E5218),
@@ -416,14 +416,44 @@ class Plunder extends VesselLook {
   @override
   void panel(Canvas canvas, Size size, {required bool marked}) {
     final shape = rounded(Offset.zero & size, 9);
-    if (marked) spread(canvas, shape, 8, finish.mark, strength: 0.7);
+    if (marked) {
+      spread(canvas, shape, 8, const Color(0xFFFFE08A), strength: 1);
+    }
     canvas.drawRRect(shape, Paint()..color = _stain);
     if (!marked) return;
-    canvas.drawRRect(
+    // The wood in the frame is in that light as well.
+    canvas.drawRRect(shape, Paint()..color = const Color(0x45FFA83C));
+    marking(canvas, shape, 3.1);
+  }
+
+  /// A frame of brass, like those round the slots of the draw piles. There is a thin dark
+  /// line on either side of it, as the wood that it lies on is of much the same colour.
+  @override
+  void marking(Canvas canvas, RRect shape, double thick) {
+    const line = 0.7;
+    for (final (at, dark) in [
+      (shape.inflate(line / 2), 0.75),
+      (shape.deflate(thick + line / 2), 0.55),
+    ]) {
+      canvas.drawRRect(at, stroke(line, finish.shade.withValues(alpha: dark)));
+    }
+    canvas.drawDRRect(
       shape,
-      Paint()..color = finish.mark.withValues(alpha: 0.16),
+      shape.deflate(thick),
+      Paint()
+        ..shader = ui.Gradient.linear(
+          shape.outerRect.topRight,
+          shape.outerRect.bottomLeft,
+          [
+            finish.markPale,
+            finish.markTop,
+            finish.mark,
+            finish.markTop,
+            finish.markDeep,
+          ],
+          const [0, 0.2, 0.5, 0.72, 1],
+        ),
     );
-    marking(canvas, shape, 3);
   }
 
   @override
@@ -516,6 +546,14 @@ class Plunder extends VesselLook {
     canvas.drawRRect(
       shape,
       downward(shape.outerRect, finish.markTop, finish.markDeep),
+    );
+    canvas.drawRRect(
+      shape.deflate(0.6),
+      stroke(1.2, finish.markPale.withValues(alpha: 0.75)),
+    );
+    canvas.drawRRect(
+      shape.inflate(0.4),
+      stroke(0.8, finish.shade.withValues(alpha: 0.6)),
     );
   }
 

@@ -798,9 +798,15 @@ token is the thing itself and no picture of it on a chip.
   were a raised frame of wood, a plate of brass and a rope round each slot. For a while
   the piles were at their full height, in low trays of oak. Then it was asked for that they
   stand as they do in the other themes.
-- Violet marks the player to move, the button to press and whatever is chosen. What
-  the players use is of dark wood edged with brass, and what comes up over the game is
-  a chart of the sea with a rope round it.
+- Gold marks the player to move, the button to press and whatever is chosen. It is in a
+  frame like the brass ones round the slots of the draw piles, with a thin dark line on
+  either side, as it could hardly be told from the planks without that. That was asked
+  for: at first it was violet. White, turquoise and orange were tried as well. The wild
+  tokens are of gold too, but they are only ever chests, coins and numbers, never a frame
+  or a button. The words on the button to press are dark, as white ones could not be read
+  on it.
+- What the players use is of dark wood edged with brass, and what comes up over the game
+  is a chart of the sea with a rope round it.
 - The hands, the buttons and the number of tokens are quieter than that: a brown that
   the planks are seen through, without an edge. The colours in the hands are duller than
   anywhere else, and a zero can hardly be seen. That was asked for, as the hands were too
