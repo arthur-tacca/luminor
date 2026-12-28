@@ -2,7 +2,7 @@
 looks out of, the harbours, the leather that the cards are backed with, and the bay
 that the game lies in."""
 import galleon as ship
-from barrels import FIELD, GOLD, RAISED
+from barrels import MIRROR, WARM
 from sculpt import *
 from vessels import lit
 from voyage import HIGH, daylight, heavens, sea
@@ -12,11 +12,12 @@ from voyage import HIGH, daylight, heavens, sea
 
 def porthole():
     """What the player to move looks out of. It is like the rim of a doubloon, with a little
-    of the amber in the middle of one within that and a finer rim round the inside, which
-    is 0.86 across from the middle."""
-    lit(strength=0.7, sun=2.8)
-    raised = mat('raised', lambda: nodes('raised', Base_Color=rgb(RAISED), **GOLD)[0])
-    field = mat('field', lambda: nodes('field', Base_Color=rgb(FIELD), **GOLD)[0])
+    of the middle of one within that and a finer rim round the inside, which is 0.86 across
+    from the middle."""
+    lit(WARM, strength=0.78, sun=2.8)
+    gold = {**MIRROR, 'Emission_Strength': 0.05}
+    raised = mat('raised', lambda: nodes('raised', Base_Color=rgb('#ffe31c'), **gold)[0])
+    field = mat('field', lambda: nodes('field', Base_Color=rgb('#ffb000'), **gold)[0])
     lathe([(0.86, 0.0), (0.86, 0.065), (1.0, 0.065)], (0, 0, 0), field, steps=200)
     lathe([(0.965, 0.05), (0.975, 0.09), (0.995, 0.13), (1.015, 0.14), (1.08, 0.14), (1.1, 0.125), (1.12, 0.08), (1.12, 0.0)], (0, 0, 0), raised, steps=200)
     lathe([(0.855, 0.0), (0.855, 0.085), (0.862, 0.1), (0.876, 0.1), (0.884, 0.085), (0.884, 0.05)], (0, 0, 0), raised, steps=200)

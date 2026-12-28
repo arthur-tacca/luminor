@@ -81,11 +81,12 @@ def seen(area, margin=(0.1, 0.1), wide=1800, high=700):
 # ---- Plunder
 
 def plunder():
-    """Letters of gold on a board of dark wood."""
+    """Letters of the gold of the doubloons on a board of dark wood."""
+    from barrels import GOLD
     from vessels import lit
     lit(strength=0.75, sun=2.7, soft=9)
     f = font('tradewinds/TradeWinds-Regular.ttf')
-    gilt = brass('#f7b83c', 0.28)
+    gilt = mat('gilt', lambda: nodes('gilt', Base_Color=rgb('#ffc80a'), **{**GOLD, 'Roughness': 0.28})[0])
     letters = [a for _, a in word(f, 'Plunder', 0.012)]
     for a in letters:
         solid(a, 0.09, (0, 0, 0.07), gilt, 0.012)

@@ -436,15 +436,26 @@ def skull():
     return head.difference(unary_union(out))
 
 
-# The gold of a doubloon: what stands out on it, and what is between.
-RAISED, FIELD = '#ffdc68', '#eaa124'
-# It is not as much of a mirror as gold is, or it would be as dark as what is round it.
-GOLD = {'Metallic': 0.85, 'Roughness': 0.34}
+# The gold of the doubloons. It is much less of a mirror than gold is: so yellow a one would
+# be green with the blue of the sky in it, and as dark as what is round it. What it has of an
+# orange light of its own keeps it warm where it is in the shade.
+GOLD = {'Metallic': 0.45, 'Roughness': 0.32, 'Specular_IOR_Level': 0.2, 'Emission_Color': rgb('#ff9410'), 'Emission_Strength': 0.1}
+# What is seen large and by itself would look flat like that. So it is far more of a mirror,
+# and has a sky that is warm.
+MIRROR = {**GOLD, 'Metallic': 0.85, 'Roughness': 0.3}
+WARM = ('#fff6e6', '#cf9440')
+# What a doubloon is struck of: the colours of what stands out on it, of what is between, of
+# its edge and of a fine line round whatever stands out, how strong that line is, and the
+# metal. Without the line the skull is lost at the size of a phone, as all the rest is so
+# bright. The first are those in the chests, and the second is the one on the icons.
+LOOSE = ('#ffe828', '#ffc200', '#ffd208', '#c25c00'), 0.6, GOLD
+LARGE = ('#ffe31c', '#ffb800', '#ffc80a', '#b85200'), 0.8, {**MIRROR, 'Emission_Strength': 0.03}
 
 
-def coin(far, thick, draft=False, stamp=None):
+def coin(far, thick, draft=False, stamp=None, of=LOOSE):
     """A doubloon: both of its faces and its edge. There is a skull on them, or else what
     [stamp] has, in units of [far]: what stands out, and the holes in it, which are dark."""
+    (raised, field, edge, lined), strong, gold = of
     n = 150 if draft else 420 if stamp else 260
     bone, holes = stamp or (affinity.scale(skull(), 0.58, 0.58, origin=(0, 0)), None)
     line = np.linspace(-far, far, n)
@@ -457,10 +468,11 @@ def coin(far, thick, draft=False, stamp=None):
         hollow = gaussian_filter(mask(holes, n, 1), n / 220)
         z -= far * 0.05 * hollow
     keep = d < far * 0.997
-    struck = mat('struck', lambda: shaded(nodes('struck', Base_Color=(1, 1, 1, 1), **GOLD)[0]))
+    struck = mat('struck', lambda: shaded(nodes('struck', Base_Color=(1, 1, 1, 1), **gold)[0]))
     up, down = relief(z, far, struck, (0, 0, -9), keep=keep), relief(z, far, struck, (0, 0, -9), keep=keep)
     light = np.clip(face * 1.4 + np.clip((d - far * 0.85) / (far * 0.02), 0, 1), 0, 1)[..., None]
-    tone = lin(RAISED) * light + lin(FIELD) * (1 - light)
+    tone = lin(raised) * light + lin(field) * (1 - light)
+    tone += (lin(lined) - tone) * strong * np.clip(4 * light * (1 - light), 0, 1)
     if holes:
         tone += (lin('#5a2806') - tone) * hollow[..., None]
     for o in (up, down):
@@ -469,7 +481,7 @@ def coin(far, thick, draft=False, stamp=None):
         c[:, :3] = tone.reshape(-1, 3)
         a.data.foreach_set('color', c.ravel())
     down.data.transform(Matrix.Rotation(math.pi, 4, 'X'))
-    side = lathe([(far * 0.985, -thick / 2 - far * 0.045), (far, -thick / 2), (far, thick / 2), (far * 0.985, thick / 2 + far * 0.045)], (0, 0, -9), mat('edge', lambda: nodes('edge', Base_Color=rgb('#ffc53d'), **GOLD)[0]))
+    side = lathe([(far * 0.985, -thick / 2 - far * 0.045), (far, -thick / 2), (far, thick / 2), (far * 0.985, thick / 2 + far * 0.045)], (0, 0, -9), mat('edge', lambda: nodes('edge', Base_Color=rgb(edge), **gold)[0]))
     return up, down, side
 
 

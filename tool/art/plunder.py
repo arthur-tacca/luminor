@@ -305,13 +305,13 @@ def icons(name):
     size = 768 if name == 'tab' else 1024
     begin(96, (size, size))
     if name == 'tab':
-        vessels.lit(strength=0.68, sun=2.4, soft=9)
-        barrels.set_down(barrels.coin(1.0, 0.12, bench.draft, small_skull()), (0, 0, 0))
+        vessels.lit(barrels.WARM, strength=0.8, sun=2.1, soft=9)
+        barrels.set_down(barrels.coin(1.0, 0.12, bench.draft, small_skull(), barrels.LARGE), (0, 0, 0))
     else:
-        vessels.lit(strength=0.8, sun=2.9, soft=9)
+        vessels.lit(barrels.WARM, strength=0.8, sun=2.3, soft=9)
         # For it to gleam with.
         area((-3.2, 3.4, 3.0), (0, 0, 0), 1.6, 120, '#fff4dc')
-        barrels.set_down(barrels.coin(0.62, 0.12, bench.draft, large_skull()), (0, 0, 0.16), (9, -6, -8))
+        barrels.set_down(barrels.coin(0.62, 0.12, bench.draft, large_skull(), barrels.LARGE), (0, 0, 0.16), (9, -6, -8))
         turn = np.linspace(0, TAU, 1200, endpoint=False)
         out_ = np.column_stack([np.cos(turn), np.sin(turn)])
         ashore.rope(0.728 * out_, out_, 17, 0.026, 0.055)
@@ -322,7 +322,7 @@ def icons(name):
     folder = os.path.join(bench.folder, bench.look, 'icons') if bench.draft else os.path.join(ROOT, *folder)
     os.makedirs(folder, exist_ok=True)
     if name == 'tab':
-        for_tab(a, os.path.join(folder, 'Icon-tab-doubloon-'))
+        for_tab(a, os.path.join(folder, 'Icon-tab-gold-'))
     elif name == 'app':
         for_app(afloat(a, 1 / BEYOND), os.path.join(folder, 'ic_launcher'))
     else:
