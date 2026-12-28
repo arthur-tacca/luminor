@@ -13,8 +13,14 @@ import 'shade.dart';
 enum Side { up, market, near }
 
 /// Where on the screen a side of a box is seen that stands on what is [under] it and is so
-/// [high].
-Path outlineOf(Camera camera, Side side, Rect under, double high) {
+/// [high]. One that goes on under the table begins [from] less than nothing.
+Path outlineOf(
+  Camera camera,
+  Side side,
+  Rect under,
+  double high, {
+  double from = 0,
+}) {
   final Rect(:topLeft, :topRight, :bottomRight, :bottomLeft) = under;
   return Path()..addPolygon([
     for (final (at, up) in switch (side) {
@@ -27,18 +33,49 @@ Path outlineOf(Camera camera, Side side, Rect under, double high) {
       Side.market => [
         (topRight, high),
         (bottomRight, high),
-        (bottomRight, 0.0),
-        (topRight, 0.0),
+        (bottomRight, from),
+        (topRight, from),
       ],
       Side.near => [
         (bottomLeft, high),
         (bottomRight, high),
-        (bottomRight, 0.0),
-        (bottomLeft, 0.0),
+        (bottomRight, from),
+        (bottomLeft, from),
       ],
     })
       camera.project(at, up),
   ], true);
+}
+
+/// Has [draw] draw on one side of such a box, as if that were seen from straight before it.
+/// The far end of what looks up is at the top, and of what looks towards the market it is
+/// the upper edge that is on the left.
+void onSide(
+  Canvas canvas,
+  Camera camera,
+  Side side,
+  Rect under,
+  double high,
+  void Function(Size size) draw, {
+  double from = 0,
+}) {
+  final Rect(:left, :top, :right, :bottom, :width, :height) = under;
+  final (place, size) = switch (side) {
+    Side.up => (Matrix4.translationValues(left, top, high), under.size),
+    Side.market => (
+      Matrix4(0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, right, top, high, 1),
+      Size(high - from, height),
+    ),
+    Side.near => (
+      Matrix4(1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, left, bottom, high, 1),
+      Size(width, high - from),
+    ),
+  };
+  canvas.save();
+  canvas.transform(camera.matrix.multiplied(place).storage);
+  canvas.clipRect(Offset.zero & size);
+  draw(size);
+  canvas.restore();
 }
 
 /// The draw pile of a tier, with so many [cards] in it. They stand on a long edge in a slot
@@ -107,13 +144,19 @@ class DrawPile extends StatelessWidget {
 
     // A fine dark line round it, as it may stand before something as pale.
     final wide = layout.card.width;
-    final line = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeJoin = StrokeJoin.round
-      ..strokeWidth = max(0.7, wide * 0.0165)
-      ..color = look.deckOutline;
-    for (final side in Side.values) {
-      canvas.drawPath(outlineOf(_camera, side, _under, layout.deckHigh), line);
+    final high = layout.deckHigh;
+    void outline(double from) {
+      final line = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeJoin = StrokeJoin.round
+        ..strokeWidth = max(0.7, wide * 0.0165)
+        ..color = look.deckOutline;
+      for (final side in Side.values) {
+        canvas.drawPath(
+          outlineOf(_camera, side, _under, high, from: from),
+          line,
+        );
+      }
     }
 
     // The edges of the cards, two of them to a line.
@@ -129,41 +172,40 @@ class DrawPile extends StatelessWidget {
       }
     }
 
-    _onSide(canvas, Side.near, (size) {
-      edges(size, const Color(0x4D000000), 0.7);
-    });
-    _onSide(canvas, Side.market, (_) {
-      look.deckFace(canvas, layout.card, tier, BoardLayout.deckOut);
-    });
-    _onSide(canvas, Side.up, (size) {
+    final opening = look.slotOpening(layout, tier);
+    void sides(double from) {
+      onSide(canvas, _camera, Side.near, _under, high, from: from, (size) {
+        edges(size, const Color(0x4D000000), 0.7);
+        if (opening == null) return;
+        // It gets dark in the slot on this side as on the other.
+        canvas.transform(_turned.storage);
+        look.deckLight(canvas, Size(wide, size.width), BoardLayout.deckOut);
+      });
+      onSide(canvas, _camera, Side.market, _under, high, from: from, (_) {
+        look.deckFace(canvas, layout.card, tier, BoardLayout.deckOut);
+      });
+    }
+
+    outline(0);
+    if (opening != null) {
+      // What is seen of the rest of the cards.
+      final foot = high - wide;
+      canvas.save();
+      canvas.clipPath(opening);
+      outline(foot);
+      sides(foot);
+      canvas.restore();
+    }
+    sides(0);
+    onSide(canvas, _camera, Side.up, _under, high, (size) {
       edges(size, const Color(0x1FFFFFFF), 0.6);
     });
   }
 
-  /// Has [draw] draw on one side of the pile, as if that were seen from straight before it.
-  /// The far end of what looks up is at the top, and of what looks towards the market it is
-  /// the upper edge that is on the left.
-  void _onSide(Canvas canvas, Side side, void Function(Size size) draw) {
-    final high = layout.deckHigh;
-    final Rect(:left, :top, :right, :bottom, :width, :height) = _under;
-    final (place, size) = switch (side) {
-      Side.up => (
-        Matrix4.translationValues(left, top, high),
-        Size(width, height),
-      ),
-      Side.market => (
-        Matrix4(0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, right, top, high, 1),
-        Size(high, height),
-      ),
-      Side.near => (
-        Matrix4(1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, left, bottom, high, 1),
-        Size(width, high),
-      ),
-    };
-    canvas.save();
-    canvas.transform(_camera.matrix.multiplied(place).storage);
-    canvas.clipRect(Offset.zero & size);
-    draw(size);
-    canvas.restore();
-  }
+  /// What was down is to the right.
+  static final Matrix4 _turned = Matrix4.identity()
+    ..setEntry(0, 0, 0)
+    ..setEntry(0, 1, 1)
+    ..setEntry(1, 0, 1)
+    ..setEntry(1, 1, 0);
 }

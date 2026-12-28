@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
@@ -11,6 +12,7 @@ import '../solids.dart';
 import 'brushes.dart';
 import 'look.dart';
 import 'pictures.dart';
+import 'rack.dart';
 import 'vessels.dart';
 
 /// A game of pirates, on the deck of a ship.
@@ -250,17 +252,33 @@ class Plunder extends VesselLook {
     for (final at in layout.patrons) {
       place(at, at.width * TilePiece.roundness);
     }
-    for (var tier = 1; tier <= tierCount; tier++) {
-      slot(
-        canvas,
-        layout.deckSlot(tier),
-        unit,
-        inside: const Color(0xFF1E1008),
-        line: const Color(0xFF6B4629),
-      );
-    }
     marks(canvas, layout);
     canvas.restore();
+    Rack(layout).paint(canvas);
+  }
+
+  @override
+  Path? slotOpening(BoardLayout layout, int tier) => Rack(layout).opening(tier);
+
+  /// It soon gets dark in there.
+  @override
+  void deckLight(Canvas canvas, Size size, double out) {
+    final deep = out + 0.22;
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..shader = ui.Gradient.linear(
+          Offset.zero,
+          Offset(size.width * deep, 0),
+          const [
+            Color(0x1FFFF2D0),
+            Color(0x0AFFF2D0),
+            Color(0x5C100600),
+            Color(0xF5100600),
+          ],
+          [0, (out - 0.18) / deep, (out - 0.03) / deep, 1],
+        ),
+    );
   }
 
   /// The shape of what belongs there, in paint.

@@ -121,6 +121,11 @@ abstract class Look {
   /// fills the [screen].
   void table(Canvas canvas, BoardLayout layout, Rect screen);
 
+  /// The part of the screen in which one sees into the slot of a draw pile. What there is of
+  /// the pile in there is then drawn as well. It is null where one does not: a slot is no
+  /// more than a dark gap round the pile there.
+  Path? slotOpening(BoardLayout layout, int tier) => null;
+
   // ---- the pieces, each seen from straight above
 
   /// The face of a card, but for its points, the symbol of what it gives and

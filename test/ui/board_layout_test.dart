@@ -9,6 +9,8 @@ import 'package:luminor/ui/camera.dart';
 import 'package:luminor/ui/clusters.dart';
 import 'package:luminor/ui/looks/look.dart';
 import 'package:luminor/ui/looks/looks.dart';
+import 'package:luminor/ui/looks/plunder.dart';
+import 'package:luminor/ui/looks/rack.dart';
 import 'package:luminor/ui/posture.dart';
 import 'package:luminor/ui/shade.dart';
 
@@ -1608,6 +1610,78 @@ void main() {
               closeTo(layout.deckHigh, 0.001),
             );
           }
+        }
+      }
+    },
+  );
+
+  test(
+    'the board that the draw piles of Plunder stand in lies clear of all else, '
+    'on every screen',
+    () {
+      final plunder = looks.whereType<Plunder>().single;
+      for (final size in sizes) {
+        for (var players = 2; players <= 4; players++) {
+          final layout = layoutFor(size, players, vessels: plunder);
+          final rack = Rack(layout);
+          final Rect(:left, :top, :right, :bottom) = rack.board;
+          final reason = '$size, $players players';
+          final wide = layout.card.width;
+          for (var tier = 1; tier <= tierCount; tier++) {
+            expect(within(layout.deckSlot(tier), rack.board), isTrue);
+            // A little of the deck is seen between it and the cards.
+            expect(
+              layout.cards[tier - 1].first.left - right,
+              greaterThan(wide * 0.02),
+              reason: reason,
+            );
+          }
+          for (final patron in layout.patrons) {
+            expect(patron.overlaps(rack.board), isFalse, reason: reason);
+          }
+
+          // And of what is flat on the screen, and the tokens as high as they are.
+          final seenBoard = Path()
+            ..addPolygon([
+              for (final corner in [
+                Offset(left, top),
+                Offset(right, top),
+                Offset(right, bottom),
+                Offset(left, bottom),
+              ])
+                layout.camera.project(corner, rack.high),
+            ], true);
+
+          for (final (name, place) in [
+            for (final hand in layout.panels) ('a hand', hand),
+            for (final button in layout.corner) ('the corner', button),
+            for (final StageSpots(:card, :wild, :tokens) in layout.stages)
+              for (final spot in [card, wild, ...tokens])
+                ('what is staged', spot),
+            for (var kind = 0; kind <= wildKind; kind++)
+              for (var level = 0; level < countOf(kind, players); level++)
+                (
+                  'a token',
+                  seen(
+                    layout,
+                    layout.pileToken(kind, level),
+                    heightOf(layout, plunder, kind, level),
+                  ),
+                ),
+          ]) {
+            final both = Path.combine(
+              PathOperation.intersect,
+              seenBoard,
+              Path()..addRect(place),
+            );
+            expect(both.getBounds().isEmpty, isTrue, reason: '$reason: $name');
+          }
+          // All of it is seen.
+          expect(
+            within(seenBoard.getBounds(), Offset.zero & size),
+            isTrue,
+            reason: '$reason: ${seenBoard.getBounds()}',
+          );
         }
       }
     },

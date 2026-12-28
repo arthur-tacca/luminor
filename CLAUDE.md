@@ -762,9 +762,14 @@ token is the thing itself and no picture of it on a chip.
   faint darker patch, and under the last token of each kind its shape in paint, which is
   faint as well. Behind the set-up screen is a bay, with an island like a skull and two
   ships.
-- The draw piles stand in slots that are cut into the planks. For a while they were at
-  their full height, in low trays of oak. Then it was asked for that they stand as they do
-  in the other themes.
+- The draw piles stand in a long board of dark wood, which lies across the planks beside
+  the market (`Rack`). It has a slot with an edge of brass for each, and one can see a
+  little way down into those, where the cards go on into the dark. That was asked for: with
+  a plain gap in the planks round each, the piles looked as if they had got half way into
+  the floor by accident. The board was chosen out of four ways to mend that. The others
+  were a raised frame of wood, a plate of brass and a rope round each slot. For a while
+  the piles were at their full height, in low trays of oak. Then it was asked for that they
+  stand as they do in the other themes.
 - Violet marks the player to move, the button to press and whatever is chosen. What
   the players use is of dark wood edged with brass, and what comes up over the game is
   a chart of the sea with a rope round it.
@@ -1116,6 +1121,10 @@ was, for looking at the game with nothing printed on it.
   would come out as a row of dots. Over that is how the light falls on it
   (`Look.deckLight`), which is darkest where the card goes into the slot, also while one
   comes up out of there. It loses that as it turns over.
+- Where one can look into the slots, as in Plunder, the look says in which part of the
+  screen that is (`Look.slotOpening`). `DrawPile` then draws the rest of the cards in there
+  as well. In the other themes a slot is only a dark gap, and nothing is drawn below the
+  level of the table.
 - A table that has no end says so (`Look.endless`) and fills the screen, also beside a
   camera that is let into it, where nothing else is. What dims the table goes as far
   (`Dimness`).
