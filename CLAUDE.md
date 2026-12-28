@@ -25,15 +25,16 @@ The design has three parts, and each has a section of its own below:
 
 ## Working agreement
 
-- Commit and push whenever a piece of work is ready. There is no need to ask first.
+- A change is worked through before it is committed. Try it out first, and show what
+  comes of it: in pictures at the size of a phone if there is anything to see, and in a
+  few versions if there is a choice. Go on with it until it is approved. Commit and push
+  only then. An approval is for that change alone, and for all that goes with it: the
+  tests, the notes here and the look at the live page.
 - Work directly on `main`, and push there. That holds even for a session that
   starts out on a branch of its own. Use another branch only when that was agreed
   beforehand.
-- Keep the history tidy. Recent commits may be amended, squashed or dropped, and
-  force-pushed, when something just made is redone differently: versions nobody
-  wanted should leave no trace. Older history is not rewritten. A feature that
-  was asked for and later removed stays in the log, and corrections to work from
-  more than a couple of days ago, or many commits back, go in as new commits.
+- Keep the history tidy: one commit for each change that was approved. What is on
+  `main` is not rewritten, and corrections go in as new commits.
 - Commit as `Arthur Tacca <20324099+arthur-tacca@users.noreply.github.com>`, as
   both author and committer. Check `git config user.name` and
   `git config user.email` in the clone before the first commit of a session and
