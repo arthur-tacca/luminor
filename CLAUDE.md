@@ -481,9 +481,9 @@ piles, and vessels stand in clusters.
   softer the higher the part is that throws it. It is a little darker still right round
   the foot. With shadows that were as soft all over, the tokens seemed to hover. It ends
   where the table does, unless there is something right under that for it to fall on.
-- Shadows are not very dark: 30%, but for right round the foot. That was asked for: what
-  makes them look real is how their sharpness varies, not how dark they are. With 52%
-  they were too much.
+- Shadows are not very dark: 22.5%, but for right round the foot. That was asked for: what
+  makes them look real is how their sharpness varies, not how dark they are. With 52% at
+  first and then with 30% they were too much. They were tried at 15% and at 7.5% as well.
 - The symbols that count tokens and cards, in the hands, in what a card costs
   and in what a patron requires, have no shapes, only their colour and a
   number. The numbers fill them, so that they can be small and still be read.

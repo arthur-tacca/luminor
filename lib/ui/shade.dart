@@ -124,11 +124,11 @@ class Shade {
 
   /// How dark a shadow is at its darkest, that of a card or a tile as well, and how wide
   /// its edge is for each unit that whatever throws it is above the ground.
-  static const double darkness = 0.3;
+  static const double darkness = 0.225;
   static const double _soft = 0.17;
 
   /// The same for what is round the foot, and how far that goes.
-  static const double _footDark = 0.14;
+  static const double _footDark = 0.105;
   static const double _footReach = 0.26;
 }
 
