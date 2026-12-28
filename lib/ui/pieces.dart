@@ -35,7 +35,7 @@ class TokenDot extends StatelessWidget {
   /// small one.
   final bool filled;
 
-  /// In a hand, where some looks have it quieter. The number is larger still, as the
+  /// In a hand, where some looks have it otherwise. The number is larger still, as the
   /// hands are small. Where there are none there is no number at all, so that what
   /// somebody has is seen at once.
   final bool held;
@@ -43,7 +43,9 @@ class TokenDot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final look = lookOf(context);
-    final ink = look.count(resource, lit: !faded);
+    final ink = held
+        ? look.heldCount(resource)
+        : look.count(resource, lit: !faded);
     // The size of the number, and the room round it, as shares of the whole.
     final (number, edge) = switch (this) {
       TokenDot(held: true) => (0.95, 0.04),
@@ -121,7 +123,9 @@ class BonusChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final look = lookOf(context);
     final lit = count > 0;
-    final ink = look.count(resource, lit: lit);
+    final ink = held
+        ? look.heldCount(resource)
+        : look.count(resource, lit: lit);
     return Opacity(
       opacity: lit ? 1 : look.unlit,
       child: SizedBox(

@@ -495,6 +495,64 @@ void main() {
         }
       });
     }
+
+    testWidgets('the numbers in the hands', (tester) async {
+      /// The colour in the middle of what [draw] draws.
+      Future<Color> middle(
+        Look look,
+        void Function(Look look, Canvas canvas, Size size) draw,
+        Object of,
+      ) async {
+        final pixels = await seen(tester, look, Drawn(draw, of: of));
+        final sums = [0, 0, 0];
+        for (var y = 50; y < 70; y++) {
+          for (var x = 35; x < 55; x++) {
+            for (var part = 0; part < 3; part++) {
+              sums[part] += pixels[y * 90 + x] >> (8 * part) & 0xff;
+            }
+          }
+        }
+        final [red, green, blue] = [for (final sum in sums) sum ~/ 400];
+        return Color.fromARGB(255, red, green, blue);
+      }
+
+      for (final MapEntry(key: id, value: make) in fresh.entries) {
+        final look = make();
+        await fetchedBy(tester, look);
+        for (final resource in [null, ...Resource.values]) {
+          final ink = look.heldCount(resource);
+          final reason = '$resource in $id';
+          if (ink.line case final line?) {
+            expect(
+              contrast(ink.colour, line),
+              greaterThan(4.5),
+              reason: reason,
+            );
+            continue;
+          }
+          // One without a line round it is read by what it is on.
+          final dot = await middle(
+            look,
+            (look, canvas, size) => look.heldDot(
+              canvas,
+              Size.square(size.width),
+              resource,
+              lit: true,
+            ),
+            (id, 'dot', resource),
+          );
+          expect(contrast(ink.colour, dot), greaterThan(3), reason: reason);
+          if (resource == null) continue;
+          final chip = await middle(
+            look,
+            (look, canvas, size) =>
+                look.heldChip(canvas, size, resource, lit: true),
+            (id, 'chip', resource),
+          );
+          expect(contrast(ink.colour, chip), greaterThan(3), reason: reason);
+        }
+      }
+    });
   });
 
   test('Ultraviolet calls the light that is purple in it by that colour, and '

@@ -10,6 +10,7 @@ import '../shade.dart';
 import '../shapes.dart';
 import '../solids.dart';
 import 'brushes.dart';
+import 'look.dart';
 import 'pictures.dart';
 import 'rack.dart';
 import 'vessels.dart';
@@ -519,7 +520,7 @@ class Plunder extends VesselLook {
       );
       return;
     }
-    canvas.drawRRect(shape, Paint()..color = _quiet(main));
+    canvas.drawRRect(shape, Paint()..color = main);
     if (resource != Resource.black) return;
     // It is nearly as dark as what it is on.
     final line = max(0.75, size.shortestSide * 0.055);
@@ -528,6 +529,13 @@ class Plunder extends VesselLook {
       stroke(line, _quiet(edge).withValues(alpha: 0.6)),
     );
   }
+
+  /// There is no line round it. The number fills nearly all of the symbol, and with a
+  /// dark line round that as well there was not enough of the colour left to be told at a
+  /// glance.
+  @override
+  Lettering heldCount(Resource? resource) =>
+      (colour: wareOf(resource).ink, line: null);
 
   // ---- what the players use
 

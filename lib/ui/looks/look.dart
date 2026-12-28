@@ -288,8 +288,8 @@ abstract class Look {
   /// How strongly one of those is seen, number and all, when it is not lit.
   double get unlit => 1;
 
-  /// The same for those in the hands, which can be quieter there than on a card. When
-  /// one is not lit there is no number on it.
+  /// The same for those in the hands, which can look otherwise there than on a card.
+  /// When one is not lit there is no number on it.
   void heldDot(
     Canvas canvas,
     Size size,
@@ -302,6 +302,7 @@ abstract class Look {
     Resource resource, {
     required bool lit,
   }) => chip(canvas, size, resource, lit: lit);
+  Lettering heldCount(Resource? resource) => count(resource, lit: true);
 
   /// A few tokens one over another, of no kind in particular.
   void anyTokens(Canvas canvas, Size size);

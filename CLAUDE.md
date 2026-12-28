@@ -814,9 +814,11 @@ token is the thing itself and no picture of it on a chip.
 - What the players use is of dark wood edged with brass, and what comes up over the game
   is a chart of the sea with a rope round it.
 - The hands, the buttons and the number of tokens are quieter than that: a brown that
-  the planks are seen through, without an edge. The colours in the hands are duller than
-  anywhere else, and an empty symbol can hardly be seen. That was asked for, as the hands
-  were too colourful beside the market.
+  the planks are seen through, without an edge. An empty symbol in a hand can hardly be
+  seen. That was asked for, as the hands were too colourful beside the market.
+- What a player has is in the full colour of the resource, and no line goes round the
+  number. For a while those colours were duller than anywhere else. When the numbers filled
+  the symbols it could not be told at a glance which colour each of them was for.
 - Everything is written in cream, in one heavy weight of Cutlass. That is a font that
   is called Skranji, and whose licence keeps that name for the font as it is. In the
   file here there are only the Latin letters, with edges that are not quite as rough.
