@@ -24,6 +24,7 @@ import 'package:luminor/ui/looks/looks.dart';
 import 'package:luminor/ui/looks/prototype.dart';
 import 'package:luminor/ui/motion.dart';
 import 'package:luminor/ui/notices.dart';
+import 'package:luminor/ui/over_table.dart';
 import 'package:luminor/ui/pieces.dart';
 import 'package:luminor/ui/player_panel.dart';
 import 'package:luminor/ui/pulse.dart';
@@ -1915,6 +1916,160 @@ void main() {
     expect(labelled('Tier 1 deck, ${count - 1} cards left'), findsOneWidget);
     expect(labelled(RegExp(describeCard(top))), findsNothing);
     handle.dispose();
+  });
+
+  group('the number by a draw pile', () {
+    Finder labelOf(int tier) => find.byWidgetPredicate(
+      (widget) => widget is CountBadge && widget.tier == tier,
+    );
+
+    /// The numbers that there are, by tier.
+    Map<int, int> numbers(WidgetTester tester) => {
+      for (var tier = 1; tier <= tierCount; tier++)
+        for (final label in tester.widgetList<CountBadge>(labelOf(tier)))
+          tier: label.count,
+    };
+
+    testWidgets('is that of the cards in it at any moment. There is none when '
+        'that is empty', (tester) async {
+      final handle = tester.ensureSemantics();
+      final start = game(['Ann', 'Bob'], (state) {
+        final [first, second, third] = state.decks;
+        return state.copyWith(decks: [first, second, third.sublist(0, 1)]);
+      });
+      final [first, second, _] = [for (final deck in start.decks) deck.length];
+      await pumpApp(tester, savedGame: start);
+      await tester.pumpAndSettle();
+      expect(numbers(tester), {1: first, 2: second, 3: 1});
+      final places = [
+        for (var tier = 1; tier <= tierCount; tier++)
+          tester.getRect(labelOf(tier)),
+      ];
+
+      // The last card is staged, and put back.
+      await tapLabel(tester, 'Tier 3 deck, 1 cards left');
+      expect(labelled('Staged: unseen tier 3 card'), findsOneWidget);
+      expect(numbers(tester), {1: first, 2: second});
+      await tapLabel(tester, 'Cancel move');
+      expect(numbers(tester), {1: first, 2: second, 3: 1});
+
+      // One is reserved, unseen.
+      await tapLabel(tester, RegExp('^Tier 1 deck'));
+      expect(numbers(tester), {1: first - 1, 2: second, 3: 1});
+      await tapLabel(tester, 'Reserve');
+      expect(numbers(tester), {1: first - 1, 2: second, 3: 1});
+
+      // One from the market is replaced out of its deck.
+      await tapLabel(tester, RegExp('^Market: tier 3 '));
+      expect(numbers(tester), {1: first - 1, 2: second, 3: 1});
+      await tapLabel(tester, 'Reserve');
+      expect(numbers(tester), {1: first - 1, 2: second});
+
+      // They are where they were, and are not read out. The decks are.
+      for (final tier in [1, 2]) {
+        expect(tester.getRect(labelOf(tier)), places[tier - 1]);
+      }
+      expect(
+        spoken(tester).where((label) => RegExp(r'^\d+$').hasMatch(label)),
+        isEmpty,
+      );
+      expect(labelled('Tier 1 deck, ${first - 1} cards left'), findsOneWidget);
+      expect(labelled('Tier 3 deck, 0 cards left'), findsOneWidget);
+      handle.dispose();
+    });
+
+    for (final look in ['plunder', 'starlight']) {
+      testWidgets(
+        'can be tapped like the pile, on every kind of phone and with '
+        'something else staged, in $look',
+        (tester) async {
+          final handle = tester.ensureSemantics();
+          for (final size in const [
+            Size(640, 360),
+            Size(752, 360),
+            Size(780, 360),
+            Size(412, 915),
+          ]) {
+            for (final names in [
+              ['Ann', 'Bob'],
+              ['Ann', 'Bob', 'Cat'],
+              ['Ann', 'Bob', 'Cat', 'Dan'],
+            ]) {
+              await tester.pumpWidget(const SizedBox());
+              final start = game(names);
+              await pumpApp(tester, size: size, savedGame: start, look: look);
+              await tester.pumpAndSettle();
+              await tapLabel(tester, RegExp('^Market: tier 2 '));
+              for (final tier in [1, 2, 3, 1]) {
+                final reason = 'tier $tier on $size with ${names.length}';
+                final at = tester.getRect(labelOf(tier));
+                // In the middle, and close to its left edge.
+                for (final point in [
+                  at.center,
+                  at.centerLeft.translate(at.width * 0.1, 0),
+                ]) {
+                  await tester.tapAt(point);
+                  await tester.pumpAndSettle();
+                  expect(
+                    spoken(tester).where((label) => label.contains('unseen')),
+                    ['Staged: unseen tier $tier card'],
+                    reason: reason,
+                  );
+                  expect(
+                    numbers(tester)[tier],
+                    start.decks[tier - 1].length - 1,
+                    reason: reason,
+                  );
+                }
+              }
+            }
+          }
+          expect(tester.takeException(), isNull);
+          handle.dispose();
+        },
+      );
+    }
+
+    testWidgets(
+      'is not dimmed while that is looked through, and goes with what '
+      'is left in it',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        final over = game(['Ann', 'Bob'])
+            .copyWith(finalRound: true, phase: Phase.gameOver);
+        await pumpApp(tester, savedGame: over);
+        await tester.pumpAndSettle();
+        await tapLabel(tester, 'Back to game');
+
+        /// Of which piles the number is drawn after what dims the table.
+        List<int> undimmed() {
+          final drawn = tester.allWidgets.toList();
+          final dim = drawn.indexWhere((widget) => widget is OverTable);
+          return [
+            for (final widget in drawn.skip(dim))
+              if (widget case CountBadge(:final tier?)) tier,
+          ];
+        }
+
+        final all = {
+          for (final (i, deck) in over.decks.indexed) i + 1: deck.length,
+        };
+        expect(numbers(tester), all);
+        expect(undimmed(), isEmpty);
+        final at = tester.getRect(labelOf(2));
+        await tapLabel(tester, RegExp('^Tier 2 deck'));
+        expect(undimmed(), [2]);
+        expect(tester.getRect(labelOf(2)), at);
+        final row = tester.widget<DeckDrag>(find.byType(DeckDrag)).least;
+        expect(numbers(tester), {...all, 2: all[2]! - row});
+        // A tap on it puts them back, as one on the pile does.
+        await tester.tapAt(at.center);
+        await tester.pumpAndSettle();
+        expect(undimmed(), isEmpty);
+        expect(numbers(tester), all);
+        handle.dispose();
+      },
+    );
   });
 
   /// A game in which Ann, whose turn it is, has reserved the top three

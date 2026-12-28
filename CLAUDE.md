@@ -119,7 +119,7 @@ to the visual design.
 - Things lie loosely on the table, with some space between them and around them all,
   and more between the market, the supply and the patrons. How much each gets is in
   one place in `BoardLayout`, as shares of a card's width. Where there is room to
-  spare it goes between them.
+  spare it goes between them, once the numbers by the draw piles have what they need.
 - A patron tile is square on every screen and wherever it is shown, and what
   is on it is always in the same places, so that one picture will do for it.
 - Where things are on a card and a patron tile is settled too. They keep to the
@@ -132,11 +132,21 @@ to the visual design.
   bottom right corner.
 - A draw pile stands on its long edge, with its back towards the market, so that it
   takes hardly any room beside that. That was asked for: at first it lay flat. It is as
-  thick as the cards in it, and shows no number. It stands in a slot in the table, which
-  hides half of it, and its back is the one that the cards of that tier have anywhere
-  else. So the dots, which are in the middle of that, are partly in the slot. All of that
-  was asked for, and for every theme. Before, there were other dots on the piles, that
-  were stretched to make up for how much aslant they are seen, and those looked odd.
+  thick as the cards in it. It stands in a slot in the table, which hides half of it, and
+  its back is the one that the cards of that tier have anywhere else. So the dots, which
+  are in the middle of that, are partly in the slot. All of that was asked for, and for
+  every theme. Before, there were other dots on the piles, that were stretched to make up
+  for how much aslant they are seen, and those looked odd.
+- A round label by each draw pile says how many cards are in it. That was asked for, and
+  it was chosen out of four: one of the others lay on top of the pile, and two were plates
+  at its end. It is to the left of the near end of the pile and off the cards, or nearly
+  off them, which was asked for as well. It is as large as the numbers in what a card
+  costs, and in the same place however many cards there are. When there are none it is
+  gone. A tap on it is one on the pile.
+- Nothing is any smaller for those labels. The width that is to spare goes to them first,
+  and moves the market to the right. Where there is too little of that, as with three or
+  four players on many phones, the nearest lies over a corner of its pile. They hide
+  nothing else, though on some screens they touch the next pile.
 - A pile of tokens is a stack of chips with a small label saying how many.
 - Where a theme has vessels instead of chips, as Plunder and Bazaar do, they are
   not in piles but in clusters. That is the one thing that is laid out otherwise in
@@ -324,7 +334,7 @@ to the visual design.
   tap anywhere puts all of them back.
 - The cards of a deck that is looked through lie on the table like any
   others, exactly over the market and then one or more places beyond it. The
-  last place is where they pile up. The deck itself is not dimmed meanwhile.
+  last place is where they pile up. The deck itself and its number are not dimmed meanwhile.
   They come out as the market is dealt, the first to the far end. However many
   have to go back, it takes no longer.
 - A game that is over is kept until "Exit" is pressed. After a reload the
@@ -521,6 +531,9 @@ piles, and vessels stand in clusters.
 - The backs of the cards have a colour for each tier, and dots that count it.
   They have nothing to do with the resources, and are not to be taken for them.
   The fronts are to stand out more than the backs.
+- The number by a draw pile is on the same label as those of the tokens. Where these have
+  the colours of the resources, as in Plunder and Bazaar, it has that of the backs of its
+  cards.
 - What a card costs and what it gives are what it is for. A picture on it is
   quiet, and leaves the left edge and the strip along the top to them.
 - Whatever is of a resource can be told from what it is on. So the black one
@@ -1202,6 +1215,10 @@ was, for looking at the game with nothing printed on it.
   would come out as a row of dots. Over that is how the light falls on it
   (`Look.deckLight`), which is darkest where the card goes into the slot, also while one
   comes up out of there. It loses that as it turns over.
+- The number by a draw pile is where `BoardLayout.deckCountAt` says. All three are the same
+  way from their piles, and how far that is goes by how much room there is for the nearest.
+  It is a part of what is tapped for the pile (`BoardLayout.deckReaches`). A look draws it
+  as it does the others unless it says how else (`Look.deckLabel`).
 - Where one can look into the slots, as in Plunder, the look says in which part of the
   screen that is (`Look.slotOpening`). `DrawPile` then draws the rest of the cards in there
   as well. In the other themes a slot is only a dark gap, and nothing is drawn below the

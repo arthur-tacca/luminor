@@ -183,6 +183,9 @@ void main() {
 
   Rect around(Iterable<Rect> all) => all.reduce((a, b) => a.expandToInclude(b));
 
+  Rect shared(Path a, Path b) =>
+      Path.combine(PathOperation.intersect, a, b).getBounds();
+
   for (final size in sizes) {
     for (var players = 2; players <= 4; players++) {
       for (final vessels in tokens) {
@@ -1321,9 +1324,6 @@ void main() {
       );
     }
 
-    Rect shared(Path a, Path b) =>
-        Path.combine(PathOperation.intersect, a, b).getBounds();
-
     test('have a spot each for as many as there are, and nothing is inside anything '
         'else', () {
       // The loose end of the silk hangs down before a barrel, which its outline knows
@@ -1814,6 +1814,221 @@ void main() {
       }
     },
   );
+
+  group('the number of cards in a draw pile', () {
+    void everywhere(
+      void Function(
+        BoardLayout layout,
+        Size size,
+        int players,
+        Look? vessels,
+        String on,
+      )
+      check,
+    ) {
+      for (final size in sizes) {
+        for (final (players, vessels) in tables) {
+          final on = '$size, $players players, ${vessels?.name ?? 'chips'}';
+          check(
+            layoutFor(size, players, vessels: vessels),
+            size,
+            players,
+            vessels,
+            on,
+          );
+        }
+      }
+    }
+
+    test('is to the left of it, by its near end, as large as what a card costs. It '
+        'hides no more than a corner of the pile, and nothing else', () {
+      everywhere((layout, size, players, vessels, on) {
+        final far = layout.camera.scaleAt(Offset.zero, 0);
+        final piles = [
+          for (var tier = 1; tier <= tierCount; tier++) seenPile(layout, tier),
+        ];
+        for (var tier = 1; tier <= tierCount; tier++) {
+          final label = layout.deckCountAt(tier);
+          final reason = '$on: that of tier $tier';
+          expect(label.width, closeTo(label.height, 0.001));
+          expect(
+            label.width,
+            greaterThan(max(12.99, layout.card.width * far * 0.279)),
+            reason: reason,
+          );
+
+          // It is right beside its own pile, or over the edge of that.
+          final own = piles[tier - 1];
+          expect(own.contains(label.center), isFalse, reason: reason);
+          expect(
+            shared(
+              own,
+              Path()..addRect(label.inflate(label.width * 0.5)),
+            ).width,
+            greaterThan(0),
+            reason: '$reason is far away',
+          );
+          expect(
+            label.center.dy,
+            greaterThan(own.getBounds().center.dy),
+            reason: reason,
+          );
+          // The first card has its back to the market. None of that is hidden.
+          final Rect(:topRight, :bottomRight) = layout.pileOf(tier, 1);
+          final back = Path()
+            ..addPolygon([
+              layout.camera.project(topRight),
+              layout.camera.project(bottomRight),
+              layout.camera.project(bottomRight, layout.deckHigh),
+              layout.camera.project(topRight, layout.deckHigh),
+            ], true);
+
+          // It may touch the pile before it, but is not over that.
+          final inside = Path()..addOval(label.deflate(label.width * 0.12));
+          for (final (what, path) in [
+            ('the back of the first card', back),
+            for (final (other, pile) in piles.indexed)
+              if (other != tier - 1) ('the pile of tier ${other + 1}', pile),
+          ]) {
+            expect(
+              shared(path, inside).isEmpty,
+              isTrue,
+              reason: '$reason is over $what',
+            );
+          }
+
+          final MoveButtons(:count, :first, :second, :cancel) = layout.buttons;
+          final apartFrom = <(String, Rect)>[
+            ('a hand', around(layout.panels)),
+            for (final button in layout.corner) ('the corner', button),
+            for (final button in [count, first, second, cancel])
+              ('the buttons', button),
+            for (final StageSpots(:card, :wild, :tokens) in layout.stages) ...[
+              ('the staged card', card),
+              ('what is staged with it', layout.stagedIn(wild, wildKind)),
+              for (final spot in tokens)
+                for (final kind in Resource.values)
+                  ('a staged token', layout.stagedIn(spot, kind.index)),
+            ],
+            for (final row in layout.cards)
+              for (final card in row) ('a card', seen(layout, card)),
+            for (final patron in layout.patrons)
+              ('a patron', seen(layout, patron, layout.patronThickness)),
+            for (var other = 1; other <= tierCount; other++)
+              if (other != tier)
+                ('that of tier $other', layout.deckCountAt(other)),
+            for (var kind = 0; kind < tokenKinds; kind++) ...[
+              ('a number', layout.countAt(kind, countOf(kind, players))),
+              for (var level = 0; level < countOf(kind, players); level++)
+                (
+                  'a token',
+                  seen(
+                    layout,
+                    layout.pileToken(kind, level),
+                    vessels == null
+                        ? (level + 1) * layout.tokenThickness
+                        : heightOf(layout, vessels, kind, level),
+                  ),
+                ),
+            ],
+          ];
+          expect(
+            within(label, Offset.zero & size),
+            isTrue,
+            reason: '$reason is at $label',
+          );
+          for (final (what, place) in apartFrom) {
+            expect(
+              shared(Path()..addRect(place), Path()..addOval(label)).isEmpty,
+              isTrue,
+              reason: '$reason at $label is over $what at $place',
+            );
+          }
+        }
+      });
+    });
+
+    /// Whether more than its edge is over the pile.
+    bool isOver(BoardLayout layout, int tier) {
+      final label = layout.deckCountAt(tier);
+      final inside = Path()..addOval(label.deflate(label.width * 0.22));
+      return !shared(seenPile(layout, tier), inside).isEmpty;
+    }
+
+    test('is beside the pile, with no more than its edge over that, on a phone on its '
+        'side where two play and on any that is held upright', () {
+      for (final vessels in tokens) {
+        for (final (size, players) in [
+          (const Size(752, 360), 2),
+          (const Size(915, 412), 2),
+          for (final size in upright)
+            for (var players = 2; players <= 4; players++) (size, players),
+        ]) {
+          final layout = layoutFor(size, players, vessels: vessels);
+          for (var tier = 1; tier <= tierCount; tier++) {
+            expect(
+              isOver(layout, tier),
+              isFalse,
+              reason: '$size, $players players, ${vessels?.name}: tier $tier',
+            );
+          }
+        }
+      }
+    });
+
+    test('is over the pile only where there is no room to spare, also not between the '
+        'cards', () {
+      var short = 0;
+      everywhere((layout, size, players, vessels, on) {
+        if (!isOver(layout, 1)) return;
+        short++;
+        final [first, second, ...] = layout.cards.first;
+        expect(
+          second.left - first.right,
+          lessThan(layout.card.width * 0.13),
+          reason: on,
+        );
+      });
+      expect(short, greaterThan(0));
+    });
+
+    test('can be tapped as the pile can, while there is one', () {
+      everywhere((layout, size, players, vessels, on) {
+        final full = layout.deckReaches(fullDecks);
+        for (var tier = 1; tier <= tierCount; tier++) {
+          final label = layout.deckCountAt(tier);
+          final pile = layout.deckSlot(tier).center;
+          final without = layout.deckReaches([
+            for (final (i, cards) in fullDecks.indexed)
+              i == tier - 1 ? 0 : cards,
+          ]);
+          // All round just within its edge.
+          final points = [
+            label.center,
+            for (var i = 0; i < 8; i++)
+              label.center +
+                  Offset.fromDirection(i * pi / 4, label.width * 0.47),
+          ].map(layout.camera.unproject).toList();
+          for (var other = 1; other <= tierCount; other++) {
+            final reason = '$on: tier $tier, and the pile of tier $other';
+            for (final at in points) {
+              expect(
+                full[other - 1].contains(at),
+                other == tier,
+                reason: reason,
+              );
+            }
+            expect(full[other - 1].contains(pile), other == tier);
+          }
+          expect(
+            without[tier - 1].contains(points[1 + 4]),
+            isFalse,
+            reason: '$on: tier $tier is empty',
+          );
+        }
+      });
+    });
+  });
 
   test(
     'the board that the draw piles of Plunder stand in lies clear of all else, '

@@ -312,6 +312,12 @@ abstract class Look {
   void label(Canvas canvas, Size size, Resource? resource);
   Lettering labelInk(Resource? resource);
 
+  /// The label with the number of cards that there are in the draw pile of a tier, by that
+  /// pile. It is like those of the tokens, unless there each kind has another colour.
+  void deckLabel(Canvas canvas, Size size, int tier) =>
+      label(canvas, size, null);
+  Lettering deckLabelInk(int tier) => labelInk(null);
+
   // ---- the hands
 
   /// The panel a hand is in. It is [marked] for the player to move.

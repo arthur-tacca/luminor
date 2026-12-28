@@ -356,33 +356,47 @@ class _ShadowPainter extends CustomPainter {
 }
 
 /// A small round label with a number: how many tokens there are of a resource in the
-/// supply, or of the wild ones.
+/// supply, or of the wild ones, or how many cards there are in the draw pile of a tier.
 class CountBadge extends StatelessWidget {
   const CountBadge(
     this.count, {
     super.key,
     required this.resource,
     this.filled = false,
-  });
+  }) : tier = null;
+
+  const CountBadge.ofDeck(this.count, {super.key, required int this.tier})
+    : resource = null,
+      filled = true;
 
   final int count;
   final Resource? resource;
+  final int? tier;
 
   /// With a number as large as there is room for.
   final bool filled;
 
   @override
   Widget build(BuildContext context) {
-    final ink = lookOf(context).labelInk(resource);
+    final tier = this.tier;
+    final look = lookOf(context);
+    final ink = tier == null
+        ? look.labelInk(resource)
+        : look.deckLabelInk(tier);
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = constraints.biggest.shortestSide;
         return Drawn(
-          (look, canvas, size) => look.label(canvas, size, resource),
-          of: resource,
+          (look, canvas, size) => tier == null
+              ? look.label(canvas, size, resource)
+              : look.deckLabel(canvas, size, tier),
+          of: (resource, tier),
           child: Center(
             child: Padding(
-              padding: EdgeInsets.all(size * (filled ? 0.12 : 0.14)),
+              // Most of those of the decks have two figures, side by side.
+              padding: tier == null
+                  ? EdgeInsets.all(size * (filled ? 0.12 : 0.14))
+                  : EdgeInsets.symmetric(horizontal: size * 0.1),
               child: FitText(
                 '$count',
                 size: size * (filled ? 0.78 : 0.66),

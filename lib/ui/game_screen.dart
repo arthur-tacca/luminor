@@ -265,6 +265,16 @@ class _GameScreenState extends State<GameScreen>
             ),
           ),
     ];
+    List<Widget> cardCounts({required bool open}) => [
+      for (final (i, (:cards, :isOpen)) in decks.indexed)
+        if (cards > 0 && isOpen == open)
+          _label(
+            key: ValueKey(('cards', i + 1)),
+            layout.deckCountAt(i + 1),
+            of: (i + 1, cards),
+            () => CountBadge.ofDeck(cards, tier: i + 1),
+          ),
+    ];
     PieceLayer pieces(PieceGroup group) => PieceLayer(
       motion: _motion,
       layout: layout,
@@ -284,7 +294,11 @@ class _GameScreenState extends State<GameScreen>
         Positioned.fill(child: Stack(children: piles(open: false))),
         Positioned.fill(child: pieces(PieceGroup.supply)),
         Positioned.fill(child: shades(onTops: true)),
-        Positioned.fill(child: Stack(children: _counts(layout))),
+        Positioned.fill(
+          child: Stack(
+            children: [..._tokenCounts(layout), ...cardCounts(open: false)],
+          ),
+        ),
         Positioned.fill(
           // The scores are laid out over it, and would hide no more than parts of it.
           child: AnimatedOpacity(
@@ -307,7 +321,11 @@ class _GameScreenState extends State<GameScreen>
           child: OverTable(game: _game, layout: layout),
         ),
         ..._hands(state, layout, arrangement),
-        Positioned.fill(child: Stack(children: piles(open: true))),
+        Positioned.fill(
+          child: Stack(
+            children: [...piles(open: true), ...cardCounts(open: true)],
+          ),
+        ),
         Positioned.fill(child: pieces(PieceGroup.onShow)),
         Positioned.fill(child: pieces(PieceGroup.moving)),
         ?_sheet(state),
@@ -339,6 +357,9 @@ class _GameScreenState extends State<GameScreen>
       for (var kind = 0; kind < tokenKinds; kind++)
         tokensOfKind(state.supply, kind),
     ], (kind) => look.tokenShade(resourceOf(kind)).corners);
+    final deckReaches = layout.deckReaches([
+      for (final deck in state.decks) deck.length,
+    ]);
     Widget within(Path reach, {required Tappable child}) {
       final box = reach.getBounds();
       return Positioned.fromRect(
@@ -354,7 +375,7 @@ class _GameScreenState extends State<GameScreen>
     return [
       for (var tier = 1; tier <= tierCount; tier++) ...[
         within(
-          layout.deckReach(tier),
+          deckReaches[tier - 1],
           child: Tappable(
             label:
                 'Tier $tier deck, '
@@ -630,33 +651,39 @@ class _GameScreenState extends State<GameScreen>
   /// The numbers of the tokens in the supply: how many there are of each kind,
   /// unless there are none. They are labels, not part of the table: each stands
   /// upright on its pile, or by its stack, where it has the colour of that.
-  List<Widget> _counts(BoardLayout layout) {
+  List<Widget> _tokenCounts(BoardLayout layout) {
     final byStacks = !layout.clusters.piled;
     return [
       for (var kind = 0; kind < tokenKinds; kind++)
         if (_motion.lyingInPile(kind) case final count when count > 0)
-          () {
-            final place = layout.countAt(kind, count);
-            return Positioned.fromRect(
-              rect: place,
-              child: IgnorePointer(
-                child: ExcludeSemantics(
-                  child: Lasting(
-                    of: (kind, count, place.size, byStacks),
-                    builder: () => Pictured(
-                      child: CountBadge(
-                        count,
-                        resource: resourceOf(kind),
-                        filled: byStacks,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            );
-          }(),
+          _label(
+            layout.countAt(kind, count),
+            of: (kind, count, byStacks),
+            () =>
+                CountBadge(count, resource: resourceOf(kind), filled: byStacks),
+          ),
     ];
   }
+
+  /// A label with a number at some [place] on the screen. It is made again only when its
+  /// size changes or anything that it is made [of].
+  Widget _label(
+    Rect place,
+    CountBadge Function() badge, {
+    Key? key,
+    required Object of,
+  }) => Positioned.fromRect(
+    key: key,
+    rect: place,
+    child: IgnorePointer(
+      child: ExcludeSemantics(
+        child: Lasting(
+          of: (of, place.size),
+          builder: () => Pictured(child: badge()),
+        ),
+      ),
+    ),
+  );
 
   /// The sheet on top of the board, if any. What the rules are waiting for
   /// comes first, once the last move has been carried out on the table;

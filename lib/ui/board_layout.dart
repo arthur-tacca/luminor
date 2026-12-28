@@ -410,6 +410,12 @@ class BoardLayout {
   static const double _leastCount = 13;
   static const double _countUp = 0.2;
 
+  /// The number of cards in a draw pile is as large as those in what a card costs too. It
+  /// is by the near end of the pile: how far the middle of it is to the left of the slot, as
+  /// a share of a card's width, and how far up the pile, as a share of how high that is.
+  static const double _countLeftOfDeck = 0.14;
+  static const double _countUpDeck = 0.5;
+
   /// How much further apart clusters are that are side by side under the market, where
   /// there is room to spare, as a share of a token's width.
   static const double _columnsLoosened = 1.2;
@@ -646,14 +652,17 @@ class BoardLayout {
     final close = min(ends, width * 0.6);
     final top = (close - width * _before + (ends - close) / 2).floorToDouble();
 
-    // Of the width, what the supply and the patrons do not need goes between the
-    // columns first.
+    // Of the width, what the supply and the patrons do not need goes to the left of the
+    // draw piles first, as far as the numbers there need it, and then between the columns.
     final (wide: tile, :abreast, :beside) = fit.tiles;
     final leastGap = max(gap, width * _cardsApart);
-    final spareW = min(fit.spare, fit.spareTiles);
-    final colGap = (leastGap + (spareW / 7).clamp(0.0, width * _cardsLoosened))
-        .floorToDouble();
-    _layMarket(fit.left, top, colGap: colGap, rowGap: rowGap);
+    final spareW = max(0.0, min(fit.spare, fit.spareTiles));
+    final near = top + 3 * height + 2 * rowGap + width * _deckNearer;
+    final aside = min(spareW, _tooFarLeft(Offset(fit.left, near)));
+    final colGap =
+        (leastGap + min((spareW - aside) / 7, width * _cardsLoosened))
+            .floorToDouble();
+    _layMarket(fit.left + aside, top, colGap: colGap, rowGap: rowGap);
 
     // The supply and the patrons are in the middle of what is left. The number of
     // tokens is at the left of a cluster. One that leans outward may have to be further
@@ -662,7 +671,7 @@ class BoardLayout {
     final middle = (market + room.width) / 2;
     final centred = middle - clusters.wide * token / 2;
     final least = market + width * _vesselsApart;
-    final taken = marketSize * (colGap - leastGap);
+    final taken = aside + marketSize * (colGap - leastGap);
     final most = least + fit.spare - taken;
     _layClusters(
       clusters.piled ? centred : max(least, min(most, centred + token * 0.1)),
@@ -842,10 +851,6 @@ class BoardLayout {
         outermost(points, (point) => point);
     Path shape(Iterable<Offset> points) =>
         Path()..addPolygon(round(points), true);
-    Path without(Path path, Path other) =>
-        path.getBounds().overlaps(other.getBounds())
-        ? Path.combine(PathOperation.difference, path, other)
-        : path;
 
     final seen = <List<Offset>>[];
     final wider = <Path>[];
@@ -894,7 +899,7 @@ class BoardLayout {
     final shown = [...whole];
     for (final (i, kind) in _fromBehind.indexed) {
       for (final nearer in _fromBehind.skip(i + 1)) {
-        shown[kind] = without(shown[kind], whole[nearer]);
+        shown[kind] = _without(shown[kind], whole[nearer]);
       }
     }
     final counts = [
@@ -908,11 +913,16 @@ class BoardLayout {
           [
             for (var other = 0; other < tokenKinds; other++)
               if (other != kind) ...[shown[other], counts[other]],
-          ].fold(path, without),
+          ].fold(path, _without),
           counts[kind],
         ),
     ];
   }
+
+  static Path _without(Path path, Path other) =>
+      path.getBounds().overlaps(other.getBounds())
+      ? Path.combine(PathOperation.difference, path, other)
+      : path;
 
   /// The part of the table that a circle on the screen lies over.
   Path _under(Rect circle) => Path()
@@ -943,11 +953,29 @@ class BoardLayout {
     return Rect.fromLTRB(left, top - longer, right, bottom + longer);
   }
 
-  /// Where a draw pile can be tapped. That too is where it is seen, half way to the
-  /// market, and to the edge of the table.
-  Path deckReach(int tier) {
-    final deck = decks[tier - 1];
-    final right = (deck.right + cards[tier - 1].first.left) / 2;
+  /// Where each draw pile can be tapped, if there are so [many] cards in them. That too is
+  /// where it is seen, half way to the market, and to the edge of the table. The number of
+  /// one is a part of it, and lies over all of them.
+  List<Path> deckReaches(List<int> many) {
+    final counts = [
+      for (final (i, count) in many.indexed)
+        count > 0 ? _under(deckCountAt(i + 1)) : Path(),
+    ];
+    return [
+      for (final (i, deck) in decks.indexed)
+        Path.combine(
+          PathOperation.union,
+          [
+            for (final (other, count) in counts.indexed)
+              if (other != i) count,
+          ].fold(_deckReach(deck, cards[i].first.left), _without),
+          counts[i],
+        ),
+    ];
+  }
+
+  Path _deckReach(Rect deck, double market) {
+    final right = (deck.right + market) / 2;
     final (far, near) = (
       camera.topOf(deck.topLeft, deckHigh),
       camera.topOf(deck.bottomLeft, deckHigh),
@@ -1338,6 +1366,34 @@ class BoardLayout {
       center: Offset(max(seen.dx, edge + radius), seen.dy),
       radius: radius,
     );
+  }
+
+  /// Where the number of cards in the draw pile of a [tier] is on the screen: to the left of
+  /// the pile, by its near end. It stays there however many there are. All three are the
+  /// same way from their piles, and no further to the left than there is room for beside
+  /// what the nearest is next to. Where there is too little, they lie a little over them.
+  Rect deckCountAt(int tier) =>
+      _countBySlot(decks[tier - 1].bottomLeft.translate(_countsAside, 0));
+
+  late final double _countsAside = _tooFarLeft(decks.first.bottomLeft);
+
+  /// The same for a slot with its near left [corner] there, if there is room for that.
+  Rect _countBySlot(Offset corner) {
+    final at = corner.translate(-card.width * _countLeftOfDeck, 0);
+    final wide = card.width * _costOnCard * camera.scaleAt(at);
+    final radius = max(_leastCount, wide) / 2;
+    final seen = camera.project(at, deckHigh * _countUpDeck);
+    return Rect.fromCircle(
+      center: Offset(seen.dx, min(seen.dy, view.bottom + gap / 2 - radius)),
+      radius: radius,
+    );
+  }
+
+  /// How much too far to the left the number is then, on the table. It is not to come
+  /// closer than half the usual space to the hands or the buttons beside the table.
+  double _tooFarLeft(Offset corner) {
+    final short = view.left - gap / 2 - _countBySlot(corner).left;
+    return max(0, short / camera.scaleAt(corner, deckHigh * _countUpDeck));
   }
 
   /// How high a piece of this type rises from the table on its way.

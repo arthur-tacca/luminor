@@ -24,6 +24,7 @@ import 'package:luminor/ui/looks/plunder.dart';
 import 'package:luminor/ui/looks/prototype.dart';
 import 'package:luminor/ui/looks/starlight.dart';
 import 'package:luminor/ui/looks/ultraviolet.dart';
+import 'package:luminor/ui/looks/vessels.dart';
 import 'package:luminor/ui/pieces.dart';
 import 'package:luminor/ui/pulse.dart';
 import 'package:luminor/ui/solids.dart';
@@ -496,26 +497,65 @@ void main() {
       });
     }
 
-    testWidgets('the numbers in the hands', (tester) async {
-      /// The colour in the middle of what [draw] draws.
-      Future<Color> middle(
-        Look look,
-        void Function(Look look, Canvas canvas, Size size) draw,
-        Object of,
-      ) async {
-        final pixels = await seen(tester, look, Drawn(draw, of: of));
-        final sums = [0, 0, 0];
-        for (var y = 50; y < 70; y++) {
-          for (var x = 35; x < 55; x++) {
-            for (var part = 0; part < 3; part++) {
-              sums[part] += pixels[y * 90 + x] >> (8 * part) & 0xff;
-            }
+    /// The colour in the middle of what [draw] draws, or of 20 rows of that that begin
+    /// somewhere else.
+    Future<Color> middle(
+      WidgetTester tester,
+      Look look,
+      void Function(Look look, Canvas canvas, Size size) draw,
+      Object of, {
+      int from = 50,
+    }) async {
+      final pixels = await seen(tester, look, Drawn(draw, of: of));
+      final sums = [0, 0, 0];
+      for (var y = from; y < from + 20; y++) {
+        for (var x = 35; x < 55; x++) {
+          for (var part = 0; part < 3; part++) {
+            sums[part] += pixels[y * 90 + x] >> (8 * part) & 0xff;
           }
         }
-        final [red, green, blue] = [for (final sum in sums) sum ~/ 400];
-        return Color.fromARGB(255, red, green, blue);
       }
+      final [red, green, blue] = [for (final sum in sums) sum ~/ 400];
+      return Color.fromARGB(255, red, green, blue);
+    }
 
+    testWidgets('the numbers by the draw piles', (tester) async {
+      for (final MapEntry(key: id, value: make) in fresh.entries) {
+        final look = make();
+        await fetchedBy(tester, look);
+        for (var tier = 1; tier <= tierCount; tier++) {
+          final (:colour, :line) = look.deckLabelInk(tier);
+          expect(line, isNull);
+          final label = await middle(
+            tester,
+            look,
+            (look, canvas, size) =>
+                look.deckLabel(canvas, Size.square(size.width), tier),
+            (id, tier),
+          );
+          expect(
+            contrast(colour, label),
+            greaterThan(4.5),
+            reason: 'tier $tier in $id',
+          );
+          if (look is! VesselLook) continue;
+          // It has the colour of the picture that is on the backs of those cards.
+          final back = await middle(
+            tester,
+            look,
+            (look, canvas, size) => look.cardBack(canvas, size, tier),
+            (id, 'back', tier),
+            from: 15,
+          );
+          final [hue, other] = [
+            for (final each in [label, back]) HSLColor.fromColor(each).hue,
+          ];
+          expect(hue, closeTo(other, 15), reason: 'tier $tier in $id');
+        }
+      }
+    });
+
+    testWidgets('the numbers in the hands', (tester) async {
       for (final MapEntry(key: id, value: make) in fresh.entries) {
         final look = make();
         await fetchedBy(tester, look);
@@ -532,6 +572,7 @@ void main() {
           }
           // One without a line round it is read by what it is on.
           final dot = await middle(
+            tester,
             look,
             (look, canvas, size) => look.heldDot(
               canvas,
@@ -544,6 +585,7 @@ void main() {
           expect(contrast(ink.colour, dot), greaterThan(3), reason: reason);
           if (resource == null) continue;
           final chip = await middle(
+            tester,
             look,
             (look, canvas, size) =>
                 look.heldChip(canvas, size, resource, lit: true),
