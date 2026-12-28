@@ -119,7 +119,10 @@ class _AirPainter extends CustomPainter {
           open: opennessOf(look, motion, sprite),
         ),
         at: footOf(look, layout, sprite.id, pose),
-        unit: layout.token * pose.scale,
+        unit:
+            layout.token *
+            pose.scale *
+            footSize(look, layout, sprite.id, pose.lift),
         lift: pose.lift,
         strength: strength,
       );

@@ -9,6 +9,7 @@ import 'package:luminor/ui/camera.dart';
 import 'package:luminor/ui/clusters.dart';
 import 'package:luminor/ui/looks/look.dart';
 import 'package:luminor/ui/looks/looks.dart';
+import 'package:luminor/ui/posture.dart';
 import 'package:luminor/ui/shade.dart';
 
 import '../game/data_test.dart' show shippedData;
@@ -55,6 +56,7 @@ void main() {
             coloured: vessels.statureOf(Resource.white)!,
             wild: vessels.statureOf(null)!,
             wildFooting: vessels.wildFooting,
+            space: vessels.vesselSpace,
           ),
     holding: vessels?.holding ?? BoardLayout.inSlot,
   );
@@ -1261,16 +1263,28 @@ void main() {
       }
     }
 
-    /// The outline of what stands in a spot, from straight above.
-    Path outlineOf(BoardLayout layout, Look look, int kind, int level) => look
-        .vesselOutline(layout.tokenSize, resourceOf(kind))
-        .shift(layout.pileToken(kind, level).topLeft);
+    /// The outline of what stands in a spot, from straight above, and with so much
+    /// [round] it for each unit that it is wide.
+    Path outlineOf(
+      BoardLayout layout,
+      Look look,
+      int kind,
+      int level, {
+      double round = 0,
+    }) => look
+        .vesselOutline(layout.tokenSize * (1 + round), resourceOf(kind))
+        .shift(
+          layout
+              .pileToken(kind, level)
+              .inflate(layout.token * round / 2)
+              .topLeft,
+        );
 
     Rect shared(Path a, Path b) =>
         Path.combine(PathOperation.intersect, a, b).getBounds();
 
     test('have a spot each for as many as there are, and nothing is inside '
-        'anything else', () {
+        'anything else, or closer to it than the look will have it', () {
       everywhere((layout, look, size, players, reason) {
         final spots = [
           for (var kind = 0; kind < tokenKinds; kind++)
@@ -1279,7 +1293,13 @@ void main() {
         ];
         final outlines = [
           for (final (kind, level) in spots)
-            outlineOf(layout, look, kind, level),
+            outlineOf(
+              layout,
+              look,
+              kind,
+              level,
+              round: kind == wildKind ? 0 : look.vesselSpace,
+            ),
         ];
         for (var a = 0; a < spots.length; a++) {
           for (var b = a + 1; b < spots.length; b++) {
@@ -1297,6 +1317,82 @@ void main() {
               );
             } else if (one.$1 != other.$1) {
               expect(shared(outlines[a], outlines[b]).isEmpty, isTrue);
+            }
+          }
+        }
+      });
+    });
+
+    test('stand in the same way with more space between them, but for the wild '
+        'ones, which have their own', () {
+      for (final look in withVessels) {
+        for (var players = 2; players <= 4; players++) {
+          List<Cluster> kinds(double space) => Clusters.ways(
+            data.setupFor(players),
+            coloured: look.statureOf(Resource.white)!,
+            wild: look.statureOf(null)!,
+            wildFooting: look.wildFooting,
+            space: space,
+          ).first.kinds;
+          for (final (kind, close) in kinds(0).indexed) {
+            final far = kinds(0.2)[kind];
+            final more = kind == wildKind ? 0.0 : 0.2;
+            Iterable<double> lifts(Cluster cluster) =>
+                cluster.spots.map((spot) => spot.lift);
+            expect(lifts(far), lifts(close));
+            // How much further each of those on the table is from the first.
+            final further = [
+              Offset.zero,
+              Offset(more, 0),
+              if (lifts(close).where((lift) => lift == 0).length == 4) ...[
+                Offset(0, more),
+                Offset(more, more),
+              ] else
+                Offset(more / 2, more),
+            ];
+            for (final (level, way) in further.indexed) {
+              Offset from(Cluster cluster) =>
+                  cluster.spots[level].at - cluster.spots.first.at;
+              expect(
+                (from(far) - from(close) - way).distance,
+                lessThan(1e-9),
+                reason: '${look.name}, $players players: $kind/$level',
+              );
+            }
+          }
+        }
+      }
+    });
+
+    test('throw their shadow from where their foot is drawn', () {
+      everywhere((layout, look, size, players, reason) {
+        final camera = layout.camera;
+        for (var kind = 0; kind < tokenKinds; kind++) {
+          final resource = resourceOf(kind);
+          final rim = look.statureOf(resource)!.rim * layout.token;
+          final drawn = look.vesselLean(resource, layout.leanOf(kind));
+          for (var level = 0; level < countOf(kind, players); level++) {
+            final pose = layout.poseOf(InPile(kind, level), PieceType.token);
+            final foot = footOf(look, layout, kind, pose);
+            final across =
+                layout.token * footSize(look, layout, kind, pose.lift);
+            for (final corner in const [
+              Offset.zero,
+              Offset(0.5, 0.3),
+              Offset(-0.4, 0.5),
+              Offset(-0.5, -0.5),
+            ]) {
+              // All of the picture is at the level of the rim.
+              final seen = camera.project(
+                pose.centre - drawn * rim + corner * layout.token,
+                pose.lift + rim,
+              );
+              final thrown = camera.project(foot + corner * across, pose.lift);
+              expect(
+                (thrown - seen).distance,
+                lessThan(0.001),
+                reason: '$reason: $kind/$level at $corner',
+              );
             }
           }
         }

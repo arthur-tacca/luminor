@@ -89,10 +89,15 @@ Resource? resourceOf(int kind) =>
 /// from ([Look.vesselLean]). One that is flat on the screen is drawn as it is there, and
 /// so its foot is seen some way under its rim.
 Offset footOf(Look look, BoardLayout layout, int kind, Pose pose) {
-  final (:lying, :held) = _footing(look, layout, kind);
-  final onTable = pose.centre + lying * pose.scale;
-  if (pose.facing == 0) return onTable;
+  final (:high, :drawn) = _footing(look, layout, kind);
   final camera = layout.camera;
+  final lean = (pose.centre - camera.under) / (camera.high - pose.lift);
+  final onTable =
+      pose.centre +
+      (lean - drawn) *
+          (high * pose.scale * footSize(look, layout, kind, pose.lift));
+  if (pose.facing == 0) return onTable;
+  final held = -drawn * high;
   final across = pose.scale * camera.scaleAt(pose.centre);
   final seen = camera.project(pose.centre) + held * across;
   return Offset.lerp(onTable, camera.unproject(seen), pose.facing)!;
@@ -100,19 +105,29 @@ Offset footOf(Look look, BoardLayout layout, int kind, Pose pose) {
 
 /// Where the foot of a token is seen from the middle of its rim, if that is held up flat
 /// on the screen, as large as on the table.
-Offset footUnder(Look look, BoardLayout layout, int kind) =>
-    _footing(look, layout, kind).held;
+Offset footUnder(Look look, BoardLayout layout, int kind) {
+  final (:high, :drawn) = _footing(look, layout, kind);
+  return -drawn * high;
+}
 
-({Offset lying, Offset held}) _footing(
+/// How much larger the foot of a vessel is seen than it is, if that is so far above the
+/// table: its picture is painted at the level of its rim, which is nearer to the eye.
+double footSize(Look look, BoardLayout layout, int kind, [double lift = 0]) {
+  final eye = layout.camera.high - lift;
+  return eye / (eye - _footing(look, layout, kind).high);
+}
+
+/// How high the rim of a vessel is, and from where its picture was made.
+({double high, Offset drawn}) _footing(
   Look look,
   BoardLayout layout,
   int kind,
 ) {
   final resource = resourceOf(kind);
   final stature = look.statureOf(resource);
-  if (stature == null) return (lying: Offset.zero, held: Offset.zero);
-  final high = stature.rim * layout.token;
-  final lean = layout.leanOf(kind);
-  final drawn = look.vesselLean(resource, lean);
-  return (lying: (lean - drawn) * high, held: -drawn * high);
+  if (stature == null) return (high: 0, drawn: Offset.zero);
+  return (
+    high: stature.rim * layout.token,
+    drawn: look.vesselLean(resource, layout.leanOf(kind)),
+  );
 }

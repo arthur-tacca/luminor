@@ -48,6 +48,15 @@ class Footing {
 
   /// How far behind its middle there is anything of one as high as it is.
   double get far => lid ?? -reach.top;
+
+  /// The same with so much [more] between any two of them.
+  Footing looser(double more) => Footing(
+    reach: reach,
+    beside: beside + more,
+    behind: behind + more,
+    before: before + Offset(more / 2, more),
+    lid: lid,
+  );
 }
 
 /// Where on the table the clusters of tokens are.
@@ -113,12 +122,14 @@ class Clusters {
 
   /// All the ways to set out vessels if there are as many of them as in that [setup],
   /// and they are so high. The wild ones have no shape that is the same everywhere, so
-  /// it has to be said how they stand. It goes by the screen which way is the best.
+  /// it has to be said how they stand. Between any two of the others there can be so much
+  /// more [space] than they need. It goes by the screen which way is the best.
   static List<Clusters> ways(
     Setup setup, {
     required Stature coloured,
     required Stature wild,
     required Footing wildFooting,
+    double space = 0,
   }) => _ways(piled: false, [
     for (var kind = 0; kind < tokenKinds; kind++)
       kind == wildKind
@@ -127,7 +138,7 @@ class Clusters {
               kind,
               setup.tokensPerResource,
               coloured,
-              Cluster._shapes[kind],
+              Cluster._shapes[kind].looser(space),
             ),
   ]);
 

@@ -22,18 +22,12 @@ SEEN = {
 # The colour of the hoops of each. They are the outline by which its shape is known.
 HOOP = {'white': '#ffffff', 'blue': '#1552ff', 'green': '#0fae3c', 'red': '#f3121f'}
 
-# A barrel is as high as real ones are, and its ends are a sixth narrower than its belly.
-HIGH, WALL, BULGE = 2.7, 0.085, 0.165
-MIDDLE = 0.5 * HIGH
-
-
-def inwards(z):
-    """How far in the outside is at some height: it is widest at the belly."""
-    return BULGE * abs((z - MIDDLE) / (HIGH - MIDDLE)) ** 2.0
+# A barrel is as high as real ones are, and has straight sides.
+HIGH, WALL = 2.7, 0.085
 
 
 def opening(line, more=0.0):
-    return line.area(inwards(HIGH) + WALL + more)
+    return line.area(WALL + more)
 
 
 def oak():
@@ -59,25 +53,19 @@ def jet():
 
 
 def hoop(line, z0, z1, thick, m):
-    middle = inwards((z0 + z1) / 2) - thick
-    band(line, [(inwards(z0) - thick * 0.6, z0), (middle, z0 + 0.012), (middle, z1 - 0.012), (inwards(z1) - thick * 0.6, z1),
-                (inwards(z1) + 0.03, z1), (inwards(z0) + 0.03, z0)], m)
+    band(line, [(-thick * 0.6, z0), (-thick, z0 + 0.012), (-thick, z1 - 0.012), (-thick * 0.6, z1), (0.03, z1), (0.03, z0)], m)
 
 
 def barrel(line, kind):
     """Its hoops are all in the colour of the resource. The black ones are on paler wood
     than the others, so that they are seen to be black."""
     black = kind == 'black'
-    outer = [(inwards(z), z) for z in np.linspace(0.0, HIGH, 12)]
-    outer[-1] = (inwards(HIGH) + 0.002, HIGH - 0.018)
-    top = inwards(HIGH)
-    section = outer + [(top + 0.016, HIGH), (top + WALL - 0.02, HIGH), (top + WALL, HIGH - 0.022), (inwards(0.4) + WALL, 0.4), (inwards(0.08) + WALL, 0.08)]
+    section = [(0.0, 0.0), (0.0, 1.0), (0.002, HIGH - 0.018), (0.016, HIGH), (WALL - 0.02, HIGH), (WALL, HIGH - 0.022), (WALL, 0.08)]
     walls(line, round(line.total / 0.37), section, pale_oak() if black else oak(), 0.028, seed=KINDS.index(kind) + 3)
     # No light comes through between the staves.
     core = mat('core', lambda: paint('#1d1108', rough=0.95, coat=0))
-    up, down = np.linspace(0.02, HIGH - 0.05, 7), np.linspace(HIGH - 0.05, 0.02, 7)
-    band(line, [(inwards(z) + 0.035, z) for z in up] + [(inwards(z) + 0.05, z) for z in down], core)
-    # Two hoops near each end and none about its belly, as a real one has them.
+    band(line, [(0.035, 0.02), (0.035, HIGH - 0.05), (0.05, HIGH - 0.05), (0.05, 0.02)], core)
+    # Two hoops near each end and none about its middle, as a real one has them.
     for far, wide in ((0.045, 0.25), (0.538, 0.22)):
         for low in (far, HIGH - far - wide):
             hoop(line, low, low + wide, 0.04, jet() if black else enamel(HOOP[kind]))
@@ -87,9 +75,9 @@ def barrel(line, kind):
 # ---- what is in them. Each is told the outline and from where it is seen, and leaves
 # its things about the origin. The rim is at HIGH.
 
-# All of it was laid out for barrels with ends that are not as narrow, and is made
-# smaller by this.
-FIT = (1 - BULGE) / (1 - 0.115)
+# All of it was laid out for barrels that were narrower at their ends, and is made
+# larger by this.
+FIT = 1 / (1 - 0.115)
 
 
 class Sight:
@@ -187,7 +175,7 @@ def coconuts(line, sight):
         if sight is ABOVE:
             tip = -28
         put(half_nut(0.74, seed), Matrix.Translation((x, y, HIGH + h)) @ Matrix.Rotation(math.radians(tip), 4, 'X') @ Matrix.Scale(0.42 / 0.74, 4) @ Matrix.Rotation(math.radians(turn), 4, 'Z'))
-    floor_(line, inwards(HIGH - 0.45) + WALL + 0.01, HIGH - 0.45, paint('#24150b', rough=0.95, coat=0))
+    floor_(line, WALL + 0.01, HIGH - 0.45, paint('#24150b', rough=0.95, coat=0))
 
 
 # A stout bottle, from the middle of its foot up to that of its mouth.
@@ -290,7 +278,7 @@ def limes(line, sight):
 def straw(line, z, tones=('#e9cf8f', '#d3b064', '#f3e0ad')):
     """What they are packed in: pale, so that they are seen on it."""
     r = random.Random(9)
-    floor_(line, inwards(z) + WALL + 0.01, z - 0.05, paint('#b08f4c', rough=0.95, coat=0))
+    floor_(line, WALL + 0.01, z - 0.05, paint('#b08f4c', rough=0.95, coat=0))
     room = opening(line, 0.03)
     of = [[] for _ in tones]
     x0, y0, x1, y1 = room.bounds
@@ -340,8 +328,9 @@ def loose_end(line):
     # The way it takes: how far towards the front, how high above the rim, how wide it is
     # there and how deep its folds are.
     way = [(-0.1, -0.22, 0.98, 0.02), (0.12, -0.2, 0.98, 0.05), (0.42, -0.09, 0.96, 0.07), (0.64, 0.02, 0.92, 0.06), (0.735, 0.05, 0.92, 0.06), (0.835, 0.01, 0.92, 0.06)]
-    # Outside it keeps clear of the hoops.
-    way += [((front - inwards(HIGH + z * FIT) + 0.04) / FIT + 0.035, z, w, d) for z, w, d in np.linspace((-0.14, 0.98, 0.13), (-1.2, 1.16, 0.22), 6)]
+    # Outside it keeps clear of the hoops, and hangs so close to them that it does not
+    # go into the barrel before it either.
+    way += [((front + 0.04) / FIT + 0.035, z, w, d) for z, w, d in np.linspace((-0.14, 0.98, 0.1), (-1.2, 1.16, 0.15), 6)]
     way = np.array(way)
     far = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(way[:, :2], axis=0).T))])
     fine = np.linspace(0, far[-1], 2000)
@@ -374,7 +363,7 @@ def loose_end(line):
 def silk(line, sight):
     """Two rolls. The loose end of the one in front hangs over the side of the barrel."""
     low, at, t = HIGH - 0.6, aslant('red'), 180 - leds.TILT['red']
-    floor_(line, inwards(low) + WALL + 0.01, low, paint('#2a0a0c', rough=0.95, coat=0))
+    floor_(line, WALL + 0.01, low, paint('#2a0a0c', rough=0.95, coat=0))
     # Where the middle of the left end is, which is the higher one.
     for r, long, x, y, up, turn, rise, seed in ((0.215, 1.08, -0.56, 0.4, 0.03, 0, 6, 2), (0.29, 1.24, -0.68, -0.08, 0.42, 3, 8, 0)):
         lies = Matrix.Rotation(math.radians(t + turn), 4, 'Z') @ Matrix.Rotation(-math.radians(rise), 4, 'Y')
@@ -635,17 +624,14 @@ def vessel(kind, sight, draft=False, open_=LIDS[0]):
 def casks():
     """Three small ones that are closed, for tokens of no kind in particular."""
     r = random.Random(2)
-    line = Outline([(0.5 * math.cos(a), 0.5 * math.sin(a)) for a in np.arange(72) / 72 * TAU])
+    line = Outline([(0.395 * math.cos(a), 0.395 * math.sin(a)) for a in np.arange(72) / 72 * TAU])
     high = 0.92
-    bow = lambda z: 0.105 * (2 * z / high - 1) ** 2
 
     def cask():
-        outer = [(bow(z), z) for z in np.linspace(0, high, 12)]
-        walls(line, 13, outer + [(bow(high) + 0.05, high), (bow(high) + 0.05, high - 0.1), (0.12, 0.05)], oak(), 0.012, seed=5, uneven=0.004)
-        band(line, [(bow(z) + 0.03, z) for z in np.linspace(0.02, high - 0.05, 7)] + [(0.2, high - 0.05), (0.2, 0.02)], mat('core', lambda: paint('#1d1108', rough=0.95, coat=0)))
+        walls(line, 13, [(0.0, 0.0), (0.0, high), (0.05, high), (0.05, high - 0.1), (0.05, 0.05)], oak(), 0.01, seed=5, uneven=0.004)
+        band(line, [(0.03, 0.02), (0.03, high - 0.05), (0.1, high - 0.05), (0.1, 0.02)], mat('core', lambda: paint('#1d1108', rough=0.95, coat=0)))
         for a, b, m in ((0.08, 0.2, iron()), (0.36, 0.56, brass('#d99a34', 0.35)), (0.72, 0.84, iron())):
-            zs = np.linspace(a * high, b * high, 5)
-            band(line, [(bow(z) - 0.022, z) for z in zs] + [(bow(z) + 0.02, z) for z in zs[::-1]], m)
+            band(line, [(-0.022, a * high), (-0.022, b * high), (0.02, b * high), (0.02, a * high)], m)
         for i in range(5):
             y = -0.32 + 0.16 * i
             half = math.sqrt(max(0, 0.375 ** 2 - y * y))

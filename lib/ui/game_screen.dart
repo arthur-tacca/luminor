@@ -142,11 +142,12 @@ class _GameScreenState extends State<GameScreen>
     final coloured = look.statureOf(Resource.white);
     final wild = look.statureOf(null);
     final wildFooting = look.wildFooting;
+    final space = look.vesselSpace;
     final holding = look.holding;
     final layout = _layout;
     final laidOutFor = (
       (size, cornerCount),
-      (coloured, wild, wildFooting),
+      (coloured, wild, wildFooting, space),
       holding,
     );
     if (layout != null && _laidOutFor == laidOutFor) return layout;
@@ -164,6 +165,7 @@ class _GameScreenState extends State<GameScreen>
               coloured: coloured,
               wild: wild,
               wildFooting: wildFooting,
+              space: space,
             ),
       holding: holding,
     );

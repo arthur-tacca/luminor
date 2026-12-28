@@ -670,6 +670,7 @@ void main() {
                       coloured: coloured,
                       wild: wild,
                       wildFooting: look.wildFooting,
+                      space: look.vesselSpace,
                     ),
               holding: look.holding,
             );

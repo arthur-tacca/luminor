@@ -697,12 +697,15 @@ token is the thing itself and no picture of it on a chip.
   rolls of silk in the red one and eight cannonballs in the black one. The wild token
   is an open chest of doubloons, which buy anything in any port. Round barrels were
   tried as well, and the shaped ones were chosen.
-- A barrel is as high for its width as a real one is, and has a belly as well. It has
+- A barrel is as high for its width as a real one is, but has straight sides. It has
   staves of plain wood and bright hoops at both ends in the colour of the resource,
   and a dark line goes round all of it, to tell it from those beside it. All of that
   was asked for: at first they were little more than a third as high, which looked
   squat, and had one dull hoop, so that they ran together. The chests were made twice as
   high as well, and have a lid that can be shut.
+- For a while the barrels had a belly, as real ones do. The straight sides were asked
+  for, and that they are as wide from the foot to the rim as the belly was, as what is in
+  them is larger then. Ones that are as narrow as the rim was were tried too.
 - The chests are square. That was asked for: at first they were half as wide again as
   they were deep. In an open one there are five doubloons to be seen, laid like the five
   on a die, and under them others as they fell. As a chest is as deep as that, its lid
@@ -710,13 +713,18 @@ token is the thing itself and no picture of it on a chip.
 - A little of the deck is seen between any two of those that stand on it. That was
   asked for: at first the ones that were side by side ran together, and then there was
   twice as much between them.
+- So it is with the barrels, as they all but touched when they got their straight sides
+  (`vesselSpace`). They are a little smaller for that. With each of those on top straight
+  on another one, all that is in them would be seen. That was tried and not wanted: they
+  stand as they did.
 - A barrel is only 5 mm across on a phone, and what is in it is to be told there. So
   there are a few large things in each, and nothing that is small. There were
   pearls and cakes of indigo at first, and nobody could make those out.
 - The loose end of one of the rolls hangs over the side of the barrel. That was asked
   for. It gives that barrel an outline of its own, and the gold along its edges and
-  across its end is what shows that it is cloth. There were apples at first. Of seven
-  things to have there instead, the rolls were chosen.
+  across its end is what shows that it is cloth. It hangs close to the side, or it would
+  go into the barrel before it. There were apples at first. Of seven things to have there
+  instead, the rolls were chosen.
 - The cannonballs are black, and each has a soft shine on it that fades out towards
   its edge, as that is what makes them round. That was chosen out of six ways to light
   them. They have a light of their own for it, which falls on nothing else (`shine` in
@@ -966,9 +974,10 @@ was, for looking at the game with nothing printed on it.
 - How the clusters are set out goes by how high the tokens are, and by how many there
   are in the set-up of the game. All the ways to do it are in `Clusters`, which measures
   in widths of a token and knows nothing of the screen. How far apart two of a kind have
-  to stand is there too, for each shape that the resources have (`Cluster._shapes`). The
-  wild ones stand as round things do, unless the look says how else
-  (`Look.wildFooting`), as Plunder does for its chests and their lids. All of that has
+  to stand is there too, for each shape that the resources have (`Cluster._shapes`), and
+  a look can have more space than that between them (`Look.vesselSpace`). The wild ones
+  stand as round things do, unless the look says how else (`Look.wildFooting`), as Plunder
+  does for its chests and their lids. All of that has
   to be found out again if a barrel, a chest or a basket is changed. The layout tries
   all of them, in each of the ways to share out the screen, and takes the best balance
   of the cards and the tokens, in which the cards count for a good deal more
@@ -1093,6 +1102,9 @@ was, for looking at the game with nothing printed on it.
   `board_layout.dart`, is where the light comes from. The pictures of the barrels and the
   baskets have the same (`SUN` in `tool/art/vessels.py`), so the two have to be changed
   together.
+- The shadow of a vessel begins at its foot as that is drawn. All of its picture lies at
+  the level of its rim, so its foot is seen a little larger than it is (`footSize` in
+  `posture.dart`).
 - How the draw piles stand is up to the look (`Look.holding`): how much of a card is to
   be seen, and what holds it. A slot is a part of the table (`Look.table`), and anything
   else is drawn by `Look.holder`, once behind the pile and once before it, as `Tray` does

@@ -438,11 +438,16 @@ class PieceLayer extends StatelessWidget {
               _casterOf(
                 look,
                 token,
-                above: _poseAtRest(token).ground / layout.token,
+                above:
+                    _poseAtRest(token).ground / _acrossFoot(look, tokens.first),
               ),
           ],
-    unit: layout.token,
+    unit: _acrossFoot(look, tokens.first),
   );
+
+  /// How wide a token is seen to be where it stands, if that is so far above the table.
+  double _acrossFoot(Look look, Sprite token, [double lift = 0]) =>
+      layout.token * footSize(look, layout, token.id, lift);
 
   Caster _casterOf(Look look, Sprite token, {double above = 0}) => (
     shade: look.tokenShade(
@@ -480,7 +485,11 @@ class PieceLayer extends StatelessWidget {
           high: _poseAtRest(upper.first).ground,
           Shades(
             [for (final token in upper) _casterOf(look, token)],
-            unit: layout.token,
+            unit: _acrossFoot(
+              look,
+              upper.first,
+              _poseAtRest(upper.first).ground,
+            ),
             on: _insideOf(look, lower),
           ),
         ),

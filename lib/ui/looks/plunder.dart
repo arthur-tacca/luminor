@@ -336,15 +336,11 @@ class Plunder extends VesselLook {
   @override
   List<List<Corner>> solid(Resource? resource, {required double open}) {
     if (resource != null) {
-      // A barrel has a belly.
+      // A barrel has straight sides, and hoops that stand out from them a little.
       return [
         [
-          for (final up in const [0.0, 0.25, 0.5, 0.75, 1.0])
-            ...ring(
-              resource,
-              up * stature.rim,
-              less: 0.0825 * pow(2 * up - 1, 2),
-            ),
+          for (final high in [0.0, stature.rim])
+            ...ring(resource, high, less: -0.02),
         ],
       ];
     }
@@ -369,6 +365,10 @@ class Plunder extends VesselLook {
       ],
     ];
   }
+
+  /// A little of the deck is seen between any two barrels as well.
+  @override
+  double get vesselSpace => 0.16;
 
   /// A chest is square. A little of the deck is seen between any two of them, and there
   /// is just enough room behind each for its lid to open.
