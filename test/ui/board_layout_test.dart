@@ -1053,7 +1053,8 @@ void main() {
         final patrons = around(layout.patrons);
         clear(
           max(supply.left - market.right, supply.top - market.bottom),
-          0.12,
+          // Where there are numbers on both sides of the stacks, these can be nearer.
+          layout.clusters.countedRight(1) ? 0.06 : 0.12,
         );
         clear(
           max(patrons.left - market.right, market.top - patrons.bottom),
@@ -1720,8 +1721,9 @@ void main() {
       });
     });
 
-    test('have their number by them, at least as large as what a card costs, where it '
-        'hides nothing of what is in them. A tap on it takes one of them', () {
+    test('have their number by them, at least as large as what a card costs. It can lie '
+        'over the outer ones where there are numbers on both sides, and hides nothing of '
+        'what is in them anywhere else. A tap on it takes one of them', () {
       everywhere((layout, look, size, players, reason) {
         final many = [
           for (var kind = 0; kind < tokenKinds; kind++) countOf(kind, players),
@@ -1739,6 +1741,8 @@ void main() {
           for (final (kind, count) in many.indexed)
             for (var level = 0; level < count; level++)
               (
+                kind: kind,
+                onTop: level == count - 1,
                 depth: layout.depthOf(InPile(kind, level)),
                 seen: seenOf(layout, look, kind, level),
                 what: layout.camera.topOf(
@@ -1749,11 +1753,12 @@ void main() {
               ),
         ];
         final contents = [
-          for (final (:depth, seen: _, :what) in there)
+          for (final one in there)
             if (!there.any(
-              (other) => other.depth > depth && other.seen.contains(what),
+              (other) =>
+                  other.depth > one.depth && other.seen.contains(one.what),
             ))
-              what,
+              one,
         ];
         expect(contents.length, greaterThanOrEqualTo(tokenKinds));
         for (final (kind, label) in labels.indexed) {
@@ -1780,12 +1785,19 @@ void main() {
               reason: '$reason: the number of $kind, and $other',
             );
           }
-          for (final what in contents) {
-            expect(
-              isLabel(layout, kind, many[kind], what),
-              isFalse,
-              reason: '$reason: what is seen at $what, behind that of $kind',
-            );
+          final hidden = [
+            for (final one in contents)
+              if (isLabel(layout, kind, many[kind], one.what)) one,
+          ];
+          final most = layout.clusters.countedRight(1) ? 1 : 0;
+          expect(
+            hidden.length,
+            lessThanOrEqualTo(most),
+            reason: '$reason: what is behind that of $kind',
+          );
+          for (final one in hidden) {
+            expect(one.kind, kind, reason: reason);
+            expect(one.onTop, isFalse, reason: '$reason: the top one of $kind');
           }
           // Not even close to a card, on the table that is seen there.
           for (final card in [for (final row in layout.cards) ...row]) {
@@ -1808,6 +1820,85 @@ void main() {
             );
           }
         }
+      });
+    });
+
+    test('have their number at the left, but where two of them are side by side beside '
+        'the market the right one has it at the right. The last one that is left of '
+        'them is next to it', () {
+      everywhere((layout, look, size, players, reason) {
+        final Clusters(:place, :abreast) = layout.clusters;
+        for (var kind = 0; kind < tokenKinds; kind++) {
+          final right =
+              place == ClusterPlace.beside && abreast == 2 && kind.isOdd;
+          expect(layout.clusters.countedRight(kind), right, reason: reason);
+          final label = layout.countAt(kind, 1).center;
+          Offset foot(int kind, int level) =>
+              layout.camera.project(layout.pileToken(kind, level).center, 0);
+          for (var level = 0; level < countOf(kind, players); level++) {
+            expect(
+              foot(kind, level).dx,
+              right ? lessThan(label.dx) : greaterThan(label.dx),
+              reason: '$reason: $kind/$level',
+            );
+          }
+          final middle = around([
+            for (var level = 0; level < countOf(kind, players); level++)
+              layout.pileToken(kind, level),
+          ]).center;
+          expect(
+            layout.pileToken(kind, 0).center.dx,
+            right ? greaterThan(middle.dx) : lessThan(middle.dx),
+            reason: '$reason: $kind',
+          );
+          if (place == ClusterPlace.under) continue;
+          for (var other = 0; other < tokenKinds; other++) {
+            if (other == kind) continue;
+            for (var level = 0; level < countOf(other, players); level++) {
+              expect(
+                (foot(other, level) - label).distance,
+                greaterThan((foot(kind, 0) - label).distance * 1.1),
+                reason: '$reason: $other/$level is near the number of $kind',
+              );
+            }
+          }
+        }
+      });
+    });
+
+    test('have their numbers beside the market in lines that go the same way as the '
+        'sides of the cards, with as much room before them as beyond them', () {
+      everywhere((layout, look, size, players, reason) {
+        final Clusters(:place, :abreast) = layout.clusters;
+        if (place == ClusterPlace.under) return;
+        final labels = [
+          for (var kind = 0; kind < tokenKinds; kind++) layout.countAt(kind, 1),
+        ];
+        final behind = [
+          for (final label in labels) layout.camera.unproject(label.center),
+        ];
+        for (var kind = 0; kind < tokenKinds; kind++) {
+          expect(
+            behind[kind].dx,
+            closeTo(behind[kind % abreast].dx, layout.token * 0.05),
+            reason: '$reason: $kind',
+          );
+          expect(
+            labels[kind].center.dy,
+            closeTo(labels[kind - kind % abreast].center.dy, 0.01),
+            reason: '$reason: $kind',
+          );
+        }
+        if (abreast == 1) return;
+        // They are not to be right at the edge of the screen, nor of a card.
+        final market = layout.cards.first.last.right;
+        final before = [
+          for (var kind = 0; kind < tokenKinds; kind += 2)
+            labels[kind].left -
+                layout.camera.project(Offset(market, behind[kind].dy), 0).dx,
+        ].reduce(min);
+        final beyond = size.width - labels.last.right;
+        expect(before, closeTo(beyond, layout.gap * 0.4), reason: reason);
       });
     });
 
@@ -1840,12 +1931,19 @@ void main() {
       });
     });
 
-    test('are large on a phone on its side, however many play', () {
+    test('are large on a screen on its side, however many play, and larger still on '
+        'a tablet. Numbers on both sides take nothing from that', () {
       everywhere((layout, look, size, players, reason) {
-        if (!phones.contains(size)) return;
+        final phone = phones.contains(size);
+        if (!phone && !layout.clusters.countedRight(1)) return;
+        final least = !phone
+            ? 0.35
+            : size == const Size(752, 360) && players < 4
+            ? 0.33
+            : 0.3;
         expect(
           layout.token / layout.card.width,
-          greaterThan(0.3),
+          greaterThan(least),
           reason: reason,
         );
       });
@@ -2052,11 +2150,13 @@ void main() {
     });
 
     test('is beside the pile, with no more than its edge over that, on a phone on its '
-        'side where two play and on any that is held upright', () {
+        'side where two play, or three with vessels, and on any that is held upright', () {
       for (final vessels in tokens) {
         for (final (size, players) in [
           (const Size(752, 360), 2),
           (const Size(915, 412), 2),
+          // The numbers of the stacks take none of that room.
+          if (vessels != null) (const Size(752, 360), 3),
           for (final size in upright)
             for (var players = 2; players <= 4; players++) (size, players),
         ]) {

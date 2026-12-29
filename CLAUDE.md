@@ -161,9 +161,24 @@ to the visual design.
 - That label is by the left side of the stack, in the colour of what is in it. It is at the
   least as large as the numbers in what a card costs, and larger where the tokens are. Both
   were asked for: at first it was small, and the same for all of them. It is low enough to
-  hide nothing of what is in the vessels, and keeps clear of the cards. When none are left
-  it stays there and says 0, as nothing else shows what belongs there then. The label of a
-  pile of chips lies on those, and has no need of a colour. It goes when they do.
+  hide nothing of what is in the vessels where it has the room, and keeps clear of the
+  cards. When none are left it stays there and says 0, as nothing else shows what belongs
+  there then. The label of a pile of chips lies on those, and has no need of a colour. It
+  goes when they do.
+- Where the supply is beside the market, the stacks at the right have theirs by the right
+  side. That was asked for: when it was between two stacks, it looked as if it was the
+  number of the other one. The last vessel that is left there is the one next to it.
+- The three labels at either side are on a straight line then, which was asked for as well,
+  even if that puts one a little more over its stack, or further from it. The line goes the
+  same way as the sides of the cards. That was chosen out of two: in the other it was
+  upright on the screen. The two labels side by side are level, and there is as much room
+  between the cards and the first of them as between the second and the edge of the screen.
+- Nothing is any smaller for those labels either. Where there is too little room for them
+  beside the market, both lines lie over the outer vessels. What is in one vessel of a stack
+  may be hidden by that, but never what is in the one on top. That was asked for, so that
+  the tokens can be larger. At first the labels had room of their own, and the tokens were
+  smaller for it, by nearly a fifth on large screens. Where the supply is under the market,
+  as it is on a screen that is held upright, every label is by the left side.
 - Those of a kind stand as close together as their shapes let them, which was asked for
   too. So the long ones are closer from front to back than side by side. But nothing ever
   goes into anything else.
@@ -1093,11 +1108,15 @@ was, for looking at the game with nothing printed on it.
   (`_Search`). Piles are clusters as well, that can be in as many places
   (`Clusters.piles`).
 - The patrons need little room in all that. How large they are is found out after it, with
-  cards of the size that they have by then (`_Search._withLargerTiles`). That goes through
-  how many of them are side by side and whether the first is beside the buttons in the
-  corner, and takes the best balance of them and the tokens. Of those that are about as
-  good it takes the one that lets the cards lie the furthest apart. So a change there never
-  makes a card any smaller.
+  cards of the size that they have by then (`_Search._withLargerTiles`), so a change there
+  never makes a card any smaller. That goes through how many of them are side by side and
+  whether the first is beside the buttons in the corner, and takes the best balance of them
+  and the tokens. Of those that are about as good it takes the one that lets the cards lie
+  the furthest apart.
+- After that the tokens are made larger where there are labels on both sides of the stacks
+  (`_Search._withLargerTokens`). As the labels may lie over the stacks, these can begin
+  nearer to the cards then (`BoardLayout._stacksApart`). Nothing but the tokens is any
+  different for it.
 - Where the hands are at the left, how large they are goes by the screen and by how many
   play, and by nothing that a look says. That is what makes them the same in all of them.
 - The ranks of the clusters are far enough apart for nothing to be hidden, if there is room
@@ -1113,6 +1132,12 @@ was, for looking at the game with nothing printed on it.
   corners of the tokens (`Shade.corners`), and by how many there are of each. It can be
   beyond the edge of the table, so what has the places to tap in it is wider than that.
   The label of each (`BoardLayout.countAt`) is over all of them, and counts for its own.
+- Which of the labels are at the right is `Clusters.countedRight`. The spots of a stack that
+  has it there are in another order, for the last of them to be next to it. Where all the
+  labels are is worked out in `_StackCounts`, from what is seen of the stacks while none of
+  them is gone, as if there were room everywhere. A line of them that has too little gives
+  way as a whole then (`BoardLayout._byStacks`). The search for the best layout knows
+  nothing of where they are.
 - How far open a wild token is, where it can be shut, is asked of `Motion.openness`,
   and goes by which of them are on their way. There is a picture of the chest for each
   of six steps of that (`LIDS` in `barrels.py`, `lidsOf` in the look).

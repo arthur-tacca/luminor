@@ -389,9 +389,11 @@ class BoardLayout {
   static const double _before = 0.08;
 
   /// Between the market and what is to the right of it. Vessels can stand closer to it, as
-  /// they lean away from it, and so can a patron beside the buttons in the corner.
+  /// they lean away from it, and so can a patron beside the buttons in the corner. Stacks
+  /// with numbers on both sides can stand closer still, as those may lie over them.
   static const double _groupsApart = 0.24;
   static const double _vesselsApart = 0.16;
+  static const double _stacksApart = 0.07;
 
   /// Between two patrons, between them and the buttons over them, and between them
   /// and the supply that is before them.
@@ -429,6 +431,10 @@ class BoardLayout {
   static const double _costOnCard = 0.28;
   static const double _leastCount = 13;
   static const double _countUp = 0.2;
+
+  /// How much of its width the number at the right of a stack would lie over what is seen
+  /// of that, if it went by nothing else.
+  static const double _countOver = 0.05;
 
   /// The number of cards in a draw pile is as large as those in what a card costs too. It
   /// is by the near end of the pile: how far the middle of it is to the left of the slot, as
@@ -691,12 +697,14 @@ class BoardLayout {
     // draw piles first, as far as the numbers there need it, and then between the columns.
     final (wide: tile, :abreast, :beside) = fit.tiles;
     final leastGap = max(gap, width * _cardsApart);
-    final spareW = max(0.0, min(fit.spare, fit.spareTiles));
     final near = top + 3 * height + 2 * rowGap + width * _deckNearer;
-    final aside = min(spareW, _tooFarLeft(Offset(fit.left, near)));
+    final aside = min(fit.spareWidth, _tooFarLeft(Offset(fit.left, near)));
     final colGap =
         (leastGap +
-                min((spareW - aside) * _toEachColumn, width * _cardsLoosened))
+                min(
+                  (fit.spareWidth - aside) * _toEachColumn,
+                  width * _cardsLoosened,
+                ))
             .floorToDouble();
     _layMarket(fit.left + aside, top, colGap: colGap, rowGap: rowGap);
 
@@ -707,14 +715,27 @@ class BoardLayout {
     final middle = (market + room.width) / 2;
     final centred = middle - clusters.wide * token / 2;
     final least = market + width * _vesselsApart;
+    final nearest = clusters.countedRight(1)
+        ? market + width * _stacksApart
+        : least;
     final taken = aside + marketSize * (colGap - leastGap);
     final most = least + fit.spare - taken;
-    _layClusters(
-      clusters.piled ? centred : max(least, min(most, centred + token * 0.1)),
+    final ranks = _spread(
       fit.supplyFrom,
       room.height - width * _clusterEdge,
       over: overTiles(width, tile),
     );
+    double from(double left) => max(nearest, min(most, left));
+    var left = clusters.piled ? centred : from(centred + token * 0.1);
+    // With numbers on both sides, there is as much room beyond those at the right, up to
+    // the edge of the screen, as there is before those at the left.
+    for (var i = 0; i < 3 && clusters.countedRight(1); i++) {
+      final counts = _countsBy(left, ranks.places);
+      final beyond = counts.roomUpTo(size.width);
+      final further = (beyond - _roomBefore(counts.atLeft)) / 2;
+      left = from(left + further / camera.scaleAt(Offset(left, 0)));
+    }
+    _layClusters(left, ranks);
 
     // A patron beside the buttons in the corner is in line with the first of the rows
     // under it, and all of them are as far to the left as it takes for that.
@@ -780,8 +801,10 @@ class BoardLayout {
     _layMarket(left, top, colGap: colGap, rowGap: rowGap);
     _layClusters(
       (room.width - clusters.wide * token) / 2,
-      decks.first.bottom + width * _clustersUnder + 1.5 * looser,
-      room.height - width * _clusterEdge,
+      _spread(
+        decks.first.bottom + width * _clustersUnder + 1.5 * looser,
+        room.height - width * _clusterEdge,
+      ),
     );
 
     // The patrons begin over the first card, as the far pile is seen to stand out over
@@ -811,20 +834,23 @@ class BoardLayout {
   static double overTiles(double card, double tile) =>
       card * _underTiles + tile * _overTiles;
 
-  /// The clusters of tokens from [left] on, one rank of them behind another. They
-  /// stand up and are seen further off than they are, and it is what is seen of them
-  /// that begins at [far]. If there is too little room as far as [near], they may be seen
-  /// [over] some of what is before that.
-  void _layClusters(double left, double far, double near, {double over = 0}) {
+  /// One rank of the clusters of tokens behind another. They stand up and are seen
+  /// further off than they are, and it is what is seen of them that begins at [far]. If
+  /// there is too little room as far as [near], they may be seen [over] some of what is
+  /// before that.
+  _Ranks _spread(double far, double near, {double over = 0}) => clusters.spread(
+    far,
+    near,
+    camera,
+    token: token,
+    closest: closest(clusters, card.width, token),
+    over: over,
+  );
+
+  /// The clusters of tokens from [left] on, in those ranks.
+  void _layClusters(double left, _Ranks ranks) {
     final Clusters(:deep, :abreast, :kinds) = clusters;
-    final (:places, :apart) = clusters.spread(
-      far,
-      near,
-      camera,
-      token: token,
-      closest: closest(clusters, card.width, token),
-      over: over,
-    );
+    final (:places, :apart) = ranks;
     _ranks = [for (final y in places) Offset(left, y)];
     _borders = [
       places.first - apart / 2,
@@ -1376,32 +1402,75 @@ class BoardLayout {
   }
 
   /// Where the number of tokens of a kind is on the screen, if there are so many of
-  /// them: over the far left of the top of their pile, or before the left side of their
-  /// stack, wherever that ends. It keeps clear of the cards, and of the edge of the view.
+  /// them: over the far left of the top of their pile, or by their stack, where it stays
+  /// however many are left. It keeps clear of the cards, and of the edge of the view.
   Rect countAt(int kind, int count) {
-    final Cluster(:label, :stature) = clusters.kinds[kind];
-    final (at, height, wide) = clusters.piled
-        ? (
-            pileToken(kind, count - 1).center - Offset(0.33, 0.33) * token,
-            count * tokenThickness,
-            token * _countOnPile,
-          )
-        : (
-            _ranks[kind ~/ clusters.abreast] + label * token,
-            stature.rim * token * _countUp,
-            max(token * _countByStack, card.width * _costOnCard),
-          );
-    final radius = max(_leastCount, wide * camera.scaleAt(at, height)) / 2;
-    final seen = camera.project(at, height);
-    final market = Offset(cards.first.last.right, camera.unproject(seen).dy);
-    final edge = clusters.place == ClusterPlace.beside
-        ? camera.project(market).dx + gap
-        : view.left;
-    return Rect.fromCircle(
-      center: Offset(max(seen.dx, edge + radius), seen.dy),
-      radius: radius,
+    if (!clusters.piled) return _byStacks[kind];
+    final at =
+        pileToken(kind, count - 1).center - const Offset(0.33, 0.33) * token;
+    final high = count * tokenThickness;
+    final wide = token * _countOnPile * camera.scaleAt(at, high);
+    return _clear(
+      Rect.fromCircle(
+        center: camera.project(at, high),
+        radius: max(_leastCount, wide) / 2,
+      ),
     );
   }
+
+  /// The numbers by the stacks. In a line of them that has too little room, all give way,
+  /// so that it stays one. They lie over the stacks then.
+  late final List<Rect> _byStacks = () {
+    final counts = _countsBy(_ranks.first.dx, [
+      for (final rank in _ranks) rank.dy,
+    ]);
+    if (clusters.place == ClusterPlace.under) {
+      return [for (final count in counts.all) _clear(count)];
+    }
+    final before = max(0.0, gap - _roomBefore(counts.atLeft));
+    final after = min(0.0, counts.roomUpTo(view.right));
+    return [
+      for (final (kind, count) in counts.all.indexed)
+        count.translate(clusters.countedRight(kind) ? after : before, 0),
+    ];
+  }();
+
+  /// Where they would be if there were room everywhere, and the supply began at [left] and
+  /// its ranks at those [places].
+  _StackCounts _countsBy(double left, List<double> places) => _StackCounts(
+    clusters,
+    camera,
+    card: card.width,
+    token: token,
+    left: left,
+    places: places,
+  );
+
+  /// How much of the screen there is between the cards and all of those numbers.
+  double _roomBefore(Iterable<Rect> counts) => [
+    for (final count in counts)
+      count.left -
+          camera
+              .project(
+                Offset(
+                  cards.first.last.right,
+                  camera.unproject(count.center).dy,
+                ),
+              )
+              .dx,
+  ].reduce(min);
+
+  /// A number, moved to the right as far as it takes to be clear of the cards, or of the
+  /// edge of the view if those are not beside it.
+  Rect _clear(Rect count) => count.translate(
+    max(
+      0,
+      clusters.place == ClusterPlace.beside
+          ? gap - _roomBefore([count])
+          : view.left - count.left,
+    ),
+    0,
+  );
 
   /// Where the number of cards in the draw pile of a [tier] is on the screen: to the left of
   /// the pile, by its near end. It stays there however many there are. All three are the
@@ -1990,7 +2059,9 @@ class _Fit {
     this.tilesTo = 0,
     this.spareTiles = 0,
     this.spare = 0,
-  }) : sharing = shares.sharing,
+    double? spareWidth,
+  }) : spareWidth = spareWidth ?? max(0, min(spare, spareTiles)),
+       sharing = shares.sharing,
        hand = shares.hand,
        view = shares.view,
        stage = shares.stage;
@@ -2001,6 +2072,9 @@ class _Fit {
   /// The part of the screen for the table, and that for what is staged and the buttons.
   final Rect view;
   final Rect stage;
+
+  _Shares get shares =>
+      (sharing: sharing, hand: hand, view: view, stage: stage);
 
   /// How the tokens stand.
   final Clusters way;
@@ -2021,9 +2095,14 @@ class _Fit {
   /// How far off the supply is seen to begin, if that is beside the market.
   final double supplyFrom;
 
-  /// How much further from the market a supply beside that could be, and the patrons.
+  /// How much further from the market a supply beside that could be, and the patrons. It
+  /// is less than nothing for stacks that stand nearer to it than others may.
   final double spare;
   final double spareTiles;
+
+  /// How much of the width of the table there is to spare for the market and for the
+  /// numbers by the draw piles.
+  final double spareWidth;
 
   /// How far apart the cards can lie for that: 1 is as far as they may.
   double get loose =>
@@ -2118,7 +2197,7 @@ class _Search {
   /// The size of the cards is found first, and nothing makes them smaller after that.
   _Fit get best {
     final fit = _withLargestCards;
-    return fit == null ? _tiny : _withLargerTiles(fit);
+    return fit == null ? _tiny : _withLargerTokens(_withLargerTiles(fit));
   }
 
   /// The best balance of the cards and the tokens, with patrons that need little room.
@@ -2167,8 +2246,7 @@ class _Search {
   /// too little room for that, both are smaller by about the same share. Of what is about
   /// as good, that is best which leaves the market the most of the width.
   _Fit _withLargerTiles(_Fit fit) {
-    final _Fit(:sharing, :hand, :view, :stage, :card) = fit;
-    final shares = (sharing: sharing, hand: hand, view: view, stage: stage);
+    final _Fit(:shares, :card) = fit;
     final beside = fit.way.place == ClusterPlace.beside;
     final fullTile = (card * BoardLayout._tileShare).floorToDouble();
     final fullToken =
@@ -2211,6 +2289,25 @@ class _Search {
       }
     }
     return best;
+  }
+
+  /// The same with larger tokens, if there are numbers on both sides of the stacks. As they
+  /// may lie over those, the stacks can begin nearer to the cards. Nothing but the tokens is
+  /// any different for that.
+  _Fit _withLargerTokens(_Fit fit) {
+    if (!fit.way.countedRight(1)) return fit;
+    final _Fit(:shares, :way, :card, :tiles, :spareWidth) = fit;
+    final plan = _Beside(
+      this,
+      shares,
+      way,
+      card,
+      tiles,
+      0,
+      spareWidth: spareWidth,
+    );
+    final token = plan.largest(fit.token);
+    return token == null ? fit : plan.withTokens(token);
   }
 
   /// What there is on a screen that has no room for anything.
@@ -2476,8 +2573,18 @@ class _Beside extends _Plan {
     super.way,
     super.card,
     super._asked,
-    super.leastTile,
-  );
+    super.leastTile, {
+    this.spareWidth,
+  });
+
+  /// If only the tokens are to be larger than they were, how much of the width there was to
+  /// spare. The market keeps that, and the stacks may stand closer to it.
+  final double? spareWidth;
+  late final double _leastSpare = switch (spareWidth) {
+    null => 0,
+    final kept =>
+      kept - card * (BoardLayout._vesselsApart - BoardLayout._stacksApart),
+  };
 
   late final double wide = _Search.besideMarket(room, card, gap, left);
 
@@ -2565,7 +2672,7 @@ class _Beside extends _Plan {
             over: over,
           ) <=
           near &&
-      spare(token) >= 0;
+      spare(token) >= _leastSpare;
 
   /// How much further from the market the supply could be. What stands up leans outward.
   /// Piles are not to be seen beyond the edge of the table then. Of vessels only the feet
@@ -2608,6 +2715,7 @@ class _Beside extends _Plan {
     supplyFrom: supplyFrom,
     spareTiles: spareTiles,
     spare: way.piled ? wide - way.wide * token - card * 0.12 : spare(token),
+    spareWidth: spareWidth,
   );
 }
 
@@ -2706,6 +2814,126 @@ class _Under extends _Plan {
     supplyFrom: supplyFrom,
   );
 }
+
+/// Where the numbers by the stacks are on the screen, if there is room everywhere.
+///
+/// Each is before the left side of its stack, wherever that ends, or beside the right one
+/// ([Clusters.countedRight]): level with the number at the left of the same rank, and just
+/// beyond all that is seen of the stack while none of it is gone. Beside the market those of
+/// a column are in a line. That goes the same way as the sides of the cards, in the middle
+/// between where the first and the last of them would be by themselves.
+class _StackCounts {
+  _StackCounts(
+    this.clusters,
+    this.camera, {
+    required double card,
+    required this.token,
+    required this.left,
+    required this.places,
+  }) : wide = max(
+         token * BoardLayout._countByStack,
+         card * BoardLayout._costOnCard,
+       );
+
+  final Clusters clusters;
+  final Camera camera;
+
+  /// How wide a token is, and a number on the table.
+  final double token;
+  final double wide;
+
+  /// Where the supply begins, and each rank of it.
+  final double left;
+  final List<double> places;
+
+  /// All of them, one for each kind.
+  late final List<Rect> all = () {
+    final alone = [
+      for (var kind = 0; kind < tokenKinds; kind++)
+        clusters.countedRight(kind) ? _afterStack(kind) : _beforeStack(kind),
+    ];
+    if (clusters.place == ClusterPlace.under) return alone;
+    // What is seen behind them of the table.
+    final behind = [for (final count in alone) camera.unproject(count.center)];
+    double line(int column) {
+      final across = [
+        for (var kind = column; kind < tokenKinds; kind += clusters.abreast)
+          behind[kind].dx,
+      ];
+      return (across.reduce(min) + across.reduce(max)) / 2;
+    }
+
+    final lines = [
+      for (var column = 0; column < clusters.abreast; column++) line(column),
+    ];
+    return [
+      for (final (kind, count) in alone.indexed)
+        Rect.fromCircle(
+          center: camera.project(
+            Offset(lines[kind % clusters.abreast], behind[kind].dy),
+          ),
+          radius: count.width / 2,
+        ),
+    ];
+  }();
+
+  Iterable<Rect> get atLeft => [
+    for (final (kind, count) in all.indexed)
+      if (!clusters.countedRight(kind)) count,
+  ];
+
+  /// How much of the screen there is between those at the right and an [edge].
+  double roomUpTo(double edge) => [
+    for (final (kind, count) in all.indexed)
+      if (clusters.countedRight(kind)) edge - count.right,
+  ].fold(double.infinity, min);
+
+  Offset _rankOf(int kind) => Offset(left, places[kind ~/ clusters.abreast]);
+
+  Rect _beforeStack(int kind) {
+    final Cluster(:label, :stature) = clusters.kinds[kind];
+    final at = _rankOf(kind) + label * token;
+    final high = stature.rim * token * BoardLayout._countUp;
+    return Rect.fromCircle(
+      center: camera.project(at, high),
+      radius: max(BoardLayout._leastCount, wide * camera.scaleAt(at, high)) / 2,
+    );
+  }
+
+  Rect _afterStack(int kind) {
+    final level = _beforeStack(kind - 1);
+    final (middle, radius) = (level.center.dy, level.width / 2);
+    final Cluster(:foot, :reach, :spots, :stature) = clusters.kinds[kind];
+    final rank = _rankOf(kind);
+    final lean = camera.leanAt(rank + foot.center * token);
+    var beside = camera.project(rank + foot.centerRight * token).dx;
+    for (final spot in spots) {
+      // The right side of one is seen from its rim down to where it stands.
+      final edge =
+          rank +
+          (Cluster.standing(spot, lean) + Offset(reach.right, 0)) * token;
+      final rim = camera.project(edge, (spot.lift + stature.rim) * token);
+      final low = camera.project(edge, spot.lift * token);
+      final next = Offset.lerp(
+        rim,
+        low,
+        clampDouble((middle - rim.dy) / (low.dy - rim.dy), 0, 1),
+      )!;
+      for (final seen in [rim, next]) {
+        final off = seen.dy - middle;
+        if (off.abs() >= radius) continue;
+        beside = max(beside, seen.dx + sqrt(radius * radius - off * off));
+      }
+    }
+    return Rect.fromCircle(
+      center: Offset(beside - level.width * BoardLayout._countOver, middle),
+      radius: radius,
+    );
+  }
+}
+
+/// Where the ranks of tokens begin, and how much there is between two of them.
+typedef _Ranks = ({List<double> places, double apart});
 
 /// Where things are inside a player's panel, from its top left corner.
 ///

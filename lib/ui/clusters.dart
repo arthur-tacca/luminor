@@ -34,7 +34,7 @@ class Footing {
   final Rect reach;
 
   /// Where three of them stand, and where four do: the two at the back first, and then
-  /// what is before those.
+  /// what is before those. Of two that are side by side the left one is first.
   final List<Offset> three;
   final List<Offset> four;
 
@@ -96,7 +96,7 @@ class Clusters {
     wide = right;
     kinds = [
       for (final cluster in _alone)
-        cluster._in(
+        (countedRight(cluster.kind) ? cluster._rightFirst : cluster)._in(
           Rect.fromLTRB(
             columns[cluster.kind % abreast].left,
             0,
@@ -210,6 +210,12 @@ class Clusters {
 
   Iterable<Cluster> _inRank(int rank) =>
       kinds.skip(rank * abreast).take(abreast);
+
+  /// Whether the number of a [kind] is at the right of its stack and not at the left. That
+  /// is so beside the market, where two are side by side: at the left it would be between
+  /// the two, and could be the number of either.
+  bool countedRight(int kind) =>
+      !piled && place == ClusterPlace.beside && kind % abreast > 0;
 
   /// Those of so many [tops] that can be seen beyond all the others.
   static List<(double, double)> _highest(List<(double, double)> tops) => [
@@ -387,8 +393,21 @@ class Cluster {
   /// as long as there are as many, and one by itself in the middle on top. Of five it is
   /// four that stand on the table, for there to be one like that as well. Nothing is ever
   /// inside anything else.
-  factory Cluster._(int kind, int count, Stature stature, Footing footing) {
-    final foot = count == 5 ? footing.four : footing.three;
+  ///
+  /// The last that is left of them is the first there is. That is the left one of the two
+  /// at the back, or the right one if they are [rightFirst].
+  factory Cluster._(
+    int kind,
+    int count,
+    Stature stature,
+    Footing footing, {
+    bool rightFirst = false,
+  }) {
+    final places = count == 5 ? footing.four : footing.three;
+    final foot = [
+      for (var i = 0; i < places.length; i++)
+        places[rightFirst ? min(i ^ 1, places.length - 1) : i],
+    ];
     final all = foot
         .map(footing.reach.shift)
         .reduce((a, b) => a.expandToInclude(b));
@@ -447,6 +466,10 @@ class Cluster {
     this.foot,
     this.room,
   );
+
+  /// The same with the right one of every two that are side by side before the left one.
+  Cluster get _rightFirst =>
+      Cluster._(kind, spots.length, stature, footing, rightFirst: true);
 
   /// The same in the middle of that [room].
   Cluster _in(Rect room) {
@@ -564,6 +587,6 @@ class Cluster {
   /// How high all of them are.
   double get high => spots.map((spot) => spot.lift + stature.top).reduce(max);
 
-  /// Where the number of them is: at the left, before the first of them.
+  /// Where the number of them is, if that is at the left: before the first of them.
   Offset get label => foot.topLeft + Offset(-0.04, foot.height * 0.52);
 }
