@@ -308,11 +308,8 @@ class BoardLayout {
     hand = fit.hand;
     view = fit.view;
     panels = _layPanels(search.overButtons, playerCount);
-    _layTable(
-      fit,
-      cornerHigh: search.cornerIn(sharing),
-      cornerWide: search.corner * _cornerShape,
-    );
+    _layTable(fit, cornerWide: search.corner * _cornerShape);
+    _cornerReach = view.top + search.corner;
 
     Seen seen(int kind) => this.clusters.kinds[kind].seenFrom(leanOf(kind));
     final all = [for (final resource in Resource.values) seen(resource.index)];
@@ -542,10 +539,13 @@ class BoardLayout {
     size.height,
   );
 
+  /// As far down as the buttons in the [corner] go where there is room for that.
+  late final double _cornerReach;
+
   /// The same for one of the buttons in the [corner]: as far as the edge of the screen, and
-  /// half way to the next. Over hands along the bottom they are as low as the others, so
-  /// there a tap a little under one counts as well. That may be on the edge of a patron, as
-  /// those are not for tapping, but not on a card.
+  /// half way to the next. Where they had to be lower, a tap a little under one counts as
+  /// well. That may be on the edge of a patron, as those are not for tapping, but not on a
+  /// card.
   Rect reachOfCorner(int index) {
     final button = corner[index];
     final cardsFrom = camera
@@ -556,12 +556,7 @@ class BoardLayout {
       index == 0 ? button.left : after(index - 1),
       0,
       index == cornerCount - 1 ? size.width : after(index),
-      handsBelow
-          ? max(
-              button.bottom,
-              min(button.bottom + button.height / 2, cardsFrom),
-            )
-          : button.bottom,
+      max(button.bottom, min(_cornerReach, cardsFrom)),
     );
   }
 
@@ -642,11 +637,7 @@ class BoardLayout {
     ];
   }
 
-  void _layTable(
-    _Fit fit, {
-    required double cornerHigh,
-    required double cornerWide,
-  }) {
+  void _layTable(_Fit fit, {required double cornerWide}) {
     final room = Camera.roomIn(view.size);
     table = Offset.zero & room;
     camera = Camera.over(table, view);
@@ -663,7 +654,8 @@ class BoardLayout {
     patronThickness = max(2.0, patron * 0.08);
 
     // However many buttons there are, they are clear of what is on the table.
-    final end = camera.unproject(Offset(view.right, view.top + cornerHigh)).dy;
+    final high = fit.cornerHigh;
+    final end = camera.unproject(Offset(view.right, view.top + high)).dy;
     final taken = [
       for (final thing in [...cards.last, ...patrons])
         if (thing.top < end)
@@ -678,7 +670,7 @@ class BoardLayout {
           view.right - (i + 1) * across - i * gap,
           view.top,
           across,
-          cornerHigh,
+          high,
         ),
     ];
   }
@@ -2057,6 +2049,7 @@ class _Fit {
     required this.card,
     required this.token,
     required this.left,
+    required this.cornerHigh,
     required this.tiles,
     required this.tileRows,
     required this.supplyFrom,
@@ -2090,6 +2083,9 @@ class _Fit {
 
   /// How much there is at the least to the left of the draw piles.
   final double left;
+
+  /// How high the buttons in the corner are.
+  final double cornerHigh;
 
   /// How the patrons lie, how far off each row of them begins and how many are in it. And
   /// if they are in one beyond the market, how far to the right they can go, and how much
@@ -2173,8 +2169,9 @@ class _Search {
   final int cornerCount;
   final double leastTile;
 
-  /// How high they are if the screen is shared out like that. Over hands along the bottom
-  /// they are as low as the buttons that make a move, for the patrons to have the room.
+  /// How high they are at the least if the screen is shared out like that. Over hands along
+  /// the bottom that is as low as the buttons that make a move, for the patrons to have the
+  /// room.
   double cornerIn(Sharing sharing) =>
       sharing == Sharing.band ? _Stage.rowOf(press) : corner;
 
@@ -2231,9 +2228,9 @@ class _Search {
   /// The size of the cards is found first, and nothing makes them smaller after that.
   _Fit get best {
     final fit = _withLargestCards;
-    return fit == null
-        ? _tiny
-        : _withLargerHands(_withLargerTokens(_withLargerTiles(fit)));
+    if (fit == null) return _tiny;
+    final larger = _withLargerTokens(_withLargerTiles(fit));
+    return _withLargerHands(_withHigherCorner(larger));
   }
 
   /// The best balance of the cards and the tokens, with patrons that need little room.
@@ -2348,21 +2345,41 @@ class _Search {
     for (; larger > fit.hand.unit + 0.2; larger -= 0.2) {
       final shares = _shareOut(Sharing.band, larger, fit.card);
       if (shares == null) continue;
-      final plan = _again(fit, shares);
+      final plan = _again(fit, shares, cornerHigh: fit.cornerHigh);
       final token = plan.largest(wide - 0.06);
       if (token != null) return plan.withTokens(token);
     }
     return fit;
   }
 
-  /// The table set out as it is in that, on a screen that may be shared out otherwise.
-  _Plan _again(_Fit fit, _Shares shares) => _Plan.of(
+  /// The same with higher buttons in the corner, if those are lower than beside hands at the
+  /// left. Beside the patrons there is room for that, and they go no lower than those, so
+  /// that nothing moves for it. Where they are over the patrons they have what is to spare,
+  /// and of the tokens only such as are wider than they are to be make room for it.
+  _Fit _withHigherCorner(_Fit fit) {
+    final wide = min(fit.token, fit.card * _fullToken(fit.way));
+    for (var high = corner; high > fit.cornerHigh; high--) {
+      final plan = _again(fit, fit.shares, cornerHigh: high);
+      final foot = plan.tilesFrom + fit.tiles.wide;
+      if (fit.tiles.beside && plan.underCorner > foot) continue;
+      final token = plan.holdsAll(fit.token)
+          ? fit.token
+          : plan.largest(wide - 0.06);
+      if (token != null) return plan.withTokens(token);
+    }
+    return fit;
+  }
+
+  /// The table set out as it is in that, on a screen that may be shared out otherwise, or
+  /// with other buttons in the corner.
+  _Plan _again(_Fit fit, _Shares shares, {double? cornerHigh}) => _Plan.of(
     this,
     shares,
     fit.way,
     fit.card,
     tiles: fit.tiles,
     spareWidth: fit.way.countedRight(1) ? fit.spareWidth : null,
+    cornerHigh: cornerHigh,
   );
 
   /// What there is on a screen that has no room for anything.
@@ -2382,6 +2399,7 @@ class _Search {
     card: 8,
     token: 4,
     left: 2,
+    cornerHigh: corner,
     tiles: (wide: 6, abreast: patrons, beside: false),
     tileRows: [(from: 0, count: patrons)],
     supplyFrom: 8,
@@ -2497,6 +2515,7 @@ abstract class _Plan {
     this.card,
     this._asked,
     this.leastTile,
+    this.cornerHigh,
   ) : room = Camera.roomIn(shares.view.size) {
     camera = Camera.over(Offset.zero & room, shares.view);
   }
@@ -2509,17 +2528,22 @@ abstract class _Plan {
     _Tiles? tiles,
     double leastTile = 0,
     double? spareWidth,
-  }) => way.place == ClusterPlace.beside
-      ? _Beside(
-          search,
-          shares,
-          way,
-          card,
-          tiles,
-          leastTile,
-          spareWidth: spareWidth,
-        )
-      : _Under(search, shares, way, card, tiles, leastTile);
+    double? cornerHigh,
+  }) {
+    final high = cornerHigh ?? search.cornerIn(shares.sharing);
+    return way.place == ClusterPlace.beside
+        ? _Beside(
+            search,
+            shares,
+            way,
+            card,
+            tiles,
+            leastTile,
+            high,
+            spareWidth: spareWidth,
+          )
+        : _Under(search, shares, way, card, tiles, leastTile, high);
+  }
 
   final _Search search;
   final _Shares shares;
@@ -2552,19 +2576,21 @@ abstract class _Plan {
   /// The space between two patrons.
   double get between => max(gap, card * BoardLayout._tilesApart);
 
-  /// As far as this the far end of the table is under the buttons in the corner.
-  late final double _cornerHigh = search.cornerIn(shares.sharing);
+  /// How high the buttons in the corner are. As far as that the far end of the table is
+  /// under those.
+  final double cornerHigh;
   late final double underCorner = camera
-      .unproject(shares.view.topCenter.translate(0, _cornerHigh))
+      .unproject(shares.view.topCenter.translate(0, cornerHigh))
       .dy;
 
   /// As far to the right as this there is room beside [count] buttons in the corner, if each
-  /// is no wider than that.
+  /// is no wider than that. That is the same however high they are, as they make room for
+  /// the little that a patron is seen further out lower down.
   double leftOfCorner(int count, double wide) => camera
       .unproject(
         Offset(
           shares.view.right - count * (search.corner * wide + gap),
-          shares.view.top + _cornerHigh,
+          shares.view.top + search.cornerIn(shares.sharing),
         ),
       )
       .dx;
@@ -2592,17 +2618,19 @@ abstract class _Plan {
   double? largest(double larger) {
     final suited = card * _Search._suitedToken;
     var token = larger + 0.01;
-    if (token > suited || !holdsCards) return null;
-    bool all(double token) => holds(token) && _holdsStaged(token);
-    if (!all(token)) return null;
-    if (all(suited)) return suited;
+    if (token > suited || !holdsAll(token)) return null;
+    if (holdsAll(suited)) return suited;
     var tooWide = suited;
     while (tooWide - token > 0.05) {
       final tried = (token + tooWide) / 2;
-      all(tried) ? token = tried : tooWide = tried;
+      holdsAll(tried) ? token = tried : tooWide = tried;
     }
     return token;
   }
+
+  /// Whether there is room for all of it, with tokens of that width.
+  bool holdsAll(double token) =>
+      holdsCards && holds(token) && _holdsStaged(token);
 
   /// Whether what is staged has room as well. Nothing in the supply is seen more aslant
   /// than from where that begins.
@@ -2642,7 +2670,8 @@ class _Beside extends _Plan {
     super.way,
     super.card,
     super._asked,
-    super.leastTile, {
+    super.leastTile,
+    super.cornerHigh, {
     this.spareWidth,
   });
 
@@ -2779,6 +2808,7 @@ class _Beside extends _Plan {
     card: card,
     token: token,
     left: left,
+    cornerHigh: cornerHigh,
     tiles: tiles,
     tileRows: tileRows,
     supplyFrom: supplyFrom,
@@ -2797,6 +2827,7 @@ class _Under extends _Plan {
     super.card,
     super._asked,
     super.leastTile,
+    super.cornerHigh,
   );
 
   late final double market =
@@ -2906,6 +2937,7 @@ class _Under extends _Plan {
     card: card,
     token: token,
     left: left,
+    cornerHigh: cornerHigh,
     tiles: tiles,
     tileRows: [(from: tilesFrom, count: search.patrons)],
     tilesTo: tiles.beside ? _cornerFrom : _marketTo,

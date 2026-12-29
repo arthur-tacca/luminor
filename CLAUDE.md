@@ -125,9 +125,12 @@ to the visual design.
   asked for. Tiles that were small enough to go beside the buttons in the corner were
   tried, and were hard to read. The hands are larger there than they have to be only if
   there is height left over.
-- Those buttons are lower there for the same reason: as low as the ones at the bottom, and
-  narrower beside a long row of patrons. So a tap a little under one counts as well, but
-  never one on a card.
+- Those buttons are as high there as on a screen on its side, if there is room for that.
+  That was asked for: at first they were as low as the ones at the bottom on every upright
+  phone. Beside the tiles there is room, and they go no lower than those. Where the tiles
+  are under them they have only what is to spare, and can still be as low as that. A tap a
+  little under a low one counts as well, but never one on a card. Beside a long row of
+  tiles they are narrower.
 - Things lie loosely on the table, with some space between them and around them all,
   and more between the market, the supply and the patrons. How much each gets is in
   one place in `BoardLayout`, as shares of a card's width. Where there is room to
@@ -1140,6 +1143,11 @@ was, for looking at the game with nothing printed on it.
   Along the bottom they are as large as that if the width lets them, and they are made
   larger when all the rest is settled, if there is height to spare for it
   (`_Search._withLargerHands`). So there they can be a little larger in one than in another.
+- Over hands along the bottom the buttons in the corner are low while all of the table is
+  worked out (`_Search.cornerIn`), for the patrons to have the room. They are made higher
+  right before the hands are made larger (`_Search._withHigherCorner`). No card and no
+  patron is any smaller for it, and of the tokens only those that are wider than they are to
+  be.
 - The ranks of the clusters are far enough apart for nothing to be hidden, if there is room
   for that. If there is not, they are only as much closer as it takes (`Clusters.spread`),
   and never so close that their feet would touch. That is only for tokens that are no wider

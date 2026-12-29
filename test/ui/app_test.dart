@@ -1914,9 +1914,10 @@ void main() {
   testWidgets('on an upright phone, where the buttons in the corner are low, a '
       'tap a little under one of those is meant for it', (tester) async {
     final handle = tester.ensureSemantics();
+    // With as little height as that, all of the patrons are under them.
     await pumpApp(
       tester,
-      size: const Size(390, 664),
+      size: const Size(360, 640),
       savedGame: game(['Ann', 'Bob', 'Cat', 'Dan']),
     );
     await tester.pumpAndSettle();

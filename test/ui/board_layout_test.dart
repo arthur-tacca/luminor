@@ -70,6 +70,12 @@ void main() {
           ),
   );
 
+  /// How high the buttons in the corner are on such a screen while it is on its side.
+  double highest(Size size) => layoutFor(
+    Size(size.longestSide, size.shortestSide),
+    2,
+  ).corner.last.height;
+
   // Those that have vessels. They are not equally high.
   final withVessels = [
     for (final look in looks)
@@ -371,10 +377,9 @@ void main() {
                   expect(apart(reach, shown), isTrue, reason: '$reason, $card');
                 }
               }
-              // Over hands along the bottom they are low, so there it goes further down.
-              if (layout.handsBelow) {
-                expect(button.height, layout.buttons.first.height);
-                expect(reach.height, greaterThanOrEqualTo(40), reason: reason);
+              // A low one counts as far down as if it was as high as elsewhere.
+              expect(reach.height, greaterThanOrEqualTo(40), reason: reason);
+              if (layout.handsBelow && button.height < highest(size)) {
                 expect(reach.bottom, greaterThan(button.bottom + 2));
               } else {
                 expect(reach.bottom, button.bottom);
@@ -1112,6 +1117,51 @@ void main() {
         }
       }
     }
+  });
+
+  test('the buttons in the corner are as high over hands along the bottom as '
+      'beside hands at the left, but where there is no room for that', () {
+    var low = 0;
+    for (final size in sizes) {
+      for (final (players, vessels) in tables) {
+        for (final cornerCount in [2, 3]) {
+          final layout = layoutFor(
+            size,
+            players,
+            cornerCount: cornerCount,
+            vessels: vessels,
+          );
+          if (!layout.handsBelow) continue;
+          final reason =
+              '$size, $players players, $cornerCount buttons, '
+              '${vessels?.name}';
+          final button = layout.corner.last;
+          expect(button.height, lessThanOrEqualTo(highest(size)));
+          if (button.height == highest(size)) continue;
+          final patron = seen(
+            layout,
+            layout.patrons.last,
+            layout.patronThickness,
+          );
+          if (patron.top < button.bottom) {
+            // Beside the patrons they are at the least about as high as those.
+            expect(button.bottom, closeTo(patron.bottom, 2), reason: reason);
+          } else {
+            // Over them they are lower, and then the tokens have no more than they need.
+            low++;
+            expect(
+              layout.token,
+              lessThan(
+                layout.card.width * (vessels == null ? 0.62 : 0.4) + 0.1,
+              ),
+              reason: reason,
+            );
+          }
+        }
+      }
+    }
+    // There are screens like that among these, or none of it was tried.
+    expect(low, greaterThan(0));
   });
 
   test('the patrons are large next to the cards on a phone, however many play '
