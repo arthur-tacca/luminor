@@ -903,8 +903,7 @@ class BoardLayout {
       }
     }
     final counts = [
-      for (final (kind, count) in many.indexed)
-        count > 0 ? _under(countAt(kind, count)) : Path(),
+      for (final (kind, count) in many.indexed) _under(countAt(kind, count)),
     ];
     return [
       for (final (kind, path) in wider.indexed)

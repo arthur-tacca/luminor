@@ -161,8 +161,9 @@ to the visual design.
 - That label is by the left side of the stack, in the colour of what is in it. It is at the
   least as large as the numbers in what a card costs, and larger where the tokens are. Both
   were asked for: at first it was small, and the same for all of them. It is low enough to
-  hide nothing of what is in the vessels, and keeps clear of the cards. The label of a pile
-  of chips lies on those, and has no need of a colour.
+  hide nothing of what is in the vessels, and keeps clear of the cards. When none are left
+  it stays there and says 0, as nothing else shows what belongs there then. The label of a
+  pile of chips lies on those, and has no need of a colour. It goes when they do.
 - Those of a kind stand as close together as their shapes let them, which was asked for
   too. So the long ones are closer from front to back than side by side. But nothing ever
   goes into anything else.
@@ -820,9 +821,10 @@ token is the thing itself and no picture of it on a chip.
 - The table is the deck of a ship, and its planks go on over the whole screen. That was
   asked for. There was water round it at first, a rail, and a place painted for each
   card, and all of that was too busy. Where a card or a patron is missing there is only a
-  faint darker patch, and under the last token of each kind its shape in paint, which is
-  faint as well. Behind the set-up screen is a bay, with an island like a skull and two
-  ships.
+  faint darker patch, and where the tokens stand there is nothing. For a while the shape
+  of each kind was there in paint, to be seen when there were none. That looked odd, and
+  there was no need for it once the numbers by the stacks had their colours. Behind the
+  set-up screen is a bay, with an island like a skull and two ships.
 - The draw piles stand in a long board of dark wood, which lies across the planks beside
   the market (`Rack`). It has a slot with an edge of brass for each, and one can see a
   little way down into those, where the cards go on into the dark. That was asked for: with
@@ -905,9 +907,9 @@ token is the thing itself: a basket of what they trade in.
   Starlight.
 - The table is a magenta cloth, printed with flowers and with a border of leaves. It lies
   on the flags of the market. A line of golden thread goes round the place for each card
-  and patron tile. Under the last token of each kind its shape is printed on the cloth,
-  which is seen when there are none. Behind the set-up screen is the street of the market
-  in the evening, with its lamps lit. All that the game is about stands in front.
+  and patron tile. As in Plunder, nothing marks where the tokens stand. Behind the set-up
+  screen is the street of the market in the evening, with its lamps lit. All that the game
+  is about stands in front.
 - Turquoise, the glaze of the tiles, marks the player to move, the button to press and
   whatever is chosen. The words on that button are dark, as white ones could not be read
   on it. The backs of the first tier are a good deal duller than that. What the players

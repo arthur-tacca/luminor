@@ -1918,6 +1918,54 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets(
+    'the number by a stack stays there and says 0 when nothing is left of '
+    'it. On a pile of chips there is none then',
+    (tester) async {
+      final handle = tester.ensureSemantics();
+      final start = game([
+        'Ann',
+        'Bob',
+      ], (state) => withTokens(state, Tokens(Counts([3, 0, 0, 0, 0]))));
+      final white = find.byWidgetPredicate(
+        (widget) =>
+            widget is CountBadge &&
+            widget.tier == null &&
+            widget.resource == Resource.white,
+      );
+      int? number() => tester
+          .widgetList<CountBadge>(white)
+          .map((label) => label.count)
+          .firstOrNull;
+      for (final (look, stacks) in [
+        ('plunder', true),
+        ('bazaar', true),
+        ('starlight', false),
+      ]) {
+        await tester.pumpWidget(const SizedBox());
+        await pumpApp(tester, savedGame: start, look: look);
+        await tester.pumpAndSettle();
+        expect(number(), 1, reason: look);
+        final at = tester.getRect(white);
+
+        await tapLabel(tester, 'Supply: 1 white');
+        expect(labelled('Staged: white token'), findsOneWidget, reason: look);
+        expect(number(), stacks ? 0 : null, reason: look);
+        if (stacks) expect(tester.getRect(white), at, reason: look);
+        // A tap there takes nothing else.
+        final staged = spoken(tester);
+        await tester.tapAt(at.center);
+        await tester.pumpAndSettle();
+        expect(spoken(tester), staged, reason: look);
+
+        await tapLabel(tester, 'Cancel move');
+        expect(number(), 1, reason: look);
+        expect(tester.getRect(white), at, reason: look);
+      }
+      handle.dispose();
+    },
+  );
+
   group('the number by a draw pile', () {
     Finder labelOf(int tier) => find.byWidgetPredicate(
       (widget) => widget is CountBadge && widget.tier == tier,

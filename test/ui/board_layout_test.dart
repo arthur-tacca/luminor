@@ -1549,7 +1549,6 @@ void main() {
       Offset at, {
       double but = 0,
     }) {
-      if (count == 0) return false;
       final label = layout.countAt(kind, count);
       final seen = layout.camera.project(at, 0);
       return (seen - label.center).distance < label.width / 2 * (1 - but);

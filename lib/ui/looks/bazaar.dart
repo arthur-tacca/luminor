@@ -6,7 +6,6 @@ import '../../game/game.dart';
 import '../board_layout.dart';
 import '../clusters.dart';
 import '../shade.dart';
-import '../shapes.dart';
 import '../solids.dart';
 import 'brushes.dart';
 import 'pictures.dart';
@@ -115,7 +114,6 @@ class Bazaar extends VesselLook {
       edge: Color(0xFF85706A),
       ink: _dark,
       line: Color(0xFFFFFFFF),
-      painted: Color(0xFFFFFBF2),
       card: Color(0xFFD6CAC0),
       strip: Color(0xFF7E6C6A),
       stripFoot: Color(0xFF62514F),
@@ -126,7 +124,6 @@ class Bazaar extends VesselLook {
       edge: Color(0xFF0C1C66),
       ink: _white,
       line: Color(0xFF0C1F70),
-      painted: Color(0xFF2F52EA),
       card: Color(0xFF2850C6),
       strip: Color(0xFF122A74),
       stripFoot: Color(0xFF0B1B50),
@@ -137,7 +134,6 @@ class Bazaar extends VesselLook {
       edge: Color(0xFF08331A),
       ink: _white,
       line: Color(0xFF0A3D1C),
-      painted: Color(0xFF2E9A42),
       card: Color(0xFF2B8748),
       strip: Color(0xFF0D4828),
       stripFoot: Color(0xFF062F19),
@@ -148,7 +144,6 @@ class Bazaar extends VesselLook {
       edge: Color(0xFF4E060C),
       ink: _white,
       line: Color(0xFF5E0810),
-      painted: Color(0xFFE2262A),
       card: Color(0xFFB4212E),
       strip: Color(0xFF640E1A),
       stripFoot: Color(0xFF44070F),
@@ -159,7 +154,6 @@ class Bazaar extends VesselLook {
       edge: Color(0xFFBDB2BC),
       ink: _white,
       line: Color(0xFF000000),
-      painted: Color(0xFF1C181C),
       card: Color(0xFF322F39),
       strip: Color(0xFF4A4552),
       stripFoot: Color(0xFF37323E),
@@ -170,7 +164,6 @@ class Bazaar extends VesselLook {
       edge: Color(0xFF6E3E08),
       ink: _dark,
       line: Color(0xFFFFE9B4),
-      painted: Color(0xFFE79A1E),
     ),
   };
 
@@ -268,7 +261,6 @@ class Bazaar extends VesselLook {
     for (final patron in layout.patrons) {
       _place(canvas, patron, patron.shortestSide * TilePiece.roundness, unit);
     }
-    marks(canvas, layout);
     // The places of the nearest row end in the border.
     _border(canvas, shape, unit);
     canvas.restore();
@@ -312,21 +304,6 @@ class Bazaar extends VesselLook {
     canvas.drawRRect(
       patch,
       stroke(max(0.8, unit * 0.018), _thread.withValues(alpha: 0.75)),
-    );
-  }
-
-  /// The shape of what belongs there, printed on the cloth.
-  @override
-  void mark(Canvas canvas, Offset at, double token, Resource? kind) {
-    final face = Rect.fromCircle(center: at, radius: token * 0.42);
-    final shape = kind == null ? wildOutline(face) : shapeOf(kind, face);
-    canvas.drawPath(
-      shape,
-      Paint()..color = wareOf(kind).painted.withValues(alpha: 0.7),
-    );
-    canvas.drawPath(
-      shape,
-      stroke(max(0.8, token * 0.026), _thread.withValues(alpha: 0.8)),
     );
   }
 

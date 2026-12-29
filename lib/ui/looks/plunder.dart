@@ -7,7 +7,6 @@ import '../../game/game.dart';
 import '../board_layout.dart';
 import '../clusters.dart';
 import '../shade.dart';
-import '../shapes.dart';
 import '../solids.dart';
 import 'brushes.dart';
 import 'look.dart';
@@ -124,7 +123,6 @@ class Plunder extends VesselLook {
       edge: Color(0xFF7C6C52),
       ink: _dark,
       line: Color(0xFFFFFFFF),
-      painted: Color(0xFFFFFDF6),
       card: Color(0xFFD9D0BC),
       strip: Color(0xFF7A6D58),
       stripFoot: Color(0xFF5E5342),
@@ -135,7 +133,6 @@ class Plunder extends VesselLook {
       edge: Color(0xFF0B1F63),
       ink: _white,
       line: Color(0xFF0C226E),
-      painted: Color(0xFF2450E6),
       card: Color(0xFF2A59C4),
       strip: Color(0xFF10286E),
       stripFoot: Color(0xFF0A1A4C),
@@ -146,7 +143,6 @@ class Plunder extends VesselLook {
       edge: Color(0xFF07371A),
       ink: _white,
       line: Color(0xFF0A3F1C),
-      painted: Color(0xFF26923A),
       card: Color(0xFF2C8A49),
       strip: Color(0xFF0C4826),
       stripFoot: Color(0xFF062F18),
@@ -157,7 +153,6 @@ class Plunder extends VesselLook {
       edge: Color(0xFF4C060C),
       ink: _white,
       line: Color(0xFF5E0810),
-      painted: Color(0xFFCC1520),
       card: Color(0xFFB8242C),
       strip: Color(0xFF620E18),
       stripFoot: Color(0xFF43070E),
@@ -168,7 +163,6 @@ class Plunder extends VesselLook {
       edge: Color(0xFFB4B6C2),
       ink: _white,
       line: Color(0xFF000000),
-      painted: Color(0xFF1B1B20),
       card: Color(0xFF33343C),
       strip: Color(0xFF484A56),
       stripFoot: Color(0xFF363742),
@@ -179,7 +173,6 @@ class Plunder extends VesselLook {
       edge: Color(0xFF6E3E00),
       ink: _dark,
       line: Color(0xFFFFE68A),
-      painted: Color(0xFFF0A000),
     ),
   };
 
@@ -254,7 +247,6 @@ class Plunder extends VesselLook {
     for (final at in layout.patrons) {
       place(at, at.width * TilePiece.roundness);
     }
-    marks(canvas, layout);
     canvas.restore();
     Rack(layout).paint(canvas);
   }
@@ -280,16 +272,6 @@ class Plunder extends VesselLook {
           ],
           [0, (out - 0.18) / deep, (out - 0.03) / deep, 1],
         ),
-    );
-  }
-
-  /// The shape of what belongs there, in paint.
-  @override
-  void mark(Canvas canvas, Offset at, double token, Resource? kind) {
-    final face = Rect.fromCircle(center: at, radius: token * 0.42);
-    canvas.drawPath(
-      kind == null ? wildOutline(face) : shapeOf(kind, face),
-      Paint()..color = wareOf(kind).painted.withValues(alpha: 0.6),
     );
   }
 

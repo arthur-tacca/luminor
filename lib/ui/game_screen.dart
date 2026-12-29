@@ -648,14 +648,16 @@ class _GameScreenState extends State<GameScreen>
     );
   }
 
-  /// The numbers of the tokens in the supply: how many there are of each kind,
-  /// unless there are none. They are labels, not part of the table: each stands
-  /// upright on its pile, or by its stack, where it has the colour of that.
+  /// The numbers of the tokens in the supply: how many there are of each kind. They are
+  /// labels, not part of the table: each stands upright on its pile, or by its stack,
+  /// where it has the colour of that. On a pile there is none when that is empty. By a
+  /// stack it then says so, as nothing else shows what belongs there.
   List<Widget> _tokenCounts(BoardLayout layout) {
     final byStacks = !layout.clusters.piled;
     return [
       for (var kind = 0; kind < tokenKinds; kind++)
-        if (_motion.lyingInPile(kind) case final count when count > 0)
+        if (_motion.lyingInPile(kind) case final count
+            when byStacks || count > 0)
           _label(
             layout.countAt(kind, count),
             of: (kind, count, byStacks),

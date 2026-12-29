@@ -4,8 +4,6 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import '../../game/game.dart';
-import '../arrangement.dart';
-import '../board_layout.dart';
 import '../clusters.dart';
 import '../shade.dart';
 import '../shapes.dart';
@@ -143,22 +141,6 @@ abstract class VesselLook extends Look {
   /// What is seen beyond the edge of the table, from right above, if that has one.
   void beyond(Canvas canvas, Rect place) =>
       canvas.drawRect(place, Paint()..color = ground);
-
-  /// Marks on the table where the last of each kind of token stands, for when there are
-  /// none.
-  void marks(Canvas canvas, BoardLayout layout) {
-    for (var kind = 0; kind < tokenKinds; kind++) {
-      mark(
-        canvas,
-        layout.pileToken(kind, 0).center,
-        layout.token,
-        kind == wildKind ? null : Resource.values[kind],
-      );
-    }
-  }
-
-  /// One of those.
-  void mark(Canvas canvas, Offset at, double token, Resource? kind);
 
   // ---- the tokens
 
@@ -777,7 +759,6 @@ class Ware {
     required this.edge,
     required this.ink,
     required this.line,
-    required this.painted,
     this.card = const Color(0xFF000000),
     this.strip = const Color(0xFF000000),
     this.stripFoot = const Color(0xFF000000),
@@ -789,9 +770,6 @@ class Ware {
 
   /// A figure on it, and the line round that.
   final Color ink, line;
-
-  /// What is on the table where it goes.
-  final Color painted;
 
   /// The ground of the cards that give it, if there are any, and the strip over
   /// the top of those.
