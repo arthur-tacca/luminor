@@ -25,7 +25,13 @@ void main() {
     Size(780, 360),
     Size(915, 412),
   ];
-  const upright = [Size(360, 780), Size(412, 915)];
+  // The last two are pages in a browser, which keeps some of the height to itself.
+  const upright = [
+    Size(360, 780),
+    Size(412, 915),
+    Size(360, 660),
+    Size(390, 664),
+  ];
   // And tablets, a desktop window and an awkward one.
   const sizes = [
     ...phones,
@@ -329,13 +335,53 @@ void main() {
                 reason: 'the buttons $all are over $name',
               );
             });
-            // They cost the cards nothing.
+            // They cost the cards nothing, or next to nothing where all the patrons are
+            // in one row with them.
+            final usual = layoutFor(size, players, vessels: vessels).card.width;
             expect(
-              layout.card,
-              layoutFor(size, players, vessels: vessels).card,
+              layout.card.width,
+              closeTo(usual, layout.handsBelow ? usual * 0.05 : 0),
             );
           });
         }
+
+        test('a tap close to a button in the corner is meant for it, and is '
+            'not on a card, on $name', () {
+          for (final count in [2, 3]) {
+            final layout = layoutFor(
+              size,
+              players,
+              cornerCount: count,
+              vessels: vessels,
+            );
+            for (final (i, button) in layout.corner.indexed) {
+              final reach = layout.reachOfCorner(i);
+              final reason = '$reach round $button, one of $count';
+              expect(within(button, reach), isTrue, reason: reason);
+              expect(within(reach, Offset.zero & size), isTrue, reason: reason);
+              expect(reach.top, 0);
+              if (i == count - 1) {
+                expect(reach.right, size.width);
+              } else {
+                expect(reach.right, layout.reachOfCorner(i + 1).left);
+              }
+              for (final row in layout.cards) {
+                for (final card in row) {
+                  final shown = seen(layout, card, layout.cardThickness);
+                  expect(apart(reach, shown), isTrue, reason: '$reason, $card');
+                }
+              }
+              // Over hands along the bottom they are low, so there it goes further down.
+              if (layout.handsBelow) {
+                expect(button.height, layout.buttons.first.height);
+                expect(reach.height, greaterThanOrEqualTo(40), reason: reason);
+                expect(reach.bottom, greaterThan(button.bottom + 2));
+              } else {
+                expect(reach.bottom, button.bottom);
+              }
+            }
+          }
+        });
 
         test('what scores is out next to the hand it is from, the groups of '
             'all the players in line, on $name', () {
@@ -520,7 +566,11 @@ void main() {
               if (phones.contains(size) || upright.contains(size)) {
                 expect(these.sharing, chips.sharing);
               }
-              if (these.sharing == chips.sharing) {
+              if (these.handsBelow && chips.handsBelow) {
+                // Along the bottom they have what height is left over.
+                final wide = these.hand.size.width / chips.hand.size.width;
+                expect(wide, inInclusiveRange(0.8, 1.25));
+              } else if (these.sharing == chips.sharing) {
                 expect(these.panels, chips.panels);
               } else if (these.handsBelow == chips.handsBelow) {
                 expect(these.hand.size, chips.hand.size);
@@ -626,18 +676,23 @@ void main() {
                   expect(spots.wild, layout.stages.first.wild);
                   expect(spots.tokens, layout.stages.first.tokens);
                 case Sharing.band:
-                  // Between the table and the hands, and there as well. The number is
-                  // over the button that makes the move.
+                  // Between the table and the hands, right over the hand of that player.
+                  // It is nearer to that than to any other. The number is in line with
+                  // the buttons here too, and in the same place whoever is to move.
                   expect(all.top, greaterThan(layout.view.bottom));
                   expect(all.bottom, lessThan(panel.top));
-                  expect(all.right, lessThan(first.left));
-                  expect((count.left, count.right), (first.left, first.right));
-                  expect(count.bottom, lessThan(first.top));
-                  expect(first.top - count.bottom, lessThan(layout.gap * 2));
+                  expect(panel.top - all.bottom, lessThan(layout.gap * 2.01));
+                  double off(Rect hand) =>
+                      (all.center.dx - hand.center.dx).abs();
+                  expect(off(panel), lessThan(panel.width / 3), reason: reason);
+                  for (final (other, hand) in layout.panels.indexed) {
+                    if (other == player) continue;
+                    expect(off(panel), lessThan(off(hand)), reason: reason);
+                  }
+                  expect(count.center.dy, closeTo(first.center.dy, 0.01));
+                  expect(count.left, layout.view.left);
+                  expect(count.right, lessThan(first.left));
                   expect(count, layout.stages.first.count);
-                  expect(spots.card, layout.stages.first.card);
-                  expect(spots.wild, layout.stages.first.wild);
-                  expect(spots.tokens, layout.stages.first.tokens);
               }
             }
             // As large as on the table.
@@ -794,24 +849,18 @@ void main() {
           expect(first.right, lessThan(second.left));
           expect(second.right, lessThan(cancel.left));
           expect(first.width, greaterThanOrEqualTo(90));
-          expect(cancel.width, greaterThanOrEqualTo(40));
+          expect(cancel.width, greaterThanOrEqualTo(30));
+          expect(layout.reachOf(cancel).width, greaterThanOrEqualTo(40));
           // What to do instead is a smaller button than what to do.
-          expect(second.width / first.width, closeTo(0.74, 0.02));
+          expect(second.width / first.width, inInclusiveRange(0.6, 0.76));
 
-          if (layout.sharing == Sharing.band) {
-            // Between the table and the hands, with the cross at the edge of the screen.
-            expect(first.height, greaterThanOrEqualTo(40));
-            expect(first.bottom, lessThan(layout.panels.first.top));
-            expect(cancel.right, closeTo(layout.view.right, 0.01));
-          } else {
-            // Under everything, with the cross under the last button in the corner. They
-            // are low there, as they take their height from the cards.
-            expect(first.height, greaterThanOrEqualTo(26));
-            expect(first.height, lessThan(first.width * 0.21));
-            expect(first.top, greaterThan(layout.panels.last.bottom));
-            final Rect(:left, :right) = layout.corner.last;
-            expect((cancel.left, cancel.right), (left, right));
-          }
+          // They are under everything, with the cross under the last button in the corner.
+          // They are low, as they take their height from the cards.
+          expect(first.height, greaterThanOrEqualTo(26));
+          expect(first.height, lessThan(first.width * 0.3));
+          expect(first.top, greaterThan(layout.panels.last.bottom));
+          final Rect(:left, :right) = layout.corner.last;
+          expect((cancel.left, cancel.right), (left, right));
         });
 
         test('a tap close to one of those buttons is meant for it, and is not '
@@ -856,12 +905,10 @@ void main() {
             }
             reaches.add(reach);
           }
-          // Where nothing is under them it goes down to the edge of the screen, and that of
-          // the cross as far as the corner.
-          if (!layout.handsBelow) {
-            for (final reach in reaches) {
-              expect(reach.bottom, size.height);
-            }
+          // They go down to the edge of the screen, and that of the cross as far as the
+          // corner.
+          for (final reach in reaches) {
+            expect(reach.bottom, size.height);
           }
           expect(reaches.last.right, size.width);
         });
@@ -929,16 +976,35 @@ void main() {
   });
 
   test('the cards in the market have about a third of the screen of a phone on '
-      'its side', () {
-    for (final size in phones) {
+      'its side, and a quarter of one that is held upright', () {
+    for (final size in [...phones, ...upright]) {
       for (final (players, vessels) in tables) {
         final layout = layoutFor(size, players, vessels: vessels);
         final Size(:width, :height) = layout.card;
         final share = tierCount * marketSize * width * height;
+        final least = switch (size) {
+          Size(:final width, :final height) when width < height => 0.23,
+          Size(:final width) when width < 700 => 0.2,
+          _ => 0.29,
+        };
         expect(
           share / (size.width * size.height),
-          greaterThan(size.width < 700 ? 0.2 : 0.29),
+          greaterThan(least),
           reason: '$size, $players players, ${vessels?.name}',
+        );
+      }
+    }
+  });
+
+  test('on an upright phone the cards are hardly any smaller for tokens that '
+      'need more room', () {
+    for (final size in upright) {
+      for (final (players, vessels) in tables) {
+        if (vessels == null) continue;
+        expect(
+          layoutFor(size, players, vessels: vessels).card.width,
+          greaterThan(layoutFor(size, players).card.width * 0.93),
+          reason: '$size, $players players, ${vessels.name}',
         );
       }
     }
@@ -993,34 +1059,83 @@ void main() {
             for (final (i, patron) in patrons.indexed) {
               expect(patron.top, patrons.first.top, reason: reason);
               expect(patron.bottom, lessThan(market.top), reason: reason);
-              expect(patron.left, greaterThanOrEqualTo(market.left - 0.01));
               expect(patron.right, lessThanOrEqualTo(market.right + 0.01));
               if (i > 0) {
                 expect(patron.left, greaterThan(patrons[i - 1].right));
               }
             }
+            // The row begins over the first of the cards. Only over hands along the bottom
+            // it may begin further to the left, to have room beside the buttons in the
+            // corner.
+            final from = layout.handsBelow
+                ? layout.table.left + layout.card.width * 0.1
+                : market.left;
+            expect(patrons.first.left, greaterThanOrEqualTo(from - 0.01));
           }
         }
       }
     },
   );
 
-  test(
-    'the patrons are large next to the cards on a phone on its side, however '
-    'many play',
-    () {
-      for (final size in phones) {
-        for (final (players, vessels) in tables) {
-          final layout = layoutFor(size, players, vessels: vessels);
+  test('the draw piles stand up before the patrons and hide nothing of them, '
+      'however many buttons are beside those', () {
+    for (final size in sizes) {
+      for (final (players, vessels) in tables) {
+        for (final cornerCount in [2, 3]) {
+          final layout = layoutFor(
+            size,
+            players,
+            cornerCount: cornerCount,
+            vessels: vessels,
+          );
+          final pile = seenPile(layout, tierCount);
+          for (final patron in layout.patrons) {
+            final Rect(:topLeft, :topRight, :bottomRight, :bottomLeft) = patron;
+            final tile = Path()
+              ..addPolygon([
+                for (final corner in [
+                  topLeft,
+                  topRight,
+                  bottomRight,
+                  bottomLeft,
+                ])
+                  layout.camera.project(corner, layout.patronThickness),
+              ], true);
+            expect(
+              shared(pile, tile).isEmpty,
+              isTrue,
+              reason:
+                  '$size, $players players, $cornerCount buttons, '
+                  '${vessels?.name}: the far pile is over $patron',
+            );
+          }
+        }
+      }
+    }
+  });
+
+  test('the patrons are large next to the cards on a phone, however many play '
+      'and whichever way up it is', () {
+    for (final size in [...phones, ...upright]) {
+      for (final (players, vessels) in tables) {
+        for (final cornerCount in [2, 3]) {
+          final layout = layoutFor(
+            size,
+            players,
+            cornerCount: cornerCount,
+            vessels: vessels,
+          );
           expect(
             layout.patron / layout.card.width,
-            greaterThan(0.6),
-            reason: '$size, $players players, ${vessels?.name}',
+            greaterThan(upright.contains(size) ? 0.7 : 0.6),
+            reason:
+                '$size, $players players, $cornerCount buttons, '
+                '${vessels?.name}',
           );
         }
       }
-    },
-  );
+    }
+  });
 
   test('there is a good space between things on the table, and around them '
       'all', () {
@@ -1233,7 +1348,7 @@ void main() {
 
   test(
     'on an upright phone the hands go in a row along the bottom, with what is '
-    'staged between them and the table',
+    'staged between them and the table and the buttons under them',
     () {
       for (final size in upright) {
         for (final (players, vessels) in tables) {
@@ -1254,6 +1369,11 @@ void main() {
           );
           expect(layout.stages.first.card.top, greaterThan(layout.view.bottom));
           expect(layout.stages.first.card.bottom, lessThan(panels.first.top));
+          expect(
+            layout.buttons.first.top - panels.first.bottom,
+            closeTo(layout.gap, 1.01),
+            reason: reason,
+          );
         }
       }
     },

@@ -217,7 +217,7 @@ class _GameScreenState extends State<GameScreen>
                       ),
                     ),
                   ),
-                  ..._cornerButtons(layout, constraints.biggest),
+                  ..._cornerButtons(layout),
                   // There is much in it that remembers something from one
                   // moment to the next. How many buttons come before it can
                   // change, and without a key of its own all of that would
@@ -451,12 +451,12 @@ class _GameScreenState extends State<GameScreen>
   /// and to the right of them the one for full screen, for as long as that is
   /// on offer.
   ///
-  /// Each can be hit anywhere from where it is drawn out to the edge of the
-  /// screen, and as far as half way to the next.
+  /// Each can be hit beyond where it is drawn as well
+  /// ([BoardLayout.reachOfCorner]).
   ///
   /// Holding the one for the menu down leads to the looks there are. That is
   /// a back door: nothing in the game says so.
-  List<Widget> _cornerButtons(BoardLayout layout, Size screen) {
+  List<Widget> _cornerButtons(BoardLayout layout) {
     final buttons = [
       (
         label: 'Scores',
@@ -481,19 +481,12 @@ class _GameScreenState extends State<GameScreen>
           onLongPress: null,
         ),
     ];
-    final corner = layout.corner;
-    double between(int i) => (corner[i].right + corner[i + 1].left) / 2;
     return [
       for (final (i, button) in buttons.indexed)
         _cornerButton(
           label: button.label,
-          drawn: corner[i],
-          hit: Rect.fromLTRB(
-            i == 0 ? corner[i].left : between(i - 1),
-            0,
-            i == buttons.length - 1 ? screen.width : between(i),
-            corner[i].bottom,
-          ),
+          drawn: layout.corner[i],
+          hit: layout.reachOfCorner(i),
           onTap: button.onTap,
           onLongPress: button.onLongPress,
           child: _cornerIcon(button.icon),
@@ -522,7 +515,7 @@ class _GameScreenState extends State<GameScreen>
             max(0, drawn.left - hit.left),
             max(0, drawn.top - hit.top),
             max(0, hit.right - drawn.right),
-            0,
+            max(0, hit.bottom - drawn.bottom),
           ),
           child: Drawn(
             (look, canvas, size) => look.cornerButton(canvas, size),

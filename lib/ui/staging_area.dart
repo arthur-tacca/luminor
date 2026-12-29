@@ -14,22 +14,22 @@ import 'pieces.dart';
 ///
 /// Tokens tapped in the supply, or a card tapped in the market, on a deck or
 /// among the player's own reserved cards, come to lie there: beside the hand of
-/// the player to move, or under the hands if there are only two of them.
-/// Nothing marks the place. Only what is being acquired is staged: what a card
-/// costs is not. Tapping what is staged puts it back.
+/// the player to move or, on an upright screen, over it. If there are only two
+/// hands down the left side, it is under both. Nothing marks the place. Only what
+/// is being acquired is staged: what a card costs is not. Tapping what is staged
+/// puts it back.
 ///
 /// With them is how many tokens the player to move has, of the ten they may,
 /// counting any that are staged: what they would have once the move is made.
 /// Nobody else needs to know it of them.
 ///
-/// The buttons are at the bottom of the screen, or next to what is staged where
-/// the hands are there. Each is always in the same place, and as large, whoever
-/// is to move. The first makes the move: it takes the tokens, or buys the card,
-/// or reserves one that cannot be bought. For a card that can be bought and
-/// reserved, a second button has the other of the two. That one makes no move:
-/// the two change places, and with reserving comes the wild token it brings,
-/// to lie with the card. The cross puts everything back. A player who can do
-/// nothing at all has a button to skip the turn.
+/// The buttons are in a row at the very bottom of the screen. Each is always in
+/// the same place, and as large, whoever is to move. The first makes the move: it
+/// takes the tokens, or buys the card, or reserves one that cannot be bought. For
+/// a card that can be bought and reserved, a second button has the other of the
+/// two. That one makes no move: the two change places, and with reserving comes
+/// the wild token it brings, to lie with the card. The cross puts everything back.
+/// A player who can do nothing at all has a button to skip the turn.
 ///
 /// This draws the buttons, and the places to tap on what is staged. The
 /// pieces themselves are drawn with all the other loose pieces. It fills the
@@ -149,8 +149,7 @@ class StagingArea extends StatelessWidget {
         text: text,
         icon: icon,
         strong: strong,
-        // Those in a row of their own are as low as can be.
-        low: !layout.handsBelow,
+        low: true,
         onTap: onTap,
       ),
     ),

@@ -1911,6 +1911,35 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('on an upright phone, where the buttons in the corner are low, a '
+      'tap a little under one of those is meant for it', (tester) async {
+    final handle = tester.ensureSemantics();
+    await pumpApp(
+      tester,
+      size: const Size(390, 664),
+      savedGame: game(['Ann', 'Bob', 'Cat', 'Dan']),
+    );
+    await tester.pumpAndSettle();
+    Future<void> tapUnder(IconData icon) async {
+      final button = tester.getRect(
+        find
+            .ancestor(of: find.byIcon(icon), matching: find.byType(Drawn))
+            .first,
+      );
+      expect(button.height, lessThan(30));
+      await tester.tapAt(button.bottomCenter + const Offset(0, 10));
+      await tester.pumpAndSettle();
+    }
+
+    await tapUnder(Icons.settings);
+    expect(labelled('Undo last move'), findsOneWidget);
+    await tapLabel(tester, 'Back to game');
+    expect(labelled('Undo last move'), findsNothing);
+    await tapUnder(Icons.emoji_events);
+    expect(find.text('No points'), findsNWidgets(4));
+    handle.dispose();
+  });
+
   testWidgets('with three cards reserved, a card too dear cannot be staged '
       'for anything', (tester) async {
     final handle = tester.ensureSemantics();

@@ -175,8 +175,8 @@ class Pose {
 }
 
 /// The ways to share the screen out between the hands, what is staged, and the table,
-/// which gets all the rest. Where the hands are at the left, the buttons that make a move
-/// have a row to themselves along the whole of the bottom, under all of that.
+/// which gets all the rest. The buttons that make a move have a row to themselves along the
+/// whole of the bottom, under all of that.
 enum Sharing {
   /// The hands are at the top of the left side, and what is staged is under
   /// them. On a phone there is only room for that with two hands.
@@ -187,7 +187,7 @@ enum Sharing {
   strip,
 
   /// The hands are in a row along the bottom. What is staged is in a band over
-  /// them, with the buttons beside it.
+  /// them, right over the hand of whoever is to move.
   band,
 }
 
@@ -241,9 +241,8 @@ class MoveButtons {
 /// table, and all alike. They are down the left side or, on an upright screen,
 /// in a row along the bottom. What the player to move has staged is next to
 /// them ([Sharing]), and never over the table. The buttons to make the move with
-/// have the whole of the bottom to themselves, or are beside what is staged where
-/// the hands are there. The rest of the screen is the [view] of the table, which the
-/// [camera] shows in perspective.
+/// have the whole of the very bottom to themselves. The rest of the screen is the
+/// [view] of the table, which the [camera] shows in perspective.
 ///
 /// The table itself is laid out flat, as on a plan, from its far left corner.
 /// The market is a draw pile and four cards for each tier. A pile stands on its
@@ -281,7 +280,7 @@ class BoardLayout {
     // is there to be read or hit is not looked at from much further off.
     final growth = pow(short / _phone, _growth).toDouble();
     final press = (short * 0.11).clamp(40.0, 60.0).roundToDouble();
-    final fit = _Search(
+    final search = _Search(
       inner: inner,
       players: playerCount,
       patrons: patronCount,
@@ -299,25 +298,21 @@ class BoardLayout {
       press: press,
       unit: _unit * growth,
       corner: (_corner * growth).roundToDouble(),
+      cornerCount: cornerCount,
       leastTile: _leastTile * min(1, growth),
       middle: middle,
-    ).best;
+    );
+    final fit = search.best;
 
     sharing = fit.sharing;
     hand = fit.hand;
     view = fit.view;
-    panels = _layPanels(
-      handsBelow
-          ? inner
-          : Rect.fromLTRB(
-              inner.left,
-              inner.top,
-              inner.right,
-              view.bottom - gap,
-            ),
-      playerCount,
+    panels = _layPanels(search.overButtons, playerCount);
+    _layTable(
+      fit,
+      cornerHigh: search.cornerIn(sharing),
+      cornerWide: search.corner * _cornerShape,
     );
-    _layTable(fit, (_corner * growth).roundToDouble());
 
     Seen seen(int kind) => this.clusters.kinds[kind].seenFrom(leanOf(kind));
     final all = [for (final resource in Resource.values) seen(resource.index)];
@@ -335,6 +330,7 @@ class BoardLayout {
       ),
       wild: seen(wildKind),
       level: camera.project(cards.first.first.center).dy,
+      screen: inner,
       middle: middle,
     );
     buttons = stage.buttonsUnder(corner.last);
@@ -410,6 +406,9 @@ class BoardLayout {
   static const double _tilesBeyond = 0.2;
   static const double _clustersUnder = 0.22;
 
+  /// Between a patron and the top of the far draw pile, if that is seen right before it.
+  static const double _overDeck = 0.05;
+
   /// Between the supply and the near edge of the table.
   static const double _clusterEdge = 0.14;
 
@@ -471,10 +470,14 @@ class BoardLayout {
   /// width. It is square on every screen, wherever it lies.
   static const double _tileShare = 0.8;
 
-  /// How wide the buttons in the corner are for their height, where there is room for
-  /// that, and how wide they are at the least if a patron is beside them.
+  /// How wide the buttons in the corner are where there is room for that, as a share of how
+  /// high they are beside hands at the left. And how wide they are at the least if a patron
+  /// is beside them, or a whole row of those: three buttons, and two. There are only two on
+  /// the phones whose pages are the lowest for their width, so there they make more room.
   static const double _cornerShape = 1.25;
   static const double _cornerLeast = 0.9;
+  static const double _threeByRow = 1;
+  static const double _twoByRow = 0.8;
 
   /// How far what is staged is from what is behind it, as a share of a
   /// card's height: enough for it to throw a little shadow there. And how
@@ -536,8 +539,31 @@ class BoardLayout {
     button.left - gap / 2,
     button.top - gap,
     button == buttons.cancel ? size.width : button.right + gap / 2,
-    handsBelow ? button.bottom + gap : size.height,
+    size.height,
   );
+
+  /// The same for one of the buttons in the [corner]: as far as the edge of the screen, and
+  /// half way to the next. Over hands along the bottom they are as low as the others, so
+  /// there a tap a little under one counts as well. That may be on the edge of a patron, as
+  /// those are not for tapping, but not on a card.
+  Rect reachOfCorner(int index) {
+    final button = corner[index];
+    final cardsFrom = camera
+        .project(cards.last.first.topLeft, cardThickness)
+        .dy;
+    double after(int i) => (corner[i].right + corner[i + 1].left) / 2;
+    return Rect.fromLTRB(
+      index == 0 ? button.left : after(index - 1),
+      0,
+      index == cornerCount - 1 ? size.width : after(index),
+      handsBelow
+          ? max(
+              button.bottom,
+              min(button.bottom + button.height / 2, cardsFrom),
+            )
+          : button.bottom,
+    );
+  }
 
   /// The panel in which a player chooses the tokens to hand back: over the
   /// middle of the table.
@@ -616,7 +642,11 @@ class BoardLayout {
     ];
   }
 
-  void _layTable(_Fit fit, double cornerHigh) {
+  void _layTable(
+    _Fit fit, {
+    required double cornerHigh,
+    required double cornerWide,
+  }) {
     final room = Camera.roomIn(view.size);
     table = Offset.zero & room;
     camera = Camera.over(table, view);
@@ -641,7 +671,7 @@ class BoardLayout {
     ].fold(view.left, max);
     final apart = gap * (cornerCount - 1);
     final most = (view.right - taken - apart) / cornerCount;
-    final across = min(cornerHigh * _cornerShape, most);
+    final across = min(cornerWide, most);
     corner = [
       for (var i = cornerCount - 1; i >= 0; i--)
         Rect.fromLTWH(
@@ -784,19 +814,19 @@ class BoardLayout {
 
     // The depth that there is to spare goes between the rows, and between the market
     // and what is beyond it and before it.
-    final least = 3 * height + 2 * width * _rowsApart;
     final tile = fit.tiles.wide;
     final row = fit.tileRows.single;
+    final from = row.from + tile + width * _tilesBeyond + fit.forDeck;
+    final least = 3 * height + 2 * width * _rowsApart;
     final end = clusters.endFrom(
-      row.from + tile + width * (_tilesBeyond + _clustersUnder) + least,
+      from + least + width * _clustersUnder,
       camera,
       token,
       closer: closest(fit.way, width, token),
     );
     final spareH = max(0.0, room.height - width * _clusterEdge - end);
     final looser = min(spareH / 7, width * _rowsLoosened);
-    final top = (row.from + tile + width * _tilesBeyond + 1.5 * looser)
-        .floorToDouble();
+    final top = (from + 1.5 * looser).floorToDouble();
     final rowGap = (width * _rowsApart + looser).floorToDouble();
     _layMarket(left, top, colGap: colGap, rowGap: rowGap);
     _layClusters(
@@ -807,16 +837,17 @@ class BoardLayout {
       ),
     );
 
-    // The patrons begin over the first card, as the far pile is seen to stand out over
-    // what is beyond it.
+    // The patrons begin over the first card or after that, as the far pile is seen to stand
+    // out over what is beyond it. Only if there is too little room for them then, beside the
+    // buttons in the corner, they begin further to the left.
     final between = max(gap, width * _tilesApart);
     final line = row.count * tile + (row.count - 1) * between;
-    final from = cards.last.first.left;
-    final first = max(from, min(fit.tilesTo, cards.last.last.right) - line);
+    final last = min(fit.tilesTo, cards.last.last.right) - line;
+    final first = min(cards.last.first.left, last);
     patrons = [
       for (var i = 0; i < row.count; i++)
         Rect.fromLTWH(
-          (from + first) / 2 + i * (tile + between),
+          (first + last) / 2 + i * (tile + between),
           row.from,
           tile,
           tile,
@@ -1756,9 +1787,8 @@ class _ScoreLayout {
   }
 }
 
-/// What is staged and the buttons to make a move of it with, in the [room] that there is
-/// for them on the screen. In a band that is all of them. Where the hands are at the left
-/// the buttons have a row of their own, right under it.
+/// What is staged, in the [room] that there is for it, and the buttons to make a move of it
+/// with. Those have a row of their own at the very bottom of the [screen].
 class _Stage {
   _Stage(
     this.sharing,
@@ -1770,14 +1800,15 @@ class _Stage {
     required this.coloured,
     required this.wild,
     required this.level,
+    required this.screen,
     required this.middle,
   });
 
   final Sharing sharing;
   final Rect room;
 
-  /// How high the button is that makes the move where there is room for that, and the space
-  /// between two things.
+  /// How high a button is to be where there is room for that, and the space between two
+  /// things.
   final double press;
   final double gap;
 
@@ -1789,37 +1820,32 @@ class _Stage {
   final Seen coloured;
   final Seen wild;
 
-  /// How far down the near row of the market is seen, and how far to the right the middle of
-  /// the whole screen is.
+  /// How far down the near row of the market is seen.
   final double level;
+
+  /// All of the screen but for a little space round everything, and how far to the right the
+  /// middle of it is, with whatever is kept clear of it.
+  final Rect screen;
   final double middle;
 
-  /// How high the buttons are in a row of their own, as a share of what they are where there
-  /// is room for that: as low as can be, as whatever they have is taken from the cards. And
-  /// the line with the number of tokens, there and in a band.
+  /// How high the buttons and the line with the number of tokens are, as a share of how high
+  /// a button is to be: as low as can be, as whatever they have is taken from the cards.
   static const double _low = 0.65;
-  static const double _lineByRow = 0.55;
-  static const double _lineInBand = 0.62;
+  static const double _line = 0.55;
 
-  /// How wide the button is that makes the move, for its height: in a row, and in a band if
-  /// there is room for that. There it has no more than a share of the width.
+  /// How wide the button is that makes the move, for its height, and at the most over hands
+  /// along the bottom, as a share of the screen. How wide the second is, as a share of that.
+  /// And how wide the number is in a row with them, for its height.
   static const double _wide = 5;
-  static const double _wideInBand = 2.4;
-  static const double _ofBand = 0.28;
-
-  /// How wide the second is, as a share of that, and the cross in a band, for its height.
+  static const double _ofScreen = 0.28;
   static const double _second = 0.75;
-  static const double _cross = 1.1;
+  static const double _lineWide = 3.5;
 
-  /// How high the row is that they have for themselves.
+  /// How high the row is that the buttons have for themselves.
   static double rowOf(double press) => _whole(press * _low);
 
   /// How wide what is under the hands has to be for a card with a token beside it.
   static double widthUnder(double card, double gap) => card * 1.36 + 1.5 * gap;
-
-  /// How high a band has to be for the number over its button.
-  static double leastBand(double press, double gap) =>
-      press + gap + _whole(press * _lineInBand);
 
   static double _whole(double size) => size.roundToDouble();
 
@@ -1829,9 +1855,7 @@ class _Stage {
   double get _apart => _whole(gap * 0.75);
 
   /// How high the line with the number of tokens is.
-  late final double _line = _whole(
-    press * (sharing == Sharing.band ? _lineInBand : _lineByRow),
-  );
+  late final double _lineHigh = _whole(press * _line);
 
   /// How high all is that is staged in a strip, one thing under another: a card with the
   /// token that comes with it, or three tokens.
@@ -1840,48 +1864,35 @@ class _Stage {
     takeLimit * (_highOf(coloured) + _apart) - _apart,
   );
 
-  /// How wide all of it is in a band: a card with a token beside it, or tokens in a row.
-  /// And how much of that there is for it, before the button that makes the move.
-  late final double _across = max(
-    card.width + gap + token,
-    takeLimit * (token + gap) - gap,
-  );
-  double get _beforeFirst => _first.left - 1.5 * gap - room.left;
+  /// How wide it is in a band: a card with a token beside it, and three tokens.
+  double get _cardAcross => card.width + gap + token;
+  double get _tokensAcross => takeLimit * (token + gap) - gap;
 
   /// The button that makes the move: in the middle of the screen, and always as wide,
   /// whatever is on it.
   late final Rect _first = () {
-    if (sharing == Sharing.band) {
-      final wide = min(press * _wideInBand, room.width * _ofBand);
-      return Rect.fromLTWH(
-        middle - wide.floorToDouble() / 2,
-        room.center.dy + leastBand(press, gap) / 2 - press,
-        wide.floorToDouble(),
-        press,
-      );
-    }
     final high = rowOf(press);
-    return Rect.fromLTWH(
-      middle - _whole(high * _wide) / 2,
-      room.bottom + gap,
-      _whole(high * _wide),
-      high,
-    );
+    final most = sharing == Sharing.band
+        ? (screen.width * _ofScreen).floorToDouble()
+        : double.infinity;
+    final wide = min(_whole(high * _wide), most);
+    return Rect.fromLTWH(middle - wide / 2, screen.bottom - high, wide, high);
   }();
 
-  /// All of them. The other two are at the right end: the cross, which is under the last of
-  /// the buttons in the [corner] where they have a row of their own, and as wide as that,
-  /// and the second beside it.
+  /// Where the number of tokens is if it is in line with the buttons: at the left end of
+  /// their row, and so wide if there is room for that.
+  Rect _countInRow(double wide) => Rect.fromLTWH(
+    room.left,
+    _first.center.dy - _lineHigh / 2,
+    min(wide, _first.left - 1.5 * gap - room.left),
+    _lineHigh,
+  );
+
+  /// All the buttons. The other two are at the right end: the cross, which is under the last
+  /// of the buttons in the [corner] and as wide as that, and the second beside it.
   MoveButtons buttonsUnder(Rect corner) {
     final Rect(:top, :bottom, :right) = _first;
-    final cancel = sharing == Sharing.band
-        ? Rect.fromLTRB(
-            room.right - _whole(press * _cross),
-            top,
-            room.right,
-            bottom,
-          )
-        : Rect.fromLTRB(corner.left, top, corner.right, bottom);
+    final cancel = Rect.fromLTRB(corner.left, top, corner.right, bottom);
     final apart = 1.5 * gap;
     final wide = min(
       _whole(_first.width * _second),
@@ -1904,7 +1915,7 @@ class _Stage {
   bool holdsAll(double Function(double y) tableFrom) {
     switch (sharing) {
       case Sharing.strip:
-        return _line + _apart + _along <= room.height;
+        return _lineHigh + _apart + _along <= room.height;
       case Sharing.underHands:
         // The wild token may be seen beyond the hands, but not over the table.
         final spots = spotsBy(room);
@@ -1914,7 +1925,7 @@ class _Stage {
       case Sharing.band:
         return max(card.height, max(_highOf(coloured), _highOf(wild))) <=
                 room.height &&
-            _across <= _beforeFirst;
+            max(_cardAcross, _tokensAcross) <= room.width;
     }
   }
 
@@ -1928,15 +1939,15 @@ class _Stage {
         // card with the token that comes with it under that, or three tokens. Where there is
         // too little room for that, as by the last hand, it is all the other way up: the
         // number is by the foot of the hand, and the rest is over it.
-        final all = _line + _apart + _along;
+        final all = _lineHigh + _apart + _along;
         final from = min(hand.top, room.bottom - all);
-        final over = from + _line <= hand.top;
+        final over = from + _lineHigh <= hand.top;
         final foot = max(min(hand.bottom, room.bottom), room.top + all);
         final count = Rect.fromLTWH(
           room.left,
-          over ? foot - _line : from,
+          over ? foot - _lineHigh : from,
           room.width,
-          _line,
+          _lineHigh,
         );
         final top = over
             ? count.top - _apart - card.height
@@ -1970,12 +1981,7 @@ class _Stage {
           spot.right + gap,
         );
         return StageSpots(
-          count: Rect.fromLTWH(
-            room.left,
-            _first.center.dy - _line / 2,
-            card.width,
-            _line,
-          ),
+          count: _countInRow(card.width),
           card: spot,
           wild: Offset(beside, spot.top + wild.beyond * token) & size,
           tokens:
@@ -1983,23 +1989,21 @@ class _Stage {
               List.filled(takeLimit, Offset(room.left, spot.top) & size),
         );
       case Sharing.band:
-        // They are all in one row before the buttons, whoever they are of. The number is
-        // over the one that makes the move.
-        final left = room.left + max(0.0, (_beforeFirst - _across) / 2);
-        double level(Seen seen) =>
-            room.center.dy + (seen.beyond - seen.before - 1) * token / 2;
+        // All of it is right over the hand of the player, and in the middle of that as far as
+        // the screen goes. What stands there does so at the foot of the band. The number is
+        // in line with the buttons here as well.
+        double from(double wide) =>
+            max(room.left, min(hand.center.dx - wide / 2, room.right - wide));
+        double level(Seen seen) => room.bottom - (1 + seen.before) * token;
+        final left = from(_cardAcross);
+        final first = from(_tokensAcross);
         return StageSpots(
-          count: Rect.fromLTWH(
-            _first.left,
-            _first.top - gap - _line,
-            _first.width,
-            _line,
-          ),
-          card: Offset(left, room.center.dy - card.height / 2) & card,
+          count: _countInRow(_whole(_lineHigh * _lineWide)),
+          card: Offset(left, room.bottom - card.height) & card,
           wild: Offset(left + card.width + gap, level(wild)) & size,
           tokens: [
             for (var i = 0; i < takeLimit; i++)
-              Offset(left + i * (token + gap), level(coloured)) & size,
+              Offset(first + i * (token + gap), level(coloured)) & size,
           ],
         );
     }
@@ -2057,6 +2061,7 @@ class _Fit {
     required this.tileRows,
     required this.supplyFrom,
     this.tilesTo = 0,
+    this.forDeck = 0,
     this.spareTiles = 0,
     this.spare = 0,
     double? spareWidth,
@@ -2069,7 +2074,7 @@ class _Fit {
   final Sharing sharing;
   final PanelLayout hand;
 
-  /// The part of the screen for the table, and that for what is staged and the buttons.
+  /// The part of the screen for the table, and that for what is staged.
   final Rect view;
   final Rect stage;
 
@@ -2087,10 +2092,12 @@ class _Fit {
   final double left;
 
   /// How the patrons lie, how far off each row of them begins and how many are in it. And
-  /// how far to the right they can go if they are in one beyond the market.
+  /// if they are in one beyond the market, how far to the right they can go, and how much
+  /// further from it than usual they are for the far draw pile to be seen before them.
   final _Tiles tiles;
   final List<({double from, int count})> tileRows;
   final double tilesTo;
+  final double forDeck;
 
   /// How far off the supply is seen to begin, if that is beside the market.
   final double supplyFrom;
@@ -2124,7 +2131,7 @@ typedef _Shares = ({Sharing sharing, PanelLayout hand, Rect view, Rect stage});
 /// larger those are, the less room is left to the tokens, so it is a balance of the
 /// two, in which the cards count for a good deal more. The patrons need little room at
 /// first. How large they are to be is a matter between them and the tokens alone, once the
-/// size of the cards is settled.
+/// size of the cards is settled. Hands that are along the bottom get what height is left.
 class _Search {
   _Search({
     required this.inner,
@@ -2135,6 +2142,7 @@ class _Search {
     required this.press,
     required this.unit,
     required this.corner,
+    required this.cornerCount,
     required this.leastTile,
     required this.middle,
   });
@@ -2159,12 +2167,20 @@ class _Search {
   /// The unit of a hand where there is room for that.
   final double unit;
 
-  /// How high the buttons in the corner are, and the least that a patron may be.
+  /// How high the buttons in the corner are beside hands at the left, how many there are,
+  /// and the least that a patron may be.
   final double corner;
+  final int cornerCount;
   final double leastTile;
 
-  /// How much more the size of the cards counts than that of the tokens.
-  static const double _cardsCount = 4;
+  /// How high they are if the screen is shared out like that. Over hands along the bottom
+  /// they are as low as the buttons that make a move, for the patrons to have the room.
+  double cornerIn(Sharing sharing) =>
+      sharing == Sharing.band ? _Stage.rowOf(press) : corner;
+
+  /// How much more the size of the cards counts than that of the tokens. On an upright
+  /// screen all of it is one under another, and it is the tokens that are to give way.
+  late final double _cardsCount = inner.height > inner.width ? 6 : 4;
 
   /// Of the patrons and the tokens, how much the one counts that is nearer to the width it
   /// is to have than the other. How good patrons are that do not fill their last row, next
@@ -2179,7 +2195,7 @@ class _Search {
   static double _worth(Sharing sharing) => switch (sharing) {
     Sharing.underHands => 1,
     Sharing.strip => 1.04,
-    Sharing.band => 1.08,
+    Sharing.band => 1.02,
   };
 
   /// How wide a token is at the most, as a share of a card's width, and how wide it
@@ -2187,17 +2203,37 @@ class _Search {
   static const double _suitedToken = 0.62;
   static const double _leastToken = 0.28;
 
-  /// How wide a patron has to be among cards of that width.
-  double leastTileFor(double card) => max(leastTile, card * 0.4);
+  /// How wide a token is to be: chips as wide as they can, and vessels up to where they can
+  /// hide some of each other.
+  static double _fullToken(Clusters way) =>
+      way.piled ? _suitedToken : BoardLayout._fullVessel;
 
-  /// How much larger the hands may be where they are along the bottom. There is most
-  /// often height to spare then.
+  /// Over hands along the bottom the tokens give way to the patrons: it is enough if they
+  /// have so much of that.
+  static const double _enough = 0.7;
+
+  /// How wide a patron has to be among cards of that width. Over hands along the bottom the
+  /// cards would leave it too little of the depth. So there it is nearly as wide from the
+  /// start as it is to be, in a row beyond the market or beside that.
+  double leastTileFor(double card, Sharing sharing, ClusterPlace place) {
+    final share = switch ((sharing, place)) {
+      (Sharing.band, ClusterPlace.under) => 0.72,
+      (Sharing.band, ClusterPlace.beside) => 0.6,
+      _ => 0.4,
+    };
+    return max(leastTile, card * share);
+  }
+
+  /// How much larger the hands may be where they are along the bottom, if there is height
+  /// to spare.
   static const double _larger = 1.25;
 
   /// The size of the cards is found first, and nothing makes them smaller after that.
   _Fit get best {
     final fit = _withLargestCards;
-    return fit == null ? _tiny : _withLargerTokens(_withLargerTiles(fit));
+    return fit == null
+        ? _tiny
+        : _withLargerHands(_withLargerTokens(_withLargerTiles(fit)));
   }
 
   /// The best balance of the cards and the tokens, with patrons that need little room.
@@ -2214,25 +2250,24 @@ class _Search {
     ]) {
       if (best != null) break;
       for (final sharing in Sharing.values) {
-        for (final unit in _unitsFor(sharing)) {
-          final liked =
-              (sharing == Sharing.band ? unit / this.unit : 1.0) /
-              pow(_worth(sharing), _cardsCount);
-          final most = inner.height / (3 / cardShape);
-          for (var card = most.floorToDouble(); card >= 8; card--) {
-            final weight = liked * pow(card, _cardsCount);
-            // With cards that small it is no better however large the tokens.
-            if (weight * card * _suitedToken <= good) break;
-            final shares = _shareOut(sharing, unit, card);
-            if (shares == null) continue;
-            for (final way in ways) {
-              final tile = leastTile * leastTileFor(card);
-              final plan = _Plan.of(this, shares, way, card, leastTile: tile);
-              final token = plan.largest(max(card * least, good / weight));
-              if (token == null) continue;
-              good = weight * token;
-              best = plan.withTokens(token);
-            }
+        final hands = _unitFor(sharing);
+        final liked =
+            (sharing == Sharing.band ? hands / unit : 1.0) /
+            pow(_worth(sharing), _cardsCount);
+        final most = inner.height / (3 / cardShape);
+        for (var card = most.floorToDouble(); card >= 8; card--) {
+          final weight = liked * pow(card, _cardsCount);
+          // With cards that small it is no better however large the tokens.
+          if (weight * card * _suitedToken <= good) break;
+          final shares = _shareOut(sharing, hands, card);
+          if (shares == null) continue;
+          for (final way in ways) {
+            final tile = leastTile * leastTileFor(card, sharing, way.place);
+            final plan = _Plan.of(this, shares, way, card, leastTile: tile);
+            final token = plan.largest(max(card * least, good / weight));
+            if (token == null) continue;
+            good = weight * token;
+            best = plan.withTokens(token);
           }
         }
       }
@@ -2250,7 +2285,9 @@ class _Search {
     final beside = fit.way.place == ClusterPlace.beside;
     final fullTile = (card * BoardLayout._tileShare).floorToDouble();
     final fullToken =
-        card * (fit.way.piled ? _suitedToken : BoardLayout._fullVessel);
+        card *
+        _fullToken(fit.way) *
+        (fit.sharing == Sharing.band ? _enough : 1);
     final leastToken = fit.token < card * _leastToken
         ? 0.0
         : card * _leastToken;
@@ -2296,19 +2333,37 @@ class _Search {
   /// any different for that.
   _Fit _withLargerTokens(_Fit fit) {
     if (!fit.way.countedRight(1)) return fit;
-    final _Fit(:shares, :way, :card, :tiles, :spareWidth) = fit;
-    final plan = _Beside(
-      this,
-      shares,
-      way,
-      card,
-      tiles,
-      0,
-      spareWidth: spareWidth,
-    );
+    final plan = _again(fit, fit.shares);
     final token = plan.largest(fit.token);
     return token == null ? fit : plan.withTokens(token);
   }
+
+  /// The same with larger hands, if those are along the bottom. They have the height that
+  /// nothing else needs. Of the tokens only such as are wider than they are to be make room
+  /// for that.
+  _Fit _withLargerHands(_Fit fit) {
+    if (fit.sharing != Sharing.band) return fit;
+    final wide = min(fit.token, fit.card * _fullToken(fit.way));
+    var larger = min(unit * _larger, _mostInRow);
+    for (; larger > fit.hand.unit + 0.2; larger -= 0.2) {
+      final shares = _shareOut(Sharing.band, larger, fit.card);
+      if (shares == null) continue;
+      final plan = _again(fit, shares);
+      final token = plan.largest(wide - 0.06);
+      if (token != null) return plan.withTokens(token);
+    }
+    return fit;
+  }
+
+  /// The table set out as it is in that, on a screen that may be shared out otherwise.
+  _Plan _again(_Fit fit, _Shares shares) => _Plan.of(
+    this,
+    shares,
+    fit.way,
+    fit.card,
+    tiles: fit.tiles,
+    spareWidth: fit.way.countedRight(1) ? fit.spareWidth : null,
+  );
 
   /// What there is on a screen that has no room for anything.
   _Fit get _tiny => _Fit(
@@ -2332,20 +2387,23 @@ class _Search {
     supplyFrom: 8,
   );
 
-  /// Where everything ends over the buttons, if they have a row of their own.
+  /// Where the row of the buttons begins, and what there is over it for the hands and for
+  /// what is staged.
   double get _floor => inner.bottom - _Stage.rowOf(press);
+  Rect get overButtons =>
+      Rect.fromLTRB(inner.left, inner.top, inner.right, _floor - gap);
 
-  /// How large the hands can be.
-  Iterable<double> _unitsFor(Sharing sharing) {
-    double most(double width, double height) =>
-        min(width / PanelLayout.across, height / PanelLayout.deep);
-    final between = (players - 1) * gap;
-    if (sharing != Sharing.band) {
-      final high = _floor - gap - inner.top;
-      return [min(unit, most(double.infinity, (high - between) / players))];
-    }
-    final each = most((inner.width - between) / players, inner.height / 3);
-    return {min(unit * _larger, each), min(unit, each)};
+  /// How large the hands are: as large as they are to be, if they can.
+  double _unitFor(Sharing sharing) {
+    if (sharing == Sharing.band) return min(unit, _mostInRow);
+    final high = (overButtons.height - (players - 1) * gap) / players;
+    return min(unit, high / PanelLayout.deep);
+  }
+
+  /// How large they can be at the most in a row along the bottom.
+  double get _mostInRow {
+    final wide = (inner.width - (players - 1) * gap) / players;
+    return min(wide / PanelLayout.across, inner.height / 3 / PanelLayout.deep);
   }
 
   /// The screen shared out like that, or null if there is no room for cards as wide as
@@ -2359,7 +2417,7 @@ class _Search {
           inner.left + hand.size.width + 2 * gap,
           inner.top,
           card,
-          _floor - gap - inner.top,
+          overButtons.height,
         );
         return (
           sharing: sharing,
@@ -2376,7 +2434,7 @@ class _Search {
           inner.left,
           inner.top + players * (height + gap) - gap / 2,
           inner.left + max(width, _Stage.widthUnder(card, gap)),
-          _floor - gap,
+          overButtons.bottom,
         );
         if (stage.height < high.floorToDouble() + gap / 2) return null;
         return (
@@ -2392,10 +2450,10 @@ class _Search {
           unit,
           width: min(each, unit * PanelLayout.across * 1.3).floorToDouble(),
         );
-        final bottom = inner.bottom - hand.size.height - 2 * gap;
+        final bottom = overButtons.bottom - hand.size.height - 2 * gap;
         final stage = Rect.fromLTRB(
           inner.left,
-          bottom - max(high, _Stage.leastBand(press, gap)),
+          bottom - high,
           inner.right,
           bottom,
         );
@@ -2450,8 +2508,17 @@ abstract class _Plan {
     double card, {
     _Tiles? tiles,
     double leastTile = 0,
+    double? spareWidth,
   }) => way.place == ClusterPlace.beside
-      ? _Beside(search, shares, way, card, tiles, leastTile)
+      ? _Beside(
+          search,
+          shares,
+          way,
+          card,
+          tiles,
+          leastTile,
+          spareWidth: spareWidth,
+        )
       : _Under(search, shares, way, card, tiles, leastTile);
 
   final _Search search;
@@ -2486,17 +2553,18 @@ abstract class _Plan {
   double get between => max(gap, card * BoardLayout._tilesApart);
 
   /// As far as this the far end of the table is under the buttons in the corner.
+  late final double _cornerHigh = search.cornerIn(shares.sharing);
   late final double underCorner = camera
-      .unproject(shares.view.topCenter.translate(0, search.corner))
+      .unproject(shares.view.topCenter.translate(0, _cornerHigh))
       .dy;
 
-  /// As far to the right as this there is room beside the buttons in the corner, however
-  /// many those are, if they are no more than so wide for their height.
-  double leftOfCorner(double shape) => camera
+  /// As far to the right as this there is room beside [count] buttons in the corner, if each
+  /// is no wider than that.
+  double leftOfCorner(int count, double wide) => camera
       .unproject(
         Offset(
-          shares.view.right - 3 * (search.corner * shape + gap),
-          shares.view.top + search.corner,
+          shares.view.right - count * (search.corner * wide + gap),
+          shares.view.top + _cornerHigh,
         ),
       )
       .dx;
@@ -2556,6 +2624,7 @@ abstract class _Plan {
       wild: seen(wildKind),
       // Nothing is any lower than that, and it is there that the table is widest.
       level: shares.stage.bottom,
+      screen: search.inner,
       middle: search.middle,
     ).holdsAll((y) => camera.project(Offset(0, _tableAt(y))).dx);
   }
@@ -2631,9 +2700,9 @@ class _Beside extends _Plan {
         card * BoardLayout._around / 2 -
         abreast * tile -
         (abreast - 1) * between;
-    return beside
-        ? min(inRow, leftOfCorner(BoardLayout._cornerLeast) - closest - tile)
-        : inRow;
+    // However many buttons there are, there is room for three.
+    final corner = leftOfCorner(3, BoardLayout._cornerLeast);
+    return beside ? min(inRow, corner - closest - tile) : inRow;
   }();
 
   /// The nearest to the market that the supply can begin, and a patron that is beside the
@@ -2738,44 +2807,73 @@ class _Under extends _Plan {
   late final double beside =
       room.width - market - left - card * BoardLayout._around;
 
-  /// The patrons are in one row, which begins here. It can go on as far as the market does,
-  /// or as far as the buttons in the corner if it is beside those.
-  late final double first =
-      left +
-      card * BoardLayout._deckRoom +
-      beside / 2 +
-      max(gap, card * BoardLayout._cardsApart);
-  double tilesTo(bool besideCorner) {
-    final last = left + beside / 2 + market;
-    return besideCorner ? min(last, leftOfCorner(1)) : last;
+  /// Where the slot of the far draw pile ends, and the first of the cards beside it begins.
+  late final double _deckTo = left + beside / 2 + card * BoardLayout._deckRoom;
+  late final double _cardsFrom =
+      _deckTo + max(gap, card * BoardLayout._cardsApart);
+
+  /// Whether the hands are along the bottom. All of it is one under another then, and what
+  /// room there is has to do for more.
+  bool get _overHands => shares.sharing == Sharing.band;
+
+  /// The patrons are in one row, which can go on as far as the market does, or as far as the
+  /// buttons in the corner if it is beside those.
+  late final double _marketTo = left + beside / 2 + market;
+  late final double _cornerFrom = _overHands && search.cornerCount == 2
+      ? leftOfCorner(2, BoardLayout._twoByRow)
+      : leftOfCorner(3, BoardLayout._threeByRow);
+  double tilesTo(bool besideCorner) =>
+      besideCorner ? min(_marketTo, _cornerFrom) : _marketTo;
+
+  /// How wide each of them can be. The row begins over the first of the cards. If it is
+  /// beside the buttons it may begin at the left edge of the table, over the far draw pile.
+  double _mostTile(bool besideCorner) {
+    final from = besideCorner && _overHands
+        ? card * BoardLayout._around
+        : _cardsFrom;
+    final wide = tilesTo(besideCorner) - from - (search.patrons - 1) * between;
+    return min(card * BoardLayout._tileShare, wide / search.patrons);
   }
 
-  double _tileTo(double to) =>
-      (to - first - (search.patrons - 1) * between) / search.patrons;
-
-  /// They are beside the buttons, or under those if they were too small beside them.
+  /// They are beside the buttons, or under those if they were too small beside them. Over
+  /// the hands they are no larger at first than they have to be, but for what takes none of
+  /// the depth.
   @override
   _Tiles get small {
-    _Tiles row(bool beside) => (
-      wide: min(
-        card * BoardLayout._tileShare,
-        _tileTo(tilesTo(beside)),
-      ).floorToDouble(),
-      abreast: search.patrons,
-      beside: beside,
-    );
-    final near = row(true);
-    return near.wide >= leastTile ? near : row(false);
+    final beside = _mostTile(true).floorToDouble() >= leastTile;
+    var wide = _mostTile(beside).floorToDouble();
+    if (_overHands && leastTile > 0) {
+      final level = beside ? underCorner - card * fromEdge : 0.0;
+      wide = min(wide, max(leastTile.ceilToDouble(), level.floorToDouble()));
+    }
+    return (wide: wide, abreast: search.patrons, beside: beside);
   }
 
   /// Where the market begins, at the furthest.
-  late final double marketFrom =
+  late final double _marketFrom =
       max(tilesFrom + tiles.wide, underCorner) +
       card * BoardLayout._tilesBeyond;
 
+  /// How much further off it is, if a patron is right beyond the far draw pile. That is
+  /// seen to stand out over what there is before the patrons, and is not to hide any.
+  late final double _forDeck = () {
+    final pile = camera.topOf(
+      Offset(
+        _deckTo - card * BoardLayout._beforeDeck,
+        _marketFrom + card * BoardLayout._deckNearer,
+      ),
+      card * BoardLayout.deckOut,
+    );
+    final line = search.patrons * (tiles.wide + between) - between;
+    if (tilesTo(tiles.beside) - line > pile.dx) return 0.0;
+    final near = tilesFrom + tiles.wide + card * BoardLayout._overDeck;
+    return max(0.0, near - pile.dy);
+  }();
+
   @override
   late final double supplyFrom =
-      marketFrom +
+      _marketFrom +
+      _forDeck +
       3 * high +
       card * (2 * BoardLayout._rowsApart + BoardLayout._clustersUnder);
 
@@ -2783,7 +2881,7 @@ class _Under extends _Plan {
   bool get holdsCards =>
       beside >= 0 &&
       tiles.wide >= leastTile &&
-      tiles.wide <= _tileTo(tilesTo(tiles.beside)) &&
+      tiles.wide <= _mostTile(tiles.beside) &&
       supplyFrom <= room.height;
 
   @override
@@ -2810,7 +2908,8 @@ class _Under extends _Plan {
     left: left,
     tiles: tiles,
     tileRows: [(from: tilesFrom, count: search.patrons)],
-    tilesTo: tiles.beside ? leftOfCorner(1) : tilesTo(false),
+    tilesTo: tiles.beside ? _cornerFrom : _marketTo,
+    forDeck: _forDeck,
     supplyFrom: supplyFrom,
   );
 }

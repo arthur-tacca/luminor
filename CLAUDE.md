@@ -100,22 +100,34 @@ to the visual design.
   table. They are flat on the screen. A piece that leaves the table is turned up
   to face the viewer on its way.
 - The market is what the game is about, so it has as much of the screen as it can:
-  about a third of that of a phone on its side. That was asked for. At first it was
-  a fifth, and the hands and the tokens were what was seen first. Everything else
-  makes room for it now.
+  about a third of that of a phone on its side, and a quarter of one that is held
+  upright. That was asked for. On its side it was a fifth at first, and the hands and
+  the tokens were what was seen first. Everything else makes room for it now.
 - On the table, the market is four cards for each tier, with the draw piles to the
   left of it. The supply is to the right of it, two piles abreast, and the patrons are
   beyond that, under the buttons in the corner, in rows of two or three. Where they are
   larger for it, the first is by itself beside those buttons. On a screen that is held
   upright, and on any other where that leaves the cards larger, the supply is under the
-  market and the patrons are in a row beyond it. The piles are most often three abreast
-  there, and share out the width of the market.
+  market and the patrons are in a row beyond it. The piles share out the width of the
+  market there, most often three abreast, and on a phone all of them in one row.
+- The row of the patrons begins over the first card. Only on an upright phone, where it is
+  beside the buttons in the corner, it may begin at the very left of the table. The far
+  draw pile is right before it then, but far enough off to hide nothing of it.
 - A tile is to be four fifths as wide as a card, and is never wider. The cards come
   first: they are as large as if the tiles took hardly any room. What those leave is
   shared by the tiles and the tokens. Where it is not enough, both are smaller than they
   are to be by about the same share. That was asked for: beside the market the tiles were
   only half as wide as a card with three or four players. The tokens were to make room for
   them, but the cards were not.
+- On an upright phone everything is one under another, and the cards would leave the tiles
+  hardly any of the height. So they are nearly three quarters as wide as a card there from
+  the start, and it is the tokens that make room for that, before the cards do. Both were
+  asked for. Tiles that were small enough to go beside the buttons in the corner were
+  tried, and were hard to read. The hands are larger there than they have to be only if
+  there is height left over.
+- Those buttons are lower there for the same reason: as low as the ones at the bottom, and
+  narrower beside a long row of patrons. So a tap a little under one counts as well, but
+  never one on a card.
 - Things lie loosely on the table, with some space between them and around them all,
   and more between the market, the supply and the patrons. How much each gets is in
   one place in `BoardLayout`, as shares of a card's width. Where there is room to
@@ -207,11 +219,13 @@ to the visual design.
     and the table, as wide as a card.
   - With two of them, under their hands, as there is room to spare there. So the table
     begins right beside the hands.
-  - On an upright screen, in a band between the table and the hands.
-- The buttons that make the move are with it in that band. On a screen on its side they
-  have a row to themselves along the whole of the bottom, under the hands and the table,
-  and nothing else is in there. That was asked for: before, they were among what is staged,
-  at the left. The row is as low as it can be, as all of it is taken from the cards.
+  - Where the hands are along the bottom, as on an upright phone, in a band between those
+    and the table, as high as a card.
+- The buttons that make the move have a row to themselves along the whole of the bottom,
+  under the hands and the table. Nothing else is in there but the number of tokens, and
+  that only with two players or on an upright phone. That was asked for, on its side at
+  first and then upright as well: before, they were among what is staged. The row is as low
+  as it can be, as all of it is taken from the cards.
 - On a phone on its side a little of the far draw pile is cut off by the top of the
   screen. That was preferred to smaller cards.
 - The hands are down the left side on a wide screen. On an upright one, where
@@ -249,10 +263,12 @@ to the visual design.
   a card in the market or a deck, or picking one of the player's own reserved
   cards, moves it there, at the size it has on the table. In the strip beside the
   hands it begins level with the hand of the player to move, or ends level with it where
-  there is too little room under that. Under the hands, or over them, it is in the same
-  place whoever is to move. Nothing marks the place, and but for the number of tokens
-  nothing is written there. There are no popups for making a move. Once made, it can only
-  be taken back from the menu.
+  there is too little room under that. In the band over the hands it is right over that of
+  the player to move, as far as the edge of the screen lets it. That was asked for: before,
+  it was always at the left there, by the hand of somebody else. Only where it is under the
+  hands is it in the same place whoever is to move. Nothing marks the place, and but for
+  the number of tokens nothing is written there. There are no popups for making a move. Once
+  made, it can only be taken back from the menu.
 - Nothing that is staged moves because something else is. Each token goes
   straight to a place of its own, of which there are three, and stays there.
 - Tapping a pile or a cluster in the supply only ever takes a token from it. When
@@ -264,11 +280,11 @@ to the visual design.
   made, and nowhere else. In the strip it is level with the hand of the player to move,
   with what is staged under it, or over it for the last hands. Under two hands it is at the
   very bottom, in line with the buttons. That was asked for as well: over what is staged it
-  looked like the number of the second player. On an upright screen it is over the button
-  that makes the move. It counts what is staged: the tokens, and the wild token that comes
-  with a card about to be reserved. What a card costs is not taken off, as that is never
-  shown. It looks different with something staged, and again when it is over ten. Once the
-  game is over it is not there.
+  looked like the number of the second player. On an upright phone it is at the left end of
+  the row of the buttons, whoever is to move, which was asked for too. It counts what is
+  staged: the tokens, and the wild token that comes with a card about to be reserved. What
+  a card costs is not taken off, as that is never shown. It looks different with something
+  staged, and again when it is over ten. Once the game is over it is not there.
 - The buttons that make the move are in the same places whoever is to move and
   whatever is staged. The first is the thing to do: "Take", "Buy", or "Reserve"
   for a card that cannot be bought. When what is staged can come to nothing, it is
@@ -1032,7 +1048,8 @@ was, for looking at the game with nothing printed on it.
   layout how many buttons there are in its corner (`cornerCount`), and gets a
   place for each (`BoardLayout.corner`), the last one furthest right. They change
   nothing about the table: should there be too little room beside the cards or a patron,
-  they are narrower.
+  they are narrower. Only on an upright phone, where all the patrons share the width with
+  them, one button more can make these and the cards a little smaller.
 - `FinalRoundNotice` announces the final round. It goes by the game changing
   while it is on show, so a game that is come back to does not announce it
   again, though the hands still say who has finished. That is a rule
@@ -1112,13 +1129,17 @@ was, for looking at the game with nothing printed on it.
   never makes a card any smaller. That goes through how many of them are side by side and
   whether the first is beside the buttons in the corner, and takes the best balance of them
   and the tokens. Of those that are about as good it takes the one that lets the cards lie
-  the furthest apart.
+  the furthest apart. Over hands along the bottom the cards would leave them too little, so
+  there they are nearly as wide as they are to be from the start (`_Search.leastTileFor`).
 - After that the tokens are made larger where there are labels on both sides of the stacks
   (`_Search._withLargerTokens`). As the labels may lie over the stacks, these can begin
   nearer to the cards then (`BoardLayout._stacksApart`). Nothing but the tokens is any
   different for it.
 - Where the hands are at the left, how large they are goes by the screen and by how many
   play, and by nothing that a look says. That is what makes them the same in all of them.
+  Along the bottom they are as large as that if the width lets them, and they are made
+  larger when all the rest is settled, if there is height to spare for it
+  (`_Search._withLargerHands`). So there they can be a little larger in one than in another.
 - The ranks of the clusters are far enough apart for nothing to be hidden, if there is room
   for that. If there is not, they are only as much closer as it takes (`Clusters.spread`),
   and never so close that their feet would touch. That is only for tokens that are no wider
@@ -1283,11 +1304,13 @@ was, for looking at the game with nothing printed on it.
 - What is staged belongs to a player: `BoardLayout.stages` has the spots for each
   (`StageSpots`), and the places `OnStage` (the card), `WithStaged` (the wild token next
   to it) and `AmongStaged` (one of the three tokens) name the player. The spots are
-  fixed, and the same for everyone but in a strip beside the hands. The number of tokens
+  fixed for each, and where they are under the hands the same for all. The number of tokens
   has its spot among them. The buttons are the same for everyone (`BoardLayout.buttons`).
   What counts for each is more than what is seen of it (`BoardLayout.reachOf`): down to
   the edge of the screen, but not over anything on the table. `StagingArea` draws the
-  buttons and the number.
+  buttons and the number. For those in the corner there is `BoardLayout.reachOfCorner`. It
+  goes up to the edge of the screen and, where they are low, further down as well: maybe
+  over the edge of a patron, which is not for tapping, but never over a card.
 - `BoardLayout` knows only the part of the screen that is free of a camera. So it has to be
   told where the middle of the whole screen is, for the button that makes the move.
 - `OverTable` is what there is to look at over the table: reserved cards, a
@@ -1372,7 +1395,9 @@ was, for looking at the game with nothing printed on it.
   the way to see pieces on their way, which a screenshot is too slow to catch.
   Add `--game` to play a whole game, and `--js` for the build that browsers
   other than Chromium get. The tightest screen is 780x360 with four players,
-  and an upright one such as 412x915 has the hands along the bottom.
+  and an upright one such as 412x915 has the hands along the bottom. In a browser that is
+  not full screen there is a good deal less height: a Galaxy S22 held upright has about
+  360x660, and an iPhone 390x664.
 - A change to what a look is asked to draw, or to a widget that it draws for,
   shows in every one of them. Look at the others as well then: with `--look` and
   the id of a look, the browser check does its whole tour in that one.
@@ -1584,7 +1609,8 @@ was, for looking at the game with nothing printed on it.
   edges, and make a pile's place to tap reach as far as the pile is seen.
 - On a phone on its side, height is what there is least of. Whatever is put
   above or below the table makes every card smaller. So there is nothing but the row of
-  the buttons, which was asked for.
+  the buttons, which was asked for. On an upright phone it is the width at first, but the
+  height as well where the browser keeps much of that, as it does on an iPhone.
 - In a widget test, `labelled` goes on finding what was read out before and
   has since been covered by a notice laid over it. To check that something
   is no longer read out, go by `spoken`, which gives what a screen reader is
