@@ -1876,7 +1876,7 @@ void main() {
       Offset Function(Rect button) at,
     ) async {
       final button = tester.getRect(labelled(label));
-      expect(button.height, lessThan(30));
+      expect(button.height, lessThan(40));
       expect(button.contains(at(button)), isFalse);
       await tester.tapAt(at(button));
       await tester.pumpAndSettle();

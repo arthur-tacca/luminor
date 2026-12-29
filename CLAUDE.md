@@ -227,8 +227,11 @@ to the visual design.
 - The buttons that make the move have a row to themselves along the whole of the bottom,
   under the hands and the table. Nothing else is in there but the number of tokens, and
   that only with two players or on an upright phone. That was asked for, on its side at
-  first and then upright as well: before, they were among what is staged. The row is as low
-  as it can be, as all of it is taken from the cards.
+  first and then upright as well: before, they were among what is staged.
+- That row is low, as all that it has is taken from the cards, the tiles and the tokens. On
+  an upright screen it is as low as it can be. On a screen on its side it was as low at
+  first. Then it was asked for that it is nearly a quarter higher there: on a phone that
+  makes the cards smaller by less than a thirtieth.
 - On a phone on its side a little of the far draw pile is cut off by the top of the
   screen. That was preferred to smaller cards.
 - The hands are down the left side on a wide screen. On an upright one, where
@@ -1313,12 +1316,13 @@ was, for looking at the game with nothing printed on it.
   (`StageSpots`), and the places `OnStage` (the card), `WithStaged` (the wild token next
   to it) and `AmongStaged` (one of the three tokens) name the player. The spots are
   fixed for each, and where they are under the hands the same for all. The number of tokens
-  has its spot among them. The buttons are the same for everyone (`BoardLayout.buttons`).
-  What counts for each is more than what is seen of it (`BoardLayout.reachOf`): down to
-  the edge of the screen, but not over anything on the table. `StagingArea` draws the
-  buttons and the number. For those in the corner there is `BoardLayout.reachOfCorner`. It
-  goes up to the edge of the screen and, where they are low, further down as well: maybe
-  over the edge of a patron, which is not for tapping, but never over a card.
+  has its spot among them. The buttons are the same for everyone (`BoardLayout.buttons`),
+  and how high they are goes by which way up the screen is (`_Stage.rowOf`). What counts
+  for each is more than what is seen of it (`BoardLayout.reachOf`): down to the edge of the
+  screen, but not over anything on the table. `StagingArea` draws the buttons and the
+  number. For those in the corner there is `BoardLayout.reachOfCorner`. It goes up to the
+  edge of the screen and, where they are low, further down as well: maybe over the edge of
+  a patron, which is not for tapping, but never over a card.
 - `BoardLayout` knows only the part of the screen that is free of a camera. So it has to be
   told where the middle of the whole screen is, for the button that makes the move.
 - `OverTable` is what there is to look at over the table: reserved cards, a

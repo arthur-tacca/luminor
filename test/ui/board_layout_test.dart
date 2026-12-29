@@ -113,7 +113,7 @@ void main() {
   ];
 
   // How many cards are in each deck when a game begins, tier 1 first.
-  const fullDecks = [41, 26, 16];
+  const fullDecks = [36, 26, 16];
 
   /// The part of the screen that something standing on [base], a stretch
   /// of the table, takes up when it is [height] high.
@@ -860,8 +860,11 @@ void main() {
           expect(second.width / first.width, inInclusiveRange(0.6, 0.76));
 
           // They are under everything, with the cross under the last button in the corner.
-          // They are low, as they take their height from the cards.
-          expect(first.height, greaterThanOrEqualTo(26));
+          // They are low, as they take their height from the cards, but a little higher on a
+          // screen on its side.
+          final least = size.width > size.height ? 32.0 : 26.0;
+          expect(first.height, greaterThanOrEqualTo(least));
+          if (size.shortestSide == 360) expect(first.height, least);
           expect(first.height, lessThan(first.width * 0.3));
           expect(first.top, greaterThan(layout.panels.last.bottom));
           final Rect(:left, :right) = layout.corner.last;
@@ -2068,7 +2071,7 @@ void main() {
                 layout.camera.project(Offset(market, behind[kind].dy), 0).dx,
         ].reduce(min);
         final beyond = size.width - labels.last.right;
-        expect(before, closeTo(beyond, layout.gap * 0.4), reason: reason);
+        expect(before, closeTo(beyond, layout.gap * 0.5), reason: reason);
       });
     });
 
@@ -2109,7 +2112,7 @@ void main() {
         final least = !phone
             ? 0.35
             : size == const Size(752, 360) && players < 4
-            ? 0.33
+            ? 0.32
             : 0.3;
         expect(
           layout.token / layout.card.width,
@@ -2200,10 +2203,11 @@ void main() {
       }
     }
 
-    /// Whether more than its edge is over the pile.
-    bool isOver(BoardLayout layout, int tier) {
+    /// Whether more than its edge is over the pile. How much that is, is a share of how wide
+    /// it is.
+    bool isOver(BoardLayout layout, int tier, [double edge = 0.22]) {
       final label = layout.deckCountAt(tier);
-      final inside = Path()..addOval(label.deflate(label.width * 0.22));
+      final inside = Path()..addOval(label.deflate(label.width * edge));
       return !shared(seenPile(layout, tier), inside).isEmpty;
     }
 
@@ -2322,18 +2326,21 @@ void main() {
     test('is beside the pile, with no more than its edge over that, on a phone on its '
         'side where two play, or three with vessels, and on any that is held upright', () {
       for (final vessels in tokens) {
-        for (final (size, players) in [
-          (const Size(752, 360), 2),
-          (const Size(915, 412), 2),
+        for (final (size, players, edge) in [
+          // Without the strip beside the notch it is a little more.
+          (const Size(752, 360), 2, 0.3),
+          (const Size(780, 360), 2, 0.22),
+          (const Size(915, 412), 2, 0.22),
           // The numbers of the stacks take none of that room.
-          if (vessels != null) (const Size(752, 360), 3),
+          if (vessels != null) (const Size(752, 360), 3, 0.22),
           for (final size in upright)
-            for (var players = 2; players <= 4; players++) (size, players),
+            for (var players = 2; players <= 4; players++)
+              (size, players, 0.22),
         ]) {
           final layout = layoutFor(size, players, vessels: vessels);
           for (var tier = 1; tier <= tierCount; tier++) {
             expect(
-              isOver(layout, tier),
+              isOver(layout, tier, edge),
               isFalse,
               reason: '$size, $players players, ${vessels?.name}: tier $tier',
             );

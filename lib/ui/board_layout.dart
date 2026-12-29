@@ -1820,21 +1820,24 @@ class _Stage {
   final Rect screen;
   final double middle;
 
-  /// How high the buttons and the line with the number of tokens are, as a share of how high
-  /// a button is to be: as low as can be, as whatever they have is taken from the cards.
-  static const double _low = 0.65;
+  /// How high the buttons are, as a share of how high a button is to be: on an upright screen
+  /// as low as can be, as whatever they have is taken from everything else, and on any other
+  /// a little higher. And how high the line with the number of tokens is.
+  static const double _lowest = 0.65;
+  static const double _low = 0.8;
   static const double _line = 0.55;
 
-  /// How wide the button is that makes the move, for its height, and at the most over hands
-  /// along the bottom, as a share of the screen. How wide the second is, as a share of that.
-  /// And how wide the number is in a row with them, for its height.
-  static const double _wide = 5;
+  /// How wide the button is that makes the move, for how high a button is to be, and at the
+  /// most over hands along the bottom, as a share of the screen. How wide the second is, as a
+  /// share of that. And how wide the number is in a row with them, for its height.
+  static const double _wide = 3.25;
   static const double _ofScreen = 0.28;
   static const double _second = 0.75;
   static const double _lineWide = 3.5;
 
-  /// How high the row is that the buttons have for themselves.
-  static double rowOf(double press) => _whole(press * _low);
+  /// How high the row is that the buttons have for themselves on that [screen].
+  static double rowOf(double press, Rect screen) =>
+      _whole(press * (screen.height > screen.width ? _lowest : _low));
 
   /// How wide what is under the hands has to be for a card with a token beside it.
   static double widthUnder(double card, double gap) => card * 1.36 + 1.5 * gap;
@@ -1863,11 +1866,11 @@ class _Stage {
   /// The button that makes the move: in the middle of the screen, and always as wide,
   /// whatever is on it.
   late final Rect _first = () {
-    final high = rowOf(press);
+    final high = rowOf(press, screen);
     final most = sharing == Sharing.band
         ? (screen.width * _ofScreen).floorToDouble()
         : double.infinity;
-    final wide = min(_whole(high * _wide), most);
+    final wide = min(_whole(press * _wide), most);
     return Rect.fromLTWH(middle - wide / 2, screen.bottom - high, wide, high);
   }();
 
@@ -2173,7 +2176,7 @@ class _Search {
   /// the bottom that is as low as the buttons that make a move, for the patrons to have the
   /// room.
   double cornerIn(Sharing sharing) =>
-      sharing == Sharing.band ? _Stage.rowOf(press) : corner;
+      sharing == Sharing.band ? _Stage.rowOf(press, inner) : corner;
 
   /// How much more the size of the cards counts than that of the tokens. On an upright
   /// screen all of it is one under another, and it is the tokens that are to give way.
@@ -2407,7 +2410,7 @@ class _Search {
 
   /// Where the row of the buttons begins, and what there is over it for the hands and for
   /// what is staged.
-  double get _floor => inner.bottom - _Stage.rowOf(press);
+  double get _floor => inner.bottom - _Stage.rowOf(press, inner);
   Rect get overButtons =>
       Rect.fromLTRB(inner.left, inner.top, inner.right, _floor - gap);
 
