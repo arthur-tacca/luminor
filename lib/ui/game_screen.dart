@@ -34,7 +34,7 @@ import 'table_surface.dart';
 /// tokens, drawn as the things they are. The hands are panels of symbols and
 /// numbers. A move is made in two steps: tapping tokens in the supply, a
 /// card in the market or a deck moves it off the table to the staging area,
-/// by the player's hand; a button there makes the move. Their
+/// by the hands, and then a button makes the move. Their
 /// own reserved cards the player gets out of their hand first, by tapping
 /// them there: they are then held up over the table, to look at and to
 /// choose from. When the game is over, everyone's reserved cards can be
@@ -134,7 +134,9 @@ class _GameScreenState extends State<GameScreen>
     }
   }
 
-  BoardLayout _layoutFor(Size size, GameState state) {
+  /// The layout for the part of the screen that can be used, with the [middle] of all of it
+  /// counted from the left of that part.
+  BoardLayout _layoutFor(Size size, double middle, GameState state) {
     // Besides the scores and the menu there may be one for full screen.
     final cornerCount = widget.immersive.offersFullScreen ? 3 : 2;
     // Vessels take more room than chips, the more the higher they are.
@@ -143,7 +145,10 @@ class _GameScreenState extends State<GameScreen>
     final wild = look.statureOf(null);
     final wildFooting = look.wildFooting;
     final layout = _layout;
-    final laidOutFor = ((size, cornerCount), (coloured, wild, wildFooting));
+    final laidOutFor = (
+      (size, middle, cornerCount),
+      (coloured, wild, wildFooting),
+    );
     if (layout != null && _laidOutFor == laidOutFor) return layout;
     _laidOutFor = laidOutFor;
     final setup = _rules.data.setupFor(state.players.length);
@@ -152,6 +157,7 @@ class _GameScreenState extends State<GameScreen>
       playerCount: state.players.length,
       patronCount: setup.patrons,
       cornerCount: cornerCount,
+      middle: middle,
       clusters: coloured == null || wild == null
           ? Clusters.piles(setup)
           : Clusters.ways(
@@ -175,7 +181,11 @@ class _GameScreenState extends State<GameScreen>
           builder: (context, _) => LayoutBuilder(
             builder: (context, constraints) {
               final state = _game.state;
-              final layout = _layoutFor(constraints.biggest, state);
+              final layout = _layoutFor(
+                constraints.biggest,
+                (constraints.maxWidth + edges.right - edges.left) / 2,
+                state,
+              );
               // From the bottom upwards: the table, the places on it that can
               // be tapped, and what goes by where the pieces are at the moment.
               // Only that is built again when one of them sets off or arrives.
@@ -237,7 +247,7 @@ class _GameScreenState extends State<GameScreen>
   /// the final round has begun. All of that is dimmed while there is something
   /// to look at over the table, which comes next, but the hands are not. Then
   /// the pieces on their way, and over everything a sheet if there is one. The
-  /// hands and the buttons are flat on the screen, beside the table.
+  /// hands and the buttons are flat on the screen, and not over the table.
   Widget _overPlaces(GameState state, BoardLayout layout) {
     final arrangement = Arrangement.of(_game);
     // How many cards there are in each draw pile: one on its way back is not there

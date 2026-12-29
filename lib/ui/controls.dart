@@ -213,6 +213,7 @@ class BoardButton extends StatelessWidget {
     this.text,
     this.content,
     this.strong = false,
+    this.low = false,
   });
 
   /// What the button does, for screen readers and tests.
@@ -229,6 +230,9 @@ class BoardButton extends StatelessWidget {
 
   /// Drawn to stand out, as the thing to press next.
   final bool strong;
+
+  /// Whether it is so low that what is on it is to have nearly all of its height.
+  final bool low;
 
   /// Room for a line round the button.
   static const double _line = 1.5;
@@ -253,7 +257,7 @@ class BoardButton extends StatelessWidget {
                 child: Padding(
                   padding: EdgeInsets.symmetric(
                     horizontal: h * 0.2 + _line,
-                    vertical: h * 0.12 + _line,
+                    vertical: h * (low ? 0.04 : 0.12) + _line,
                   ),
                   child: content != null
                       ? content!(ink, h)
@@ -261,11 +265,15 @@ class BoardButton extends StatelessWidget {
                       // Shrunk to fit where the button is narrow, as text is.
                       ? FittedBox(
                           fit: BoxFit.scaleDown,
-                          child: Icon(icon, size: h * 0.6, color: ink),
+                          child: Icon(
+                            icon,
+                            size: h * (low ? 0.72 : 0.6),
+                            color: ink,
+                          ),
                         )
                       : FitText(
                           text ?? label,
-                          size: h * 0.42,
+                          size: h * (low ? 0.53 : 0.42),
                           colour: ink,
                           bold: true,
                         ),

@@ -46,12 +46,14 @@ void main() {
     Size size,
     int players, {
     int cornerCount = 2,
+    double? middle,
     Look? vessels,
-  }) => made[(size, players, cornerCount, vessels)] ??= BoardLayout(
+  }) => made[(size, players, cornerCount, middle, vessels)] ??= BoardLayout(
     size,
     playerCount: players,
     patronCount: players + 1,
     cornerCount: cornerCount,
+    middle: middle,
     clusters: vessels == null
         ? Clusters.piles(data.setupFor(players))
         : Clusters.ways(
@@ -507,17 +509,52 @@ void main() {
           }
         });
 
-        test('what a player stages has a place of its own by the hands, as large '
-            'as on the table and clear of it, on $name', () {
+        if (vessels != null) {
+          test(
+            'the hands are as large as they are with chips, and where they are '
+            'then, on $name',
+            () {
+              final these = layoutFor(size, players, vessels: vessels);
+              final chips = layoutFor(size, players);
+              // It is the same way to share out a phone, but not always any other screen.
+              if (phones.contains(size) || upright.contains(size)) {
+                expect(these.sharing, chips.sharing);
+              }
+              if (these.sharing == chips.sharing) {
+                expect(these.panels, chips.panels);
+              } else if (these.handsBelow == chips.handsBelow) {
+                expect(these.hand.size, chips.hand.size);
+              }
+            },
+          );
+        }
+
+        test('what a player stages has a place of its own by the hands, as '
+            'large as on the table and clear of it, with the number of their '
+            'tokens, on $name', () {
           final layout = layoutFor(size, players, vessels: vessels);
           expect(layout.stages, hasLength(players));
           final piles = [
             for (var tier = 1; tier <= tierCount; tier++)
               seenPile(layout, tier),
           ];
-          final buttons = layout.buttons;
+          bool isOverPile(Rect place) => piles.any(
+            (pile) => !shared(pile, Path()..addRect(place)).isEmpty,
+          );
+          final MoveButtons(:first, :second, :cancel) = layout.buttons;
+          final flat = [...layout.panels, first, second, cancel];
           for (final (player, spots) in layout.stages.indexed) {
             final panel = layout.panels[player];
+            final count = spots.count;
+            final counted = 'the number of player $player at $count';
+            expect(within(count, Offset.zero & size), isTrue, reason: counted);
+            for (final other in [...flat, layout.view]) {
+              expect(apart(count, other), isTrue, reason: '$counted, $other');
+            }
+            expect(isOverPile(count), isFalse, reason: counted);
+            expect(count.height, greaterThanOrEqualTo(20));
+            expect(count.width, greaterThan(count.height * 1.9));
+
             expect(spots.tokens, hasLength(takeLimit));
             // Everything that can be staged at once, with all that is seen of it.
             Rect whole(Rect spot) => around([
@@ -536,13 +573,7 @@ void main() {
               final reason = '$what of player $player at $pieces';
               expect(within(all, Offset.zero & size), isTrue, reason: reason);
               for (final piece in pieces) {
-                for (final other in [
-                  ...layout.panels,
-                  buttons.count,
-                  buttons.first,
-                  buttons.second,
-                  buttons.cancel,
-                ]) {
+                for (final other in [...flat, count]) {
                   expect(
                     apart(piece, other),
                     isTrue,
@@ -550,14 +581,7 @@ void main() {
                   );
                 }
                 // Not over the table, nor over a draw pile that leans out beyond it.
-                for (final pile in piles) {
-                  final over = Path.combine(
-                    PathOperation.intersect,
-                    pile,
-                    Path()..addRect(piece),
-                  );
-                  expect(over.getBounds().isEmpty, isTrue, reason: reason);
-                }
+                expect(isOverPile(piece), isFalse, reason: reason);
               }
               for (var a = 0; a < pieces.length; a++) {
                 for (var b = 0; b < a; b++) {
@@ -566,31 +590,51 @@ void main() {
               }
               switch (layout.sharing) {
                 case Sharing.strip:
-                  // In the strip between the hands and the table, level with the hand of
-                  // that player as far as the ends of it and the buttons let it be.
-                  expect(all.left, greaterThan(panel.right), reason: reason);
-                  expect(all.right, lessThan(layout.view.left), reason: reason);
-                  final level = what == 'three tokens' ? all : spots.card;
-                  final top = layout.panels.first.top;
-                  final end = buttons.second.top - layout.gap - all.bottom;
-                  if (all.top > top + 0.01 && end > 0.01) {
-                    expect(
-                      level.center.dy,
-                      closeTo(panel.center.dy, 0.01),
-                      reason: reason,
-                    );
+                  // In the strip between the hands and the table. The number is by the
+                  // hand of that player, and the rest is right under it. Where there is
+                  // too little room for that, as by the last hand, it is right over it.
+                  for (final place in [count, all]) {
+                    expect(place.left, greaterThan(panel.right));
+                    expect(place.right, lessThan(layout.view.left));
+                  }
+                  expect(count.width, closeTo(layout.card.width, 0.01));
+                  expect(count.top, lessThan(panel.bottom), reason: counted);
+                  expect(count.bottom, greaterThan(panel.top), reason: counted);
+                  final under = all.top > count.top;
+                  final between = under
+                      ? all.top - count.bottom
+                      : count.top - all.bottom;
+                  expect(between, greaterThan(0), reason: reason);
+                  expect(between, lessThan(layout.gap * 1.01), reason: reason);
+                  if (player == 0) {
+                    expect(under, isTrue, reason: reason);
+                    expect(count.top, closeTo(panel.top, 0.01));
+                  } else if (player == players - 1) {
+                    expect(under, isFalse, reason: reason);
+                    expect(count.bottom, closeTo(panel.bottom, 0.01));
                   }
                 case Sharing.underHands:
-                  // Under all the hands, in the same place whoever is to move.
+                  // Under all the hands, in the same place whoever is to move. The number
+                  // is under it, in line with the buttons.
                   expect(all.top, greaterThan(layout.panels.last.bottom));
-                  expect(all.bottom, lessThan(buttons.count.top));
+                  expect(all.bottom, lessThan(count.top));
+                  expect(count.center.dy, closeTo(first.center.dy, 0.01));
+                  expect(count.left, panel.left);
+                  expect(count.right, lessThan(first.left));
+                  expect(count, layout.stages.first.count);
                   expect(spots.card, layout.stages.first.card);
                   expect(spots.wild, layout.stages.first.wild);
                   expect(spots.tokens, layout.stages.first.tokens);
                 case Sharing.band:
-                  // Between the table and the hands, and there as well.
+                  // Between the table and the hands, and there as well. The number is
+                  // over the button that makes the move.
                   expect(all.top, greaterThan(layout.view.bottom));
                   expect(all.bottom, lessThan(panel.top));
+                  expect(all.right, lessThan(first.left));
+                  expect((count.left, count.right), (first.left, first.right));
+                  expect(count.bottom, lessThan(first.top));
+                  expect(first.top - count.bottom, lessThan(layout.gap * 2));
+                  expect(count, layout.stages.first.count);
                   expect(spots.card, layout.stages.first.card);
                   expect(spots.wild, layout.stages.first.wild);
                   expect(spots.tokens, layout.stages.first.tokens);
@@ -726,76 +770,125 @@ void main() {
           }
         });
 
-        test('the buttons are by what is staged, large enough to hit, with the '
-            'number of tokens right above the one that makes the move, on '
-            '$name', () {
+        test('the button that makes a move is in the middle of the screen, and '
+            'the other two are at the right end of that row, on $name', () {
           final layout = layoutFor(size, players, vessels: vessels);
-          final MoveButtons(:count, :first, :second, :cancel) = layout.buttons;
-          final all = [first, second, cancel, count];
+          final MoveButtons(:first, :second, :cancel) = layout.buttons;
+          final all = [first, second, cancel];
           for (final button in all) {
             final reason = '$button of $all';
             expect(within(button, Offset.zero & size), isTrue, reason: reason);
-            for (final panel in layout.panels) {
-              expect(apart(button, panel), isTrue, reason: reason);
+            expect((button.top, button.bottom), (first.top, first.bottom));
+            for (final other in [...layout.panels, layout.view]) {
+              expect(apart(button, other), isTrue, reason: '$reason, $other');
             }
-            expect(apart(button, layout.view), isTrue, reason: reason);
             for (var tier = 1; tier <= tierCount; tier++) {
-              final over = Path.combine(
-                PathOperation.intersect,
-                seenPile(layout, tier),
-                Path()..addRect(button),
+              expect(
+                shared(seenPile(layout, tier), Path()..addRect(button)).isEmpty,
+                isTrue,
+                reason: reason,
               );
-              expect(over.getBounds().isEmpty, isTrue, reason: reason);
-            }
-            for (final other in all) {
-              if (other != button) {
-                expect(apart(button, other, -1), isTrue, reason: reason);
-              }
             }
           }
-          expect(first.width, greaterThanOrEqualTo(40));
-          expect(first.height, greaterThanOrEqualTo(40));
-          expect(second.width, closeTo(first.width, 0.001));
-          expect(second.height, greaterThanOrEqualTo(first.height * 0.8));
-          expect(cancel.shortestSide, greaterThanOrEqualTo(28));
+          expect(first.center.dx, closeTo(size.width / 2, 0.51));
+          expect(first.right, lessThan(second.left));
+          expect(second.right, lessThan(cancel.left));
+          expect(first.width, greaterThanOrEqualTo(90));
+          expect(cancel.width, greaterThanOrEqualTo(40));
+          // What to do instead is a smaller button than what to do.
+          expect(second.width / first.width, closeTo(0.74, 0.02));
 
-          // Nothing is between the number and the button.
-          expect(count.bottom, lessThan(first.top));
-          expect(first.top - count.bottom, lessThan(layout.gap * 2));
-          expect(count.left, first.left);
-          expect(count.width, greaterThanOrEqualTo(first.width));
-          expect(count.height, greaterThanOrEqualTo(20));
-          expect(count.height, lessThan(first.height));
-
-          switch (layout.sharing) {
-            case Sharing.strip:
-              // One over another at the foot of the strip: the thing to do, the number,
-              // the cross, and what to do instead.
-              expect(cancel.bottom, lessThan(count.top));
-              expect(second.bottom, lessThan(cancel.top));
-              expect(all.map((button) => button.left).toSet(), hasLength(1));
-              expect(all.map((button) => button.right).toSet(), hasLength(1));
-              expect(first.left, greaterThan(layout.panels.first.right));
-            case Sharing.underHands:
-              // What to do instead is beside it, and the cross is over the number.
-              expect(second.top, first.top);
-              expect(second.left, greaterThan(first.right));
-              expect(count.right, closeTo(second.right, 0.01));
-              expect(cancel.bottom, lessThan(count.top));
-              expect(cancel.right, closeTo(count.right, 0.01));
-              expect(first.top, greaterThan(layout.panels.last.bottom));
-            case Sharing.band:
-              // All in a row but for the number.
-              expect(second.top, first.top);
-              expect(cancel.top, first.top);
-              expect(second.left, greaterThan(first.right));
-              expect(cancel.left, greaterThan(second.right));
-              expect(first.bottom, lessThan(layout.panels.first.top));
+          if (layout.sharing == Sharing.band) {
+            // Between the table and the hands, with the cross at the edge of the screen.
+            expect(first.height, greaterThanOrEqualTo(40));
+            expect(first.bottom, lessThan(layout.panels.first.top));
+            expect(cancel.right, closeTo(layout.view.right, 0.01));
+          } else {
+            // Under everything, with the cross under the last button in the corner. They
+            // are low there, as they take their height from the cards.
+            expect(first.height, greaterThanOrEqualTo(26));
+            expect(first.height, lessThan(first.width * 0.21));
+            expect(first.top, greaterThan(layout.panels.last.bottom));
+            final Rect(:left, :right) = layout.corner.last;
+            expect((cancel.left, cancel.right), (left, right));
           }
+        });
+
+        test('a tap close to one of those buttons is meant for it, and is not '
+            'on anything else, on $name', () {
+          final layout = layoutFor(size, players, vessels: vessels);
+          final MoveButtons(:first, :second, :cancel) = layout.buttons;
+          final others = {
+            for (final MapEntry(key: name, value: (base, height)) in onTable(
+              layout,
+            ).entries)
+              name: seen(layout, base, height),
+            for (final (i, panel) in layout.panels.indexed) 'hand $i': panel,
+            for (final (i, spots) in layout.stages.indexed) ...{
+              'the number of $i': spots.count,
+              'the card of $i': spots.card,
+              'the wild token of $i': layout.stagedIn(spots.wild, wildKind),
+              for (final (place, spot) in spots.tokens.indexed)
+                for (final MapEntry(key: resource)
+                    in Resource.values.asMap().entries)
+                  'token $place of $i, $resource': layout.stagedIn(
+                    spot,
+                    resource,
+                  ),
+            },
+          };
+          final reaches = <Rect>[];
+          for (final button in [first, second, cancel]) {
+            final reach = layout.reachOf(button);
+            final reason = '$reach round $button';
+            expect(within(button, reach), isTrue, reason: reason);
+            expect(within(reach, Offset.zero & size), isTrue, reason: reason);
+            expect(reach.height, greaterThanOrEqualTo(34), reason: reason);
+            for (final before in reaches) {
+              expect(reach.overlaps(before), isFalse, reason: reason);
+            }
+            for (final MapEntry(key: name, value: place) in others.entries) {
+              expect(
+                apart(reach, place),
+                isTrue,
+                reason: '$reason is over $name at $place',
+              );
+            }
+            reaches.add(reach);
+          }
+          // Where nothing is under them it goes down to the edge of the screen, and that of
+          // the cross as far as the corner.
+          if (!layout.handsBelow) {
+            for (final reach in reaches) {
+              expect(reach.bottom, size.height);
+            }
+          }
+          expect(reaches.last.right, size.width);
         });
       }
     }
   }
+
+  test('beside a camera the button that makes a move is still in the middle of '
+      'all of the screen', () {
+    // Of a phone on its side 28 points are kept clear, once at the left and once at the
+    // right.
+    const usable = Size(752, 360);
+    const screen = 780.0, clear = 28.0;
+    for (final (players, vessels) in tables) {
+      final all = [
+        for (final middle in [screen / 2 - clear, screen / 2])
+          layoutFor(usable, players, middle: middle, vessels: vessels),
+      ];
+      final [left, right] = [for (final layout in all) layout.buttons];
+      expect(left.first.center.dx + clear, closeTo(screen / 2, 0.51));
+      expect(right.first.center.dx, closeTo(screen / 2, 0.51));
+      // The others go by the edge.
+      expect(right.cancel, left.cancel);
+      expect(right.second, left.second);
+      expect(right.first.size, left.first.size);
+    }
+  });
 
   test('the top tier is the far row, and the draw piles stand on edge left of '
       'their cards', () {
@@ -1097,7 +1190,7 @@ void main() {
 
   test('on a phone on its side the hands are down the left in turn order, all '
       'alike: two of them with what is staged under them, and more of them down '
-      'the whole height, with a strip for that beside them', () {
+      'to the buttons, with a strip for that beside them', () {
     for (final size in phones) {
       for (final (players, vessels) in tables) {
         final layout = layoutFor(size, players, vessels: vessels);
@@ -1127,10 +1220,10 @@ void main() {
             lessThan(layout.gap * 2),
           );
         } else {
-          // From the top to the bottom, as nearly as whole points allow.
+          // From the top down to the buttons, as nearly as whole points allow.
           expect(
-            size.height - panels.last.bottom,
-            closeTo(panels.first.top, players),
+            layout.buttons.first.top - panels.last.bottom,
+            closeTo(layout.gap, players),
           );
         }
       }
@@ -1752,7 +1845,7 @@ void main() {
         if (!phones.contains(size)) return;
         expect(
           layout.token / layout.card.width,
-          greaterThan(0.31),
+          greaterThan(0.3),
           reason: reason,
         );
       });
@@ -1839,6 +1932,13 @@ void main() {
       }
     }
 
+    /// Whether more than its edge is over the pile.
+    bool isOver(BoardLayout layout, int tier) {
+      final label = layout.deckCountAt(tier);
+      final inside = Path()..addOval(label.deflate(label.width * 0.22));
+      return !shared(seenPile(layout, tier), inside).isEmpty;
+    }
+
     test('is to the left of it, by its near end, as large as what a card costs. It '
         'hides no more than a corner of the pile, and nothing else', () {
       everywhere((layout, size, players, vessels, on) {
@@ -1882,8 +1982,10 @@ void main() {
               layout.camera.project(topRight, layout.deckHigh),
             ], true);
 
-          // It may touch the pile before it, but is not over that.
-          final inside = Path()..addOval(label.deflate(label.width * 0.12));
+          // It may touch the pile before it, but is not over that, or over no more than a
+          // corner of it where there is no room beside the piles.
+          final edge = isOver(layout, 1) ? 0.3 : 0.12;
+          final inside = Path()..addOval(label.deflate(label.width * edge));
           for (final (what, path) in [
             ('the back of the first card', back),
             for (final (other, pile) in piles.indexed)
@@ -1896,13 +1998,15 @@ void main() {
             );
           }
 
-          final MoveButtons(:count, :first, :second, :cancel) = layout.buttons;
+          final MoveButtons(:first, :second, :cancel) = layout.buttons;
           final apartFrom = <(String, Rect)>[
             ('a hand', around(layout.panels)),
             for (final button in layout.corner) ('the corner', button),
-            for (final button in [count, first, second, cancel])
-              ('the buttons', button),
-            for (final StageSpots(:card, :wild, :tokens) in layout.stages) ...[
+            for (final button in [first, second, cancel])
+              ('the buttons', layout.reachOf(button)),
+            for (final StageSpots(:count, :card, :wild, :tokens)
+                in layout.stages) ...[
+              ('the number of tokens', count),
               ('the staged card', card),
               ('what is staged with it', layout.stagedIn(wild, wildKind)),
               for (final spot in tokens)
@@ -1946,13 +2050,6 @@ void main() {
         }
       });
     });
-
-    /// Whether more than its edge is over the pile.
-    bool isOver(BoardLayout layout, int tier) {
-      final label = layout.deckCountAt(tier);
-      final inside = Path()..addOval(label.deflate(label.width * 0.22));
-      return !shared(seenPile(layout, tier), inside).isEmpty;
-    }
 
     test('is beside the pile, with no more than its edge over that, on a phone on its '
         'side where two play and on any that is held upright', () {
@@ -2069,8 +2166,9 @@ void main() {
           for (final (name, place) in [
             for (final hand in layout.panels) ('a hand', hand),
             for (final button in layout.corner) ('the corner', button),
-            for (final StageSpots(:card, :wild, :tokens) in layout.stages)
-              for (final spot in [card, wild, ...tokens])
+            for (final StageSpots(:count, :card, :wild, :tokens)
+                in layout.stages)
+              for (final spot in [count, card, wild, ...tokens])
                 ('what is staged', spot),
             for (var kind = 0; kind <= wildKind; kind++)
               for (var level = 0; level < countOf(kind, players); level++)

@@ -18,17 +18,18 @@ import 'pieces.dart';
 /// Nothing marks the place. Only what is being acquired is staged: what a card
 /// costs is not. Tapping what is staged puts it back.
 ///
-/// The buttons are there as well, each always in the same place whoever is to
-/// move. The first makes the move: it takes the tokens, or buys the card, or
-/// reserves one that cannot be bought. For a card that can be bought and
+/// With them is how many tokens the player to move has, of the ten they may,
+/// counting any that are staged: what they would have once the move is made.
+/// Nobody else needs to know it of them.
+///
+/// The buttons are at the bottom of the screen, or next to what is staged where
+/// the hands are there. Each is always in the same place, and as large, whoever
+/// is to move. The first makes the move: it takes the tokens, or buys the card,
+/// or reserves one that cannot be bought. For a card that can be bought and
 /// reserved, a second button has the other of the two. That one makes no move:
 /// the two change places, and with reserving comes the wild token it brings,
 /// to lie with the card. The cross puts everything back. A player who can do
 /// nothing at all has a button to skip the turn.
-///
-/// Right above the first button is how many tokens the player to move has, of
-/// the ten they may, counting any that are staged: what they would have once
-/// the move is made. Nobody else needs to know it of them.
 ///
 /// This draws the buttons, and the places to tap on what is staged. The
 /// pieces themselves are drawn with all the other loose pieces. It fills the
@@ -52,21 +53,18 @@ class StagingArea extends StatelessWidget {
   /// The player marked as the one to move, or null when the game is over.
   final int? mover;
 
-  /// How large something has to be for a finger to hit it easily.
-  static const double _finger = 44;
-
   @override
   Widget build(BuildContext context) {
     final look = lookOf(context);
-    final buttons = layout.buttons;
+    final MoveButtons(:first, :second, :cancel) = layout.buttons;
     final count = [
       if (mover case final mover?)
         Positioned.fromRect(
-          rect: buttons.count,
+          rect: layout.stages[mover].count,
           child: Drawn(
             (look, canvas, size) => look.tally(canvas, size),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
               child: Center(child: _count(mover, look)),
             ),
           ),
@@ -77,9 +75,11 @@ class StagingArea extends StatelessWidget {
         children: [
           ...count,
           if (atRest && game.mustPass)
-            Positioned.fromRect(
-              rect: buttons.first,
-              child: _make(const Pass(), 'Skip turn'),
+            ..._button(
+              first,
+              'Skip turn',
+              strong: true,
+              onTap: () => game.play(const Pass()),
             ),
         ],
       );
@@ -87,57 +87,74 @@ class StagingArea extends StatelessWidget {
     final buy = game.buyMove;
     final reserve = game.reserveMove;
     final reserving = game.reserving;
-    final cross = buttons.cancel;
+    final (label, move) = switch (game.stagedCard) {
+      null => ('Take', game.takeMove),
+      // A card that is reserved already can only be bought. Any other
+      // that cannot be bought can only be reserved. Where that is not
+      // possible either, the button is there and cannot be pressed.
+      StagedFromReserve() => ('Buy', buy),
+      _ when buy != null && !reserving => ('Buy', buy),
+      _ => ('Reserve', reserve),
+    };
     return Stack(
       children: [
         ...count,
-        // The cross can be smaller than a finger. One that comes down right beside it is
-        // meant for it as well, unless something else is there.
-        Positioned.fromRect(
-          rect: Rect.fromCenter(
-            center: cross.center,
-            width: max(cross.width, _finger),
-            height: max(cross.height, _finger),
-          ),
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            excludeFromSemantics: true,
-            onTap: game.clearStage,
-          ),
-        ),
-        ..._staged(look),
-        Positioned.fromRect(
-          rect: buttons.first,
-          child: switch (game.stagedCard) {
-            null => _make(game.takeMove, 'Take'),
-            // A card that is reserved already can only be bought. Any other
-            // that cannot be bought can only be reserved. Where that is not
-            // possible either, the button is there and cannot be pressed.
-            StagedFromReserve() => _make(buy, 'Buy'),
-            _ when buy != null && !reserving => _make(buy, 'Buy'),
-            _ => _make(reserve, 'Reserve'),
-          },
+        ..._button(
+          first,
+          label,
+          strong: true,
+          onTap: move == null ? null : () => game.play(move),
         ),
         if (buy != null && reserve != null)
-          Positioned.fromRect(
-            rect: buttons.second,
-            child: BoardButton(
-              label: reserving ? 'Buy instead' : 'Reserve instead',
-              text: reserving ? 'Buy' : 'Reserve',
-              onTap: () => game.reserveInstead(!reserving),
-            ),
+          ..._button(
+            second,
+            reserving ? 'Buy instead' : 'Reserve instead',
+            text: reserving ? 'Buy' : 'Reserve',
+            onTap: () => game.reserveInstead(!reserving),
           ),
-        Positioned.fromRect(
-          rect: cross,
-          child: BoardButton(
-            label: 'Cancel move',
-            icon: Icons.close,
-            onTap: game.clearStage,
-          ),
+        ..._button(
+          cancel,
+          'Cancel move',
+          icon: Icons.close,
+          onTap: game.clearStage,
         ),
+        ..._staged(look),
       ],
     );
   }
+
+  /// A button, and under it what counts for it as well when it is hit. One that is filled in
+  /// is the one to press, and without anything to do it cannot be pressed.
+  List<Widget> _button(
+    Rect spot,
+    String label, {
+    required VoidCallback? onTap,
+    String? text,
+    IconData? icon,
+    bool strong = false,
+  }) => [
+    if (onTap != null)
+      Positioned.fromRect(
+        rect: layout.reachOf(spot),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          onTap: onTap,
+        ),
+      ),
+    Positioned.fromRect(
+      rect: spot,
+      child: BoardButton(
+        label: label,
+        text: text,
+        icon: icon,
+        strong: strong,
+        // Those in a row of their own are as low as can be.
+        low: !layout.handsBelow,
+        onTap: onTap,
+      ),
+    ),
+  ];
 
   /// How many tokens player [mover] has. What a card costs is not taken off
   /// while it is staged, as nothing shows it then. Between two turns the mark
@@ -148,7 +165,7 @@ class StagingArea extends StatelessWidget {
         ? game.picked.total + (game.stagesWild ? 1 : 0)
         : 0;
     final total = held + staged;
-    final size = min(layout.buttons.count.height * 0.68, 30.0);
+    final size = min(layout.stages[mover].count.height * 0.76, 30.0);
     return Semantics(
       label:
           'Tokens: $total of $tokenLimit'
@@ -183,14 +200,6 @@ class StagingArea extends StatelessWidget {
       ),
     );
   }
-
-  /// The button that makes [move], filled in as the one to press. Without a
-  /// move it cannot be pressed.
-  Widget _make(Move? move, String label) => BoardButton(
-    label: label,
-    strong: true,
-    onTap: move == null ? null : () => game.play(move),
-  );
 
   /// The places to tap on what is staged. Tapping any of it puts it back.
   List<Widget> _staged(Look look) {

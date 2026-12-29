@@ -61,7 +61,7 @@ class Rack {
       left - _unit * 0.085,
       top - _unit * 0.09,
       right + _unit * 0.065,
-      bottom + _unit * 0.083,
+      bottom + _unit * 0.045,
     );
   }();
 

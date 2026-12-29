@@ -144,9 +144,9 @@ to the visual design.
   costs, and in the same place however many cards there are. When there are none it is
   gone. A tap on it is one on the pile.
 - Nothing is any smaller for those labels. The width that is to spare goes to them first,
-  and moves the market to the right. Where there is too little of that, as with three or
-  four players on many phones, the nearest lies over a corner of its pile. They hide
-  nothing else, though on some screens they touch the next pile.
+  and moves the market to the right. Where there is too little of that, the nearest lies
+  over a corner of its pile. They hide next to nothing else, though on some screens they
+  touch the next pile.
 - A pile of tokens is a stack of chips with a small label saying how many.
 - Where a theme has vessels instead of chips, as Plunder and Bazaar do, they are
   not in piles but in clusters. That is the one thing that is laid out otherwise in
@@ -174,8 +174,8 @@ to the visual design.
   would hide the one before it.
 - Clusters need more of the table than piles, but are in the same places. The cards are
   hardly any smaller for it, and the hands are the same as ever. The tokens are to be
-  about two fifths as wide as a card, however many play, or about a third where the
-  patrons need the room. Where there is too little of that, a stack is seen over some of
+  about two fifths as wide as a card, however many play, or a little under a third where
+  the patrons need the room. Where there is too little of that, a stack is seen over some of
   the one behind it, and over the very edge of a patron. What leans outward goes on as
   far as the edge of the screen, but all of them stand on the table. All of that was
   asked for: while nothing hid anything, the tokens were a quarter smaller with three or
@@ -185,17 +185,20 @@ to the visual design.
   is ever open: the one that is staged with a card, or else the top one in the
   supply. When that has been reserved it shuts on its way to the hand, and then the
   next one opens.
-- What is staged has a place of its own, together with the buttons that make the move.
-  It is never over anything on the table, not even over a draw pile. That was asked
-  for, as it was too confusing. There are three places that it can be in, and it has
-  the one that leaves the cards the largest (`Sharing`):
+- What is staged has a place of its own. It is never over anything on the table, not even
+  over a draw pile. That was asked for, as it was too confusing. There are three places
+  that it can be in, and it has the one that leaves the cards the largest (`Sharing`):
   - With three or four players on a screen on its side, in a strip between the hands
     and the table, as wide as a card.
   - With two of them, under their hands, as there is room to spare there. So the table
-    begins right beside the hands and the cards are larger still. A little of the far
-    draw pile is cut off by the top of the screen then. That was preferred to smaller
-    cards.
+    begins right beside the hands.
   - On an upright screen, in a band between the table and the hands.
+- The buttons that make the move are with it in that band. On a screen on its side they
+  have a row to themselves along the whole of the bottom, under the hands and the table,
+  and nothing else is in there. That was asked for: before, they were among what is staged,
+  at the left. The row is as low as it can be, as all of it is taken from the cards.
+- On a phone on its side a little of the far draw pile is cut off by the top of the
+  screen. That was preferred to smaller cards.
 - The hands are down the left side on a wide screen. On an upright one, where
   that leaves the cards more room, they are in a row along the bottom.
 
@@ -230,33 +233,34 @@ to the visual design.
 - A move is put together in the staging area. Tapping tokens in the supply,
   a card in the market or a deck, or picking one of the player's own reserved
   cards, moves it there, at the size it has on the table. In the strip beside the
-  hands it is level with the hand of the player to move, as far as the buttons leave
-  room for that. Under the hands, or over them, it is in the same place whoever is to
-  move. Nothing marks the place, and nothing is written there. There
-  are no popups for making a move. Once made, it can only be taken back from
-  the menu.
+  hands it begins level with the hand of the player to move, or ends level with it where
+  there is too little room under that. Under the hands, or over them, it is in the same
+  place whoever is to move. Nothing marks the place, and but for the number of tokens
+  nothing is written there. There are no popups for making a move. Once made, it can only
+  be taken back from the menu.
 - Nothing that is staged moves because something else is. Each token goes
   straight to a place of its own, of which there are three, and stays there.
 - Tapping a pile or a cluster in the supply only ever takes a token from it. When
   the player can take no more of that kind, or no more at all, it does nothing.
   A staged token is put back by tapping it.
 - How many tokens a player has, of the ten they may, is not in their hand: it matters
-  only to that player, on their turn. It is on a line of its own right over the button
-  that makes the move, between that and what is staged, beside a small pile of tokens of
-  no kind in particular. It is in the same place whoever is to move. That was asked for:
-  it is to be seen where the move is made, and nowhere else. It counts what is staged:
-  the tokens, and the wild token that comes with a card about to be reserved. What a
-  card costs is not taken off, as that is never shown. It looks different with something
-  staged, and again when it is over ten. Once the game is over it is not there.
+  only to that player, on their turn. It is with what is staged, beside a small pile of
+  tokens of no kind in particular. That was asked for: it is to be seen where the move is
+  made, and nowhere else. In the strip it is level with the hand of the player to move,
+  with what is staged under it, or over it for the last hands. Under two hands it is at the
+  very bottom, in line with the buttons. That was asked for as well: over what is staged it
+  looked like the number of the second player. On an upright screen it is over the button
+  that makes the move. It counts what is staged: the tokens, and the wild token that comes
+  with a card about to be reserved. What a card costs is not taken off, as that is never
+  shown. It looks different with something staged, and again when it is over ten. Once the
+  game is over it is not there.
 - The buttons that make the move are in the same places whoever is to move and
   whatever is staged. The first is the thing to do: "Take", "Buy", or "Reserve"
   for a card that cannot be bought. When what is staged can come to nothing, it is
-  there but cannot be pressed. In the strip it is at the very foot. Over it are the
-  number of tokens, the cross, which puts everything back, and the second button.
-  Under two hands the second button is beside it, with the number over both and the
-  cross over that. On an upright screen they are in a row, with the cross at the
-  right end and the number over the first. The cross is small, so a tap right beside
-  it counts as well.
+  there but cannot be pressed. It is always as large, and in the middle of the whole
+  screen from left to right, also where a camera is let into that. The cross, which puts
+  everything back, is at the right end, and the second button is right beside it. All of
+  that was asked for. The buttons are low, so a tap right beside one counts as well.
 - A card that can be bought and could be reserved as well has "Buy" as its
   first button and "Reserve" as the second. The second makes no move: it changes
   what is about to be done, and the two buttons change places. The move is made
@@ -303,8 +307,9 @@ to the visual design.
   patrons beyond them. Cards without points are not shown, and "No points"
   stands by the hand of a player with nothing that scores. A tap anywhere
   puts them all back. It is there at any time, whoever is to move, and
-  changes nothing about the turn: what is staged stays staged. Only the buttons
-  there and the number of tokens are gone meanwhile, as the cards lie over them.
+  changes nothing about the turn: what is staged stays staged. Only the buttons for
+  that and the number of tokens are gone meanwhile, as the cards would lie over some of
+  them.
 - The cards that score lie in line across the players: a tier begins at the
   same distance from the hands for all of them. In a fan each card leaves the
   points of the one under it to be seen, and those with the most points come
@@ -550,7 +555,7 @@ piles, and vessels stand in clusters.
   well.
 - A theme is dark or light throughout. Words are the same colour whatever they
   are on, but for those on buttons and labels, which may have others.
-- The number of tokens among the buttons looks different with something staged,
+- The number of tokens beside what is staged looks different with something staged,
   and again when it is over ten.
 
 ### Starlight
@@ -1090,8 +1095,11 @@ was, for looking at the game with nothing printed on it.
 - The patrons need little room in all that. How large they are is found out after it, with
   cards of the size that they have by then (`_Search._withLargerTiles`). That goes through
   how many of them are side by side and whether the first is beside the buttons in the
-  corner, and takes the best balance of them and the tokens. So a change there never makes
-  a card any smaller.
+  corner, and takes the best balance of them and the tokens. Of those that are about as
+  good it takes the one that lets the cards lie the furthest apart. So a change there never
+  makes a card any smaller.
+- Where the hands are at the left, how large they are goes by the screen and by how many
+  play, and by nothing that a look says. That is what makes them the same in all of them.
 - The ranks of the clusters are far enough apart for nothing to be hidden, if there is room
   for that. If there is not, they are only as much closer as it takes (`Clusters.spread`),
   and never so close that their feet would touch. That is only for tokens that are no wider
@@ -1250,9 +1258,13 @@ was, for looking at the game with nothing printed on it.
 - What is staged belongs to a player: `BoardLayout.stages` has the spots for each
   (`StageSpots`), and the places `OnStage` (the card), `WithStaged` (the wild token next
   to it) and `AmongStaged` (one of the three tokens) name the player. The spots are
-  fixed, and the same for everyone but in a strip beside the hands. The buttons are the
-  same for everyone (`BoardLayout.buttons`), and so is the place of the number of tokens
-  among them, which `StagingArea` draws as well.
+  fixed, and the same for everyone but in a strip beside the hands. The number of tokens
+  has its spot among them. The buttons are the same for everyone (`BoardLayout.buttons`).
+  What counts for each is more than what is seen of it (`BoardLayout.reachOf`): down to
+  the edge of the screen, but not over anything on the table. `StagingArea` draws the
+  buttons and the number.
+- `BoardLayout` knows only the part of the screen that is free of a camera. So it has to be
+  told where the middle of the whole screen is, for the button that makes the move.
 - `OverTable` is what there is to look at over the table: reserved cards, a
   deck, or the choice of tokens to give back (`HandBack`). It lies over the
   table and the staging area and under the hands, which is why the hands are
@@ -1278,7 +1290,7 @@ was, for looking at the game with nothing printed on it.
   not wait for the pieces. The places to tap are see-through and lie under the
   pieces, which let taps through. The exceptions are the things that wait
   for a move to be carried out: the mark of the player to move, whose tokens
-  are counted over the buttons, the button to skip a turn, what is said of the
+  are counted beside what is staged, the button to skip a turn, what is said of the
   final round, and sheets.
 - The sheets that come up over the game are in `sheets.dart`: the choice of a
   patron, the end of the game, the menu and the choice of a theme. Each is
@@ -1546,7 +1558,8 @@ was, for looking at the game with nothing printed on it.
   a high pile is seen beyond where it stands. Leave room for that at the
   edges, and make a pile's place to tap reach as far as the pile is seen.
 - On a phone on its side, height is what there is least of. Whatever is put
-  above or below the table makes every card smaller, so there is nothing.
+  above or below the table makes every card smaller. So there is nothing but the row of
+  the buttons, which was asked for.
 - In a widget test, `labelled` goes on finding what was read out before and
   has since been covered by a notice laid over it. To check that something
   is no longer read out, go by `spoken`, which gives what a screen reader is
