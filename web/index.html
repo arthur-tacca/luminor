@@ -64,6 +64,18 @@
     @media (prefers-reduced-motion: reduce) {
       #loading svg { animation: none; }
     }
+
+    /* Plain on purpose, and in the letters that the device has: see below. */
+    #refresh { display: none; }
+    #refresh[open] {
+      box-sizing: border-box; width: 100%; height: 100%; max-width: none; max-height: none;
+      margin: 0; padding: 16px; border: 0;
+      display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px;
+      background: #123f4b; color: #fff; font: 18px system-ui, sans-serif; text-align: center;
+    }
+    #refresh p { margin: 0; }
+    #refresh strong { font-size: 24px; }
+    #refresh button { margin-top: 12px; padding: 12px 40px; font: inherit; }
   </style>
 </head>
 <body>
@@ -149,9 +161,61 @@
       </g>
     </svg>
   </div>
+  <dialog id="refresh">
+    <p><strong>Please refresh the page to carry on.</strong></p>
+    <p>Your game is saved.</p>
+    <button>Refresh</button>
+  </dialog>
   <script>
-    addEventListener('flutter-first-frame',
-      () => document.getElementById('loading').remove(), { once: true });
+    {
+      /*
+        Asks for a refresh, over everything, where nothing else will help. The
+        game takes no part in that, as it may be unable to start, or to draw.
+      */
+      const message = document.getElementById('refresh');
+      const askForRefresh = () => { if (!message.open) message.showModal(); };
+      const refresh = () => location.reload();
+      message.querySelector('button').addEventListener('click', refresh);
+      // Escape closes it as well, and so does going back on a phone.
+      message.addEventListener('close', refresh);
+
+      /*
+        A phone may take the graphics memory away from a page that is in the
+        background. The game goes on drawing when it is come back to, but most
+        of its pictures are gone: what was under them is seen instead.
+      */
+      for (const canvas of [self.OffscreenCanvas, self.HTMLCanvasElement]) {
+        const getContext = canvas?.prototype.getContext;
+        if (!getContext) continue;
+        canvas.prototype.getContext = function (...asked) {
+          this.addEventListener('webglcontextlost', askForRefresh);
+          return getContext.apply(this, asked);
+        };
+      }
+
+      /*
+        A browser may show this page as it kept it, although there is a newer
+        one. The files that it names are then no longer there.
+      */
+      const fetchAny = self.fetch;
+      self.fetch = async (...asked) => {
+        const answer = await fetchAny(...asked);
+        if (answer.status === 404 && answer.url.startsWith(location.origin)) askForRefresh();
+        return answer;
+      };
+
+      // Whatever else goes wrong may do no harm. So it is given time to start.
+      let waiting;
+      const wait = () => { waiting ??= setTimeout(askForRefresh, 5000); };
+      addEventListener('error', wait, true);
+      addEventListener('unhandledrejection', wait);
+      addEventListener('flutter-first-frame', () => {
+        removeEventListener('error', wait, true);
+        removeEventListener('unhandledrejection', wait);
+        clearTimeout(waiting);
+        document.getElementById('loading').remove();
+      }, { once: true });
+    }
   </script>
 
   <!--

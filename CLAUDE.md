@@ -455,6 +455,13 @@ to the visual design.
   either way up. So it has neither that invitation nor that button. Going back,
   in the way that Android has for it, leaves the app from anywhere in it. The
   game is kept, as ever.
+- Where nothing but a refresh will help, the page asks for one: "Please refresh the page
+  to carry on", with a button that does it. That was asked for. It covers everything and
+  is plain, in no theme, as the game may be unable to draw anything. That happens when a
+  phone has taken the pictures away from the page while it was in the background: what is
+  under them was seen instead then, the game under the invitation to full screen. It also
+  happens when a browser shows the page as it kept it, and there has been a newer one
+  since. A game goes on afterwards as it was, but for what was staged.
 - How large words and figures are goes by the screen alone. That somebody has
   larger letters set on their phone changes nothing.
 - Holding the cog down, instead of tapping it, brings up the themes there are.
@@ -986,6 +993,11 @@ was, for looking at the game with nothing printed on it.
   the screen are put away by `MainActivity`, and the manifest is what keeps it
   on its side. Those two are all that is the app's alone: nothing in `lib/` asks
   whether it is in the app.
+- What asks for a refresh is in `web/index.html`, and is all HTML: the game has no part in
+  it and knows nothing of it. It comes up when what the game is drawn with is lost
+  (`webglcontextlost`), when a file of the page is no longer there (404), as every file has
+  another name once it is changed, or when something has gone wrong and nothing has been
+  drawn five seconds later.
 - The invitation is also where a page offers the app. Whether it does is
   `AndroidApp.isOffered`, which goes by the page being in a browser on Android.
   `AndroidApp.download` opens the address of the newest release in a frame that
@@ -1335,7 +1347,8 @@ was, for looking at the game with nothing printed on it.
   the browser check also opens the page as a phone would, for the invitation
   to full screen, the button for it and the offer of the Android app, which it
   does not really fetch. That is a phone only in what the page is told: no real
-  one is tried.
+  one is tried. Nor has the message that asks for a refresh been seen on one. The
+  browser check takes from a page what it is drawn with, and from another its files.
 - The Android app is drawn by another engine (Impeller) than the page is in a
   browser (Skia). After a change to how a look draws, have a test make pictures
   of the same screens with `flutter test --enable-impeller` and without. They are
@@ -1411,6 +1424,14 @@ was, for looking at the game with nothing printed on it.
   when the page loads: until then another tab may still be changing it.
   Reloading the tab that has the game gives the lock up, so a tab that was
   waiting gets the game and the reloaded one waits.
+- Where there is a graphics chip, the browser keeps most pictures of the game in its
+  memory. When that is taken away, Flutter gets itself something new to draw on, but not
+  the pictures again. It draws nothing in their place and reports no error. Without such a
+  chip, as in the cloud environment, they are all still there afterwards. To see it there
+  the browser has to be told that it has one (`--use-gl=angle --use-angle=gl-egl
+  --ignore-gpu-blocklist --enable-gpu-rasterization`, with `LIBGL_ALWAYS_SOFTWARE=1` and
+  `EGL_PLATFORM=surfaceless` in its environment). Then have it end the process that draws
+  (`Browser.crashGpuProcess`), and change the size of the page a little.
 - With a screen reader on, each thing that is spoken is an element of the
   page in the browser, and the box being typed in is one of them. If that
   element is moved among its neighbours, or put into another, the browser

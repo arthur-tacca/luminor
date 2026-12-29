@@ -1006,6 +1006,55 @@ async function main() {
     await tablet.close();
   }
 
+  // ---- where only a refresh will help: the page has lost its graphics, as may happen while
+  // a phone has it in the background, or it is an old one whose files are gone
+  {
+    const later = await browser.newContext({ viewport: { width, height } });
+    await later.addInitScript(chosenBefore, look);
+    await later.addInitScript(() => {
+      window.firstFrame = false;
+      window.addEventListener('flutter-first-frame', () => { window.firstFrame = true; });
+      // What the game is drawn on is nowhere to be found on the page.
+      window.drawnWith = null;
+      for (const canvas of [OffscreenCanvas, HTMLCanvasElement]) {
+        const getContext = canvas.prototype.getContext;
+        canvas.prototype.getContext = function (...asked) {
+          const given = getContext.apply(this, asked);
+          if (/^webgl/.test(asked[0])) window.drawnWith = given;
+          return given;
+        };
+      }
+    });
+    const tab = await later.newPage();
+    const asks = () => tab.evaluate(() => {
+      const message = document.getElementById('refresh');
+      return message.open ? message.innerText.replace(/\s*\n\s*/g, ' | ') : null;
+    });
+    const asksSoon = async () => {
+      for (let waited = 0; waited < 8000 && (await asks()) === null; waited += 200) await sleep(200);
+      return asks();
+    };
+    const words = 'Please refresh the page to carry on. | Your game is saved. | Refresh';
+    await tab.goto(url);
+    await open(tab);
+    const start = await find(/^Start game$/, tab);
+    await tab.mouse.click(start.x, start.y);
+    for (let waited = 0; waited < 8000 && !(await labels(tab)).some((label) => /, to play:/.test(label)); waited += 200) await sleep(200);
+    const stood = await position(tab);
+    expect(stood.length > 0 && (await asks()) === null, 'while all is well nothing asks for a refresh');
+    await tab.evaluate(() => window.drawnWith.getExtension('WEBGL_lose_context').loseContext());
+    expect((await asksSoon()) === words, `a page that has lost its graphics asks for one: ${await asks()}`);
+    if (shots) await tab.screenshot({ path: path.join(shots, `21-refresh-${tag}.png`) });
+    await tab.click('#refresh button');
+    await tab.waitForFunction(() => !document.getElementById('refresh').open);
+    await open(tab);
+    expect((await position(tab)) === stood && (await asks()) === null, 'and at a tap it is back, with the game as it was');
+    await later.route(/main\.dart\.[0-9a-f]+\.(wasm|js)$/, (route) => route.fulfill({ status: 404 }));
+    await tab.reload();
+    expect((await asksSoon()) === words, 'an old page, whose files are gone, asks for a refresh as well');
+    await later.close();
+  }
+
   expect(loaded.every((kind) => kind === (forceJs ? 'js' : 'wasm')) && loaded.length > 0,
     `the ${forceJs ? 'JavaScript' : 'WebAssembly'} build was the one loaded`);
   expect(elsewhere.size === 0, 'nothing was requested from another site ' + [...elsewhere].join(' '));
