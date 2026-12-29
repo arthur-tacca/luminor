@@ -878,7 +878,9 @@ token is the thing itself and no picture of it on a chip.
   be sharp at 16 points across.
 - While the page loads, the barrels float on the sea, simply drawn, and a wave goes along
   under them: those of the resources, in their order, and then a doubloon for the wild
-  token.
+  token. Their rims are narrower there than in the game, with wood to be seen inside, and
+  the blue one has no light edge. That was asked for: for a while they were drawn like the
+  ones in the game.
 
 ### Bazaar
 
