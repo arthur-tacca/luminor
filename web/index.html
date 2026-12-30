@@ -70,12 +70,11 @@
     #refresh[open] {
       box-sizing: border-box; width: 100%; height: 100%; max-width: none; max-height: none;
       margin: 0; padding: 16px; border: 0;
-      display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px;
+      display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 24px;
       background: #123f4b; color: #fff; font: 18px system-ui, sans-serif; text-align: center;
     }
-    #refresh p { margin: 0; }
-    #refresh strong { font-size: 24px; }
-    #refresh button { margin-top: 12px; padding: 12px 40px; font: inherit; }
+    #refresh p { margin: 0; font-size: 24px; font-weight: bold; }
+    #refresh button { padding: 12px 40px; font: inherit; }
 
     /*
       Flutter describes the game to a screen reader once it is asked to. On a
@@ -176,8 +175,7 @@
     </svg>
   </div>
   <dialog id="refresh">
-    <p><strong>Please refresh the page to carry on.</strong></p>
-    <p>Your game is saved.</p>
+    <p>Refresh to continue</p>
     <button>Refresh</button>
   </dialog>
   <script>

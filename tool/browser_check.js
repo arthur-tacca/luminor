@@ -1057,7 +1057,7 @@ async function main() {
       for (let waited = 0; waited < 8000 && (await asks()) === null; waited += 200) await sleep(200);
       return asks();
     };
-    const words = 'Please refresh the page to carry on. | Your game is saved. | Refresh';
+    const words = 'Refresh to continue | Refresh';
     await tab.goto(url);
     await open(tab);
     const start = await find(/^Start game$/, tab);

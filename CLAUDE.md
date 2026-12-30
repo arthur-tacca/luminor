@@ -522,13 +522,15 @@ to the visual design.
   either way up. So it has neither that invitation nor that button. Going back,
   in the way that Android has for it, leaves the app from anywhere in it. The
   game is kept, as ever.
-- Where nothing but a refresh will help, the page asks for one: "Please refresh the page
-  to carry on", with a button that does it. That was asked for. It covers everything and
-  is plain, in no theme, as the game may be unable to draw anything. That happens when a
-  phone has taken the pictures away from the page while it was in the background: what is
-  under them was seen instead then, the game under the invitation to full screen. It also
-  happens when a browser shows the page as it kept it, and there has been a newer one
-  since. A game goes on afterwards as it was, but for what was staged.
+- Where nothing but a refresh will help, the page asks for one: "Refresh to continue", with
+  a button "Refresh" that does it. That was asked for, and that nothing else is said there:
+  at first it was "Please refresh the page to carry on.", with a second line to say that
+  the game is saved. It covers everything and is plain, in no theme, as the game may be
+  unable to draw anything. That happens when a phone has taken the pictures away from the
+  page while it was in the background: what is under them was seen instead then, the game
+  under the invitation to full screen. It also happens when a browser shows the page as it
+  kept it, and there has been a newer one since. A game goes on afterwards as it was, but
+  for what was staged.
 - No finger switches on what a screen reader is given. On a phone a tap on the very middle
   of the page did, among the first few of a visit. That tap was lost, and from then on one
   on the tokens could take from another stack than the one that was seen there. It was
