@@ -13,6 +13,7 @@ import 'game_screen.dart';
 import 'kept.dart';
 import 'looks/look.dart';
 import 'looks/looks.dart';
+import 'looks/retries.dart';
 import 'notices.dart';
 import 'pulse.dart';
 import 'setup_screen.dart';
@@ -153,17 +154,40 @@ class _LuminorAppState extends State<LuminorApp> {
   late Pulse _pulse = widget.pulse;
   late bool _cardLights = widget.last.cardLights;
 
+  /// How often the look had been given what it draws with when all of this was
+  /// last drawn.
+  int _fetched = 0;
+  final Retries _retries = Retries();
+  late final AppLifecycleListener _sight;
+
   @override
   void initState() {
     super.initState();
-    _drawAgainWhenReady();
+    _fetched = _look.fetched;
+    Look.arrivals.addListener(_drawAgain);
+    _sight = AppLifecycleListener(
+      onHide: () => _retries.resting = true,
+      onShow: () => _retries.resting = false,
+    );
+    _fetch();
+  }
+
+  @override
+  void dispose() {
+    _sight.dispose();
+    _retries.dispose();
+    Look.arrivals.removeListener(_drawAgain);
+    super.dispose();
   }
 
   /// Gives everything another look, which is kept for the next visit.
   void _choose(Look look) {
     widget.kept.keepLook(look.id);
-    setState(() => _look = look);
-    _drawAgainWhenReady();
+    setState(() {
+      _look = look;
+      _fetched = look.fetched;
+    });
+    _fetch();
   }
 
   /// Has the lights in the tokens go up and down in another way, and keeps that
@@ -179,13 +203,15 @@ class _LuminorAppState extends State<LuminorApp> {
     setState(() => _cardLights = cardLights);
   }
 
-  /// A look draws with what it has at once, and with all its pictures as soon
-  /// as they are there.
-  void _drawAgainWhenReady() {
-    if (_look.isReady) return;
-    _look.ready.then((_) {
-      if (mounted) setState(() {});
-    });
+  /// Asks the look for what it draws with: for all of that at first, and again
+  /// for whatever did not come, should it have been left short of something.
+  void _fetch() => _look.isReady ? _look.again() : _look.ready;
+
+  /// A look draws with what it has at once, and with its pictures as soon as
+  /// they are there, also where some of them come later than the rest.
+  void _drawAgain() {
+    if (_look.fetched == _fetched) return;
+    setState(() => _fetched = _look.fetched);
   }
 
   @override

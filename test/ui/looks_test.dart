@@ -22,6 +22,7 @@ import 'package:luminor/ui/looks/look.dart';
 import 'package:luminor/ui/looks/looks.dart';
 import 'package:luminor/ui/looks/plunder.dart';
 import 'package:luminor/ui/looks/prototype.dart';
+import 'package:luminor/ui/looks/retries.dart';
 import 'package:luminor/ui/looks/starlight.dart';
 import 'package:luminor/ui/looks/ultraviolet.dart';
 import 'package:luminor/ui/looks/vessels.dart';
@@ -40,6 +41,28 @@ class Late extends Prototype {
   Future<void> load() => arrive.future;
 }
 
+/// A look that is left short of something each time it asks, for as long as it
+/// is [lacking]. It takes down how often it [asked].
+class Short extends Prototype {
+  bool lacking = true;
+  int asked = 0;
+  bool _short = false;
+  int _held = 0;
+
+  @override
+  bool get isShort => _short;
+
+  @override
+  int get held => _held;
+
+  @override
+  Future<void> load() async {
+    asked++;
+    _short = lacking;
+    if (!lacking) _held++;
+  }
+}
+
 /// How to get each look there is with none of its pictures there yet, by its
 /// id. A new look is to be added here as well.
 final Map<String, Look Function()> fresh = {
@@ -54,11 +77,13 @@ final Map<String, Look Function()> fresh = {
 };
 
 /// Has [look] fetch its pictures, and returns the files it asked for.
-/// Those that are among [missing] are not there.
+/// Those that are among [missing] are not there. It can also be asked
+/// [again], for what did not come the last time.
 Future<Set<String>> fetchedBy(
   WidgetTester tester,
   Look look, {
   bool Function(String file)? missing,
+  bool again = false,
 }) async {
   final asked = <String>{};
   final messenger = tester.binding.defaultBinaryMessenger;
@@ -70,7 +95,7 @@ Future<Set<String>> fetchedBy(
     return ByteData.sublistView(file.readAsBytesSync());
   });
   addTearDown(() => messenger.setMockMessageHandler('flutter/assets', null));
-  await tester.runAsync(() => look.ready);
+  await tester.runAsync(() => again ? look.again() : look.ready);
   return asked;
 }
 
@@ -764,6 +789,148 @@ void main() {
     expect(waited, isTrue);
   });
 
+  testWidgets('a look that was left short of pictures asks again for those '
+      'that did not come, one of them first, and for no others', (
+    tester,
+  ) async {
+    final look = Plunder();
+    bool avatar(String file) => file.contains('/avatar-');
+    final all = await fetchedBy(tester, look, missing: avatar);
+    final lost = all.where(avatar).toSet();
+    expect(lost.length, greaterThan(1));
+    // It has done what it can, and says that this was not all.
+    expect(look.isReady, isTrue);
+    expect(look.isShort, isTrue);
+    expect(look.fetched, 1);
+
+    // One is asked for by itself. While that does not come the others are
+    // left alone, and there is nothing to draw again.
+    final inVain = await fetchedBy(tester, look, missing: avatar, again: true);
+    expect(inVain, hasLength(1));
+    expect(lost, containsAll(inVain));
+    expect(look.isShort, isTrue);
+    expect(look.fetched, 1);
+
+    // When it comes, so do all the others.
+    expect(await fetchedBy(tester, look, again: true), lost);
+    expect(look.isShort, isFalse);
+    expect(look.fetched, 2);
+    expect(await fetchedBy(tester, look, again: true), isEmpty);
+    expect(look.fetched, 2);
+  });
+
+  testWidgets('a single picture that did not come is asked for again like '
+      'any other, and a look that is short of nothing asks for nothing', (
+    tester,
+  ) async {
+    const title = 'assets/looks/bazaar/title.webp';
+    final look = Bazaar();
+    // Not before it has been asked for anything at all.
+    expect(await fetchedBy(tester, look, again: true), isEmpty);
+    expect(look.isReady, isFalse);
+
+    await fetchedBy(tester, look, missing: (file) => file == title);
+    expect(look.isShort, isTrue);
+    expect(await fetchedBy(tester, look, again: true), {title});
+    expect(look.isShort, isFalse);
+    expect(look.fetched, 2);
+
+    final whole = Bazaar();
+    await fetchedBy(tester, whole);
+    expect(whole.isShort, isFalse);
+    expect(await fetchedBy(tester, whole, again: true), isEmpty);
+    expect(whole.fetched, 1);
+  });
+
+  testWidgets('what Ultraviolet has of the pictures of Starlight is asked for '
+      'again by whichever of the two is', (tester) async {
+    bool shared(String file) => file.contains('starlight/back-');
+    final starlight = Starlight();
+    final ultraviolet = Ultraviolet(starlight);
+    final asked = await fetchedBy(tester, ultraviolet, missing: shared);
+    final lost = asked.where(shared).toSet();
+    expect(lost, isNotEmpty);
+    expect(ultraviolet.isShort, isTrue);
+    expect(await fetchedBy(tester, ultraviolet, again: true), lost);
+    expect(ultraviolet.isShort, isFalse);
+    // Starlight has them as well then.
+    expect(await fetchedBy(tester, starlight), isNot(containsAll(lost)));
+    expect(starlight.isShort, isFalse);
+  });
+
+  testWidgets('a look that was left short of something is asked again by '
+      'itself, after ever longer, until it has all of it', (tester) async {
+    final whole = Short()..lacking = false;
+    final short = Short();
+    final never = Short();
+    final retries = Retries([whole, short, never]);
+    addTearDown(retries.dispose);
+    unawaited(whole.ready);
+    unawaited(short.ready);
+    await tester.pump();
+    expect((whole.asked, short.asked, never.asked), (1, 1, 0));
+
+    // After 2 seconds, and then after 4, 8 and 16 more, and from there on
+    // every 30.
+    var asked = 1;
+    for (final pause in [...Retries.pauses, 30, 30]) {
+      await tester.pump(Duration(seconds: pause - 1));
+      expect(short.asked, asked, reason: 'before $pause seconds are over');
+      await tester.pump(const Duration(seconds: 1));
+      expect(short.asked, ++asked, reason: 'after $pause seconds');
+    }
+    expect(asked, 8);
+
+    // What was missing comes, and that is the end of it. The next time that
+    // something is missing it begins with the short pauses again.
+    short.lacking = false;
+    await tester.pump(const Duration(seconds: 30));
+    expect(short.asked, 9);
+    expect(short.isShort, isFalse);
+    await tester.pump(const Duration(minutes: 10));
+    expect(short.asked, 9);
+
+    // One that is short of nothing is left alone, and so is one that nobody
+    // has asked for anything yet.
+    expect((whole.asked, never.asked), (1, 0));
+    never.lacking = true;
+    unawaited(never.ready);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    expect(never.asked, 2);
+  });
+
+  testWidgets('nothing is asked for again while nobody can see it, and it is '
+      'at once when somebody can', (tester) async {
+    final short = Short();
+    final retries = Retries([short]);
+    addTearDown(retries.dispose);
+    unawaited(short.ready);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(seconds: 4));
+    expect(short.asked, 3);
+
+    retries.resting = true;
+    await tester.pump(const Duration(minutes: 10));
+    expect(short.asked, 3);
+
+    // Whoever comes back may well have a network again. If not, it goes on
+    // from the short pauses.
+    retries.resting = false;
+    await tester.pump();
+    expect(short.asked, 4);
+    await tester.pump(const Duration(seconds: 2));
+    expect(short.asked, 5);
+    await tester.pump(const Duration(seconds: 4));
+    expect(short.asked, 6);
+
+    // Once it is done with, there is nothing left that would ask.
+    retries.dispose();
+    await tester.pump(const Duration(minutes: 10));
+    expect(short.asked, 6);
+  });
+
   test('a light spreads evenly round the ends of something thin', () async {
     const place = Rect.fromLTWH(30, 30, 80, 8);
     const scale = 4;
@@ -841,9 +1008,25 @@ void main() {
     await tester.pump();
     await show(of: 2, size: const Size(60, 40), look: late_);
     expect(drawn, 5);
+    // Some may come later than the rest. It is drawn again when they have, and
+    // not when they were asked for in vain.
+    final short = Short();
+    unawaited(short.ready);
+    await tester.pump();
+    await show(of: 2, size: const Size(60, 40), look: short);
+    expect(drawn, 6);
+    unawaited(short.again());
+    await tester.pump();
+    await show(of: 2, size: const Size(60, 40), look: short);
+    expect(drawn, 6);
+    short.lacking = false;
+    unawaited(short.again());
+    await tester.pump();
+    await show(of: 2, size: const Size(60, 40), look: short);
+    expect(drawn, 7);
     // And there is nothing to draw where there is no room.
     await show(of: 3, size: Size.zero);
-    expect(drawn, 5);
+    expect(drawn, 7);
     expect(tester.takeException(), isNull);
   });
 

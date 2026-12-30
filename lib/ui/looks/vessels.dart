@@ -23,6 +23,7 @@ import 'pictures.dart';
 abstract class VesselLook extends Look {
   VesselLook(this.pictures);
 
+  @override
   final Pictures pictures;
 
   /// What is on the cards, by tier. There is a picture of each in the light of

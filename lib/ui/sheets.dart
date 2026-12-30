@@ -404,13 +404,21 @@ class _LooksSheetState extends State<LooksSheet> {
   @override
   void initState() {
     super.initState();
-    // Until now only the one that is in use has had to have its pictures.
+    // Until now only the one that is in use has had to have its pictures. One
+    // that was left short of some is asked for those again.
     for (final look in looks) {
-      look.ready.then((_) {
-        if (mounted) setState(() {});
-      });
+      look.isReady ? look.again() : look.ready;
     }
+    Look.arrivals.addListener(_drawAgain);
   }
+
+  @override
+  void dispose() {
+    Look.arrivals.removeListener(_drawAgain);
+    super.dispose();
+  }
+
+  void _drawAgain() => setState(() {});
 
   @override
   Widget build(BuildContext context) {

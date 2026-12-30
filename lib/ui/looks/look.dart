@@ -8,6 +8,7 @@ import '../clusters.dart';
 import '../pictured.dart';
 import '../shade.dart';
 import 'looks.dart';
+import 'pictures.dart';
 
 /// How letters and figures are drawn: their colour, and the colour of a line
 /// round each, or null for none.
@@ -38,14 +39,59 @@ abstract class Look {
 
   // ---- getting ready
 
-  Future<void>? _loading;
-  bool _ready = false;
+  static final ValueNotifier<int> _arrivals = ValueNotifier<int>(0);
 
-  /// Whether everything it draws with is there.
-  bool get isReady => _ready;
+  /// Says when any look has been answered: given what it asked for, or as much
+  /// of that as came, which may be nothing. For one that was left short of
+  /// something that is more than once: see [again].
+  static Listenable get arrivals => _arrivals;
+
+  Future<void>? _loading;
+  Future<void>? _asking;
+  int _fetched = 0;
+
+  /// The pictures it draws with, where it has any.
+  Pictures? get pictures => null;
+
+  /// Whether it has been given what it draws with, or as much of that as came.
+  bool get isReady => _fetched > 0;
+
+  /// How often it has been given something. Whatever is drawn with it is drawn
+  /// again each time.
+  int get fetched => _fetched;
+
+  /// Whether some of what it asked for did not come.
+  bool get isShort => pictures?.isShort ?? false;
+
+  /// How much of what it draws with is there. That only tells whether more
+  /// has come.
+  @protected
+  int get held => pictures?.held ?? 0;
 
   /// Fetches whatever it draws with, once however often it is asked for.
-  Future<void> get ready => _loading ??= load().then((_) => _ready = true);
+  Future<void> get ready => _loading ??= load().then((_) {
+    _fetched++;
+    _arrivals.value++;
+  });
+
+  /// Asks again for whatever did not come. Nothing is asked for before it has
+  /// been asked at all, while it is being asked, or when it is short of nothing.
+  Future<void> again() {
+    if (!isReady || !isShort) return Future<void>.value();
+    return _asking ??= _askAgain();
+  }
+
+  Future<void> _askAgain() async {
+    final had = held;
+    try {
+      await load();
+    } finally {
+      _asking = null;
+    }
+    // Where nothing has come there is nothing to draw again.
+    if (held != had) _fetched++;
+    _arrivals.value++;
+  }
 
   /// Waits for all that, but not for ever: a network that is stuck is not to
   /// keep anyone from playing.
@@ -393,23 +439,23 @@ class LookScope extends InheritedWidget {
     required this.look,
     this.onChoose,
     required super.child,
-  }) : _isReady = look.isReady;
+  }) : _fetched = look.fetched;
 
   final Look look;
 
   /// Gives everything another look, from now on.
   final ValueChanged<Look>? onChoose;
 
-  /// Whether the look had all it draws with when this was built. Everything
-  /// is drawn again when that comes.
-  final bool _isReady;
+  /// How often the look had been given what it draws with when this was built.
+  /// Everything is drawn again when it has been given more.
+  final int _fetched;
 
   static LookScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<LookScope>();
 
   @override
   bool updateShouldNotify(LookScope old) =>
-      old.look != look || old._isReady != _isReady;
+      old.look != look || old._fetched != _fetched;
 }
 
 /// The look that things here have.
@@ -445,7 +491,7 @@ class Drawn extends StatelessWidget {
   Widget build(BuildContext context) {
     final look = lookOf(context);
     final drawing = CustomPaint(
-      painter: _Drawing(look, look.isReady, draw, of, again),
+      painter: _Drawing(look, look.fetched, draw, of, again),
       size: size,
       child: child,
     );
@@ -454,11 +500,11 @@ class Drawn extends StatelessWidget {
 }
 
 class _Drawing extends CustomPainter {
-  _Drawing(this.look, this.isReady, this.draw, this.of, this.again)
+  _Drawing(this.look, this.fetched, this.draw, this.of, this.again)
     : super(repaint: again);
 
   final Look look;
-  final bool isReady;
+  final int fetched;
   final void Function(Look look, Canvas canvas, Size size) draw;
   final Object? of;
   final Listenable? again;
@@ -471,7 +517,7 @@ class _Drawing extends CustomPainter {
   @override
   bool shouldRepaint(_Drawing old) =>
       old.look != look ||
-      old.isReady != isReady ||
+      old.fetched != fetched ||
       old.of != of ||
       old.again != again;
 }

@@ -1078,6 +1078,31 @@ async function main() {
     await later.close();
   }
 
+  // ---- a picture that the network loses is asked for again
+  {
+    const patchy = await browser.newContext({ viewport: { width, height } });
+    await patchy.addInitScript(chosenBefore, look);
+    await patchy.addInitScript(() => {
+      window.firstFrame = false;
+      window.addEventListener('flutter-first-frame', () => { window.firstFrame = true; });
+    });
+    // The first picture that the page asks for does not come the first time.
+    let lost = null;
+    let asked = 0;
+    await patchy.route(/\/looks\/[^/]+\/[^/]+\.webp$/, (route) => {
+      lost ??= route.request().url();
+      if (route.request().url() !== lost) return route.continue();
+      return ++asked === 1 ? route.abort() : route.continue();
+    });
+    const tab = await patchy.newPage();
+    await tab.goto(url);
+    await tab.waitForFunction(() => window.firstFrame, null, { timeout: 60000 });
+    for (let waited = 0; waited < 8000 && asked < 2; waited += 200) await sleep(200);
+    // A look that draws without any pictures has none to lose.
+    expect(lost === null || asked === 2, `a picture that did not come is asked for again by itself (${asked})`);
+    await patchy.close();
+  }
+
   expect(loaded.every((kind) => kind === (forceJs ? 'js' : 'wasm')) && loaded.length > 0,
     `the ${forceJs ? 'JavaScript' : 'WebAssembly'} build was the one loaded`);
   expect(elsewhere.size === 0, 'nothing was requested from another site ' + [...elsewhere].join(' '));

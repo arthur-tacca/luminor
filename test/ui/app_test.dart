@@ -115,6 +115,42 @@ class LateLook extends Prototype {
   }
 }
 
+/// A look that is left short of something each time it asks, for as long as it
+/// is [lacking]. It takes down how often it [asked], and how often it drew a
+/// hand.
+class ShortLook extends Prototype {
+  bool lacking = true;
+  int asked = 0;
+  int drewHands = 0;
+  bool _short = false;
+  int _held = 0;
+
+  @override
+  String get id => 'short';
+
+  @override
+  String get name => 'Short';
+
+  @override
+  bool get isShort => _short;
+
+  @override
+  int get held => _held;
+
+  @override
+  Future<void> load() async {
+    asked++;
+    _short = lacking;
+    if (!lacking) _held++;
+  }
+
+  @override
+  void panel(Canvas canvas, Size size, {required bool marked}) {
+    drewHands++;
+    super.panel(canvas, size, marked: marked);
+  }
+}
+
 /// A look with lights. It takes down how strong the one of each kind was
 /// whenever that was drawn, as it falls on the table and in the token, how
 /// strong all those on the cards were, and how often a card was drawn.
@@ -4139,6 +4175,110 @@ void main() {
       await tester.pumpAndSettle();
       expect(late_.drewHandsWith, isNotEmpty);
       expect(late_.drewHandsWith, everyElement(isTrue));
+    });
+
+    testWidgets('one that was left short of some pictures is asked for them '
+        'again after a while, and all is drawn again once they have come', (
+      tester,
+    ) async {
+      final short = ShortLook();
+      looks.add(short);
+      addTearDown(() => looks.remove(short));
+      await pumpApp(tester, look: 'short', savedGame: game(['Ann', 'Bob']));
+      await tester.pumpAndSettle();
+      expect(lookNow(tester), short);
+      final drawn = short.drewHands;
+      expect(drawn, greaterThan(0));
+
+      // After 2 seconds, then after 4, 8, 16 and 30 more: that is a minute.
+      // Nothing came, so there was nothing to draw again.
+      await tester.pump(const Duration(seconds: 61));
+      await tester.pumpAndSettle();
+      expect(short.asked, 6);
+      expect(short.drewHands, drawn);
+
+      short.lacking = false;
+      await tester.pump(const Duration(seconds: 30));
+      await tester.pumpAndSettle();
+      expect(short.asked, 7);
+      expect(short.drewHands, greaterThan(drawn));
+      await tester.pump(const Duration(minutes: 5));
+      expect(short.asked, 7);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('one that is short of pictures is not asked for them while '
+        'the page is behind another, and is at once when that is over', (
+      tester,
+    ) async {
+      final short = ShortLook();
+      looks.add(short);
+      addTearDown(() => looks.remove(short));
+      await pumpApp(tester, look: 'short', savedGame: game(['Ann', 'Bob']));
+      await tester.pumpAndSettle();
+      final asked = short.asked;
+      expect(asked, greaterThan(0));
+
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await tester.pump(const Duration(minutes: 5));
+      expect(short.asked, asked);
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await tester.pump();
+      expect(short.asked, asked + 1);
+      await tester.pump(const Duration(seconds: 2));
+      expect(short.asked, asked + 2);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('one that was left short of pictures is asked again when the '
+        'list of looks comes up, and when it is chosen', (tester) async {
+      final short = ShortLook();
+      looks.add(short);
+      addTearDown(() => looks.remove(short));
+      final handle = tester.ensureSemantics();
+      await pumpApp(tester, savedGame: game(['Ann', 'Bob']));
+      await tester.pumpAndSettle();
+      // Nobody has wanted it yet.
+      expect(short.asked, 0);
+      await holdCog(tester);
+      expect(short.asked, 1);
+      // By itself it is asked again five times in the next minute, and then
+      // not for half a minute.
+      await tester.pump(const Duration(seconds: 61));
+      await tester.pump();
+      expect(short.asked, 6);
+
+      await tapOver(tester, 'Back to game');
+      expect(short.asked, 6);
+      await holdCog(tester);
+      expect(short.asked, 7);
+      await tapOver(tester, 'Theme: Short');
+      expect(lookNow(tester), short);
+      expect(short.asked, 8);
+
+      // One that is short of nothing is asked by neither.
+      short.lacking = false;
+      await tapOver(tester, 'Theme: ${defaultLook.name}');
+      await tapOver(tester, 'Theme: Short');
+      expect(short.asked, 9);
+      expect(short.isShort, isFalse);
+      await tapOver(tester, 'Theme: ${defaultLook.name}');
+      await tapOver(tester, 'Theme: Short');
+      await tapOver(tester, 'Back to game');
+      await holdCog(tester);
+      expect(short.asked, 9);
+      expect(tester.takeException(), isNull);
+      handle.dispose();
     });
 
     testWidgets('one with clusters has every token taken by a tap on it, where '

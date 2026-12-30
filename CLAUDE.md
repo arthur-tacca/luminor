@@ -538,6 +538,15 @@ to the visual design.
   three. In the others no screen reader could ask for it either, or a tap was right with
   it on as well. So a screen reader can still ask, which has not been tried with a real one,
   and all is as it was for one that has.
+- A picture that does not come is asked for again. A network may lose one, and when the
+  list of themes is brought up with no network, none of those of the other themes come.
+  Each theme that is short of some asks again by itself: 2 seconds later, then after 4, 8
+  and 16 more, and from there on every 30, but not while the page is behind another. It
+  also asks at once when the game opens with it, when it is chosen, when the list of themes
+  comes up and when the page is on show again. All of that was asked for. Before, whatever
+  did not come the first time was missing until the page was opened again. It was chosen
+  out of three: the third way was to go by the browser saying that the network is back,
+  which does nothing for a single picture that was lost.
 - How large words and figures are goes by the screen alone. That somebody has
   larger letters set on their phone changes nothing.
 - Holding the cog down, instead of tapping it, brings up the themes there are.
@@ -1337,6 +1346,18 @@ was, for looking at the game with nothing printed on it.
   just been chosen are still on their way. Everything is drawn again when they
   come. The tests of the whole app have them there from the start, and those of
   single pieces go without.
+- Some may come later than the rest, so that is not once and for all: everything is drawn
+  again each time that a look has been given something (`Look.fetched`). A look knows
+  whether any that it asked for did not come (`Look.isShort`), and asks for those alone
+  when it is told to (`Look.again`). The app tells the one that is chosen, the list of
+  looks tells all of them when it comes up, and `Retries` tells those that are short of
+  something after a while. That goes by `Look.arrivals`, which says when any look has been
+  answered, also with nothing. A look that got nothing has nothing drawn again, as all that
+  lies still on the table is pictures that would have to be made anew.
+- Where more than one picture did not come, one of them is asked for by itself first, and
+  the others only if it comes (`Pictures.fetch`). So a network that is still down is asked
+  for one thing each time and not for hundreds. The browser check loses a picture on
+  purpose, and sees that it is asked for again.
 - The pictures of Starlight, Ultraviolet, Homespun, Plunder and Bazaar are made in
   `tool/art`, out of models that are written down in Python and rendered with
   Blender. The pictures themselves are in the repository, so that is only needed for

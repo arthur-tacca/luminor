@@ -28,6 +28,9 @@ class Homespun extends Look {
   final Pictures _pictures = Pictures('assets/looks/homespun');
 
   @override
+  Pictures get pictures => _pictures;
+
+  @override
   String get id => 'homespun';
 
   @override

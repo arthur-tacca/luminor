@@ -39,6 +39,7 @@ class Starlight extends Look {
   String get name => 'Starlight';
 
   @protected
+  @override
   final Pictures pictures;
 
   /// What is on the cards, by tier: the lamps being made, what they become a

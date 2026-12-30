@@ -27,16 +27,40 @@ class Pictures {
   final Map<String, ui.Image> _all = {};
   final Map<String, Future<void>> _asked = {};
 
+  /// Those that were asked for and did not come.
+  final Set<String> _lost = {};
+
+  /// Whether any that was asked for did not come.
+  bool get isShort => _lost.isNotEmpty || (_others?.isShort ?? false);
+
+  /// How many of them are there.
+  int get held => _all.length + (_others?.held ?? 0);
+
   /// Those that a picture of this name is among.
   Pictures _with(String name) =>
       (_isOwn?.call(name) ?? true) ? this : _others!._with(name);
 
   /// Fetches all of these, at the same time, but for any that are there or on
   /// their way already.
-  Future<void> fetch(Iterable<String> names) => names.map((name) {
+  ///
+  /// Where more than one of them did not come the last time, one is asked for
+  /// by itself first, and the others only if that one comes. So a network that
+  /// is still down is asked for one picture, and not for hundreds.
+  Future<void> fetch(Iterable<String> names) async {
+    final all = names.toList();
+    bool isLost(String name) => _with(name)._lost.contains(name);
+    final lost = all.where(isLost).toList();
+    if (lost.length > 1) {
+      await _ask(lost.first);
+      if (isLost(lost.first)) return;
+    }
+    await all.map(_ask).wait;
+  }
+
+  Future<void> _ask(String name) {
     final these = _with(name);
     return these._asked[name] ??= these._fetch(name);
-  }).wait;
+  }
 
   Future<void> _fetch(String name) async {
     try {
@@ -46,9 +70,11 @@ class Pictures {
       );
       _all[name] = (await codec.getNextFrame()).image;
       codec.dispose();
+      _lost.remove(name);
     } on Object {
       // It is drawn without this one, but can be asked for again.
       _asked.remove(name);
+      _lost.add(name);
     }
   }
 

@@ -13,7 +13,8 @@ import 'pictures.dart';
 /// Two sets of printed pieces. Each uses one sheet of portraits for the
 /// discs and tiles, and two sheets with three illustrations per tier each.
 abstract class IllustratedLook extends Look {
-  late final pictures = Pictures('assets/looks/$id');
+  @override
+  late final Pictures pictures = Pictures('assets/looks/$id');
   String get scene;
   String get illustrations;
   List<String> get extraPictures => const [];
