@@ -243,7 +243,7 @@ void main() {
     });
   }
 
-  testWidgets('only some go over their rings in Plunder', (tester) async {
+  testWidgets('all go over their rings in Plunder', (tester) async {
     final look = Plunder();
     await fetchedBy(tester, look);
     final over = <String>{}, beyond = <String>{};
@@ -266,19 +266,7 @@ void main() {
       // The middle of the ring itself is all of one colour.
       if (ring.length > 1) over.add(name);
     }
-    const all = {
-      'bones',
-      'cat',
-      'crab',
-      'dog',
-      'octopus',
-      'parrot',
-      'penguin',
-      'rat',
-      'shark',
-      'turtle',
-      'walrus',
-    };
+    final all = {for (final (name, _) in look.faces) name};
     expect(over, all);
     // They go a little further than the ring does.
     expect(beyond, all);

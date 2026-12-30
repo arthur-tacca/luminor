@@ -62,21 +62,10 @@ class Plunder extends VesselLook {
     ('puffin', Color(0xFFEAB183)),
   ];
 
-  /// Who comes out of the porthole: a hat, ears, a fin, claws, arms, plumes or tusks.
+  /// All of them come out of their porthole: a hat, ears, a fin, claws, arms, plumes or
+  /// tusks.
   @override
-  Set<String> get overRing => const {
-    'bones',
-    'cat',
-    'crab',
-    'dog',
-    'octopus',
-    'parrot',
-    'penguin',
-    'rat',
-    'shark',
-    'turtle',
-    'walrus',
-  };
+  Set<String> get overRing => {for (final (name, _) in faces) name};
 
   // ---- colours
 
