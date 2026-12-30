@@ -200,6 +200,7 @@ class _ChoosePatronSheetState extends State<ChoosePatronSheet> {
   @override
   Widget build(BuildContext context) {
     final look = lookOf(context);
+    final (:asked, :button) = look.patronChoice;
     return Sheet(
       builder: (context, unit) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -207,7 +208,7 @@ class _ChoosePatronSheetState extends State<ChoosePatronSheet> {
           SizedBox(
             height: unit * 9,
             child: FitText(
-              '${widget.player.name}: choose one patron',
+              '${widget.player.name}: $asked',
               size: unit * 6.5,
               bold: true,
               alignment: Alignment.centerLeft,
@@ -220,7 +221,9 @@ class _ChoosePatronSheetState extends State<ChoosePatronSheet> {
               choices: [
                 for (final patron in widget.patrons)
                   Tappable(
-                    label: 'Choose patron: ${describePatron(patron, look)}',
+                    label:
+                        'Choose ${look.patronWord}: '
+                        '${describePatron(patron, look)}',
                     onTap: () => setState(() => _chosen = patron.id),
                     child: PatronTile(patron, chosen: patron.id == _chosen),
                   ),
@@ -230,7 +233,7 @@ class _ChoosePatronSheetState extends State<ChoosePatronSheet> {
           SizedBox(height: unit * 4),
           _Buttons(unit, [
             BoardButton(
-              label: 'Take patron',
+              label: button,
               strong: true,
               onTap: _chosen == null ? null : () => widget.onConfirm(_chosen!),
             ),

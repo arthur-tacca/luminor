@@ -38,6 +38,10 @@ const look = option('--look', null);
 const deployed = option('--url', null);
 // What the game is called at the head of its screens.
 const named = look === null || look === 'plunder' ? 'Plunder' : 'Luminor';
+// In Plunder a patron is called a pirate, and is recruited. The look is changed on the
+// way, so either will do.
+const choosePatron = /^Choose (patron|pirate): /;
+const takePatron = /^(Take patron|Recruit)$/;
 const root = path.resolve(__dirname, '..', 'build', 'web');
 
 const types = {
@@ -174,8 +178,8 @@ async function main() {
   // tell whose turn it is and what the game is waiting for.
   const lost = async (pattern) => new Error(
     'nothing on screen is labelled ' + pattern + '\n  On screen: ' + (await labels()).filter((label) =>
-      /, to play:|^Staged: |^(Take|Buy|Reserve.*|Give back|Take patron|Skip turn|Exit)$|^Keeping|^Choose patron/
-        .test(label)).join(' | '));
+      /, to play:|^Staged: |^(Take|Buy|Reserve.*|Give back|Skip turn|Exit)$|^Keeping/.test(label)
+        || choosePatron.test(label) || takePatron.test(label)).join(' | '));
   const tap = async (pattern) => {
     const target = await find(pattern);
     if (!target) throw await lost(pattern);
@@ -235,7 +239,8 @@ async function main() {
   const whoseMove = (all) => {
     for (const label of all) {
       const found = label.match(/^(.*), to play:/)
-        || label.match(/^(.*): over \d+ tokens, /) || label.match(/^(.*): choose one patron$/);
+        || label.match(/^(.*): over \d+ tokens, /)
+        || label.match(/^(.*): (?:choose one patron|recruit one pirate)$/);
       if (found) return found[1];
     }
     return '';
@@ -252,7 +257,8 @@ async function main() {
     if (filmed && shots) await film(filmed, click); else await click();
     // A button on a sheet takes its sheet with it: that one has to go
     // before another sheet for the same player counts.
-    let closing = /^(Give back|Take patron)$/.test(target.label);
+    const onSheet = (label) => label === 'Give back' || takePatron.test(label);
+    let closing = onSheet(target.label);
     for (let waited = 0; waited < 5000; waited += 50) {
       await sleep(50);
       const all = await labels();
@@ -261,7 +267,7 @@ async function main() {
       if (now && now !== mover) break;
       if (closing && all.includes(target.label)) continue;
       closing = false;
-      if (all.some((label) => /^(Give back|Take patron)$/.test(label))) break;
+      if (all.some(onSheet)) break;
     }
     await sleep(150);
     return target.label;
@@ -369,9 +375,11 @@ async function main() {
   };
   const staged = async () => (await labels()).filter((label) => /^Staged: /.test(label));
   // Everything about the game that is on screen, apart from whose move it is.
-  // It is to be the same in every look, though one of them says purple for black.
+  // It is to be the same in every look, though one of them says purple for black, and
+  // another pirate for patron.
   const position = async (tab = page) => (await labels(tab)).filter(
-    (label) => /: \d+ points|^Supply|^Market|deck,|reserved card/.test(label)).join('\n').replaceAll('purple', 'black');
+    (label) => /: \d+ points|^Supply|^Market|deck,|reserved card/.test(label)).join('\n')
+    .replaceAll('purple', 'black').replaceAll('pirate', 'patron').replaceAll('Pirate', 'Patron');
   // Opens the menu, and says whether it offers to take the last move back.
   const undoOffered = async () => {
     await tap(/^Menu/);
@@ -776,10 +784,10 @@ async function main() {
         await confirm(/^Give back$/);
         continue;
       }
-      if (all.some((label) => /^Choose patron: /.test(label))) {
+      if (all.some((label) => choosePatron.test(label))) {
         if (seen.patronChoices++ === 0) await shot('11-patron-choice');
-        await tap(/^Choose patron: /);
-        await confirm(/^Take patron$/);
+        await tap(choosePatron);
+        await confirm(takePatron);
         continue;
       }
       turns++;
@@ -811,7 +819,7 @@ async function main() {
           continue;
         }
         await confirm(/^Buy$/, seen.buysFromMarket === 0 ? '12-buying' : null);
-        const sheet = (await labels()).some((label) => /^(Give back|Take patron|Exit)$/.test(label));
+        const sheet = (await labels()).some((label) => /^(Give back|Exit)$/.test(label) || takePatron.test(label));
         if (seen.buysFromMarket === 0 && !sheet) {
           // The first card bought is taken back, and bought again.
           await undo('12-undoing-the-buy');

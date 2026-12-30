@@ -446,7 +446,12 @@ String describeCard(GameCard card, [Look? look]) {
       '${card.points} points, costs ${_counted(card.cost, look)}';
 }
 
-/// A patron in words, for screen readers and tests.
+/// A patron in words, for screen readers and tests. What it is called is not
+/// among them ([Look.patronWord]).
 String describePatron(Patron patron, [Look? look]) =>
     '${patron.points} points, '
     'requires ${_counted(patron.requirement, look ?? defaultLook)}';
+
+/// A word as it is at the beginning of what is read out.
+String capitalised(String word) =>
+    '${word[0].toUpperCase()}${word.substring(1)}';

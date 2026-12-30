@@ -145,7 +145,7 @@ class PlayerPanel extends StatelessWidget {
                 ),
               ),
             ),
-            Positioned.fromRect(rect: layout.name, child: _name(player)),
+            Positioned.fromRect(rect: layout.name, child: _name(player, look)),
             ..._reserved(player, isTurn),
             // These are over the cards, which are of no more use by then.
             if (ended != null)
@@ -223,7 +223,7 @@ class PlayerPanel extends StatelessWidget {
 
   /// Whose hand it is. For a screen reader all of the hand is put into words
   /// here, but for the tokens and the reserved cards.
-  Widget _name(PlayerState player) => Semantics(
+  Widget _name(PlayerState player, Look look) => Semantics(
     container: true,
     label:
         '${player.name}'
@@ -235,7 +235,8 @@ class PlayerPanel extends StatelessWidget {
             ? ', finished'
             : ''}: '
         '${rules.points(player)} points, ${player.tokens.total} tokens, '
-        '${player.cards.length} cards, ${player.patrons.length} patrons',
+        '${player.cards.length} cards, '
+        '${player.patrons.length} ${look.patronWord}s',
     excludeSemantics: true,
     child: FitText(player.name, size: layout.name.height * 0.84, bold: true),
   );

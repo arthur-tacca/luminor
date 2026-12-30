@@ -2944,7 +2944,7 @@ void main() {
           await tapLabel(tester, RegExp('^Supply: \\d $name'));
         }
         await tapLabel(tester, 'Take');
-        final choices = labelled(RegExp(r'^Choose patron: '));
+        final choices = labelled(RegExp(r'^Choose pirate: '));
         expect(choices, findsNWidgets(count));
         expectSquareTiles(tester, findsNWidgets(count * 2));
         for (final choice in choices.evaluate()) {
@@ -2957,43 +2957,76 @@ void main() {
     });
   }
 
-  testWidgets('choosing between two patrons', (tester) async {
-    final handle = tester.ensureSemantics();
-    // Put out one patron of each of two shapes and give Ann the bonuses for
-    // both.
-    final first = rules.data.patrons[0];
-    final second = rules.data.patrons[5];
-    final start = game(['Ann', 'Bob'], (state) {
-      final cards = [
-        for (final r in Resource.values)
-          ...cardsOf(r, max(first.requirement[r], second.requirement[r])),
-      ];
-      return state
-          .copyWith(patrons: [first.id, second.id, rules.data.patrons[9].id])
-          .withCurrentPlayer(state.currentPlayer.copyWith(cards: cards));
+  // What they are called, and what is done with them, goes by the look.
+  for (final (look, asked, button, word, named) in [
+    (defaultLook, 'Ann: recruit one pirate', 'Recruit', 'pirate', 'Pirate'),
+    (ultraviolet, 'Ann: choose one patron', 'Take patron', 'patron', 'Patron'),
+  ]) {
+    testWidgets('choosing between two patrons, each of them a $word in '
+        '${look.name}', (tester) async {
+      final handle = tester.ensureSemantics();
+      // Put out one patron of each of two shapes and give Ann the bonuses for
+      // both.
+      final first = rules.data.patrons[0];
+      final second = rules.data.patrons[5];
+      final start = game(['Ann', 'Bob'], (state) {
+        final cards = [
+          for (final r in Resource.values)
+            ...cardsOf(r, max(first.requirement[r], second.requirement[r])),
+        ];
+        return state
+            .copyWith(patrons: [first.id, second.id, rules.data.patrons[9].id])
+            .withCurrentPlayer(state.currentPlayer.copyWith(cards: cards));
+      });
+      await pumpApp(tester, look: look.id, savedGame: start);
+      await tester.pumpAndSettle();
+
+      /// What they are called in the other look is neither seen nor read out.
+      void expectNoOtherWord() {
+        final other = RegExp(
+          word == 'pirate' ? 'patron' : 'pirate',
+          caseSensitive: false,
+        );
+        expect(find.textContaining(other), findsNothing);
+        expect(spoken(tester).where((said) => said.contains(other)), isEmpty);
+      }
+
+      expect(
+        labelled(RegExp('^$named: 3 points, requires ')),
+        findsNWidgets(3),
+      );
+      expectNoOtherWord();
+      await tapLabel(tester, RegExp(r'^Supply: 4 white'));
+      await tapLabel(tester, RegExp(r'^Supply: 4 blue'));
+      await tapLabel(tester, RegExp(r'^Supply: 4 green'));
+      await tapLabel(tester, 'Take');
+
+      expect(find.text(asked), findsOneWidget);
+      expect(find.text(button), findsOneWidget);
+      expect(labelled(RegExp('^Choose $word: ')), findsNWidgets(2));
+      expect(canTap(tester, button), isFalse);
+      expectNoOtherWord();
+      await tapLabel(tester, 'Choose $word: ${describePatron(second, look)}');
+      await tapLabel(tester, button);
+
+      expect(
+        labelled(RegExp('^Ann: \\d+ points, 3 tokens, \\d+ cards, 1 ${word}s')),
+        findsOneWidget,
+      );
+      expect(labelled('$named: ${describePatron(second, look)}'), findsNothing);
+      expect(
+        labelled('$named: ${describePatron(first, look)}'),
+        findsOneWidget,
+      );
+      await tapLabel(tester, 'Scores');
+      expect(
+        labelled('Ann scores: $word, ${describePatron(second, look)}'),
+        findsOneWidget,
+      );
+      expectNoOtherWord();
+      handle.dispose();
     });
-    await pumpApp(tester, savedGame: start);
-    await tester.pumpAndSettle();
-
-    await tapLabel(tester, RegExp(r'^Supply: 4 white'));
-    await tapLabel(tester, RegExp(r'^Supply: 4 blue'));
-    await tapLabel(tester, RegExp(r'^Supply: 4 green'));
-    await tapLabel(tester, 'Take');
-
-    expect(find.text('Ann: choose one patron'), findsOneWidget);
-    expect(labelled(RegExp(r'^Choose patron: ')), findsNWidgets(2));
-    expect(canTap(tester, 'Take patron'), isFalse);
-    await tapLabel(tester, 'Choose patron: ${describePatron(second)}');
-    await tapLabel(tester, 'Take patron');
-
-    expect(
-      labelled(RegExp(r'^Ann: \d+ points, 3 tokens, \d+ cards, 1 patrons')),
-      findsOneWidget,
-    );
-    expect(labelled('Patron: ${describePatron(second)}'), findsNothing);
-    expect(labelled('Patron: ${describePatron(first)}'), findsOneWidget);
-    handle.dispose();
-  });
+  }
 
   /// Ann has the bonuses for every patron on the table, and so a choice of
   /// them after whatever she does next. She takes three tokens, and the cog is
@@ -3029,8 +3062,8 @@ void main() {
       expect(find.byType(held ? LooksSheet : MenuSheet), findsNothing);
 
       // When she has chosen it is Bob's turn, with nothing over the game.
-      await tapLabel(tester, RegExp(r'^Choose patron: '));
-      await tapLabel(tester, 'Take patron');
+      await tapLabel(tester, RegExp(r'^Choose pirate: '));
+      await tapLabel(tester, 'Recruit');
       expect(labelled(RegExp(r'^Bob, to play:')), findsOneWidget);
       expect(find.byType(Sheet), findsNothing);
 
@@ -3755,7 +3788,7 @@ void main() {
         expect(out(), findsNWidgets(scoring.length + 1));
         expect(
           labelled(
-            'Ann scores: patron, '
+            'Ann scores: pirate, '
             '${describePatron(rules.data.patron(state.players[0].patrons[0]))}',
           ),
           findsOneWidget,
@@ -3785,7 +3818,7 @@ void main() {
         final second = spots[(0, 2)]!..sort((a, b) => a.left.compareTo(b.left));
         final [third] = spots[(0, 3)]!;
         final patron = tester.getRect(
-          labelled(RegExp(r'^Ann scores: patron, ')),
+          labelled(RegExp(r'^Ann scores: pirate, ')),
         );
         for (final rect in second) {
           expect(along(rect), greaterThan(along(first)));
@@ -4178,7 +4211,7 @@ void main() {
     ]) {
       testWidgets('everything is in the same place in all of them, but for the '
           'table where the tokens are in clusters, and is called the same but '
-          'for the game itself and a colour that is another: '
+          'for the game itself, a patron and a colour that is another: '
           '${size.width.round()}x${size.height.round()}', (tester) async {
         final handle = tester.ensureSemantics();
         final playing = game(['Ann', 'Bob', 'Cy'], (state) {
@@ -4289,10 +4322,21 @@ void main() {
         ];
         var withClusters = 0;
         for (final look in looks.where((look) => look != first)) {
-          String called(String line) => Resource.values.fold(
-            line == first.gameName ? look.gameName : line,
-            (line, r) => line.replaceAll(first.wordFor(r), look.wordFor(r)),
-          );
+          String called(String line) =>
+              [
+                (first.patronChoice.asked, look.patronChoice.asked),
+                (first.patronChoice.button, look.patronChoice.button),
+                (first.patronWord, look.patronWord),
+                (
+                  '${capitalised(first.patronWord)}: ',
+                  '${capitalised(look.patronWord)}: ',
+                ),
+                for (final r in Resource.values)
+                  (first.wordFor(r), look.wordFor(r)),
+              ].fold(
+                line == first.gameName ? look.gameName : line,
+                (line, word) => line.replaceAll(word.$1, word.$2),
+              );
           final screens = await screensOf(look);
           for (final MapEntry(:key, :value) in as_.entries) {
             final reason = '$key, in ${look.name}';
@@ -5830,11 +5874,11 @@ void main() {
       await tapOnly(tester, 'Take');
       // She is to choose one, but not before the three tokens she took have
       // reached her.
-      expect(labelled(RegExp('^Choose patron')), findsNothing);
+      expect(labelled(RegExp('^Choose pirate')), findsNothing);
       await tester.pump(Motion.nearFlight ~/ 2);
-      expect(labelled(RegExp('^Choose patron')), findsNothing);
+      expect(labelled(RegExp('^Choose pirate')), findsNothing);
       await tester.pumpAndSettle();
-      expect(labelled(RegExp('^Choose patron')), findsNWidgets(2));
+      expect(labelled(RegExp('^Choose pirate')), findsNWidgets(2));
       handle.dispose();
     });
 

@@ -209,7 +209,7 @@ class OverTable extends StatelessWidget {
       ),
       ...places(
         arrangement.loosePatrons,
-        (id) => 'patron, ${describePatron(data.patron(id), look)}',
+        (id) => '${look.patronWord}, ${describePatron(data.patron(id), look)}',
       ),
     ];
   }

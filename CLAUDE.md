@@ -593,6 +593,8 @@ piles, and vessels stand in clusters.
   black one. It is then called by that colour wherever it is spoken of, but
   keeps its name in code and data. Whatever is said below of the colours of the
   resources goes for the ones they have in that theme.
+- A theme can have another word for a patron as well, as Plunder does. They are patrons in
+  code and data all the same, and in these notes.
 - Each shape is a little tilted, always by the same angle wherever it is
   (`tiltOf`), as they look wrong square to what they are on.
 - The light comes from the top right, and shadows fall to the bottom left. That was
@@ -925,6 +927,12 @@ token is the thing itself and no picture of it on a chip.
   focus, in a frame of boards with a rope round it and a plate of brass for the points.
   Which one is on which tile is fixed (`VISITORS` in `tool/art/plunder.py`) and means
   nothing, as in Starlight.
+- A patron is called a pirate here, and is recruited. That was asked for. The word is only
+  seen where a player chooses between several of them: "Ann: recruit one pirate", over a
+  button "Recruit". A screen reader says it wherever there is one. It was chosen out of
+  three. The others were "choose one pirate" with "Take pirate", which could be taken for a
+  capture or for picking an avatar, and "choose who joins your crew" with "Welcome aboard",
+  which was too long to be as large on an upright phone. Captains are what the players are.
 - The table is the deck of a ship, and its planks go on over the whole screen. That was
   asked for. There was water round it at first, a rail, and a place painted for each
   card, and all of that was too busy. Where a card or a patron is missing there is only a
@@ -1170,6 +1178,8 @@ was, for looking at the game with nothing printed on it.
   which is drawn after that (`overRing`).
 - What a resource is called is asked of the look (`Look.wordFor`), as it may
   have another colour there. No label goes by the name that it has in the code.
+- So is what a patron is called (`Look.patronWord`), and what is on the sheet where one of
+  them is chosen (`Look.patronChoice`).
 - So is what the game is called at the head of a screen (`Look.gameName`). The one name
   that it has everywhere else is in `app.dart`, `web/index.html`, `web/manifest.json`,
   the manifest of the Android app and the workflow that releases that.

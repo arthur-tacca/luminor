@@ -409,7 +409,9 @@ class _GameScreenState extends State<GameScreen>
         Positioned.fromRect(
           rect: layout.patrons[line.indexOf(id)],
           child: Tappable(
-            label: 'Patron: ${describePatron(data.patron(id), look)}',
+            label:
+                '${capitalised(look.patronWord)}: '
+                '${describePatron(data.patron(id), look)}',
             child: nothing,
           ),
         ),

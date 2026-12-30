@@ -12,7 +12,7 @@ them, and the themes other than the pirates still show it.
 **Android app:** https://github.com/arthur-tacca/luminor/releases/latest/download/luminor.apk
 
 Players collect tokens of five resources, spend them on cards that make later
-cards cheaper, attract patrons, and race to 15 points. The resources are the
+cards cheaper, recruit pirates, and race to 15 points. The resources are the
 loot of pirates, in barrels on the deck of a ship, and the players are captains.
 There are other themes to choose from as well. The table is drawn in
 perspective, with pieces that have some thickness and travel when they change

@@ -72,6 +72,15 @@ abstract class Look {
   /// a look that gives it another has to say so here.
   String wordFor(Resource resource) => resource.name;
 
+  /// What a patron is called wherever a player meets the word, with an s for more
+  /// than one. In the code and the data it is a patron whatever the look.
+  String get patronWord => 'patron';
+
+  /// What the sheet says on which a player chooses between several of them: what
+  /// they are to do, which is after their name, and the button that does it.
+  ({String asked, String button}) get patronChoice =>
+      (asked: 'choose one $patronWord', button: 'Take $patronWord');
+
   /// The colour of words, and of the pictures on buttons.
   Color get words;
 

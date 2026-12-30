@@ -166,6 +166,23 @@ void main() {
     },
   );
 
+  test(
+    'in Plunder a patron is called a pirate, and is recruited. In every other '
+    'look it is called a patron, and is taken',
+    () {
+      for (final look in looks) {
+        final plunder = look.id == 'plunder';
+        expect(look.patronWord, plunder ? 'pirate' : 'patron');
+        expect(
+          look.patronChoice,
+          plunder
+              ? (asked: 'recruit one pirate', button: 'Recruit')
+              : (asked: 'choose one patron', button: 'Take patron'),
+        );
+      }
+    },
+  );
+
   test('a look is found by its id, and one that there is not is the '
       'default', () {
     for (final look in looks) {
