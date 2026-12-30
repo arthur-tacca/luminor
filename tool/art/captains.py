@@ -267,17 +267,11 @@ class Mouth:
         at = np.array([x, f(x) + back, float(e(x))]) + down
         return box((wide, 0.07, long + root), tuple(at), mat_ or ivory(), 0.018, turn=(0, math.degrees(roll), math.degrees(yaw)))
 
-    def row(self, n, s=1, span=0.8, long=0.07, golden=None, **more):
-        """[n] of them side by side, over so much of the mouth, shorter towards its corners."""
-        half, mid = (self.x1 - self.x0) / 2, (self.x0 + self.x1) / 2
-        w = 2 * span * half / n
-        for i in range(n):
-            x = mid - span * half + w * (i + 0.5)
-            wide = w * math.sqrt(1 + float(self.edge[s](x, 1)) ** 2 + float(self.front[s].deriv()(x)) ** 2) - 0.01
-            self.tooth(x, s, wide, long * (1 - 0.4 * ((x - mid) / half) ** 2), mat_=gold() if i == golden else None, **more)
-
-
 # ---- the captains
+
+# Whatever is marked with this goes over the ring that a captain is seen in.
+OVER_RING = 'over-ring'
+
 
 def dog():
     """An old sea dog, with more jaw than anything else."""
@@ -496,36 +490,49 @@ def octopus():
     pirate_hat(1.32, '#20242c', '#d9d2c2', 0.94, 0.5, lean=-9, y=0.12, size=0.3)
 
 
-def monkey():
-    """Nobody has ever found out what is so funny."""
-    fur, pale, dark = '#6a4327', '#e6b98c', '#3a2214'
-    c = Clay(fur)
-    c.add(lump((0, 0.08, 0.66), (0.6, 0.56, 0.58)), fur)
-    c.add(lump((0, 0.12, 0.0), (0.45, 0.42, 0.55)), fur, 0.2)
-    c.add(both(lambda s: lump((s * 0.68, 0.06, 0.62), (0.22, 0.08, 0.26), (0, 0, s * -22))), fur, 0.05)
-    c.dye(both(lambda s: lump((s * 0.7, -0.04, 0.62), (0.14, 0.09, 0.18), (0, 0, s * -22))), pale, 0.04)
-    c.add(both(lambda s: lump((s * 0.2, -0.4, 0.74), (0.24, 0.16, 0.22))), pale, 0.07, 0.05)
-    c.add(lump((0, -0.44, 0.34), (0.38, 0.28, 0.27)), pale, 0.08, 0.06)
-    c.add(limb([(-0.34, -0.48, 0.9), (0, -0.56, 0.87), (0.34, -0.48, 0.9)], [0.06, 0.075, 0.06]), fur, 0.06)
-    c.add(lump((0, -0.6, 0.56), (0.13, 0.09, 0.08)), pale, 0.05)
-    c.cut(both(lambda s: lump((s * 0.055, -0.69, 0.55), (0.028, 0.04, 0.02))), dark, 0.015)
-    # The grin.
-    m = Mouth(c, [(-0.31, 0.43), (-0.17, 0.375), (0, 0.355), (0.17, 0.375), (0.31, 0.43)], [(-0.31, 0.43), (-0.19, 0.245), (0, 0.175), (0.19, 0.245), (0.31, 0.43)],
-              lip='#d79f72', fat=0.034)
-    c.cut(both(lambda s: lump((s * 0.19, -0.52, 0.74), 0.115)), dark, 0.03)
-    c.add([lid((s * 0.19, -0.47, 0.74), 0.13, 30, s * 8) for s in (-1, 1)], pale, 0.02)
-    c.add([lid((s * 0.19, -0.47, 0.74), 0.13, 30, 0, up=False) for s in (-1, 1)], pale, 0.02)
-    tufts = lambda p: 0.014 * np.abs(rough(p * np.array([1, 1, 0.35]), 15, 6)) * np.clip((np.hypot(p[:, 0], (p[:, 2] - 0.55) * 0.9) - 0.4) / 0.1, 0, 1)
-    c.worked(tufts)
-    head = c.shape()
-    c.mesh(clay(), FINE)
-    m.row(6, 1, 0.8, long=0.082, golden=4)
-    m.row(6, -1, 0.66, long=0.062, back=0.06)
+def penguin():
+    """A rockhopper. It is no use telling him to calm down."""
+    black, white, skin, dark = '#23262d', '#f6f1e8', '#3a3e48', '#14161a'
+    before = set(bpy.data.objects)
+    # The head looks to one side. It is of one piece with the body, so all that is said
+    # of it is turned with it.
+    way, down = -20, 0.04
+    of = lambda shapes: [swung(s, way, down) for s in shapes]
+    c = Clay(black)
+    c.add(of([lump((0, 0.08, 0.66), (0.63, 0.58, 0.57))]), black)
+    c.add(of(both(lambda s: lump((s * 0.28, -0.22, 0.5), (0.28, 0.27, 0.25)))), black, 0.12)
+    c.add(lump((0, 0.12, 0.0), (0.58, 0.48, 0.6)), black, 0.25)
+    c.cut(of(both(lambda s: lump((s * 0.285, -0.53, 0.71), 0.1))), dark, 0.03)
+    c.add(of(both(lambda s: lid((s * 0.285, -0.42, 0.71), 0.134, 20, s * -20))), skin, 0.02, 0.01)
+    c.add(of(both(lambda s: lid((s * 0.285, -0.42, 0.71), 0.134, 44, s * -8, up=False))), skin, 0.02, 0.01)
+    # He needs no coat: he was born with one.
+    c.add(lump((0, 0.12, -0.82), (0.86, 0.56, 0.95)), black, 0.3)
+    c.add(both(lambda s: limb([(s * 0.6, 0.06, -0.28), (s * 0.92, 0.0, -0.6), (s * 1.07, -0.04, -1.1)], [0.2, 0.17, 0.12])), black, 0.08)
+    c.dye(lump((0, -0.55, -0.98), (0.6, 0.62, 0.92)), white, 0.03)
+    c.worked(lambda p: 0.004 * rough(p * np.array([1, 1, 0.4]), 14, 2))
     for s in (-1, 1):
-        eye((s * 0.19, -0.47, 0.74), 0.122, '#8a5420', pupil=0.5, wide=0.74)
-    scarf(head, '#0f7f86', z=0.96, lean=-14, knot=-1)
-    earring((0.76, -0.1, 0.36), 0.13)
-    coat('#d3a53f', '#7a3b22', shirt='#f1e7d2', buttons=False)
+        eye((s * 0.285, -0.42, 0.71), 0.128, '#d5301c', pupil=0.45, wide=0.8, look=(12, 0))
+    # The two halves of the bill, with a line between them. The upper one comes to a
+    # point that is bent down over the lower one.
+    b = Clay('#e8641c')
+    b.add(lump((0, -0.42, 0.39), (0.181, 0.437, 0.128), (7, 0, 0)), '#c4481a', 0.015, 0.01)
+    b.add(lump((0, -0.44, 0.51), (0.215, 0.52, 0.16), (9, 0, 0)), '#e8641c', 0.012, 0.01)
+    b.add(limb([(0, -0.726, 0.47), (0, -0.95, 0.39), (0, -0.986, 0.27)], [0.136, 0.08, 0.016]), '#e8641c', 0.06)
+    b.cut(also(strip((0, -0.44, 0.411), (0, -0.139, 0.99), 0.02), side((0, -0.898, 0), (0, -1, 0))), '#5a1f0c', 0.01)
+    b.cut(both(lambda s: lump((s * 0.09, -0.648, 0.625), (0.022, 0.055, 0.02), (0, s * 30, 0))), '#5a1f0c', 0.012)
+    b.mesh(clay(rough_=0.25, coat=0.7, wash=0.4), FINE)
+    # The plumes over his eyes go on well beyond the head. There are few feathers in
+    # them, and large ones, to be told at the size of a phone.
+    for s in (-1, 1):
+        f = Clay('#ffe046')
+        for i, (out, up) in enumerate(((1.01, 0.62), (1.22, 0.78), (1.34, 1.0), (1.255, 1.22), (1.035, 1.39))):
+            k = i / 4
+            f.add(limb([(s * 0.1, -0.545, 0.815 + 0.03 * k), (s * 0.3, -0.44, 0.885 + 0.045 * k), (s * 0.56, -0.22, 0.915 + 0.09 * k),
+                        (s * (0.6 + out) / 2, -0.14, 0.93 + 0.09 * k + (up - 0.95) * 0.35), (s * out, -0.08, up)], [0.03, 0.075, 0.075, 0.0555, 0.027]), None, 0.016)
+        f.mesh(clay(rough_=0.55, coat=0.1), FINE)[OVER_RING] = True
+    scarf(lump((0, 0.08, 0.66), (0.645, 0.6, 0.59)), '#b8322c', '#f6ead2', z=0.955, lean=2, knot=1)
+    group([o for o in bpy.data.objects if o not in before], (0, 0, -down), (0, 0, way))
+    c.mesh(clay(rough_=0.52, coat=0.1), FINE)
 
 
 def bones():
@@ -813,7 +820,7 @@ def puffin():
     coat('#36506a', '#c9b48a', shirt='#f1e8d6')
 
 
-CAPTAINS = {'dog': dog, 'cat': cat, 'crab': crab, 'parrot': parrot, 'octopus': octopus, 'monkey': monkey,
+CAPTAINS = {'dog': dog, 'cat': cat, 'crab': crab, 'parrot': parrot, 'octopus': octopus, 'penguin': penguin,
             'bones': bones, 'walrus': walrus, 'shark': shark, 'turtle': turtle, 'rat': rat, 'puffin': puffin}
 
 

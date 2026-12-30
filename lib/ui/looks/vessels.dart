@@ -33,6 +33,10 @@ abstract class VesselLook extends Look {
   /// is a place in this list, so new ones go to the end.
   List<(String, Color)> get faces;
 
+  /// Those of them who have something that goes over the ring they are in, and a
+  /// little beyond that. There is a picture of it alone.
+  Set<String> get overRing => const {};
+
   /// The colours of a resource, or of the wild token.
   Ware wareOf(Resource? resource);
 
@@ -85,6 +89,7 @@ abstract class VesselLook extends Look {
     'frame-marked',
     ...ownPictures,
     for (final (face, _) in faces) 'avatar-$face',
+    for (final face in overRing) 'over-$face',
     for (final kind in [...Resource.values, null])
       for (var view = 0; view < seenFrom(kind).length; view++)
         for (var lid = 0; lid < lidsOf(kind); lid++) _tokenOf(kind, view, lid),
@@ -604,6 +609,9 @@ abstract class VesselLook extends Look {
   /// circle as large as one (PORT in plunder.py and bazaar.py, in tool/art).
   static const double _frame = 1.16;
 
+  /// The same for the picture of what goes over a ring (OVER in plunder.py).
+  static const double _over = 1.3;
+
   /// One of the players in their frame.
   void _portrait(Canvas canvas, Size size, int avatar, {required bool marked}) {
     final at = size.center(Offset.zero);
@@ -619,7 +627,8 @@ abstract class VesselLook extends Look {
         strength: 0.9,
       );
     }
-    if (pictures.on('avatar-$name', behind) case final picture?) {
+    final picture = pictures.on('avatar-$name', behind);
+    if (picture != null) {
       canvas.drawOval(behind, picture);
     } else {
       // Somebody, if not this one.
@@ -632,6 +641,10 @@ abstract class VesselLook extends Look {
       canvas.restore();
     }
     frame(canvas, at, r, marked: marked);
+    if (picture != null && overRing.contains(name)) {
+      final place = Rect.fromCircle(center: at, radius: r * _over);
+      pictures.draw(canvas, 'over-$name', place);
+    }
   }
 
   /// What goes round one of the players, on a disc that has the radius [r].

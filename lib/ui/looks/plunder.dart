@@ -53,7 +53,7 @@ class Plunder extends VesselLook {
     ('crab', Color(0xFFA9CFD0)),
     ('parrot', Color(0xFFECC9A0)),
     ('octopus', Color(0xFFA8CDB8)),
-    ('monkey', Color(0xFFE9D9B4)),
+    ('penguin', Color(0xFFC6B8DC)),
     ('bones', Color(0xFF8A6259)),
     ('walrus', Color(0xFF9CC0C8)),
     ('shark', Color(0xFFEFC78A)),
@@ -61,6 +61,10 @@ class Plunder extends VesselLook {
     ('rat', Color(0xFFC4D0A4)),
     ('puffin', Color(0xFFEAB183)),
   ];
+
+  /// The plumes of the penguin.
+  @override
+  Set<String> get overRing => const {'penguin'};
 
   // ---- colours
 

@@ -181,6 +181,13 @@ def shell(a, inner, outer):
     return Shape(lambda p: np.abs(a.far(p) - (inner + outer) / 2) - (outer - inner) / 2, a.low - outer, a.high + outer)
 
 
+def swung(a, degrees, down=0.0):
+    """Turned about the line that goes up through the middle, and then so much lower."""
+    m, by = turn3(0, 0, degrees), np.array([0, 0, down])
+    corners = np.array([(x, y, z) for x in (a.low[0], a.high[0]) for y in (a.low[1], a.high[1]) for z in (a.low[2], a.high[2])]) @ m.T - by
+    return Shape(lambda p: a.far((p + by) @ m), corners.min(0), corners.max(0))
+
+
 def strip(at, way, wide):
     """What is near to a plane."""
     at, way = np.array(at, float), np.array(way, float)

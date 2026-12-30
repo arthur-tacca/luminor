@@ -9,7 +9,7 @@ little different.
 """
 import sys
 
-from scipy.ndimage import gaussian_filter, map_coordinates
+from scipy.ndimage import gaussian_filter, grey_dilation, map_coordinates
 
 import ashore
 import barrels
@@ -85,6 +85,12 @@ def captains(name):
     crew.CAPTAINS[name]()
     crew.seen()
     shoot(raw(f'captain-{name}'))
+    # What goes over the ring is there once more by itself. All the rest is only there to
+    # hide what is behind it.
+    if any(crew.OVER_RING in o for o in bpy.data.objects):
+        for o in bpy.data.objects:
+            o.is_holdout = o.type == 'MESH' and crew.OVER_RING not in o
+        shoot(raw(f'over-{name}'))
 
 
 captains.names = list(crew.CAPTAINS)
@@ -92,7 +98,7 @@ captains.names = list(crew.CAPTAINS)
 # The colour that each of them is before. None of them is that of a resource, and all
 # but one are paler than whoever is before them.
 BEFORE = {
-    'dog': '#8fc3c0', 'cat': '#e2b374', 'crab': '#a9cfd0', 'parrot': '#ecc9a0', 'octopus': '#a8cdb8', 'monkey': '#e9d9b4',
+    'dog': '#8fc3c0', 'cat': '#e2b374', 'crab': '#a9cfd0', 'parrot': '#ecc9a0', 'octopus': '#a8cdb8', 'penguin': '#c6b8dc',
     'bones': '#8a6259', 'walrus': '#9cc0c8', 'shark': '#efc78a', 'turtle': '#e6b79a', 'rat': '#c4d0a4', 'puffin': '#eab183',
 }
 
@@ -120,18 +126,43 @@ def avatars(name):
     a = finish.load(raw(f'captain-{name}'))
     # In the porthole there is only so much of it to be seen. The smaller heads are
     # seen from nearer.
-    near = {'monkey': 1.3, 'rat': 1.17, 'cat': 1.16, 'puffin': 1.12, 'shark': 1.12, 'bones': 1.07}.get(name, 1.04)
+    near = {'penguin': 1.24, 'rat': 1.17, 'cat': 1.16, 'puffin': 1.12, 'shark': 1.12, 'bones': 1.07}.get(name, 1.04)
     across = round(size * crew.ACROSS * 1.2 / (crew.ACROSS * 0.99) * near)
-    face = 0.478 if name == 'monkey' else 0.458
-    one = grounds.placed(a, (size, size), across, (round((size - across) / 2), round(size * 0.48 - across * face)))
+
+    def there(a, more=0):
+        """[a] in its place, on a canvas that goes so much further to every side."""
+        return grounds.placed(a, (size + 2 * more,) * 2, across, (round((size - across) / 2) + more, round(size * 0.48 - across * 0.458) + more))
+    one = there(a)
     picture = grounds.over(shaded(ashore.behind(size, BEFORE[name]), one), one)
     # The rim of the porthole throws its shade on it.
     x, y = grounds.field(size, size)
     picture = picture * (1 - 0.32 * grounds.smooth(0.44, 0.5, np.hypot(x - 0.512, y - 0.518)))[..., None]
     finish.save(np.dstack([picture, np.ones((size, size))]), out(f'avatar-{name}'), None, 88)
+    if os.path.exists(raw(f'over-{name}')):
+        more = round(size * (OVER / 0.92 - 1) / 2)
+        finish.save(over_ring(there(finish.load(raw(f'over-{name}')), more)), out(f'over-{name}'), None, 90)
 
 
 avatars.names = captains.names
+
+# How far the picture of what goes over the ring of an avatar reaches, from its middle,
+# when a player has a circle of 1 for it.
+OVER = 1.3
+
+
+def over_ring(a):
+    """What there is of [a] from the ring on. It throws a soft shadow on that, but none
+    beyond it, as there is nothing near behind it there."""
+    size = a.shape[0]
+    x, y = grounds.field(size, size)
+    far = 2 * OVER * np.hypot(x - 0.5, y - 0.5)
+    begins = grounds.smooth(0.8, 0.85, far)
+    wider = grey_dilation(a[..., 3], footprint=np.hypot(*np.mgrid[-4:5, -4:5]) <= 3.5)
+    lower = np.pad(a[..., 3], ((7, 0), (5, 0)))[:size, :size]
+    shade = np.maximum(grounds.blurred(wider, 2) * 0.5, grounds.blurred(lower, 5) * 0.4)
+    shade = (shade * (1 - a[..., 3]) * begins * (1 - grounds.smooth(0.99, 1.13, far)))[..., None]
+    top = a * begins[..., None]
+    return np.dstack([grounds.hexed('#241204') * shade, shade]) * (1 - top[..., 3:]) + top
 
 
 def shaded(ground, a):
@@ -145,7 +176,7 @@ def shaded(ground, a):
 # ---- the harbours
 
 # Who is before which harbour, by the number of the patron: it means nothing.
-VISITORS = {1: ('parrot', 'dusk'), 2: ('dog', 'noon'), 3: ('octopus', 'mist'), 4: ('cat', 'gold'), 5: ('walrus', 'dawn'), 6: ('monkey', 'mist'), 7: ('turtle', 'dusk'),
+VISITORS = {1: ('parrot', 'dusk'), 2: ('dog', 'noon'), 3: ('octopus', 'mist'), 4: ('cat', 'gold'), 5: ('walrus', 'dawn'), 6: ('penguin', 'mist'), 7: ('turtle', 'dusk'),
             8: ('bones', 'night'), 9: ('shark', 'gold'), 10: ('crab', 'noon')}
 
 

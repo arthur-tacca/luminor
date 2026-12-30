@@ -243,6 +243,37 @@ void main() {
     });
   }
 
+  testWidgets('only the plumes of the penguin go over a ring in Plunder', (
+    tester,
+  ) async {
+    final look = Plunder();
+    await fetchedBy(tester, look);
+    final over = <String>{}, beyond = <String>{};
+    for (final (avatar, (name, _)) in look.faces.indexed) {
+      // The disc is 60 across, in the middle of 90 x 120.
+      final colours = await seen(
+        tester,
+        look,
+        Padding(
+          padding: const EdgeInsets.all(15),
+          child: AvatarDisc(avatar: avatar),
+        ),
+      );
+      for (final (i, colour) in colours.indexed) {
+        final out = Offset(i % 90 - 44.5, i ~/ 90 - 59.5).distance / 30;
+        final red = colour & 0xFF, green = colour >> 8 & 0xFF;
+        final blue = colour >> 16 & 0xFF, solid = colour >> 24;
+        // The ring is brown.
+        final yellow = red > 200 && green > 170 && blue < 120;
+        if (out > 0.93 && out < 0.97 && yellow) over.add(name);
+        if (out > 1.03 && solid > 0) beyond.add(name);
+      }
+    }
+    expect(over, {'penguin'});
+    // They go a little further than the ring does.
+    expect(beyond, {'penguin'});
+  });
+
   group('the pictures that Ultraviolet has in the place of those of '
       'Starlight', () {
     testWidgets('are all there, and there is none that is not used', (

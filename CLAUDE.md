@@ -871,6 +871,9 @@ token is the thing itself and no picture of it on a chip.
   phone. Teeth are in a mouth that is really open, and come out from behind its lips
   (`Mouth` in `tool/art/captains.py`). Laid on the face, as they were at first, they
   looked stuck on.
+- One of them is a penguin, whose yellow plumes go over the ring of the porthole and a
+  little beyond it. That was asked for. They were tried cut off by the ring as well. With
+  all the others nothing goes over it.
 - The patrons are ten of them before the harbour that welcomes them, which is out of
   focus, in a frame of boards with a rope round it and a plate of brass for the points.
   Which one is on which tile is fixed (`VISITORS` in `tool/art/plunder.py`) and means
@@ -1108,7 +1111,8 @@ was, for looking at the game with nothing printed on it.
 - A look whose tokens are vessels, as they are in Plunder and Bazaar, is a
   `VesselLook`. That draws everything, and the look itself says no more than what is its
   own: the colours, which scenes and avatars there are, what is round the table, and what
-  the places on it look like.
+  the places on it look like. What an avatar has over its ring is a picture by itself,
+  which is drawn after that (`overRing`).
 - What a resource is called is asked of the look (`Look.wordFor`), as it may
   have another colour there. No label goes by the name that it has in the code.
 - So is what the game is called at the head of a screen (`Look.gameName`). The one name
