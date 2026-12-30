@@ -62,9 +62,10 @@ class Plunder extends VesselLook {
     ('puffin', Color(0xFFEAB183)),
   ];
 
-  /// The hat of the dog, the arms of the octopus and the plumes of the penguin.
+  /// The ears of the cat, the hat of the dog, the arms of the octopus and the
+  /// plumes of the penguin.
   @override
-  Set<String> get overRing => const {'dog', 'octopus', 'penguin'};
+  Set<String> get overRing => const {'cat', 'dog', 'octopus', 'penguin'};
 
   // ---- colours
 

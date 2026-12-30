@@ -881,12 +881,15 @@ token is the thing itself and no picture of it on a chip.
   phone. Teeth are in a mouth that is really open, and come out from behind its lips
   (`Mouth` in `tool/art/captains.py`). Laid on the face, as they were at first, they
   looked stuck on.
-- Three of them come out of their porthole. The yellow plumes of the penguin go over the
+- Four of them come out of their porthole. The yellow plumes of the penguin go over the
   ring and a little beyond it, and so do the six arms of the octopus. The hat of the dog
-  goes over it at the top, as the dog is a tenth larger than at first and further up. All
-  of that was asked for. The plumes were tried cut off by the ring as well, the octopus
-  with only its upper two arms over that, and the dog up to a third larger, and with a
-  larger hat instead. With all the others nothing goes over it.
+  and the ears of the cat go over it at the top, as those two are further up than at first
+  and larger, the dog by 10% and the cat by 15%. All of that was asked for. The plumes were
+  tried cut off by the ring as well, the octopus with only its upper two arms over that, and
+  the dog and the cat up to a third larger, or with only the hat or the ears larger. With
+  all the others nothing goes over it.
+- The whiskers of the cat are twice as thick as they were at first, which was asked for as
+  well. Before that they could hardly be seen on a phone.
 - The patrons are ten of them before the harbour that welcomes them, which is out of
   focus, in a frame of boards with a rope round it and a plate of brass for the points.
   Which one is on which tile is fixed (`VISITORS` in `tool/art/plunder.py`) and means

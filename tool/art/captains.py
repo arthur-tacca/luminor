@@ -358,7 +358,7 @@ def cat():
     eye((0.27, -0.45, 0.65), 0.15, '#f0b51f', pupil=0.4, wide=0.88)
     patch(head, (-0.27, -0.5, 0.67), 0.18, -24)
     white = mat('whisker', lambda: paint('#fbf7ee', rough=0.4, coat=0.2))
-    strands([[(s * 0.2, -0.62, 0.36 - 0.05 * i), (s * 0.5, -0.66, 0.4 - 0.1 * i), (s * 0.86, -0.56, 0.42 - 0.17 * i)] for s in (-1, 1) for i in range(3)], white, 0.011)
+    strands([[(s * 0.2, -0.62, 0.36 - 0.05 * i), (s * 0.5, -0.66, 0.4 - 0.1 * i), (s * 0.86, -0.56, 0.42 - 0.17 * i)] for s in (-1, 1) for i in range(3)], white, 0.022)
     earring((0.74, -0.08, 0.98), 0.1)
     coat('#7a2436', '#d9a441', shirt='#efe4cc')
     return head

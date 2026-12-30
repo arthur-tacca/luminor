@@ -154,14 +154,15 @@ def avatars(name):
 avatars.names = captains.names
 
 # In the porthole there is only so much of a captain to be seen, so the smaller heads are
-# seen from nearer. The dog is as well, for his hat to come over the ring.
-NEAR = {'penguin': 1.24, 'rat': 1.17, 'cat': 1.16, 'dog': 1.14, 'puffin': 1.12, 'shark': 1.12, 'bones': 1.07}
+# seen from nearer. The cat and the dog are as well, for its ears and its hat to come over
+# the ring.
+NEAR = {'cat': 1.334, 'penguin': 1.24, 'rat': 1.17, 'dog': 1.14, 'puffin': 1.12, 'shark': 1.12, 'bones': 1.07}
 
 # Who leans out of the porthole: how far up they are for it, as a share of what it is from
 # the middle to the outside of the ring, and down to where in their own picture they are
 # before that. (The arms of the octopus and the plumes of the penguin are marked in the
 # models instead, as `crew.OVER_RING`.)
-LEANING = {'dog': (0.2, 0.52)}
+LEANING = {'cat': (0.2, 0.6), 'dog': (0.2, 0.52)}
 
 # How far the picture of what goes over the ring of an avatar reaches, from its middle,
 # when a player has a circle of 1 for it.
