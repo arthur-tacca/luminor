@@ -274,6 +274,7 @@ void main() {
       'octopus',
       'parrot',
       'penguin',
+      'rat',
       'shark',
       'turtle',
       'walrus',
