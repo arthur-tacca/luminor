@@ -133,14 +133,34 @@ def feather(at, colour, long=0.95, turn=(18, -34, 0), lined=False):
     return [group([o], at, turn)]
 
 
-def scarf(head, colour, spots='#f4ead2', z=0.98, lean=8, knot=1, tail=True, dots=True):
-    """A cloth tied over the top of a [head], with its knot at one side."""
+def flying(line, wide, thick=0.05):
+    """The end of a cloth in the wind, along a [line] that goes to the right. It gets as
+    [wide] as that, and has a notch at its end."""
+    from scipy.interpolate import CubicSpline
+    along = CubicSpline(np.linspace(0, 1, len(line)), np.array(line, float))
+    q = np.linspace(0, 1, 60)
+    p, d = along(q), along(q, 1)[:, [0, 2]]
+    d = d / np.linalg.norm(d, axis=1, keepdims=True)
+    n = np.stack([-d[:, 1], d[:, 0]], 1) * (wide / 2 * (0.42 + 0.58 * np.clip(q / 0.7, 0, 1)))[:, None]
+    middle = p[:, [0, 2]]
+    outline = [*(middle + n), middle[-1] - d[-1] * wide * 0.42, *(middle - n)[::-1]]
+    bend = lambda x, z: np.interp(x, p[:, 0], p[:, 1])
+    return sheet_([tuple(e) for e in outline], thick, bend, round=0.018, ease=0.8)
+
+
+def scarf(head, colour, spots='#f4ead2', z=0.98, lean=8, knot=1, tail=True, dots=True, wind=False):
+    """A cloth tied over the top of a [head], with its knot at one side. The [wind] can
+    have its ends, if that is the right one."""
     c = Clay(colour)
     c.add(also(shell(head, -0.02, 0.05), side((0, -0.6, z), (0, math.sin(math.radians(lean)), -math.cos(math.radians(lean)))), k=0.02), colour, 0.01)
     if knot:
         x = 0.62 * knot
         c.add(lump((x, 0.06, z - 0.02), (0.13, 0.13, 0.12)), colour, 0.04)
-        if tail:
+        if wind:
+            for line in (((x + 0.02, 0.06, z + 0.02), (x + 0.23, -0.03, z + 0.08), (x + 0.44, 0.04, z), (x + 0.63, -0.04, z + 0.05), (x + 0.79, 0, z + 0.12)),
+                         ((x, 0.03, z - 0.05), (x + 0.18, -0.07, z - 0.17), (x + 0.35, 0, z - 0.19), (x + 0.54, -0.09, z - 0.31), (x + 0.69, -0.05, z - 0.31))):
+                c.add(flying(line, 0.22), colour, 0.02)
+        elif tail:
             for a, b in (((x + 0.12 * knot, 0.08, z - 0.1), (x + 0.3 * knot, 0.08, z - 0.42)), ((x + 0.05 * knot, 0.0, z - 0.14), (x + 0.12 * knot, -0.02, z - 0.56))):
                 c.add(limb([(x, 0.06, z - 0.02), a, b], [0.05, 0.09, 0.11]), colour, 0.03)
     if dots:
@@ -577,7 +597,7 @@ def bones():
             box((0.08, 0.07, 0.12), (x, y + 0.02, 0.1), tooth, 0.02, turn=(0, 0, math.degrees(1.6 * x)))
     for s in (-1, 1):
         ball(0.055, (s * 0.23, -0.36, 0.68), glow('#8ff2dc', 5.0))
-    scarf(head, '#8f2a2c', '#efe0bd', z=1.02, lean=6, knot=1, dots=False)
+    scarf(head, '#a82c2c', '#efe0bd', z=1.02, lean=6, knot=1, dots=False, wind=True)
     pirate_hat(1.14, '#2b2320', '#8d7448', 1.05, 0.56, lean=-5, skull_='#cdbf9c')
     coat('#4a4038', '#6d2b26', shirt='#cfc3a5')
 

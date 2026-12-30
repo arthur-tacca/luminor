@@ -266,7 +266,7 @@ void main() {
       // The middle of the ring itself is all of one colour.
       if (ring.length > 1) over.add(name);
     }
-    const all = {'cat', 'crab', 'dog', 'octopus', 'parrot', 'penguin'};
+    const all = {'bones', 'cat', 'crab', 'dog', 'octopus', 'parrot', 'penguin'};
     expect(over, all);
     // They go a little further than the ring does.
     expect(beyond, all);

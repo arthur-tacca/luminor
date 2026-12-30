@@ -65,6 +65,7 @@ class Plunder extends VesselLook {
   /// Who comes out of the porthole: a hat, ears, claws, arms or plumes.
   @override
   Set<String> get overRing => const {
+    'bones',
     'cat',
     'crab',
     'dog',
