@@ -622,8 +622,8 @@ def walrus():
     n.add(lump((0, -0.7, 0.6), (0.14, 0.09, 0.085)))
     n.mesh(clay(rough_=0.2, coat=0.8, wash=0.3, edge=0.1), FINE)
     t = Clay('#f5ead0')
-    t.add(both(lambda s: limb([(s * 0.2, -0.58, 0.3), (s * 0.24, -0.72, -0.02), (s * 0.2, -0.76, -0.38)], [0.085, 0.072, 0.02])), None, 0.01)
-    t.mesh(clay(rough_=0.25, coat=0.6), FINE)
+    t.add(both(lambda s: limb([(s * 0.2, -0.58, 0.3), (s * 0.265, -0.745, -0.07), (s * 0.265, -0.79, -0.36), (s * 0.21, -0.79, -0.61)], [0.092, 0.084, 0.062, 0.02])), None, 0.01)
+    t.mesh(clay(rough_=0.25, coat=0.6), FINE)[OVER_RING] = True
     # The moustache is his pride.
     r = random.Random(5)
     hairs = []

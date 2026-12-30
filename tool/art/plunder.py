@@ -146,8 +146,9 @@ def avatars(name):
         over = there(a * grounds.smooth(-0.005, 0.005, down_to - y)[..., None], more)
         # All of that is before the rim, and none of it is in the shade.
         shade = shade * (1 - over[more:-more, more:-more, 3])
-    elif os.path.exists(raw(f'over-{name}')):
-        over = there(finish.load(raw(f'over-{name}')), more)
+    if os.path.exists(raw(f'over-{name}')):
+        marked = there(finish.load(raw(f'over-{name}')), more)
+        over = marked if over is None else marked + over * (1 - marked[..., 3:])
     picture = picture * (1 - shade)[..., None]
     finish.save(np.dstack([picture, np.ones((size, size))]), out(f'avatar-{name}'), None, 88)
     if over is not None:
@@ -158,13 +159,14 @@ avatars.names = captains.names
 
 # In the porthole there is only so much of a captain to be seen, so the smaller heads are
 # seen from nearer. So are those who lean out, for more of them to come over the ring.
-NEAR = {'cat': 1.334, 'penguin': 1.24, 'rat': 1.17, 'dog': 1.14, 'parrot': 1.14, 'puffin': 1.12, 'shark': 1.12, 'bones': 1.124, 'crab': 1.092}
+NEAR = {'cat': 1.334, 'penguin': 1.24, 'walrus': 1.196, 'rat': 1.17, 'dog': 1.14, 'parrot': 1.14, 'puffin': 1.12, 'shark': 1.12, 'bones': 1.124, 'crab': 1.092}
 
 # Who leans out of the porthole: how far up they are for it, as a share of what it is from
 # the middle to the outside of the ring, and down to where in their own picture they are
-# before that, which is all the way for the crab. (The arms of the octopus and the plumes of
-# the penguin are marked in the models instead, as `crew.OVER_RING`.)
-LEANING = {'bones': (0.1, 0.5), 'cat': (0.2, 0.6), 'crab': (0, 1.1), 'dog': (0.2, 0.52), 'parrot': (0.2, 0.45)}
+# before that, which is all the way for the crab. (The arms of the octopus, the
+# plumes of the penguin and the tusks of the walrus are marked in the models instead, as
+# `crew.OVER_RING`.)
+LEANING = {'bones': (0.1, 0.5), 'cat': (0.2, 0.6), 'crab': (0, 1.1), 'dog': (0.2, 0.52), 'parrot': (0.2, 0.45), 'walrus': (0.04, 0.5)}
 
 # How far the picture of what goes over the ring of an avatar reaches, from its middle,
 # when a player has a circle of 1 for it.
