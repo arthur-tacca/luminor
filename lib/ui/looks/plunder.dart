@@ -73,6 +73,7 @@ class Plunder extends VesselLook {
     'parrot',
     'penguin',
     'shark',
+    'turtle',
     'walrus',
   };
 

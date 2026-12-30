@@ -95,8 +95,9 @@ def on(area_, bend, at, mat_, out=0.02, thick=0.03, turn=(0, 0, 0)):
     return made
 
 
-def pirate_hat(z=1.0, colour='#1d1a20', trim=GOLD, wide=1.12, high=0.62, sign='skull', lean=0, y=0.0, plume=None, lined=False, skull_=LINEN, size=0.36):
-    """With its front turned up, wide and pointed at both ends."""
+def pirate_hat(z=1.0, colour='#1d1a20', trim=GOLD, wide=1.12, high=0.62, sign='skull', lean=0, y=0.0, plume=None, quill=None, lined=False, skull_=LINEN, size=0.36):
+    """With its front turned up, wide and pointed at both ends. If its [plume] has a [quill]
+    of another colour it is a curled one at the right, or else a plain one at the left."""
     c = Clay(colour)
     bend = bent(0.62, 0.36 / wide ** 2 * 1.2)
     top = smoothed(mirrored([(0, z + high), (0.2, z + high * 0.97), (0.46, z + high * 0.66), (0.72, z + high * 0.34), (wide * 0.92, z + 0.13), (wide, z - 0.06), (wide * 0.93, z - 0.13), (0.7, z - 0.05), (0.36, z - 0.02), (0, z - 0.02)]), 3)
@@ -115,7 +116,9 @@ def pirate_hat(z=1.0, colour='#1d1a20', trim=GOLD, wide=1.12, high=0.62, sign='s
         made.append(strands([cord + cord[:2]], mat('trim ' + trim, lambda: paint(trim, rough=0.4, coat=0.4, metal=0.5)), 0.026, smooth=False))
     if sign == 'skull':
         made += on(skull_and_bones(size), bend, (0, 0, z + high * 0.4), mat('bone ' + skull_, lambda: paint(skull_, rough=0.6, coat=0.1)), 0.03, 0.03)
-    if plume:
+    if quill:
+        made += curled((0.3, -0.12, z + 0.2), plume, quill, lined=lined)
+    elif plume:
         made += feather((-0.42, 0.1, z + 0.25), plume, lined=lined)
     return group(made, (0, y, 0), (0, lean, 0))
 
@@ -131,6 +134,38 @@ def feather(at, colour, long=0.95, turn=(18, -34, 0), lined=False):
     if lined:
         o[LINED] = True
     return [group([o], at, turn)]
+
+
+def curled(at, colour, quill, long=0.7, wide=0.15, lined=False):
+    """A plume that bends over to the right, with a [quill] in it and barbs that are few and
+    large."""
+    from scipy.interpolate import CubicSpline
+    from shapely.geometry import LineString
+    line = np.array([(0, 0), (0.1, 0.27), (0.3, 0.47), (0.6, 0.53), (0.88, 0.38), (1.0, 0.12)]) * long
+    along = CubicSpline(np.linspace(0, 1, len(line)), line)
+    q = np.linspace(0, 1, 241)
+    p, d = along(q), along(q, 1)
+    d = d / np.linalg.norm(d, axis=1, keepdims=True)
+    n = np.stack([-d[:, 1], d[:, 0]], 1)
+    full = wide * np.clip(np.sin(math.pi * np.clip(q, 0.05, 1) ** 0.8), 0, 1) ** 0.55 * np.clip(q / 0.16, 0.18, 1)
+    barb = 1 - 0.34 * (1 - (q * 10) % 1) ** 1.6
+    edges = [p + s * n * (full * barb)[:, None] + d * (full * 0.55)[:, None] for s in (1, -1)]
+    outline = unary_union([Polygon(np.concatenate([edges[0], edges[1][::-1]])).buffer(0), LineString(p[:60]).buffer(0.028 * long)])
+    outline = max(outline.geoms, key=lambda g: g.area) if hasattr(outline, 'geoms') else outline
+    bend = lambda x, z: -0.12 * np.clip(x / long, 0, 1) ** 2
+
+    def combed(o):
+        far = np.linalg.norm(o[:, None, ::2] - p[None, ::3], axis=2)
+        i, off = far.argmin(1) * 3, far.min(1)
+        return 0.014 * np.sin((q[i] - 0.22 * off / long) * TAU * 20) * np.clip(off / 0.05, 0, 1)
+    c = Clay(colour)
+    c.add(sheet_([tuple(e) for e in np.array(outline.simplify(0.004).exterior.coords)[:-1]], 0.07, bend, round=0.03, ease=0.9), colour)
+    c.worked(combed)
+    c.dye(limb([(x, float(bend(x, z)) - 0.04, z) for x, z in p[::24]], np.linspace(0.034, 0.012, 11) * long), quill, 0.02, 0.9)
+    o = c.mesh(clay(rough_=0.6, coat=0.05), FINE)
+    if lined:
+        o[LINED] = True
+    return [group([o], at)]
 
 
 def flying(line, wide, thick=0.05):
@@ -752,7 +787,7 @@ def turtle():
         ring(0.19, 0.026, (s * 0.27, -0.64, 0.8), gold(), (90, 0, s * 12))
         strands([[(s * 0.455, -0.6, 0.82), (s * 0.6, -0.2, 0.88)]], gold(), 0.018)
     strands([[(-0.09, -0.675, 0.83), (0, -0.69, 0.87), (0.09, -0.675, 0.83)]], gold(), 0.02)
-    pirate_hat(1.05, '#6b4a2c', '#d8bf86', 0.98, 0.5, sign=None, plume='#f3ead6', lean=4)
+    pirate_hat(1.05, '#6b4a2c', '#d8bf86', 0.98, 0.5, sign=None, plume='#f3ead6', quill='#b99f6a', lined=True, lean=4)
     n = Clay('#8b3f2c')
     for q, w in ((-0.14, 0.46), (-0.26, 0.5)):
         n.add(limb([(-w, 0.0, q + 0.1), (-w * 0.6, -0.4, q), (0, -0.52, q - 0.05), (w * 0.6, -0.4, q), (w, 0.0, q + 0.1)], [0.07, 0.09, 0.1, 0.09, 0.07]), None, 0.03)

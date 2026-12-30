@@ -881,21 +881,24 @@ token is the thing itself and no picture of it on a chip.
   phone. Teeth are in a mouth that is really open, and come out from behind its lips
   (`Mouth` in `tool/art/captains.py`). Laid on the face, as they were at first, they
   looked stuck on.
-- Nine of them come out of their porthole. The yellow plumes of the penguin go over the ring
+- Ten of them come out of their porthole. The yellow plumes of the penguin go over the ring
   and a little beyond it, and so do the six arms of the octopus, the claws of the crab, the
   red scarf of the skeleton, which flies in the wind, and the tusks of the walrus. The hats
-  of the dog, the skeleton, the walrus and the parrot, with the plume on that, the ears of
-  the cat and the fin of the shark go over it at the top. All of those six are further up
-  than at first, the walrus only a little, for its tusks to reach the ring. The dog and the
-  parrot are 10% larger than they were, the cat and the walrus 15%, the shark 20%, and the
-  crab and the skeleton 5%. The claws of the crab are a little larger again, and the tusks
-  of the walrus a third longer. All of that was asked for. The plumes were tried cut off by
-  the ring as well, the octopus with only its upper two arms over that, and the others up to
-  a third larger, or with only the hat, the ears, the claws, the plume, the scarf, the tusks
-  or the fin larger. With all the rest nothing goes over it.
+  of the dog, the skeleton, the walrus, the parrot and the turtle, with the plumes on the
+  last two, the ears of the cat and the fin of the shark go over it at the top. All of those
+  seven are further up than at first, the walrus only a little, for its tusks to reach the
+  ring. The dog and the parrot are 10% larger than they were, the cat and the walrus 15%,
+  the shark and the turtle about 20%, and the crab and the skeleton 5%. The claws of the
+  crab are a little larger again, and the tusks of the walrus a third longer. All of that
+  was asked for. The plumes of the penguin were tried cut off by the ring as well, the
+  octopus with only its upper two arms over that, and the others up to a third larger, or
+  with only the hat, the ears, the claws, the plume, the scarf, the tusks or the fin larger.
+  With all the rest nothing goes over it.
 - The plume of the parrot has a thin black line round it, which was asked for as well, as it
   is nearly of the same yellow as the ring of the player to move. It was chosen out of three
-  widths. Where the parrot went first, the tag that says so hides some of it.
+  widths. Where the parrot went first, the tag that says so hides some of it. The turtle has
+  a new plume, a curled white one, with the same line. That is at the right of its hat,
+  where no tag hides it. It was tried at the left as well.
 - The whiskers of the cat are twice as thick as they were at first, which was asked for as
   well. Before that they could hardly be seen on a phone.
 - The patrons are ten of them before the harbour that welcomes them, which is out of

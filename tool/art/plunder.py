@@ -159,14 +159,14 @@ avatars.names = captains.names
 
 # In the porthole there is only so much of a captain to be seen, so the smaller heads are
 # seen from nearer. So are those who lean out, for more of them to come over the ring.
-NEAR = {'shark': 1.344, 'cat': 1.334, 'penguin': 1.24, 'walrus': 1.196, 'rat': 1.17, 'dog': 1.14, 'parrot': 1.14, 'puffin': 1.12, 'bones': 1.124, 'crab': 1.092}
+NEAR = {'shark': 1.344, 'cat': 1.334, 'turtle': 1.26, 'penguin': 1.24, 'walrus': 1.196, 'rat': 1.17, 'dog': 1.14, 'parrot': 1.14, 'puffin': 1.12, 'bones': 1.124, 'crab': 1.092}
 
 # Who leans out of the porthole: how far up they are for it, as a share of what it is from
 # the middle to the outside of the ring, and down to where in their own picture they are
 # before that, which is all the way for the crab. (The arms of the octopus, the
 # plumes of the penguin and the tusks of the walrus are marked in the models instead, as
 # `crew.OVER_RING`.)
-LEANING = {'bones': (0.1, 0.5), 'cat': (0.2, 0.6), 'crab': (0, 1.1), 'dog': (0.2, 0.52), 'parrot': (0.2, 0.45), 'shark': (0.07, 0.4), 'walrus': (0.04, 0.5)}
+LEANING = {'bones': (0.1, 0.5), 'cat': (0.2, 0.6), 'crab': (0, 1.1), 'dog': (0.2, 0.52), 'parrot': (0.2, 0.45), 'shark': (0.07, 0.4), 'turtle': (0.1, 0.42), 'walrus': (0.04, 0.5)}
 
 # How far the picture of what goes over the ring of an avatar reaches, from its middle,
 # when a player has a circle of 1 for it.
