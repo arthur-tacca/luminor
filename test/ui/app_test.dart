@@ -1122,23 +1122,50 @@ void main() {
       expect(inHands(tester), [1, 0, 2]);
     });
 
-    testWidgets('a player who joins has one that nobody else has, whatever the '
-        'others have picked', (tester) async {
+    testWidgets('what one player picks changes nobody else\'s, whether they '
+        'are playing or not', (tester) async {
       final handle = tester.ensureSemantics();
-      await pumpApp(tester, names: ['Ann', 'Bob']);
-      // Ann picks the one that was waiting for a third player.
+      final storage = await pumpApp(tester, names: ['Ann', 'Bob']);
+      // Ann picks the one that the row of a third player has. Whoever joins
+      // there has it all the same.
       await tapLabel(tester, 'Avatar for Player 1');
       await tapLabel(tester, 'Avatar 3');
       expect(shows(1, 2), findsOneWidget);
       await tapLabel(tester, '3 players');
-      expect(shows(3, 0), findsOneWidget);
-      // The third player is playing now, and keeps it when Bob picks it too.
+      expect(shows(3, 2), findsOneWidget);
+      // Bob picks it too, and all three have the same.
       await tapLabel(tester, 'Avatar for Player 2');
-      await tapLabel(tester, 'Avatar 1');
-      expect(shows(2, 0), findsOneWidget);
-      expect(shows(3, 0), findsOneWidget);
+      await tapLabel(tester, 'Avatar 3');
+      for (var player = 1; player <= 3; player++) {
+        expect(shows(player, 2), findsOneWidget);
+      }
+      // With two to play again, Ann picks the one that the fourth row has.
+      await tapLabel(tester, '2 players');
+      await tapLabel(tester, 'Avatar for Player 1');
+      await tapLabel(tester, 'Avatar 4');
       await tapLabel(tester, '4 players');
-      expect(shows(4, 3), findsOneWidget);
+      for (final (i, avatar) in [3, 2, 2, 3].indexed) {
+        expect(shows(i + 1, avatar), findsOneWidget);
+      }
+
+      // So it is in the game, and in what is kept of those who sit it out.
+      await tapLabel(tester, '2 players');
+      await tapLabel(tester, 'Start game');
+      expect(inHands(tester), [3, 2]);
+      expect(jsonDecode(storage.entries['luminor.avatars']!), [3, 2]);
+      expect(jsonDecode(storage.entries['luminor.otherAvatars']!), [2, 3]);
+
+      // Back from that game Bob picks the same as Ann, which the fourth has
+      // as well, and that changes only his.
+      await tapLabel(tester, 'Menu');
+      await tapLabel(tester, 'New game');
+      await tapLabel(tester, 'Abandon game');
+      await tapLabel(tester, 'Avatar for Player 2');
+      await tapLabel(tester, 'Avatar 4');
+      await tapLabel(tester, '4 players');
+      for (final (i, avatar) in [3, 3, 2, 3].indexed) {
+        expect(shows(i + 1, avatar), findsOneWidget);
+      }
       handle.dispose();
     });
 

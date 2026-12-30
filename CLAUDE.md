@@ -478,8 +478,13 @@ to the visual design.
 - Each player has an avatar, to the left of their name. Tapping it brings up a
   screen of its own with all the avatars in a grid. Any of them can be picked, also
   one that another player has, and nothing there marks those. That was asked for: at
-  first no two players could have the same. Until they pick, each has a different
-  one, and so has whoever joins. They are kept between visits with the names.
+  first no two players could have the same. Each has a different one until somebody
+  picks. They are kept between visits with the names.
+- What one of them picks changes nobody's avatar but their own, whether the others are
+  playing or not. So any number of them may have the same, and whoever joins may have that
+  of somebody who plays. That was asked for: for a while whoever was not playing was given
+  another one when a player picked theirs, so that nobody who joined looked like another by
+  chance.
 - Whoever sits a game out is not forgotten. The name that they have typed and their avatar
   are in their row again when that game is left, faint as the row is, and on the next visit
   as well, for when they join again. That was asked for: before, both were gone as soon as
