@@ -608,7 +608,7 @@ abstract class VesselLook extends Look {
   static const double _frame = 1.16;
 
   /// The same for the picture of what goes over a ring (OVER in plunder.py).
-  static const double _over = 1.3;
+  static const double _over = 1.38;
 
   /// One of the players in their frame.
   void _portrait(Canvas canvas, Size size, int avatar, {required bool marked}) {

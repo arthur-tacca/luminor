@@ -127,8 +127,8 @@ def avatars(name):
     a = finish.load(raw(f'captain-{name}'))
     if os.path.exists(raw(f'lined-{name}')):
         a = lined(a, finish.load(raw(f'lined-{name}'))[..., 3], LINE.get(name, 9))
-    up, down_to = LEANING.get(name, (0, None))
-    across = round(size * crew.ACROSS * 1.2 / (crew.ACROSS * 0.99) * NEAR.get(name, 1.04))
+    up, down_to = LEANING[name]
+    across = round(size * crew.ACROSS * 1.2 / (crew.ACROSS * 0.99) * NEAR[name])
 
     def there(a, more=0):
         """[a] in its place, on a canvas that goes so much further to every side."""
@@ -140,38 +140,34 @@ def avatars(name):
     shade = 0.32 * grounds.smooth(0.44, 0.5, np.hypot(x - 0.512, y - 0.518))
     # What goes over the ring, on a canvas that goes further than that.
     more = round(size * (OVER / 0.92 - 1) / 2)
-    over = None
-    if down_to:
-        y = grounds.field(*a.shape[:2])[1]
-        over = there(a * grounds.smooth(-0.005, 0.005, down_to - y)[..., None], more)
-        # All of that is before the rim, and none of it is in the shade.
-        shade = shade * (1 - over[more:-more, more:-more, 3])
+    y = grounds.field(*a.shape[:2])[1]
+    over = there(a * grounds.smooth(-0.005, 0.005, down_to - y)[..., None], more)
+    # All of that is before the rim, and none of it is in the shade.
+    shade = shade * (1 - over[more:-more, more:-more, 3])
     if os.path.exists(raw(f'over-{name}')):
         marked = there(finish.load(raw(f'over-{name}')), more)
-        over = marked if over is None else marked + over * (1 - marked[..., 3:])
+        over = marked + over * (1 - marked[..., 3:])
     picture = picture * (1 - shade)[..., None]
     finish.save(np.dstack([picture, np.ones((size, size))]), out(f'avatar-{name}'), None, 88)
-    if over is not None:
-        finish.save(over_ring(over), out(f'over-{name}'), None, 90)
+    finish.save(over_ring(over), out(f'over-{name}'), None, 90)
 
 
 avatars.names = captains.names
 
-# In the porthole there is only so much of a captain to be seen, so the smaller heads are
-# seen from nearer. So are those who lean out, for more of them to come over the ring.
-NEAR = {'penguin': 1.364, 'shark': 1.344, 'puffin': 1.34, 'cat': 1.334, 'rat': 1.28, 'turtle': 1.26, 'walrus': 1.196, 'dog': 1.14, 'parrot': 1.14, 'bones': 1.124, 'crab': 1.092}
+# How near each of them is seen from. In the porthole there is only so much of a captain to
+# be seen, so that is nearer for the smaller heads, and for more to come over the ring.
+NEAR = {'penguin': 1.364, 'shark': 1.344, 'puffin': 1.34, 'cat': 1.334, 'rat': 1.28, 'turtle': 1.26, 'octopus': 1.248, 'walrus': 1.196, 'dog': 1.14, 'parrot': 1.14, 'bones': 1.124, 'crab': 1.092}
 
-# Who leans out of the porthole: how far up they are for it, as a share of what it is from
-# the middle to the outside of the ring, and down to where in their own picture they are
-# before that, which is all the way for the crab. (The arms of the octopus, the plumes of
+# All of them lean out of the porthole: how far up they are for it, as a share of what it is
+# from the middle to the outside of the ring, and down to where in their own picture they
+# are before that, which is all the way for the crab. (The arms of the octopus, the plumes of
 # the penguin and the tusks of the walrus are before it all the way as well. Those are
 # marked in the models, as `crew.OVER_RING`.)
-LEANING = {'bones': (0.1, 0.5), 'cat': (0.2, 0.6), 'crab': (0, 1.1), 'dog': (0.2, 0.52), 'parrot': (0.2, 0.45), 'penguin': (0.06, 0.61), 'puffin': (0.08, 0.6), 'rat': (0.1, 0.58), 'shark': (0.07, 0.4), 'turtle': (0.1, 0.42), 'walrus': (0.04, 0.5)}
+LEANING = {'bones': (0.1, 0.5), 'cat': (0.2, 0.6), 'crab': (0, 1.1), 'dog': (0.2, 0.52), 'octopus': (0.1, 0.36), 'parrot': (0.2, 0.45), 'penguin': (0.06, 0.61), 'puffin': (0.08, 0.6), 'rat': (0.1, 0.58), 'shark': (0.07, 0.4), 'turtle': (0.1, 0.42), 'walrus': (0.04, 0.5)}
 
 # How far the picture of what goes over the ring of an avatar reaches, from its middle,
 # when a player has a circle of 1 for it.
-OVER = 1.3
-
+OVER = 1.38
 
 # How thick the dark line round a plume is, in points of a captain's own picture. For all
 # who are not here it is 9.
