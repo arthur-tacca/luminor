@@ -332,7 +332,11 @@ class Rules {
         return _finishTurn(_award(state, patronId));
 
       case Pass():
-        return _finishTurn(state, passed: true);
+        // Nothing is done, but the turn ends like any other: a patron may
+        // come, which the player chose another one over before.
+        return _patronStep(
+          state.copyWith(passesInARow: state.passesInARow + 1),
+        );
     }
   }
 
@@ -387,10 +391,14 @@ class Rules {
 
   // ----------------------------------------------------------- end of turn
 
-  /// After the action itself: first the token limit, then patrons.
-  GameState _afterAction(GameState state) => excessTokens(state) > 0
-      ? state.copyWith(phase: Phase.returnTokens)
-      : _patronStep(state);
+  /// After the action itself: first the token limit, then patrons. Whoever
+  /// has done something has not skipped the turn.
+  GameState _afterAction(GameState state) {
+    final acted = state.copyWith(passesInARow: 0);
+    return excessTokens(acted) > 0
+        ? acted.copyWith(phase: Phase.returnTokens)
+        : _patronStep(acted);
+  }
 
   GameState _patronStep(GameState state) {
     final qualifying = qualifyingPatrons(state);
@@ -416,20 +424,20 @@ class Rules {
   }
 
   /// Checks for the end of the game and hands the turn to the next player.
-  GameState _finishTurn(GameState state, {bool passed = false}) {
+  /// Whether the turn was skipped has been counted by then, as a patron may
+  /// have been chosen since.
+  GameState _finishTurn(GameState state) {
     final finalRound =
         state.finalRound || points(state.currentPlayer) >= targetPoints;
-    final passes = passed ? state.passesInARow + 1 : 0;
     final next = (state.current + 1) % state.players.length;
     // The game ends when the round in which someone reached the target is
     // complete, so that everyone has had the same number of turns. It also
     // ends if a whole round goes by with nobody able to act.
     final over =
         (finalRound && next == state.firstPlayer) ||
-        passes >= state.players.length;
+        state.passesInARow >= state.players.length;
     return state.copyWith(
       finalRound: finalRound,
-      passesInARow: passes,
       current: over ? state.current : next,
       phase: over ? Phase.gameOver : Phase.action,
     );

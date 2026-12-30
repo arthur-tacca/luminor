@@ -68,6 +68,10 @@ The rules. These are settled: ask before changing any of them.
   would, the player chooses.
 - A player who can do nothing at all skips their turn. When everyone in turn
   has had to, the game ends.
+- A turn that is skipped ends like any other: a patron comes then as well, if one is
+  due. That can only be one that the player chose another over before. The turn has
+  been skipped all the same. That was asked for: at first no patron came at the end of
+  such a turn, and one that was due was lost if the game ended there.
 - Reserved cards are the one secret, whether they came from the market or
   unseen from a deck: only the player who has them may look at them, until the
   game is over.

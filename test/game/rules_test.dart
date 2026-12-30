@@ -837,6 +837,109 @@ void main() {
       final next = rules.apply(state, TakeTokens(amounts(1, 1, 1, 0, 0)));
       expect(next.passesInARow, 0);
     });
+
+    /// Ann can do nothing, as in [stuck], and nothing is on the table but the
+    /// [patrons]. She has bought [cards]: the bonuses of those meet a patron
+    /// that did not come at the end of an earlier turn, as she chose another
+    /// one over it then.
+    GameState owed({
+      required List<int> cards,
+      required List<int> patrons,
+      int passesInARow = 0,
+    }) => table(
+      players: [
+        player('Ann', cards: cards, reserved: const [7, 9, 5]),
+        player('Bob', tokens: amounts(4, 4, 4, 4, 4)),
+      ],
+      supply: const Tokens(Counts.zero, 5),
+      market: const [
+        [null, null, null, null],
+        [null, null, null, null],
+        [null, null, null, null],
+      ],
+      decks: const [[], [], []],
+      patrons: patrons,
+      passesInARow: passesInARow,
+    );
+
+    test('a patron that is due comes at the end of a turn that is passed as '
+        'well', () {
+      // Two white bonuses meet patron 1.
+      final state = owed(cards: [6, 1], patrons: [1, 3]);
+      expect(rules.legalMoves(state).single, isA<Pass>());
+      final next = rules.apply(state, const Pass());
+      expect(next.players[0].patrons, [1]);
+      expect(next.patrons, [3]);
+      expect(rules.points(next.players[0]), 3);
+      // The turn has been passed all the same.
+      expect(next.current, 1);
+      expect(next.passesInARow, 1);
+    });
+
+    test('with several due the player picks one then too, and gets only '
+        'one', () {
+      // Two white and one blue bonus meet patrons 1 and 2.
+      final state = owed(cards: [6, 1, 8], patrons: [1, 2, 3]);
+      expect(rules.legalMoves(state).single, isA<Pass>());
+      final waiting = rules.apply(state, const Pass());
+      expect(waiting.phase, Phase.choosePatron);
+      expect(waiting.current, 0);
+      expect(rules.legalMoves(waiting), hasLength(2));
+
+      final chosen = rules.apply(waiting, const ChoosePatron(2));
+      expect(chosen.players[0].patrons, [2]);
+      expect(chosen.patrons, [1, 3]);
+      expect(chosen.current, 1);
+      expect(chosen.passesInARow, 1);
+    });
+
+    test('a whole round of passes ends the game, also when a patron came at '
+        'the end of one of them', () {
+      // Bob had to pass before her.
+      final one = owed(cards: [6, 1], patrons: [1, 3], passesInARow: 1);
+      final end = rules.apply(one, const Pass());
+      expect(end.isOver, isTrue);
+      expect(end.players[0].patrons, [1]);
+      expect(rules.points(end.players[0]), 3);
+
+      // So it is when she had to choose one.
+      final several = owed(
+        cards: [6, 1, 8],
+        patrons: [1, 2, 3],
+        passesInARow: 1,
+      );
+      final waiting = rules.apply(several, const Pass());
+      expect(waiting.isOver, isFalse);
+      final chosen = rules.apply(waiting, const ChoosePatron(1));
+      expect(chosen.isOver, isTrue);
+      expect(chosen.players[0].patrons, [1]);
+    });
+
+    test('whoever has done something has not passed, whatever follows the '
+        'action', () {
+      // Bob had to pass before her. Ann takes tokens, has to hand some
+      // back, and then chooses between two patrons.
+      final state = table(
+        players: [
+          player('Ann', tokens: amounts(2, 2, 2, 2, 2), cards: [6, 1, 8]),
+          player('Bob'),
+        ],
+        supply: Tokens(amounts(2, 2, 2, 2, 2), 5),
+        patrons: [1, 2, 3],
+        passesInARow: 1,
+      );
+      final over = rules.apply(state, TakeTokens(amounts(1, 1, 1, 0, 0)));
+      expect(over.phase, Phase.returnTokens);
+      final waiting = rules.apply(
+        over,
+        ReturnTokens(Tokens(amounts(1, 1, 1, 0, 0))),
+      );
+      expect(waiting.phase, Phase.choosePatron);
+      final chosen = rules.apply(waiting, const ChoosePatron(1));
+      expect(chosen.current, 1);
+      expect(chosen.passesInARow, 0);
+      expect(chosen.isOver, isFalse);
+    });
   });
 
   test('turns go round in order from the first player', () {

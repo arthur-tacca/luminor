@@ -3301,6 +3301,65 @@ void main() {
     handle.dispose();
   });
 
+  for (final due in [1, 2]) {
+    testWidgets('a patron that is due comes at the end of a skipped turn as '
+        'well: $due of them', (tester) async {
+      final handle = tester.ensureSemantics();
+      const nothing = <int?>[null, null, null, null];
+      // Ann can do nothing, and has the bonuses for one of the patrons, or
+      // for two of them.
+      final start = game(['Ann', 'Bob'], (state) {
+        final all = state.supply.colours;
+        return state.copyWith(
+          supply: const Tokens(Counts.zero, 5),
+          market: const [nothing, nothing, nothing],
+          decks: const [[], [], []],
+          patrons: const [1, 3, 5],
+          players: [
+            state.players[0].copyWith(
+              reserved: state.decks[2].take(3).toList(),
+              cards: [
+                ...cardsOf(Resource.white, 4),
+                ...cardsOf(Resource.blue, 4),
+                if (due == 2) ...cardsOf(Resource.green, 4),
+              ],
+            ),
+            state.players[1].copyWith(tokens: Tokens(all)),
+          ],
+        );
+      });
+      expect(rules.qualifyingPatrons(start), hasLength(due));
+      await pumpApp(tester, savedGame: start, before: start);
+      await tester.pumpAndSettle();
+      final patron = RegExp(
+        '^${defaultLook.patronWord}: ',
+        caseSensitive: false,
+      );
+      expect(labelled(patron), findsNWidgets(3));
+
+      await tapLabel(tester, 'Skip turn');
+      if (due == 2) {
+        // She chooses first, as at the end of any other turn.
+        expect(find.byType(ChoosePatronSheet), findsOneWidget);
+        await tapLabel(tester, RegExp(r'^Choose \w+: '));
+        await tapLabel(tester, defaultLook.patronChoice.button);
+      }
+      expect(find.byType(Sheet), findsNothing);
+      expect(labelled(RegExp(r'^Ann: 3 points')), findsOneWidget);
+      expect(labelled(patron), findsNWidgets(2));
+      expect(labelled(RegExp(r'^Bob, to play:')), findsOneWidget);
+
+      // The turn is taken back like any other, and the patron with it.
+      await tapLabel(tester, 'Menu');
+      await tapLabel(tester, 'Undo last move');
+      expect(labelled(RegExp(r'^Ann, to play: 0 points')), findsOneWidget);
+      expect(labelled(patron), findsNWidgets(3));
+      expect(canTap(tester, 'Skip turn'), isTrue);
+      expect(tester.takeException(), isNull);
+      handle.dispose();
+    });
+  }
+
   group('the end of the game', () {
     /// A game that Bob began and Ann is about to end: she can buy the first
     /// tier 1 card, and has 15 points.
