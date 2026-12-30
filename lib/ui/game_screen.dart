@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -139,15 +140,17 @@ class _GameScreenState extends State<GameScreen>
   BoardLayout _layoutFor(Size size, double middle, GameState state) {
     // Besides the scores and the menu there may be one for full screen.
     final cornerCount = widget.immersive.offersFullScreen ? 3 : 2;
-    // Vessels take more room than chips, the more the higher they are.
+    // Vessels take more room than chips, the more the higher they are. And the numbers by
+    // the draw piles can have another shape.
     final look = lookOf(context);
     final coloured = look.statureOf(Resource.white);
     final wild = look.statureOf(null);
     final wildFooting = look.wildFooting;
+    final deckCountShape = look.deckLabelShape;
     final layout = _layout;
     final laidOutFor = (
       (size, middle, cornerCount),
-      (coloured, wild, wildFooting),
+      (coloured, wild, wildFooting, deckCountShape),
     );
     if (layout != null && _laidOutFor == laidOutFor) return layout;
     _laidOutFor = laidOutFor;
@@ -166,6 +169,7 @@ class _GameScreenState extends State<GameScreen>
               wild: wild,
               wildFooting: wildFooting,
             ),
+      deckCountShape: deckCountShape,
     );
   }
 
@@ -200,21 +204,12 @@ class _GameScreenState extends State<GameScreen>
                       ),
                     ),
                   ),
-                  Positioned(
-                    left: 0,
-                    top: 0,
-                    // What stands up at the right is seen, and tapped, beyond the
-                    // edge of the table as well.
-                    width: layout.table.width * 2,
-                    height: layout.table.height,
+                  Positioned.fill(
                     // Everything in here lies flat on the table, and is
                     // seen, and tapped, through the camera.
                     child: Transform(
                       transform: layout.camera.matrix,
-                      child: Stack(
-                        clipBehavior: Clip.none,
-                        children: _places(state, layout),
-                      ),
+                      child: _Places(children: _places(state, layout)),
                     ),
                   ),
                   ..._cornerButtons(layout),
@@ -740,6 +735,26 @@ class _GameScreenState extends State<GameScreen>
       onClose: close,
     );
   }
+}
+
+/// A stack in which everything can be hit where it is, also beyond the edges of the stack.
+/// What stands up is seen beyond those of the table, and so are the numbers beside that.
+class _Places extends Stack {
+  const _Places({required super.children}) : super(clipBehavior: Clip.none);
+
+  @override
+  RenderStack createRenderObject(BuildContext context) => _RenderPlaces(
+    textDirection: Directionality.maybeOf(context),
+    clipBehavior: clipBehavior,
+  );
+}
+
+class _RenderPlaces extends RenderStack {
+  _RenderPlaces({super.textDirection, super.clipBehavior});
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) =>
+      hitTestChildren(result, position: position);
 }
 
 /// What of a widget can be hit: all that is in the [path], and nothing else.

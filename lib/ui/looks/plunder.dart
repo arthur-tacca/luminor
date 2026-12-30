@@ -283,6 +283,10 @@ class Plunder extends VesselLook {
   @override
   Color get deckOutline => const Color(0xBF4A3420);
 
+  /// How many cards there are is on a small card.
+  @override
+  double get deckLabelShape => cardShape;
+
   // ---- the tokens
 
   /// A barrel is 2.7 high for a radius of 1. A chest is 1.24 without its lid and 1.74

@@ -318,6 +318,9 @@ abstract class Look {
       label(canvas, size, null);
   Lettering deckLabelInk(int tier) => labelInk(null);
 
+  /// The shape of that one: its width over its height. It is round if that is 1.
+  double get deckLabelShape => 1;
+
   // ---- the hands
 
   /// The panel a hand is in. It is [marked] for the player to move.

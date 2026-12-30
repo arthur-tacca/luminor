@@ -271,6 +271,7 @@ class BoardLayout {
     this.cornerCount = 2,
     double? middle,
     List<Clusters>? clusters,
+    this.deckCountShape = 1,
   }) {
     middle ??= size.width / 2;
     final short = size.shortestSide;
@@ -1013,13 +1014,24 @@ class BoardLayout {
       ? Path.combine(PathOperation.difference, path, other)
       : path;
 
-  /// The part of the table that a circle on the screen lies over.
-  Path _under(Rect circle) => Path()
+  /// The part of the table that a label on the screen lies over. That is [round], or it has
+  /// four corners.
+  Path _under(Rect label, {bool round = true}) => Path()
     ..addPolygon([
-      for (var i = 0; i < 16; i++)
-        camera.unproject(
-          circle.center + Offset.fromDirection(i * pi / 8, circle.width / 2),
-        ),
+      for (final at
+          in round
+              ? [
+                  for (var i = 0; i < 16; i++)
+                    label.center +
+                        Offset.fromDirection(i * pi / 8, label.width / 2),
+                ]
+              : [
+                  label.topLeft,
+                  label.topRight,
+                  label.bottomRight,
+                  label.bottomLeft,
+                ])
+        camera.unproject(at),
     ], true);
 
   /// What a draw pile of so many [cards] stands on. Its front, which is the back of the
@@ -1048,7 +1060,9 @@ class BoardLayout {
   List<Path> deckReaches(List<int> many) {
     final counts = [
       for (final (i, count) in many.indexed)
-        count > 0 ? _under(deckCountAt(i + 1)) : Path(),
+        count > 0
+            ? _under(deckCountAt(i + 1), round: deckCountShape == 1)
+            : Path(),
     ];
     return [
       for (final (i, deck) in decks.indexed)
@@ -1504,20 +1518,28 @@ class BoardLayout {
   /// the pile, by its near end. It stays there however many there are. All three are the
   /// same way from their piles, and no further to the left than there is room for beside
   /// what the nearest is next to. Where there is too little, they lie a little over them.
+  /// Whatever their shape is, the middle of them is there. So one that is higher than it is
+  /// wide can lie over a corner of the next pile as well.
   Rect deckCountAt(int tier) =>
       _countBySlot(decks[tier - 1].bottomLeft.translate(_countsAside, 0));
+
+  /// The shape of the label with it: its width over its height. It is round if that is 1.
+  final double deckCountShape;
 
   late final double _countsAside = _tooFarLeft(decks.first.bottomLeft);
 
   /// The same for a slot with its near left [corner] there, if there is room for that.
   Rect _countBySlot(Offset corner) {
     final at = corner.translate(-card.width * _countLeftOfDeck, 0);
-    final wide = card.width * _costOnCard * camera.scaleAt(at);
-    final radius = max(_leastCount, wide) / 2;
+    final wide = max(
+      _leastCount,
+      card.width * _costOnCard * camera.scaleAt(at),
+    );
     final seen = camera.project(at, deckHigh * _countUpDeck);
-    return Rect.fromCircle(
-      center: Offset(seen.dx, min(seen.dy, view.bottom + gap / 2 - radius)),
-      radius: radius,
+    return Rect.fromCenter(
+      center: Offset(seen.dx, min(seen.dy, view.bottom + (gap - wide) / 2)),
+      width: wide,
+      height: wide / deckCountShape,
     );
   }
 

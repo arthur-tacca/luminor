@@ -157,11 +157,15 @@ to the visual design.
   at its end. It is to the left of the near end of the pile and off the cards, or nearly
   off them, which was asked for as well. It is as large as the numbers in what a card
   costs, and in the same place however many cards there are. When there are none it is
-  gone. A tap on it is one on the pile.
+  gone. A tap anywhere on it is one on the pile.
+- In Plunder it has the shape of a card instead, which was asked for. It is as wide as the
+  round ones, and its middle is where that of those is.
 - Nothing is any smaller for those labels. The width that is to spare goes to them first,
   and moves the market to the right. Where there is too little of that, the nearest lies
   over a corner of its pile. They hide next to nothing else, though on some screens they
-  touch the next pile.
+  touch the next pile. Those in Plunder are higher, and lie over a corner of that on most
+  phones on their side. They were tried further up, where they did not. Then it was asked
+  for that they stay where they were.
 - A pile of tokens is a stack of chips with a small label saying how many.
 - Where a theme has vessels instead of chips, as Plunder and Bazaar do, they are
   not in piles but in clusters. That is the one thing that is laid out otherwise in
@@ -589,9 +593,9 @@ piles, and vessels stand in clusters.
 - The backs of the cards have a colour for each tier, and dots that count it.
   They have nothing to do with the resources, and are not to be taken for them.
   The fronts are to stand out more than the backs.
-- The number by a draw pile is on the same label as those of the tokens. Where these have
-  the colours of the resources, as in Plunder and Bazaar, it has that of the backs of its
-  cards.
+- The number by a draw pile is on the same label as those of the tokens, but for its shape
+  in Plunder. Where these have the colours of the resources, as in Plunder and Bazaar, it
+  has that of the backs of its cards.
 - What a card costs and what it gives are what it is for. A picture on it is
   quiet, and leaves the left edge and the strip along the top to them.
 - Whatever is of a resource can be told from what it is on. So the black one
@@ -836,6 +840,10 @@ token is the thing itself and no picture of it on a chip.
   behind it. As it lies over barrels of the same colour, there is a pale line round it. It
   was left open whether the colour is to be behind it or round it. With only a line in
   the colour round something dark it was not told as quickly.
+- The numbers by the draw piles are on small cards, which was asked for. All that count
+  resources, by the stacks, on the cards and in the hands, were tried in the shapes of
+  those and as small barrels at the same time. Then it was asked for that nothing is
+  changed but the ones by the draw piles.
 - A barrel is only 5 mm across on a phone, and what is in it is to be told there. So
   there are a few large things in each, and nothing that is small. There were
   pearls and cakes of indigo at first, and nobody could make those out.
@@ -1173,9 +1181,13 @@ was, for looking at the game with nothing printed on it.
   the others stands nearer than that (`Cluster.standing`). How much nearer goes by where it
   is seen from, which only the layout knows. What is tapped for a cluster is not a box, but
   what is seen of it and a little round that (`BoardLayout.reaches`). That goes by the
-  corners of the tokens (`Shade.corners`), and by how many there are of each. It can be
-  beyond the edge of the table, so what has the places to tap in it is wider than that.
-  The label of each (`BoardLayout.countAt`) is over all of them, and counts for its own.
+  corners of the tokens (`Shade.corners`), and by how many there are of each. The label of
+  each (`BoardLayout.countAt`) is over all of them, and counts for its own.
+- What can be tapped may be beyond the edge of the table, as the numbers by the draw piles
+  are. A `Stack` passes on no tap that is outside of it. So the places to tap are in one of
+  their own that does (`_Places` in `game_screen.dart`). Only a widget test shows whether
+  a tap gets there. In the browser check the screen reader's tree is on, and the browser
+  passes taps on by itself then.
 - Which of the labels are at the right is `Clusters.countedRight`. The spots of a stack that
   has it there are in another order, for the last of them to be next to it. Where all the
   labels are is worked out in `_StackCounts`, from what is seen of the stacks while none of
@@ -1311,7 +1323,8 @@ was, for looking at the game with nothing printed on it.
 - The number by a draw pile is where `BoardLayout.deckCountAt` says. All three are the same
   way from their piles, and how far that is goes by how much room there is for the nearest.
   It is a part of what is tapped for the pile (`BoardLayout.deckReaches`). A look draws it
-  as it does the others unless it says how else (`Look.deckLabel`).
+  as it does the others unless it says how else (`Look.deckLabel`). It also says what shape
+  it has (`Look.deckLabelShape`), which the layout is told.
 - Where one can look into the slots, as in Plunder, the look says in which part of the
   screen that is (`Look.slotOpening`). `DrawPile` then draws the rest of the cards in there
   as well. In the other themes a slot is only a dark gap, and nothing is drawn below the

@@ -492,21 +492,25 @@ abstract class VesselLook extends Look {
   @override
   Lettering labelInk(Resource? resource) => count(resource, lit: true);
 
-  /// The same in the colour that the backs of those cards have.
+  /// The same in the colour that the backs of those cards have. If it is not round, its
+  /// corners are.
   @override
-  void deckLabel(Canvas canvas, Size size, int tier) =>
-      _label(canvas, size, backs[tier - 1]);
+  void deckLabel(Canvas canvas, Size size, int tier) => _label(
+    canvas,
+    size,
+    backs[tier - 1],
+    corner: size.width * (deckLabelShape == 1 ? 0.5 : 0.2),
+  );
 
   @override
   Lettering deckLabelInk(int tier) => (colour: finish.words, line: null);
 
-  void _label(Canvas canvas, Size size, Color colour) {
-    final at = size.center(Offset.zero);
-    final r = size.shortestSide / 2;
-    canvas.drawCircle(at, r, Paint()..color = finish.shade);
-    canvas.drawCircle(at, r * 0.94, Paint()..color = finish.words);
-    final face = Rect.fromCircle(center: at, radius: r * 0.83);
-    _face(canvas, rounded(face, face.width / 2), colour);
+  void _label(Canvas canvas, Size size, Color colour, {double? corner}) {
+    final wide = size.width;
+    final all = rounded(Offset.zero & size, corner ?? wide / 2);
+    canvas.drawRRect(all, Paint()..color = finish.shade);
+    canvas.drawRRect(all.deflate(wide * 0.03), Paint()..color = finish.words);
+    _face(canvas, all.deflate(wide * 0.085), colour);
   }
 
   // ---- the hands

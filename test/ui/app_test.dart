@@ -2176,15 +2176,20 @@ void main() {
               await pumpApp(tester, size: size, savedGame: start, look: look);
               await tester.pumpAndSettle();
               await tapLabel(tester, RegExp('^Market: tier 2 '));
-              for (final tier in [1, 2, 3, 1]) {
-                final reason = 'tier $tier on $size with ${names.length}';
-                final at = tester.getRect(labelOf(tier));
-                // In the middle, and close to its left edge.
-                for (final point in [
-                  at.center,
-                  at.centerLeft.translate(at.width * 0.1, 0),
-                ]) {
-                  await tester.tapAt(point);
+              // In the middle, and just within its edge on each side. It is never the
+              // same pile twice in a row: a tap that does nothing would not be noticed.
+              for (final side in const [
+                Alignment.center,
+                Alignment.centerLeft,
+                Alignment.centerRight,
+                Alignment.topCenter,
+                Alignment.bottomCenter,
+              ]) {
+                for (final tier in [1, 2, 3]) {
+                  final reason = '$side of $tier on $size with ${names.length}';
+                  final at = tester.getRect(labelOf(tier));
+                  final inside = at.deflate(at.width * 0.06);
+                  await tester.tapAt(side.withinRect(inside));
                   await tester.pumpAndSettle();
                   expect(
                     spoken(tester).where((label) => label.contains('unseen')),

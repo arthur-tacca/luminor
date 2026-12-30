@@ -68,6 +68,7 @@ void main() {
             wild: vessels.statureOf(null)!,
             wildFooting: vessels.wildFooting,
           ),
+    deckCountShape: vessels?.deckLabelShape ?? 1,
   );
 
   /// How high the buttons in the corner are on such a screen while it is on its side.
@@ -2247,25 +2248,31 @@ void main() {
       }
     }
 
-    /// Whether more than its edge is over the pile. How much that is, is a share of how wide
-    /// it is.
-    bool isOver(BoardLayout layout, int tier, [double edge = 0.22]) {
+    /// What is seen of the label with it, or of that but for its [edge], which is a share of
+    /// how wide it is.
+    Path labelOf(BoardLayout layout, int tier, [double edge = 0]) {
       final label = layout.deckCountAt(tier);
-      final inside = Path()..addOval(label.deflate(label.width * edge));
-      return !shared(seenPile(layout, tier), inside).isEmpty;
+      final inside = label.deflate(label.width * edge);
+      return layout.deckCountShape == 1
+          ? (Path()..addOval(inside))
+          : (Path()..addRect(inside));
     }
 
+    /// Whether more than its edge is over the pile.
+    bool isOver(BoardLayout layout, int tier) =>
+        !shared(seenPile(layout, tier), labelOf(layout, tier, 0.22)).isEmpty;
+
     test('is to the left of it, by its near end, as large as what a card costs. It '
-        'hides no more than a corner of the pile, and nothing else', () {
+        'hides a little of the piles at most, and nothing else', () {
       everywhere((layout, size, players, vessels, on) {
         final far = layout.camera.scaleAt(Offset.zero, 0);
-        final piles = [
-          for (var tier = 1; tier <= tierCount; tier++) seenPile(layout, tier),
-        ];
         for (var tier = 1; tier <= tierCount; tier++) {
           final label = layout.deckCountAt(tier);
           final reason = '$on: that of tier $tier';
-          expect(label.width, closeTo(label.height, 0.001));
+          expect(
+            label.width,
+            closeTo(label.height * layout.deckCountShape, 0.001),
+          );
           expect(
             label.width,
             greaterThan(max(12.99, layout.card.width * far * 0.279)),
@@ -2273,7 +2280,7 @@ void main() {
           );
 
           // It is right beside its own pile, or over the edge of that.
-          final own = piles[tier - 1];
+          final own = seenPile(layout, tier);
           expect(own.contains(label.center), isFalse, reason: reason);
           expect(
             shared(
@@ -2298,21 +2305,12 @@ void main() {
               layout.camera.project(topRight, layout.deckHigh),
             ], true);
 
-          // It may touch the pile before it, but is not over that, or over no more than a
-          // corner of it where there is no room beside the piles.
           final edge = isOver(layout, 1) ? 0.3 : 0.12;
-          final inside = Path()..addOval(label.deflate(label.width * edge));
-          for (final (what, path) in [
-            ('the back of the first card', back),
-            for (final (other, pile) in piles.indexed)
-              if (other != tier - 1) ('the pile of tier ${other + 1}', pile),
-          ]) {
-            expect(
-              shared(path, inside).isEmpty,
-              isTrue,
-              reason: '$reason is over $what',
-            );
-          }
+          expect(
+            shared(back, labelOf(layout, tier, edge)).isEmpty,
+            isTrue,
+            reason: '$reason is over the back of the first card',
+          );
 
           final MoveButtons(:first, :second, :cancel) = layout.buttons;
           final apartFrom = <(String, Rect)>[
@@ -2358,39 +2356,13 @@ void main() {
           );
           for (final (what, place) in apartFrom) {
             expect(
-              shared(Path()..addRect(place), Path()..addOval(label)).isEmpty,
+              shared(Path()..addRect(place), labelOf(layout, tier)).isEmpty,
               isTrue,
               reason: '$reason at $label is over $what at $place',
             );
           }
         }
       });
-    });
-
-    test('is beside the pile, with no more than its edge over that, on a phone on its '
-        'side where two play, or three with vessels, and on any that is held upright', () {
-      for (final vessels in tokens) {
-        for (final (size, players, edge) in [
-          // Without the strip beside the notch it is a little more.
-          (const Size(752, 360), 2, 0.3),
-          (const Size(780, 360), 2, 0.22),
-          (const Size(915, 412), 2, 0.22),
-          // The numbers of the stacks take none of that room.
-          if (vessels != null) (const Size(752, 360), 3, 0.22),
-          for (final size in upright)
-            for (var players = 2; players <= 4; players++)
-              (size, players, 0.22),
-        ]) {
-          final layout = layoutFor(size, players, vessels: vessels);
-          for (var tier = 1; tier <= tierCount; tier++) {
-            expect(
-              isOver(layout, tier, edge),
-              isFalse,
-              reason: '$size, $players players, ${vessels?.name}: tier $tier',
-            );
-          }
-        }
-      }
     });
 
     test('is over the pile only where there is no room to spare, also not between the '
@@ -2419,12 +2391,15 @@ void main() {
             for (final (i, cards) in fullDecks.indexed)
               i == tier - 1 ? 0 : cards,
           ]);
-          // All round just within its edge.
+          // All round just within its edge, and in the corners if it has any.
           final points = [
             label.center,
             for (var i = 0; i < 8; i++)
               label.center +
                   Offset.fromDirection(i * pi / 4, label.width * 0.47),
+            if (layout.deckCountShape != 1)
+              for (final (x, y) in const [(-1, -1), (1, -1), (1, 1), (-1, 1)])
+                label.center + Offset(x * label.width, y * label.height) * 0.47,
           ].map(layout.camera.unproject).toList();
           for (var other = 1; other <= tierCount; other++) {
             final reason = '$on: tier $tier, and the pile of tier $other';

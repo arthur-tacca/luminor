@@ -355,8 +355,9 @@ class _ShadowPainter extends CustomPainter {
       old.shadow.darkness != shadow.darkness;
 }
 
-/// A small round label with a number: how many tokens there are of a resource in the
-/// supply, or of the wild ones, or how many cards there are in the draw pile of a tier.
+/// A small label with a number: how many tokens there are of a resource in the supply, or
+/// of the wild ones, or how many cards there are in the draw pile of a tier. The first are
+/// round, and the last can have another shape ([Look.deckLabelShape]).
 class CountBadge extends StatelessWidget {
   const CountBadge(
     this.count, {
