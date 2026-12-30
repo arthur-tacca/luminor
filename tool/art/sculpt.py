@@ -311,8 +311,9 @@ class Clay:
                 c = colour(p, c, out)
         return c
 
-    def mesh(self, mat, fine=0.012, low=None, high=None, thin=True):
-        """As a solid, with a corner about every [fine]."""
+    def mesh(self, mat, fine=0.012, low=None, high=None, thin=True, apart=()):
+        """As a solid, with a corner about every [fine]. If there are shapes to be [apart],
+        whatever lies in one of those is another solid. Nothing shows where the two meet."""
         adds = [s for what, s, *_ in self.does if what == 'add']
         low = np.min([s.low for s in adds], 0) - 0.08 if low is None else np.array(low, float)
         high = np.max([s.high for s in adds], 0) + 0.08 if high is None else np.array(high, float)
@@ -338,8 +339,19 @@ class Clay:
         e = 0.5 * fine
         g = np.stack([self._at(v + e * np.eye(3)[i]) - self._at(v - e * np.eye(3)[i]) for i in range(3)], -1)
         g /= np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-9)
-        o = _solid(v, f, self._hue(v, g), mat)
-        return o
+        hue = self._hue(v, g)
+        o = _solid(v, f, hue, mat)
+        if not apart:
+            return o
+        # At their edges, too, both of them face the way that the whole does.
+        ways = np.empty(3 * len(v), np.float32)
+        o.data.vertices.foreach_get('normal', ways)
+        bpy.data.meshes.remove(o.data)
+        there = (np.min([s.far(v) for s in apart], 0) < 0)[f].any(1)
+        parts = [_solid(v, some, hue, mat) for some in (f[~there], f[there])]
+        for o in parts:
+            o.data.normals_split_custom_set_from_vertices(ways.reshape(-1, 3))
+        return parts
 
     def _at(self, p):
         """The same for points that lie anywhere, in lots of those that are close."""

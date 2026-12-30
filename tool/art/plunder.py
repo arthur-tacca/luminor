@@ -89,7 +89,7 @@ def captains(name):
     # hide what is behind it.
     if any(crew.OVER_RING in o for o in bpy.data.objects):
         for o in bpy.data.objects:
-            o.is_holdout = o.type == 'MESH' and crew.OVER_RING not in o
+            o.is_holdout = o.type in ('MESH', 'CURVE') and crew.OVER_RING not in o
         shoot(raw(f'over-{name}'))
 
 

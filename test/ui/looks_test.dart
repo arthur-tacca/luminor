@@ -243,9 +243,8 @@ void main() {
     });
   }
 
-  testWidgets('only the plumes of the penguin go over a ring in Plunder', (
-    tester,
-  ) async {
+  testWidgets('only the penguin and the octopus go over their rings in '
+      'Plunder', (tester) async {
     final look = Plunder();
     await fetchedBy(tester, look);
     final over = <String>{}, beyond = <String>{};
@@ -259,19 +258,18 @@ void main() {
           child: AvatarDisc(avatar: avatar),
         ),
       );
+      final ring = <int>{};
       for (final (i, colour) in colours.indexed) {
         final out = Offset(i % 90 - 44.5, i ~/ 90 - 59.5).distance / 30;
-        final red = colour & 0xFF, green = colour >> 8 & 0xFF;
-        final blue = colour >> 16 & 0xFF, solid = colour >> 24;
-        // The ring is brown.
-        final yellow = red > 200 && green > 170 && blue < 120;
-        if (out > 0.93 && out < 0.97 && yellow) over.add(name);
-        if (out > 1.03 && solid > 0) beyond.add(name);
+        if (out > 0.94 && out < 0.96) ring.add(colour);
+        if (out > 1.03 && colour >> 24 > 0) beyond.add(name);
       }
+      // The middle of the ring itself is all of one colour.
+      if (ring.length > 1) over.add(name);
     }
-    expect(over, {'penguin'});
+    expect(over, {'penguin', 'octopus'});
     // They go a little further than the ring does.
-    expect(beyond, {'penguin'});
+    expect(beyond, {'penguin', 'octopus'});
   });
 
   group('the pictures that Ultraviolet has in the place of those of '

@@ -461,17 +461,18 @@ def octopus():
             ((0.16, -0.42, 0.26), (0.32, -0.66, -0.12), (0.44, -0.6, -0.5), (0.72, -0.5, -0.66), (0.88, -0.46, -0.46)),
             ((-0.05, -0.44, 0.24), (-0.1, -0.7, -0.16), (0.03, -0.66, -0.55), (-0.1, -0.6, -0.95)),
             ((0.08, -0.44, 0.24), (0.14, -0.72, -0.1), (0.2, -0.66, -0.5), (0.36, -0.58, -0.95))]
-    for line in arms:
-        n = len(line)
-        c.add(limb(line, [0.15 - 0.115 * i / (n - 1) for i in range(n)]), skin, 0.04)
+    limbs = [limb(line, [0.15 - 0.115 * i / (len(line) - 1) for i in range(len(line))]) for line in arms]
+    for one in limbs:
+        c.add(one, skin, 0.04)
     c.add(lump((0, 0.05, -0.55), (0.95, 0.4, 0.5)), skin, 0.15)
     r = random.Random(3)
     for _ in range(16):
         a, b, s = r.uniform(-1.2, 1.2), r.uniform(0.15, 1.2), r.uniform(0.045, 0.1)
         c.dye(lump((0.72 * math.sin(a) * math.cos(b), 0.16 - 0.7 * math.cos(a) * math.cos(b), 0.92 + 0.66 * math.sin(b)), s), pale, 0.03, 0.75)
     c.worked(lambda p: 0.006 * rough(p, 10, 5))
-    head = c.shape()
-    c.mesh(clay(rough_=0.3, coat=0.6), FINE)
+    # All of the arms go over the ring.
+    _, over = c.mesh(clay(rough_=0.3, coat=0.6), FINE, apart=[grown(one, 0.035) for one in limbs])
+    over[OVER_RING] = True
     cups = []
     for line in arms[:4]:
         n = len(line)
@@ -481,7 +482,8 @@ def octopus():
             x, y, z = CubicSpline(np.linspace(0, 1, n), np.array(line))(t)
             g = 0.15 - 0.115 * t
             cups.append(((x, y - g * 0.85, z), (math.radians(90), 0, 0), g * 0.62))
-    laid(ring(0.8, 0.3, (0, 0, -9), mat('cup', lambda: paint(pale, rough=0.35, coat=0.5))), cups)
+    for cup in laid(ring(0.8, 0.3, (0, 0, -9), mat('cup', lambda: paint(pale, rough=0.35, coat=0.5))), cups):
+        cup[OVER_RING] = True
     for s in (-1, 1):
         eye((s * 0.36, -0.42, 0.62), 0.15, '#e8c24a', pupil=0.5, wide=0.8)
     # An eyeglass on a chain.
