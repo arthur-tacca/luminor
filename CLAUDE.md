@@ -529,6 +529,13 @@ to the visual design.
   under them was seen instead then, the game under the invitation to full screen. It also
   happens when a browser shows the page as it kept it, and there has been a newer one
   since. A game goes on afterwards as it was, but for what was staged.
+- No finger switches on what a screen reader is given. On a phone a tap on the very middle
+  of the page did, among the first few of a visit. That tap was lost, and from then on one
+  on the tokens could take from another stack than the one that was seen there. It was
+  asked for that the page keeps that from happening, and no more. That was chosen out of
+  three. In the others no screen reader could ask for it either, or a tap was right with
+  it on as well. So a screen reader can still ask, which has not been tried with a real one,
+  and all is as it was for one that has.
 - How large words and figures are goes by the screen alone. That somebody has
   larger letters set on their phone changes nothing.
 - Holding the cog down, instead of tapping it, brings up the themes there are.
@@ -1093,6 +1100,14 @@ was, for looking at the game with nothing printed on it.
   (`webglcontextlost`), when a file of the page is no longer there (404), as every file has
   another name once it is changed, or when something has gone wrong and nothing has been
   drawn five seconds later.
+- What keeps a finger from switching the accessibility tree on is there too, and is a few
+  lines of CSS. Flutter builds that tree only once it is asked to. On a phone, what is asked
+  lies over the whole page, unseen (`flt-semantics-placeholder`). A tap within a point of
+  its exact middle counts as asking, as that is where a screen reader taps, for the first
+  twenty things that a finger does, which are three or four taps. On the invitation that
+  point is in the button for full screen. The page makes it one point large and puts it off
+  the screen, as Flutter has it on a computer. That names a thing of the engine's, which
+  the next Flutter may call something else. The browser check taps there, to see.
 - The invitation is also where a page offers the app. Whether it does is
   `AndroidApp.isOffered`, which goes by the page being in a browser on Android.
   `AndroidApp.download` opens the address of the newest release in a frame that
@@ -1650,8 +1665,13 @@ was, for looking at the game with nothing printed on it.
 - A `GestureDetector` that is only there to swallow taps needs
   `excludeFromSemantics: true`. Without it, everything inside becomes one
   spoken button.
-- On a phone, Flutter takes a tap on the exact centre of the page for a screen
-  reader switching on, and swallows it. Automated taps have to land off centre.
+- With the accessibility tree on, the browser passes a tap on to whatever is spoken where
+  it lands, and goes by the boxes of that. The game's own places to tap are not asked. Those
+  for the stacks of tokens are shapes (`BoardLayout.reaches`), and the boxes of those lie
+  over each other where one stack is seen before another. A tap there takes from the stack
+  whose box is on top. So it is for the browser check. For somebody with a real screen
+  reader it has not been tried. Should that be mended, the number of each stack is a box
+  that is its own alone.
 - Do not count on hearing the end of a press. A widget that stops listening
   during a press is never told that the finger was lifted. The cog is all that
   is ever held down now, and it does what it does as soon as it has been held

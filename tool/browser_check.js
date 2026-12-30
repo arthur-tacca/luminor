@@ -912,6 +912,23 @@ async function main() {
       window.firstFrame = false;
       window.addEventListener('flutter-first-frame', () => { window.firstFrame = true; });
     });
+    // On a phone, Flutter's switch for the accessibility tree lies over the
+    // whole page, and a tap on the exact middle of it is taken for a screen
+    // reader's. The page puts it out of reach (web/index.html). Were it not,
+    // a finger could switch the tree on, and the browser would then pass taps
+    // on by the boxes of what is spoken, as it does for this script.
+    {
+      const stray = await phone.newPage();
+      await stray.goto(url);
+      await stray.waitForFunction(() => window.firstFrame, null, { timeout: 60000 });
+      await sleep(500);
+      const { width, height } = stray.viewportSize();
+      await stray.touchscreen.tap(width / 2, height / 2);
+      await sleep(2000);
+      expect(await stray.evaluate(() => document.querySelector('flt-semantics') === null),
+        'on a phone, a finger on the exact middle of the page does not switch the accessibility tree on');
+      await stray.close();
+    }
     const held = await phone.newPage();
     held.on('pageerror', (error) => problems.push('page error on the phone: ' + error.message.slice(0, 300)));
     await held.goto(url);
@@ -920,9 +937,7 @@ async function main() {
     const touch = async (pattern) => {
       const target = await find(pattern, held);
       if (!target) throw new Error('nothing on the phone is labelled ' + pattern + '\n  On screen: ' + (await labels(held)).join(' | '));
-      // A little off its middle: Flutter takes a tap on the exact centre of
-      // the page for a screen reader switching on.
-      await held.touchscreen.tap(target.x + 3, target.y + 2);
+      await held.touchscreen.tap(target.x, target.y);
       await sleep(900);
     };
     const isFull = () => held.evaluate(() => document.fullscreenElement !== null);

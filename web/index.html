@@ -76,6 +76,23 @@
     #refresh p { margin: 0; }
     #refresh strong { font-size: 24px; }
     #refresh button { margin-top: 12px; padding: 12px 40px; font: inherit; }
+
+    /*
+      Flutter describes the game to a screen reader once it is asked to. On a
+      phone, what is asked lies over the whole page, unseen, and a tap on the
+      exact middle of it counts as asking, as that is where a screen reader
+      taps. A finger may land there too. That tap is lost then, and from there
+      on a tap goes by the boxes of that description. Those of the stacks of
+      tokens lie over each other, so it may take from another stack than the
+      one that is seen there.
+
+      So it is put where no finger gets to, as Flutter has it on a computer. A
+      tap would have to be within one point of its middle.
+    */
+    flt-semantics-placeholder {
+      left: -2px !important; top: -2px !important; right: auto !important; bottom: auto !important;
+      width: 1px !important; height: 1px !important;
+    }
   </style>
 </head>
 <body>
