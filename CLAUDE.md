@@ -942,6 +942,16 @@ token is the thing itself and no picture of it on a chip.
   of each kind was there in paint, to be seen when there were none. That looked odd, and
   there was no need for it once the numbers by the stacks had their colours. Behind the
   set-up screen is a bay, with an island like a skull and two ships.
+- The large one of those ships has a dark hull with a golden stripe, a golden rail and black
+  flags. That was asked for, and chosen out of seven. At first the stripe was purple and the
+  flags were violet, from when violet marked the player to move. Its masts go on above its
+  sails, and that is where the flags are, and no rope goes through a sail. Both were asked
+  for as well: before, the flags and some of the ropes did, on the cards with that ship too.
+  There is one small sail at the bow, before all the others. There were two at first, which
+  went through each other, and then one that was nearly twice as large and was too much. An
+  even smaller one was tried as well, and so was the ship without any. On an upright screen
+  the small ship is far off between the island and the large one, where it is behind none of
+  those flags.
 - The draw piles stand in a long board of dark wood, which lies across the planks beside
   the market (`Rack`). It has a slot with an edge of brass for each, and one can see a
   little way down into those, where the cards go on into the dark. That was asked for: with

@@ -4,8 +4,8 @@ from sculpt import *
 from captains import painted_clay, skull_and_bones
 
 
-def _hull(band_, dark='#3b2013', light='#7b4a28'):
-    n, m = 90, 40
+def _hull(band_, dark='#3b2013', light='#7b4a28', line='#e8a92c'):
+    n, m = 360, 160
     s, v = np.meshgrid(np.linspace(0, 1, n), np.linspace(0, 1, m), indexing='ij')
     x = -1.05 + 2.0 * s + 0.16 * s ** 3 * (1 - v) - 0.1 * (1 - s) ** 3 * (1 - v)
     top = 0.2 + 0.36 * np.clip((0.42 - s) / 0.42, 0, 1) ** 1.3 + 0.17 * np.clip((s - 0.55) / 0.45, 0, 1) ** 1.6
@@ -13,15 +13,16 @@ def _hull(band_, dark='#3b2013', light='#7b4a28'):
     broad = 0.29 * np.clip(1 - np.clip((s - 0.5) / 0.5, 0, 1) ** 2.6, 0, 1) ** 0.62 * (0.8 + 0.2 * np.clip(s / 0.35, 0, 1))
     z = top + (keel - top) * v
     y = broad * (1 - v ** 3.2) ** 0.55 * (0.82 + 0.5 * np.sin(math.pi * np.clip(v * 1.05, 0, 1)) ** 1.2 * 0.6)
-    # Planks along it, and a band with a line of gold on both sides.
+    # Planks along it, and a band with a line on both sides, which is of gold for most.
     lines = np.abs(((z - 0.10 * (top - 0.2)) * 17) % 1 - 0.5)
     tone = lin(dark) + (lin(light) - lin(dark)) * (0.35 + 0.65 * np.clip(lines * 5, 0, 1))[..., None]
     row = z - 0.32 * (top - 0.2)
     at = lambda a, b: np.clip((row - a) / 0.008, 0, 1) * np.clip((b - row) / 0.008, 0, 1)
     tone = tone + (lin(band_) - tone) * at(0.055, 0.125)[..., None]
     for a in (0.04, 0.125):
-        tone = tone + (lin('#e8a92c') - tone) * at(a, a + 0.016)[..., None]
-    m_ = mat('hull', lambda: toned(0.5, 0.15))
+        tone = tone + (lin(line) - tone) * at(a, a + 0.016)[..., None]
+    # Without a coat, as a few specks of the sun are seen in that where it is dark.
+    m_ = mat('hull', lambda: toned(0.5, 0.0))
     out = []
     for side_ in (-1, 1):
         out.append(net(np.stack([x, side_ * y, z], -1), tone, m_))
@@ -39,7 +40,7 @@ def _sail(yard, wide, foot, high, belly, colour, turn, stripe=None, emblem=None,
     w = wide + (foot - wide) * v
     across = u * w
     out = belly * np.sin(math.pi * np.clip(0.06 + 0.9 * v, 0, 1)) ** 0.8 * (1 - 0.72 * u ** 2)
-    down = high * v * (1 - 0.1 * (1 - u ** 2) * v) + torn * v ** 6 * np.abs(np.sin(u * 19)) * 0.12
+    down = high * v * (1 - 0.14 * (1 - u ** 2) * v) - torn * v ** 6 * np.abs(np.sin(u * 19)) * 0.12
     p = np.stack([out, across, -down], -1)
     tone = np.ones((*u.shape, 3)) * lin(colour)
     seam = np.clip(np.abs(((u + 1) / 2 * seams) % 1 - 0.5) * 14 - 6.1, 0, 1)
@@ -64,12 +65,16 @@ def _sail(yard, wide, foot, high, belly, colour, turn, stripe=None, emblem=None,
     return group(bits, yard, (0, 0, turn))
 
 
-def galleon(paint_, sails='#efe3c8', flag=None, ink='#2a211c', brace=26, emblem=True, torn=0.0, lamps=None):
+def galleon(paint_, sails='#efe3c8', flag=None, ink='#2a211c', brace=26, emblem=True, torn=0.0, lamps=None, **hull_):
+    """With a band of one colour along it, and flags of that or another. What else its hull
+    has of its own is for [_hull]."""
+    from barrels import GOLD
     before = set(bpy.data.objects)
-    hull, (s, x, y, top) = _hull(paint_)
+    hull, (s, x, y, top) = _hull(paint_, **hull_)
     spar = mat('spar', lambda: wood(3, '#4e2e19', '#94622f', 'y', 0.5, 0.2))
     flag = flag or paint_
-    gilt = mat('gilt', lambda: nodes('gilt', Base_Color=rgb('#f0b03a'), Metallic=1.0, Roughness=0.3)[0])
+    # As little of a mirror as the doubloons are: it was green with a blue sky in it.
+    gilt = mat('gilt', lambda: nodes('gilt', Base_Color=rgb('#ffc21a'), **GOLD)[0])
     rail = lambda q, up: (float(np.interp(q, s, x)), float(np.interp(q, s, y)), float(np.interp(q, s, top)) + up)
     for d in (-1, 1):
         strands([[(rail(q, 0.03)[0], d * rail(q, 0)[1], rail(q, 0.03)[2]) for q in np.linspace(0, 1, 40)]], gilt, 0.014)
@@ -101,42 +106,42 @@ def galleon(paint_, sails='#efe3c8', flag=None, ink='#2a211c', brace=26, emblem=
     ropes = []
     for mx, tall, big, crest in ((0.02, 1.72, 1.0, True), (0.58, 1.52, 0.86, False), (-0.62, 1.42, 0.68, False)):
         foot = 0.12 if mx > -0.5 else 0.4
-        rod(0.034, tall - foot, (mx, 0, (tall + foot) / 2), spar, top=0.016)
+        # It goes on above its top sail, for the flag and the ropes there to be clear of that.
+        deep = 0.17 if crest else 0.11
+        peak = (tall if mx > -0.5 else 1.6) + deep + 0.12
+        rod(0.034, peak - foot, (mx, 0, (peak + foot) / 2), spar, top=0.016)
         rows = ((0.40, 0.56, 0.62, 0.5, 0.2), (0.96, 0.42, 0.53, 0.44, 0.17), (1.4, 0.3, 0.39, 0.32, 0.12)) if mx > -0.5 else ((0.92, 0.36, 0.48, 0.4, 0.15), (1.28, 0.26, 0.34, 0.3, 0.11))
         for i, (low, wide, foot_, high, belly) in enumerate(rows):
             z = 0.1 + (low + high) * (tall - 0.1) / 1.72 if mx > -0.5 else low + 0.32
             _sail((mx + 0.045, 0, z), wide * big * 0.78, foot_ * big * 0.78, high * tall / 1.72 * 1.02, belly * big, cloth_, brace,
                   emblem=(0.17 * big, ink_) if emblem and crest and i == 1 else None, torn=torn)
-        rod(0.075, 0.05, (mx, 0, 0.1 + 0.925 * (tall - 0.1) / 1.72 * 1.02), spar, top=0.09)
-        # A flag at the top, and ropes to the sides.
+        platform = 0.1 + 0.925 * (tall - 0.1) / 1.72 * 1.02
+        rod(0.075, 0.05, (mx, 0, platform), spar, top=0.09)
+        # A flag at the top, and ropes to the sides, which are behind all of its sails.
         n = 30
         u = np.linspace(0, 1, n)
         yy = 0.03 * np.sin(u * 8 + mx * 5) * u
         size = 0.34 if crest else 0.24
-        z0 = tall + 0.01
-        strip_ = np.stack([np.stack([mx + size * u, yy, z0 - 0.02 * u + 0 * u], -1), np.stack([mx + size * u, yy, z0 - (0.17 if crest else 0.11) * (1 - 0.25 * u) - 0.02 * u], -1)], 1)
+        z0 = peak + 0.01
+        strip_ = np.stack([np.stack([mx + size * u, yy, z0 - 0.02 * u + 0 * u], -1), np.stack([mx + size * u, yy, z0 - deep * (1 - 0.25 * u) - 0.02 * u], -1)], 1)
         net(strip_, lin(flag), mat('bunting', lambda: toned(0.7, 0.0)))
         for d in (-1, 1):
             for k in range(5):
                 q = 0.5 + 0.5 * mx + 0.03 * (k - 1.5)
-                px, py, pz = rail(min(0.97, max(0.02, (mx + 1.05) / 2.05 + 0.035 * (k - 2.2))), 0.03)
-                ropes.append([(mx, 0, tall * 0.76), (px, d * py, pz)])
-    # The bowsprit with its small sails.
+                px, py, pz = rail(min(0.97, max(0.02, (mx + 1.05) / 2.05 + 0.035 * (k - 5))), 0.03)
+                ropes.append([(mx, 0, platform - 0.025), (px, d * py, pz)])
+    # The bowsprit, with a rope from there that is before all the sails, and a small one on that.
     strands([[(0.86, 0, 0.32), (1.56, 0, 0.62)]], spar, 0.03, smooth=False)
-    for a, b, c in (((1.5, 0.0, 0.6), (0.66, 0.0, 1.32), (0.78, 0.06, 0.46)), ((1.22, 0.0, 0.5), (0.62, 0.0, 1.02), (0.72, 0.05, 0.42))):
-        a, b, c = (np.array(q) for q in (a, b, c))
-        n = 24
-        pts = []
-        for i in range(n):
-            for j in range(n):
-                p, q = i / (n - 1), j / (n - 1)
-                e = a + (b - a) * p
-                f = c
-                w = e + (f - e) * q
-                w = w + np.array([0, 0.11 * math.sin(math.pi * p) * math.sin(math.pi * min(1, q * 1.0)) + 0.0, 0])
-                pts.append(w)
-        net(np.array(pts).reshape(n, n, 3), lin(cloth_), mat('canvas', lambda: toned(0.8, 0.0, (40, 0.12))))
-    ropes += [[(1.55, 0, 0.62), (0.58, 0, 1.4)], [(1.3, 0, 0.51), (0.58, 0, 1.12)], [(-1.1, 0, 0.55), (-0.62, 0, 1.3)], [(0.58, 0, 1.45), (0.02, 0, 1.62)], [(0.02, 0, 1.6), (-0.62, 0, 1.36)]]
+    stay = np.array([(1.55, 0, 0.62), (0.58, 0, 1.62)])
+    p, q = (w[..., None] for w in np.meshgrid(np.linspace(0, 1, 60), np.linspace(0, 1, 60), indexing='ij'))
+    luff = stay[0] + (stay[1] - stay[0]) * (0.05 + 0.48 * p) - (0, 0, 0.015)
+    clew = np.array((1.0, 0.05, 0.47))
+    w = luff + (clew - luff) * q + np.array([0, 0.08, 0]) * np.sin(math.pi * p) * np.sin(math.pi * q)
+    # Its seams go across from the edge behind.
+    leech = luff[-1, 0] - clew
+    seam = np.clip(np.abs(((w - clew) @ leech / (leech @ leech) * 4) % 1 - 0.5) * 14 - 6.1, 0, 1)
+    net(w, lin(cloth_) * (1 - 0.22 * seam)[..., None], mat('canvas', lambda: toned(0.8, 0.0, (40, 0.12))))
+    ropes += [stay.tolist(), [(-1.1, 0, 0.55), (-0.62, 0, 1.3)], [(0.58, 0, 1.6), (0.02, 0, 1.82)], [(0.02, 0, 1.6), (-0.62, 0, 1.68)]]
     strands(ropes, paint('#3a2a1c', rough=0.9, coat=0), 0.0055, smooth=False)
     return group([o for o in bpy.data.objects if o not in before and o.parent is None])
 

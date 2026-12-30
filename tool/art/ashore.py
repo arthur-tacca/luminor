@@ -277,13 +277,15 @@ def bay(upright):
     ship.skull_island('#b39d80', '#1a120e', '#3c9a3c', '#f0dba6')
     isle = group([o for o in bpy.data.objects if o not in before and o.parent is None and o.type in ('MESH', 'CURVE')])
     before = set(bpy.data.objects)
-    g = ship.galleon('#7a2f8f', '#fbf1dc', flag='#8b3dff')
+    # Dark, with a stripe as golden as the title and the button that starts a game.
+    g = ship.galleon('#eaa615', '#fbf1dc', flag='#17161a', dark='#0f0b0a', light='#3a2a22', line='#0f0b0a')
     before2 = set(bpy.data.objects)
     small = ship.galleon('#8a5a34', '#f4e6cc', emblem=False)
     if upright:
         isle.location, isle.scale, isle.rotation_euler = (-1.55, 6.2, -0.05), (1.5,) * 3, (0, 0, math.radians(14))
         g.location, g.scale, g.rotation_euler = (1.0, 0.6, 0.0), (0.98,) * 3, (math.radians(2), math.radians(-3), math.radians(214))
-        small.location, small.scale, small.rotation_euler = (2.9, 17, 0.0), (1.15,) * 3, (0, 0, math.radians(200))
+        # Far off between the two, where it is behind neither.
+        small.location, small.scale, small.rotation_euler = (0.45, 50, 0.0), (1.15,) * 3, (0, 0, math.radians(226))
         foam = [(-1.55, 6.3, 1.75), (1.0, 0.6, 0.62)]
     else:
         isle.location, isle.scale, isle.rotation_euler = (-4.6, 4.4, -0.05), (1.62,) * 3, (0, 0, math.radians(20))
