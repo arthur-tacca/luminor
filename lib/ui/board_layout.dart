@@ -303,6 +303,7 @@ class BoardLayout {
       corner: (_corner * growth).roundToDouble(),
       cornerCount: cornerCount,
       leastTile: _leastTile * min(1, growth),
+      low: size.height < _phoneOnSide,
       middle: middle,
     );
     final fit = search.best;
@@ -471,6 +472,10 @@ class BoardLayout {
   /// How wide a patron tile is to be, and is at the most, as a share of a card's
   /// width. It is square on every screen, wherever it lies.
   static const double _tileShare = 0.8;
+
+  /// Beside the market on a phone on its side it can be as wide as a card instead. Every
+  /// screen that is lower than that counts as one.
+  static const double _phoneOnSide = 480;
 
   /// How wide the buttons in the corner are where there is room for that, as a share of how
   /// high they are beside hands at the left. And how wide they are at the least if a patron
@@ -2179,6 +2184,7 @@ class _Search {
     required this.corner,
     required this.cornerCount,
     required this.leastTile,
+    required this.low,
     required this.middle,
   });
 
@@ -2207,6 +2213,9 @@ class _Search {
   final double corner;
   final int cornerCount;
   final double leastTile;
+
+  /// Whether the screen is as low as that of a phone on its side.
+  final bool low;
 
   /// How high they are at the least if the screen is shared out like that. Over hands along
   /// the bottom that is as low as the buttons that make a move, for the patrons to have the
@@ -2245,8 +2254,11 @@ class _Search {
       way.piled ? _suitedToken : BoardLayout._fullVessel;
 
   /// Over hands along the bottom the tokens give way to the patrons: it is enough if they
-  /// have so much of that.
+  /// have so much of that. So they do beside the market on a phone on its side, but there
+  /// they never get narrower for it than so many points.
   static const double _enough = 0.7;
+  static const double _enoughOnSide = 0.8;
+  static const double _leastOnSide = 20;
 
   /// How wide a patron has to be among cards of that width. Over hands along the bottom the
   /// cards would leave it too little of the depth. So there it is nearly as wide from the
@@ -2313,20 +2325,54 @@ class _Search {
 
   /// The same cards with larger patrons, for which the tokens may have to be smaller. Each
   /// of the two has a width that it is to have: patrons and chips the most that they may
-  /// have, and vessels that up to which they can hide some of each other. Where there is
-  /// too little room for that, both are smaller by about the same share. Of what is about
-  /// as good, that is best which leaves the market the most of the width.
+  /// have, and vessels that up to which they can hide some of each other.
+  ///
+  /// Beside the market on a phone on its side such patrons are still hard to read. So they
+  /// are made larger from there on, up to the width of a card, for which the tokens give
+  /// way. No patron is any smaller for that than it would be without, and nor is a token
+  /// that would be narrower than [_leastOnSide] anyway.
   _Fit _withLargerTiles(_Fit fit) {
+    final _Fit(:sharing, :way, :card) = fit;
+    final overHands = sharing == Sharing.band;
+    final wide = card * _fullToken(way);
+    final least = card * _leastToken;
+    final even = _balanced(
+      fit,
+      fullTile: (card * BoardLayout._tileShare).floorToDouble(),
+      fullToken: overHands ? wide * _enough : wide,
+      leastToken: fit.token < least ? 0 : least,
+    );
+    if (!low || overHands || way.place == ClusterPlace.under) return even;
+    return _balanced(
+      even,
+      likedSoFar: _likedIn(way.place, even.tiles.abreast, even.tiles.beside),
+      fullTile: card,
+      fullToken: wide * _enoughOnSide,
+      leastToken: min(_withLargerTokens(even).token, max(least, _leastOnSide)),
+    );
+  }
+
+  /// How good it is for the patrons to lie like that: as many as that [abreast], and maybe
+  /// the first of them beside the buttons in the corner.
+  double _likedIn(ClusterPlace place, int abreast, bool besideCorner) {
+    final apart = place == ClusterPlace.beside && besideCorner ? 1 : 0;
+    return (patrons - apart) % abreast == 0 ? 1.0 : _ragged;
+  }
+
+  /// The same with patrons that are larger, but no wider than [fullTile], and with tokens
+  /// that are to be as wide as [fullToken]. Where there is too little room for both, they
+  /// are smaller than that by about the same share, but no token is narrower than
+  /// [leastToken]. Of what is about as good, that is best which leaves the market the most
+  /// of the width. [likedSoFar] is how good it is for the patrons to lie as they did before.
+  _Fit _balanced(
+    _Fit fit, {
+    double likedSoFar = 1,
+    required double fullTile,
+    required double fullToken,
+    required double leastToken,
+  }) {
     final _Fit(:shares, :card) = fit;
     final beside = fit.way.place == ClusterPlace.beside;
-    final fullTile = (card * BoardLayout._tileShare).floorToDouble();
-    final fullToken =
-        card *
-        _fullToken(fit.way) *
-        (fit.sharing == Sharing.band ? _enough : 1);
-    final leastToken = fit.token < card * _leastToken
-        ? 0.0
-        : card * _leastToken;
 
     // The one that is further from its width counts for the most, and how loosely the cards
     // lie then for a little.
@@ -2338,12 +2384,11 @@ class _Search {
     }
 
     var best = fit;
-    var good = rated(fit.token, fit.tiles.wide, fit.loose);
+    var good = likedSoFar * rated(fit.token, fit.tiles.wide, fit.loose);
     for (final way in ways.where((way) => way.place == fit.way.place)) {
       for (final abreast in beside ? const [2, 3] : [patrons]) {
         for (final besideCorner in const [false, true]) {
-          final inRows = patrons - (beside && besideCorner ? 1 : 0);
-          final liked = inRows % abreast == 0 ? 1.0 : _ragged;
+          final liked = _likedIn(fit.way.place, abreast, besideCorner);
           for (var wide = fullTile; wide > fit.tiles.wide; wide--) {
             // With patrons that small it is no better however large the tokens.
             if (liked * rated(card * _suitedToken, wide, 1) <= good) break;

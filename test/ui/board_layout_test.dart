@@ -1219,7 +1219,7 @@ void main() {
           );
           expect(
             layout.patron / layout.card.width,
-            greaterThan(upright.contains(size) ? 0.7 : 0.6),
+            greaterThan(upright.contains(size) ? 0.7 : 0.68),
             reason:
                 '$size, $players players, $cornerCount buttons, '
                 '${vessels?.name}',
@@ -1228,6 +1228,64 @@ void main() {
       }
     }
   });
+
+  test('on a phone on its side the patrons are as wide as the cards with two players, '
+      'and no token is narrower than 20 points for that', () {
+    for (final size in phones) {
+      for (final (players, vessels) in tables) {
+        for (final cornerCount in [2, 3]) {
+          final layout = layoutFor(
+            size,
+            players,
+            cornerCount: cornerCount,
+            vessels: vessels,
+          );
+          final reason =
+              '$size, $players players, $cornerCount buttons, '
+              '${vessels?.name}';
+          if (players == 2) {
+            // One that is no wider than that has not quite the room for it.
+            final share = size.width < 700 ? 0.86 : 1;
+            expect(
+              layout.patron,
+              greaterThan(layout.card.width * share - 0.01),
+              reason: reason,
+            );
+          }
+          expect(layout.token, greaterThan(20), reason: reason);
+        }
+      }
+    }
+  });
+
+  test(
+    'next to the cards the patrons are larger on a screen as low as that of a phone on '
+    'its side than on a higher one, and only the tokens make room for that',
+    () {
+      for (final (players, vessels) in tables) {
+        final low = layoutFor(const Size(1040, 478), players, vessels: vessels);
+        final high = layoutFor(
+          const Size(1040, 482),
+          players,
+          vessels: vessels,
+        );
+        final reason = '$players players, ${vessels?.name}';
+        expect(low.patron, greaterThan(high.patron * 1.08), reason: reason);
+        expect(
+          high.patron,
+          lessThanOrEqualTo(high.card.width * 0.8 + 0.01),
+          reason: reason,
+        );
+        expect(low.token, lessThan(high.token), reason: reason);
+        expect(low.card.width, closeTo(high.card.width, 1.01), reason: reason);
+        expect(
+          low.hand.size.height,
+          closeTo(high.hand.size.height, 1.01),
+          reason: reason,
+        );
+      }
+    },
+  );
 
   test('there is a good space between things on the table, and around them '
       'all', () {
@@ -1301,11 +1359,8 @@ void main() {
           }
           final least = max(36, layout.card.width * 0.4) - 0.01;
           expect(layout.patron, greaterThanOrEqualTo(least), reason: reason);
-          expect(
-            layout.patron,
-            lessThanOrEqualTo(layout.card.width * 0.8 + 0.01),
-            reason: reason,
-          );
+          final most = layout.card.width * (phones.contains(size) ? 1 : 0.8);
+          expect(layout.patron, lessThanOrEqualTo(most + 0.01), reason: reason);
         }
       }
     }
@@ -2148,16 +2203,16 @@ void main() {
       });
     });
 
-    test('are large on a screen on its side, however many play, and larger still on '
-        'a tablet. Numbers on both sides take nothing from that', () {
+    test('are large on a screen on its side, and larger still on a tablet. On a phone they '
+        'give way to the patrons, but numbers on both sides take nothing from them', () {
       everywhere((layout, look, size, players, reason) {
         final phone = phones.contains(size);
         if (!phone && !layout.clusters.countedRight(1)) return;
         final least = !phone
             ? 0.35
-            : size == const Size(752, 360) && players < 4
+            : players == 2
             ? 0.32
-            : 0.3;
+            : 0.28;
         expect(
           layout.token / layout.card.width,
           greaterThan(least),

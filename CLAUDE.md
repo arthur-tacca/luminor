@@ -119,6 +119,14 @@ to the visual design.
   are to be by about the same share. That was asked for: beside the market the tiles were
   only half as wide as a card with three or four players. The tokens were to make room for
   them, but the cards were not.
+- Beside the market on a phone on its side a tile is to be as wide as a card instead. That
+  was asked for as well, and that only the tokens are any smaller for it. They give way
+  before the tiles do there, but get no narrower for those than 20 points. With two players
+  there is room for tiles like that on most phones, and with three or four they are as wide as
+  they can be. That was chosen out of two: in the other the tiles and the tokens gave way
+  evenly. With two players the stacks were tried three abreast as well. They need not be any
+  smaller then, but the number of the middle one is between two of them. On tablets and
+  computers four fifths of a card is large enough, and nothing was changed there.
 - On an upright phone everything is one under another, and the cards would leave the tiles
   hardly any of the height. So they are nearly three quarters as wide as a card there from
   the start, and it is the tokens that make room for that, before the cards do. Both were
@@ -206,7 +214,9 @@ to the visual design.
 - Clusters need more of the table than piles, but are in the same places. The cards are
   hardly any smaller for it, and the hands are the same as ever. The tokens are to be
   about two fifths as wide as a card, however many play, or a little under a third where
-  the patrons need the room. Where there is too little of that, a stack is seen over some of
+  the patrons need the room. On a phone on its side those need more of it: with two players
+  the tokens are about a third as wide as a card there, and with three or four that can be
+  little more than a quarter. Where there is too little room, a stack is seen over some of
   the one behind it, and over the very edge of a patron. What leans outward goes on as
   far as the edge of the screen, but all of them stand on the table. All of that was
   asked for: while nothing hid anything, the tokens were a quarter smaller with three or
@@ -1176,9 +1186,15 @@ was, for looking at the game with nothing printed on it.
   cards of the size that they have by then (`_Search._withLargerTiles`), so a change there
   never makes a card any smaller. That goes through how many of them are side by side and
   whether the first is beside the buttons in the corner, and takes the best balance of them
-  and the tokens. Of those that are about as good it takes the one that lets the cards lie
-  the furthest apart. Over hands along the bottom the cards would leave them too little, so
-  there they are nearly as wide as they are to be from the start (`_Search.leastTileFor`).
+  and the tokens (`_Search._balanced`). Of those that are about as good it takes the one that
+  lets the cards lie the furthest apart. Over hands along the bottom the cards would leave
+  them too little, so there they are nearly as wide as they are to be from the start
+  (`_Search.leastTileFor`).
+- Beside the market on a phone on its side it goes on from there and looks for such a balance
+  once more, with patrons that are to be as wide as a card and tokens that are to be narrower.
+  So no patron is ever smaller for that, and nor is a token that is narrower than 20 points
+  anyway. Every screen that is lower than 480 points counts as such a phone
+  (`BoardLayout._phoneOnSide`). On all others nothing is any different for it.
 - After that the tokens are made larger where there are labels on both sides of the stacks
   (`_Search._withLargerTokens`). As the labels may lie over the stacks, these can begin
   nearer to the cards then (`BoardLayout._stacksApart`). Nothing but the tokens is any
