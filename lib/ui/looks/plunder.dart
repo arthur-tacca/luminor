@@ -62,7 +62,7 @@ class Plunder extends VesselLook {
     ('puffin', Color(0xFFEAB183)),
   ];
 
-  /// Who comes out of the porthole: a hat, ears, claws, arms, plumes or tusks.
+  /// Who comes out of the porthole: a hat, ears, a fin, claws, arms, plumes or tusks.
   @override
   Set<String> get overRing => const {
     'bones',
@@ -72,6 +72,7 @@ class Plunder extends VesselLook {
     'octopus',
     'parrot',
     'penguin',
+    'shark',
     'walrus',
   };
 
