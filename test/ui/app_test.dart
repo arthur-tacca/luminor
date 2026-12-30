@@ -1836,28 +1836,66 @@ void main() {
         }
         expect(at('Take'), first);
         expect(at('Cancel move'), cross);
-        // The number of tokens is beside the hand of that player. What is staged is
-        // under it, or for the last of them over it, and never as low as the buttons.
+        // The number of tokens is at the other end of that row, under all the hands. What is
+        // staged is beside the hand of that player.
         final hand = panelOf(tester, i);
         final count = tester.getRect(find.textContaining(RegExp(r'^\d+/10$')));
-        expect(count.left, greaterThan(hand.right));
-        expect(count.top, greaterThanOrEqualTo(hand.top));
-        expect(count.bottom, lessThanOrEqualTo(hand.bottom));
+        expect(count.center.dy, closeTo(first.center.dy, 1));
+        expect(count.left, greaterThan(hand.left));
+        expect(count.right, lessThan(hand.right));
         final staged = [
           for (final colour in colours) at('Staged: $colour token'),
         ].reduce((a, b) => a.expandToInclude(b));
         expect(staged.left, greaterThan(hand.right));
+        expect(staged.top, closeTo(hand.top, 3));
         expect(staged.bottom, lessThan(first.top));
-        if (i < 2) {
-          expect(staged.top, greaterThan(count.bottom));
-        } else {
-          expect(staged.bottom, lessThan(count.top));
-        }
         await tapLabel(tester, 'Take');
       }
       handle.dispose();
     },
   );
+
+  testWidgets('with four hands down the left side the number of tokens is by '
+      'that of the player to move, next to what they have staged', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final names = ['Ann', 'Bob', 'Cat', 'Dan'];
+    await pumpApp(tester, savedGame: game(names, (state) => state));
+    await tester.pumpAndSettle();
+    final screen = tester.getRect(find.byType(Scaffold));
+    // The hands go from the top to the bottom, beside the buttons as well.
+    expect(
+      screen.bottom - panelOf(tester, 3).bottom,
+      closeTo(panelOf(tester, 0).top, 4),
+    );
+    for (final (i, name) in names.indexed) {
+      expect(labelled(RegExp('^$name, to play')), findsOneWidget);
+      const colours = ['white', 'blue', 'green'];
+      for (final colour in colours) {
+        await tapLabel(tester, RegExp('^Supply: \\d+ $colour'));
+      }
+      final hand = panelOf(tester, i);
+      expect(hand.right, lessThan(tester.getRect(labelled('Take')).left));
+      final count = tester.getRect(find.textContaining(RegExp(r'^\d+/10$')));
+      expect(count.left, greaterThan(hand.right));
+      expect(count.top, greaterThanOrEqualTo(hand.top));
+      expect(count.bottom, lessThanOrEqualTo(hand.bottom));
+      final staged = [
+        for (final colour in colours)
+          tester.getRect(labelled('Staged: $colour token')),
+      ].reduce((a, b) => a.expandToInclude(b));
+      expect(staged.left, greaterThan(hand.right));
+      // It is under the number, or for the last of them over it.
+      if (i < 3) {
+        expect(staged.top, greaterThan(count.bottom));
+      } else {
+        expect(staged.bottom, lessThan(count.top));
+      }
+      await tapLabel(tester, 'Take');
+    }
+    handle.dispose();
+  });
 
   testWidgets('a finger that comes down right beside one of those buttons is '
       'meant for it', (tester) async {

@@ -219,23 +219,27 @@ to the visual design.
   over a draw pile. That was asked for, as it was too confusing. There are three places
   that it can be in, and it has the one that leaves the cards the largest (`Sharing`):
   - With three or four players on a screen on its side, in a strip between the hands
-    and the table, as wide as a card.
+    and the table, as wide as a card. That goes on down to the edge of the screen.
   - With two of them, under their hands, as there is room to spare there. So the table
     begins right beside the hands.
   - Where the hands are along the bottom, as on an upright phone, in a band between those
     and the table, as high as a card.
-- The buttons that make the move have a row to themselves along the whole of the bottom,
-  under the hands and the table. Nothing else is in there but the number of tokens, and
-  that only with two players or on an upright phone. That was asked for, on its side at
-  first and then upright as well: before, they were among what is staged.
+- The buttons that make the move have a row to themselves along the bottom, under the
+  table and the hands. That was asked for, on its side at first and then upright as well:
+  before, they were among what is staged. The number of tokens is in that row too. Only with
+  four players on a screen on its side it is not: the hands go on down beside the buttons
+  then, as far as the edge of the screen, which was asked for as well.
 - That row is low, as all that it has is taken from the cards, the tiles and the tokens. On
   an upright screen it is as low as it can be. On a screen on its side it was as low at
   first. Then it was asked for that it is nearly a quarter higher there: on a phone that
   makes the cards smaller by less than a thirtieth.
 - On a phone on its side a little of the far draw pile is cut off by the top of the
   screen. That was preferred to smaller cards.
-- The hands are down the left side on a wide screen. On an upright one, where
-  that leaves the cards more room, they are in a row along the bottom.
+- The hands are down the left side on a wide screen. Two or three are close together at
+  the top, and four are spread over all of the height. That was asked for. So on a phone
+  they are as large with four as with two, and the cards are hardly any smaller for it. On
+  an upright screen, where that leaves the cards more room, the hands are in a row along the
+  bottom.
 
 ### The hands
 
@@ -281,23 +285,27 @@ to the visual design.
   the player can take no more of that kind, or no more at all, it does nothing.
   A staged token is put back by tapping it.
 - How many tokens a player has, of the ten they may, is not in their hand: it matters
-  only to that player, on their turn. It is with what is staged, beside a small pile of
-  tokens of no kind in particular. That was asked for: it is to be seen where the move is
-  made, and nowhere else. In the strip it is level with the hand of the player to move,
-  with what is staged under it, or over it for the last hands. Under two hands it is at the
-  very bottom, in line with the buttons. That was asked for as well: over what is staged it
-  looked like the number of the second player. On an upright phone it is at the left end of
-  the row of the buttons, whoever is to move, which was asked for too. It counts what is
-  staged: the tokens, and the wild token that comes with a card about to be reserved. What
-  a card costs is not taken off, as that is never shown. It looks different with something
-  staged, and again when it is over ten. Once the game is over it is not there.
+  only to that player, on their turn. It stands beside a small pile of tokens of no kind
+  in particular. That was asked for: it is to be seen where the move is made, and nowhere
+  else. It is at the left end of the row of the buttons, whoever is to move, and as high as
+  they are, to look like a part of that row. Under hands that are at the left it is as wide
+  as one of those. Over what is staged it looked like the number of the second of two
+  players, and under four hands it would look like that of the last. So with four players on
+  a screen on its side it is in the strip: level with the hand of the player to move, with
+  what is staged under it, or over it for the last of them. All of that was asked for. It
+  counts what is staged: the tokens, and the wild token that comes with a card about to be
+  reserved. What a card costs is not taken off, as that is never shown. It looks different
+  with something staged, and again when it is over ten. Once the game is over it is not
+  there.
 - The buttons that make the move are in the same places whoever is to move and
   whatever is staged. The first is the thing to do: "Take", "Buy", or "Reserve"
   for a card that cannot be bought. When what is staged can come to nothing, it is
   there but cannot be pressed. It is always as large, and in the middle of the whole
   screen from left to right, also where a camera is let into that. The cross, which puts
-  everything back, is at the right end, and the second button is right beside it. All of
-  that was asked for. The buttons are low, so a tap right beside one counts as well.
+  everything back, is at the right end, and the second button is right beside it. The cross
+  is as wide as that, which on a phone is twice as wide as it was at first. Only on an
+  upright one there is no room for that. All of it was asked for. The buttons are low, so a
+  tap right beside one counts as well.
 - A card that can be bought and could be reserved as well has "Buy" as its
   first button and "Reserve" as the second. The second makes no move: it changes
   what is about to be done, and the two buttons change places. The move is made
@@ -592,8 +600,8 @@ piles, and vessels stand in clusters.
   well.
 - A theme is dark or light throughout. Words are the same colour whatever they
   are on, but for those on buttons and labels, which may have others.
-- The number of tokens beside what is staged looks different with something staged,
-  and again when it is over ten.
+- The number of tokens of the player to move looks different with something staged, and
+  again when it is over ten.
 
 ### Starlight
 
@@ -1316,7 +1324,9 @@ was, for looking at the game with nothing printed on it.
   (`StageSpots`), and the places `OnStage` (the card), `WithStaged` (the wild token next
   to it) and `AmongStaged` (one of the three tokens) name the player. The spots are
   fixed for each, and where they are under the hands the same for all. The number of tokens
-  has its spot among them. The buttons are the same for everyone (`BoardLayout.buttons`),
+  has its spot among them. Whether that is in line with the buttons is one rule
+  (`_Stage.countsInRow`). The hands go by it as well: where it is not, they have all of the
+  height (`_Search.handsIn`). The buttons are the same for everyone (`BoardLayout.buttons`),
   and how high they are goes by which way up the screen is (`_Stage.rowOf`). What counts
   for each is more than what is seen of it (`BoardLayout.reachOf`): down to the edge of the
   screen, but not over anything on the table. `StagingArea` draws the buttons and the

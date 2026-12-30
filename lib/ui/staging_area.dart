@@ -19,10 +19,6 @@ import 'pieces.dart';
 /// is being acquired is staged: what a card costs is not. Tapping what is staged
 /// puts it back.
 ///
-/// With them is how many tokens the player to move has, of the ten they may,
-/// counting any that are staged: what they would have once the move is made.
-/// Nobody else needs to know it of them.
-///
 /// The buttons are in a row at the very bottom of the screen. Each is always in
 /// the same place, and as large, whoever is to move. The first makes the move: it
 /// takes the tokens, or buys the card, or reserves one that cannot be bought. For
@@ -30,6 +26,12 @@ import 'pieces.dart';
 /// two. That one makes no move: the two change places, and with reserving comes
 /// the wild token it brings, to lie with the card. The cross puts everything back.
 /// A player who can do nothing at all has a button to skip the turn.
+///
+/// At the other end of that row is how many tokens the player to move has, of
+/// the ten they may, counting any that are staged: what they would have once the
+/// move is made. Nobody else needs to know it of them. With four hands down the
+/// left side it would be right by the last of them, and is by what is staged
+/// instead.
 ///
 /// This draws the buttons, and the places to tap on what is staged. The
 /// pieces themselves are drawn with all the other loose pieces. It fills the
@@ -164,7 +166,7 @@ class StagingArea extends StatelessWidget {
         ? game.picked.total + (game.stagesWild ? 1 : 0)
         : 0;
     final total = held + staged;
-    final size = min(layout.stages[mover].count.height * 0.76, 30.0);
+    final size = min(layout.stages[mover].count.height * 0.74, 30.0);
     return Semantics(
       label:
           'Tokens: $total of $tokenLimit'

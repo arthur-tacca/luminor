@@ -643,11 +643,38 @@ void main() {
                   expect(pieces[a].overlaps(pieces[b]), isFalse);
                 }
               }
+              // The number is in line with the buttons, as high as those and at the other
+              // end of their row, in the same place whoever is to move. Only with four hands
+              // down the left side it is not, as it would be right by the last of them there.
+              if (layout.sharing != Sharing.strip || players < 4) {
+                expect((count.top, count.bottom), (first.top, first.bottom));
+                expect(
+                  count.left,
+                  layout.handsBelow ? layout.view.left : panel.left,
+                );
+                expect(count, layout.stages.first.count);
+                final room = first.left - count.right;
+                expect(room, greaterThanOrEqualTo(layout.gap));
+                // It is as wide as a hand is at the left side, if there is room for that.
+                if (!layout.handsBelow && room > layout.gap * 1.51) {
+                  expect(count.width, closeTo(panel.width, 0.01));
+                }
+              }
               switch (layout.sharing) {
+                case Sharing.strip when players < 4:
+                  // In the strip between the hands and the table. It begins level with the
+                  // hand of that player, or higher where there is too little room for that.
+                  expect(all.left, greaterThan(panel.right));
+                  expect(all.right, lessThan(layout.view.left));
+                  expect(all.top, lessThan(panel.top + 0.01), reason: reason);
+                  expect(all.bottom, greaterThan(panel.top), reason: reason);
+                  if (phones.contains(size)) {
+                    expect(all.top, closeTo(panel.top, 0.01), reason: reason);
+                  }
                 case Sharing.strip:
-                  // In the strip between the hands and the table. The number is by the
-                  // hand of that player, and the rest is right under it. Where there is
-                  // too little room for that, as by the last hand, it is right over it.
+                  // In the strip as well. The number is by the hand of that player, and the
+                  // rest is right under it. Where there is too little room for that, as by
+                  // the last hand, it is right over it.
                   for (final place in [count, all]) {
                     expect(place.left, greaterThan(panel.right));
                     expect(place.right, lessThan(layout.view.left));
@@ -665,25 +692,25 @@ void main() {
                     expect(under, isTrue, reason: reason);
                     expect(count.top, closeTo(panel.top, 0.01));
                   } else if (player == players - 1) {
+                    // It ends where the hand does, beside the buttons, unless the first of
+                    // them leaves no room there.
+                    final foot = count.right < first.left
+                        ? panel.bottom
+                        : first.top - layout.gap;
                     expect(under, isFalse, reason: reason);
-                    expect(count.bottom, closeTo(panel.bottom, 0.01));
+                    expect(count.bottom, closeTo(foot, 0.01), reason: reason);
                   }
                 case Sharing.underHands:
-                  // Under all the hands, in the same place whoever is to move. The number
-                  // is under it, in line with the buttons.
+                  // Under all the hands, in the same place whoever is to move, with the
+                  // number under it.
                   expect(all.top, greaterThan(layout.panels.last.bottom));
                   expect(all.bottom, lessThan(count.top));
-                  expect(count.center.dy, closeTo(first.center.dy, 0.01));
-                  expect(count.left, panel.left);
-                  expect(count.right, lessThan(first.left));
-                  expect(count, layout.stages.first.count);
                   expect(spots.card, layout.stages.first.card);
                   expect(spots.wild, layout.stages.first.wild);
                   expect(spots.tokens, layout.stages.first.tokens);
                 case Sharing.band:
                   // Between the table and the hands, right over the hand of that player.
-                  // It is nearer to that than to any other. The number is in line with
-                  // the buttons here too, and in the same place whoever is to move.
+                  // It is nearer to that than to any other.
                   expect(all.top, greaterThan(layout.view.bottom));
                   expect(all.bottom, lessThan(panel.top));
                   expect(panel.top - all.bottom, lessThan(layout.gap * 2.01));
@@ -694,10 +721,6 @@ void main() {
                     if (other == player) continue;
                     expect(off(panel), lessThan(off(hand)), reason: reason);
                   }
-                  expect(count.center.dy, closeTo(first.center.dy, 0.01));
-                  expect(count.left, layout.view.left);
-                  expect(count.right, lessThan(first.left));
-                  expect(count, layout.stages.first.count);
               }
             }
             // As large as on the table.
@@ -859,16 +882,32 @@ void main() {
           // What to do instead is a smaller button than what to do.
           expect(second.width / first.width, inInclusiveRange(0.6, 0.76));
 
-          // They are under everything, with the cross under the last button in the corner.
-          // They are low, as they take their height from the cards, but a little higher on a
-          // screen on its side.
+          // They are under everything, but for four hands down the left side, which go on
+          // beside them. They are low, as they take their height from the cards, but a little
+          // higher on a screen on its side.
           final least = size.width > size.height ? 32.0 : 26.0;
           expect(first.height, greaterThanOrEqualTo(least));
           if (size.shortestSide == 360) expect(first.height, least);
           expect(first.height, lessThan(first.width * 0.3));
-          expect(first.top, greaterThan(layout.panels.last.bottom));
-          final Rect(:left, :right) = layout.corner.last;
-          expect((cancel.left, cancel.right), (left, right));
+          expect(first.top, greaterThanOrEqualTo(layout.view.bottom));
+          final last = layout.panels.last;
+          if (layout.sharing == Sharing.strip && players == 4) {
+            expect(last.right, lessThan(first.left));
+          } else {
+            expect(first.top, greaterThan(last.bottom));
+          }
+
+          // The cross ends where the last button in the corner does. It is as wide as the
+          // second one, if that leaves room for it, and never narrower than the one in the
+          // corner.
+          final Rect(:width, :right) = layout.corner.last;
+          expect(cancel.right, right);
+          expect(cancel.width, greaterThanOrEqualTo(width - 0.01));
+          if (size.width >= 640 && size.width > size.height) {
+            expect(cancel.width, closeTo(second.width, 0.01));
+          } else {
+            expect(second.left - first.right, lessThan(layout.gap * 1.51));
+          }
         });
 
         test('a tap close to one of those buttons is meant for it, and is not '
@@ -1358,8 +1397,8 @@ void main() {
   });
 
   test('on a phone on its side the hands are down the left in turn order, all '
-      'alike: two of them with what is staged under them, and more of them down '
-      'to the buttons, with a strip for that beside them', () {
+      'alike and as large however many play: two or three close together at the '
+      'top, and four down to the edge of the screen', () {
     for (final size in phones) {
       for (final (players, vessels) in tables) {
         final layout = layoutFor(size, players, vessels: vessels);
@@ -1381,18 +1420,23 @@ void main() {
         }
         expect(panels.map((panel) => panel.left).toSet(), hasLength(1));
         expect(panels.map((panel) => panel.size).toSet(), hasLength(1));
+        expect(panels.first.size, layoutFor(size, 2).panels.first.size);
         expect(panels.first.right, lessThan(layout.view.left));
+        if (players == 4) {
+          // As far from the edge as at the top, as nearly as whole points allow.
+          expect(
+            size.height - panels.last.bottom,
+            closeTo(panels.first.top, players),
+            reason: reason,
+          );
+        } else {
+          expect(spaces.first, layout.gap, reason: reason);
+        }
         if (players == 2) {
-          expect(spaces.first, layout.gap);
+          // What is staged is under them, and not beside them.
           expect(
             layout.view.left - panels.first.right,
             lessThan(layout.gap * 2),
-          );
-        } else {
-          // From the top down to the buttons, as nearly as whole points allow.
-          expect(
-            layout.buttons.first.top - panels.last.bottom,
-            closeTo(layout.gap, players),
           );
         }
       }

@@ -176,13 +176,14 @@ class Pose {
 
 /// The ways to share the screen out between the hands, what is staged, and the table,
 /// which gets all the rest. The buttons that make a move have a row to themselves along the
-/// whole of the bottom, under all of that.
+/// bottom. Only four hands down the left side, and a strip, go on down beside that.
 enum Sharing {
   /// The hands are at the top of the left side, and what is staged is under
   /// them. On a phone there is only room for that with two hands.
   underHands,
 
-  /// The hands are down the left side. What is staged has a strip of its own
+  /// The hands are down the left side: three of them close together at the top,
+  /// and four over all of the height. What is staged has a strip of its own
   /// between them and the table.
   strip,
 
@@ -204,7 +205,9 @@ class StageSpots {
     required this.tokens,
   });
 
-  /// How many tokens the player has, of the ten they may.
+  /// How many tokens the player has, of the ten they may: at the left end of
+  /// the row of the buttons, and as high as those. Only with four hands down
+  /// the left side it is in the strip beside them, by that of the player.
   final Rect count;
 
   /// Where a staged card lies, and next to it the wild token that comes with
@@ -241,8 +244,8 @@ class MoveButtons {
 /// table, and all alike. They are down the left side or, on an upright screen,
 /// in a row along the bottom. What the player to move has staged is next to
 /// them ([Sharing]), and never over the table. The buttons to make the move with
-/// have the whole of the very bottom to themselves. The rest of the screen is the
-/// [view] of the table, which the [camera] shows in perspective.
+/// are in a row at the very bottom. The rest of the screen is the [view] of the
+/// table, which the [camera] shows in perspective.
 ///
 /// The table itself is laid out flat, as on a plan, from its far left corner.
 /// The market is a draw pile and four cards for each tier. A pile stands on its
@@ -307,7 +310,7 @@ class BoardLayout {
     sharing = fit.sharing;
     hand = fit.hand;
     view = fit.view;
-    panels = _layPanels(search.overButtons, playerCount);
+    panels = _layPanels(search.handsIn(fit.sharing), playerCount);
     _layTable(fit, cornerWide: search.corner * _cornerShape);
     _cornerReach = view.top + search.corner;
 
@@ -316,6 +319,8 @@ class BoardLayout {
     final stage = _Stage(
       sharing,
       fit.stage,
+      players: playerCount,
+      across: hand.size.width,
       press: press,
       gap: gap,
       card: card,
@@ -628,7 +633,7 @@ class BoardLayout {
           Offset(left + i * (width + gap), inner.bottom - height) & hand.size,
       ];
     }
-    final apart = sharing == Sharing.underHands || count < 2
+    final apart = _Stage.countsInRow(sharing, count)
         ? gap
         : ((inner.height - count * height) / (count - 1)).floorToDouble();
     return [
@@ -1785,6 +1790,8 @@ class _Stage {
   _Stage(
     this.sharing,
     this.room, {
+    required this.players,
+    required this.across,
     required this.press,
     required this.gap,
     required this.card,
@@ -1798,6 +1805,10 @@ class _Stage {
 
   final Sharing sharing;
   final Rect room;
+
+  /// How many play, and how wide a hand is.
+  final int players;
+  final double across;
 
   /// How high a button is to be where there is room for that, and the space between two
   /// things.
@@ -1839,6 +1850,12 @@ class _Stage {
   static double rowOf(double press, Rect screen) =>
       _whole(press * (screen.height > screen.width ? _lowest : _low));
 
+  /// Whether the number of tokens is in line with the buttons, at the left end of their row.
+  /// Under four hands it would look as if it was that of the last of them.
+  static bool countsInRow(Sharing sharing, int players) =>
+      sharing != Sharing.strip || players < 4;
+  bool get _inRow => countsInRow(sharing, players);
+
   /// How wide what is under the hands has to be for a card with a token beside it.
   static double widthUnder(double card, double gap) => card * 1.36 + 1.5 * gap;
 
@@ -1877,31 +1894,33 @@ class _Stage {
   /// Where the number of tokens is if it is in line with the buttons: at the left end of
   /// their row, and so wide if there is room for that.
   Rect _countInRow(double wide) => Rect.fromLTWH(
-    room.left,
-    _first.center.dy - _lineHigh / 2,
-    min(wide, _first.left - 1.5 * gap - room.left),
-    _lineHigh,
+    screen.left,
+    _first.top,
+    min(wide, _first.left - 1.5 * gap - screen.left),
+    _first.height,
   );
 
+  /// A strip goes on down to the edge of the screen, beside the first of the buttons, if that
+  /// leaves room for it.
+  late final Rect _strip = room.right + gap <= _first.left
+      ? Rect.fromLTRB(room.left, room.top, room.right, screen.bottom)
+      : room;
+
   /// All the buttons. The other two are at the right end: the cross, which is under the last
-  /// of the buttons in the [corner] and as wide as that, and the second beside it.
+  /// of the buttons in the [corner], and the second beside it. Both are as wide. But where the
+  /// second leaves too little room for that, the cross may be only as wide as the one over it.
   MoveButtons buttonsUnder(Rect corner) {
     final Rect(:top, :bottom, :right) = _first;
-    final cancel = Rect.fromLTRB(corner.left, top, corner.right, bottom);
     final apart = 1.5 * gap;
-    final wide = min(
-      _whole(_first.width * _second),
-      max(0.0, cancel.left - right - 2 * apart),
-    );
+    final room = corner.right - right - 2 * apart;
+    final wide = _whole(_first.width * _second);
+    final cross = max(corner.width, min(wide, room - wide));
+    final second = min(wide, max(0.0, room - cross));
+    final from = corner.right - cross;
     return MoveButtons(
       first: _first,
-      second: Rect.fromLTWH(
-        cancel.left - apart - wide,
-        top,
-        wide,
-        bottom - top,
-      ),
-      cancel: cancel,
+      second: Rect.fromLTRB(from - apart - second, top, from - apart, bottom),
+      cancel: Rect.fromLTRB(from, top, corner.right, bottom),
     );
   }
 
@@ -1910,7 +1929,7 @@ class _Stage {
   bool holdsAll(double Function(double y) tableFrom) {
     switch (sharing) {
       case Sharing.strip:
-        return _lineHigh + _apart + _along <= room.height;
+        return (_inRow ? 0 : _lineHigh + _apart) + _along <= _strip.height;
       case Sharing.underHands:
         // The wild token may be seen beyond the hands, but not over the table.
         final spots = spotsBy(room);
@@ -1933,24 +1952,24 @@ class _Stage {
         // The number is at the top of the strip by that hand, and the rest is under it: the
         // card with the token that comes with it under that, or three tokens. Where there is
         // too little room for that, as by the last hand, it is all the other way up: the
-        // number is by the foot of the hand, and the rest is over it.
-        final all = _lineHigh + _apart + _along;
-        final from = min(hand.top, room.bottom - all);
-        final over = from + _lineHigh <= hand.top;
-        final foot = max(min(hand.bottom, room.bottom), room.top + all);
-        final count = Rect.fromLTWH(
-          room.left,
-          over ? foot - _lineHigh : from,
-          room.width,
-          _lineHigh,
-        );
-        final top = over
-            ? count.top - _apart - card.height
-            : count.bottom + _apart;
+        // number is by the foot of the hand, and the rest is over it. While the number is in
+        // line with the buttons there is only the rest, which begins at the top of the hand.
+        final line = _inRow ? 0.0 : _lineHigh + _apart;
+        final all = line + _along;
+        final from = min(hand.top, _strip.bottom - all);
+        final over = !_inRow && from + _lineHigh <= hand.top;
+        final foot = max(min(hand.bottom, _strip.bottom), _strip.top + all);
+        final count = _inRow
+            ? _countInRow(across)
+            : Rect.fromLTWH(
+                room.left,
+                over ? foot - _lineHigh : from,
+                room.width,
+                _lineHigh,
+              );
+        final top = over ? foot - line - card.height : from + line;
         final each = many + _apart;
-        final first = over
-            ? count.top - takeLimit * each
-            : count.bottom + _apart;
+        final first = over ? foot - line + _apart - takeLimit * each : top;
         final left = room.center.dx - token / 2;
         return StageSpots(
           count: count,
@@ -1976,7 +1995,7 @@ class _Stage {
           spot.right + gap,
         );
         return StageSpots(
-          count: _countInRow(card.width),
+          count: _countInRow(across),
           card: spot,
           wild: Offset(beside, spot.top + wild.beyond * token) & size,
           tokens:
@@ -1993,7 +2012,7 @@ class _Stage {
         final left = from(_cardAcross);
         final first = from(_tokensAcross);
         return StageSpots(
-          count: _countInRow(_whole(_lineHigh * _lineWide)),
+          count: _countInRow(_whole(_first.height * _lineWide)),
           card: Offset(left, room.bottom - card.height) & card,
           wild: Offset(left + card.width + gap, level(wild)) & size,
           tokens: [
@@ -2414,10 +2433,15 @@ class _Search {
   Rect get overButtons =>
       Rect.fromLTRB(inner.left, inner.top, inner.right, _floor - gap);
 
+  /// What there is for the hands. Four of them have all of the height, down to the very
+  /// bottom, as there is nothing under them then.
+  Rect handsIn(Sharing sharing) =>
+      _Stage.countsInRow(sharing, players) ? overButtons : inner;
+
   /// How large the hands are: as large as they are to be, if they can.
   double _unitFor(Sharing sharing) {
     if (sharing == Sharing.band) return min(unit, _mostInRow);
-    final high = (overButtons.height - (players - 1) * gap) / players;
+    final high = (handsIn(sharing).height - (players - 1) * gap) / players;
     return min(unit, high / PanelLayout.deep);
   }
 
@@ -2644,6 +2668,8 @@ abstract class _Plan {
     return _Stage(
       shares.sharing,
       shares.stage,
+      players: search.players,
+      across: shares.hand.size.width,
       press: search.press,
       gap: gap,
       card: Size(card, high.floorToDouble()),
