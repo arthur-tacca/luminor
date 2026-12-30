@@ -266,9 +266,9 @@ void main() {
       // The middle of the ring itself is all of one colour.
       if (ring.length > 1) over.add(name);
     }
-    expect(over, {'cat', 'dog', 'octopus', 'penguin'});
+    expect(over, {'cat', 'crab', 'dog', 'octopus', 'penguin'});
     // They go a little further than the ring does.
-    expect(beyond, {'cat', 'dog', 'octopus', 'penguin'});
+    expect(beyond, {'cat', 'crab', 'dog', 'octopus', 'penguin'});
   });
 
   group('the pictures that Ultraviolet has in the place of those of '

@@ -390,8 +390,8 @@ def crab():
     c.mesh(clay(rough_=0.34, coat=0.5), FINE)
     for s in (-1, 1):
         k = Clay(shell_)
-        big = 1.18 if s < 0 else 0.95
-        x, y, z = s * 0.98, -0.42, 0.52 if s < 0 else 0.4
+        big = 1.24 if s < 0 else 1.015
+        x, y, z = s * 1.03, -0.42, 0.52 if s < 0 else 0.4
         k.add(limb([(s * 0.78, -0.12, 0.2), (s * 1.08, -0.25, 0.12), (x, y, z - 0.1)], [0.11, 0.12, 0.12]), shell_, 0.04)
         k.add(lump((x, y, z + 0.1 * big), (0.23 * big, 0.17 * big, 0.25 * big)), shell_, 0.05)
         out, in_ = s * 0.12 * big, -s * 0.1 * big
