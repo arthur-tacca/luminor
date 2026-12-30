@@ -140,17 +140,15 @@ class _GameScreenState extends State<GameScreen>
   BoardLayout _layoutFor(Size size, double middle, GameState state) {
     // Besides the scores and the menu there may be one for full screen.
     final cornerCount = widget.immersive.offersFullScreen ? 3 : 2;
-    // Vessels take more room than chips, the more the higher they are. And the numbers by
-    // the draw piles can have another shape.
+    // Vessels take more room than chips, the more the higher they are.
     final look = lookOf(context);
     final coloured = look.statureOf(Resource.white);
     final wild = look.statureOf(null);
     final wildFooting = look.wildFooting;
-    final deckCountShape = look.deckLabelShape;
     final layout = _layout;
     final laidOutFor = (
       (size, middle, cornerCount),
-      (coloured, wild, wildFooting, deckCountShape),
+      (coloured, wild, wildFooting),
     );
     if (layout != null && _laidOutFor == laidOutFor) return layout;
     _laidOutFor = laidOutFor;
@@ -169,7 +167,6 @@ class _GameScreenState extends State<GameScreen>
               wild: wild,
               wildFooting: wildFooting,
             ),
-      deckCountShape: deckCountShape,
     );
   }
 

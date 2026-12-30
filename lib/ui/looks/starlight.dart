@@ -881,11 +881,10 @@ class Starlight extends Look {
   }
 
   @override
-  void label(Canvas canvas, Size size, Resource? resource) {
-    final at = size.center(Offset.zero);
-    final r = size.shortestSide / 2;
-    canvas.drawCircle(at, r, Paint()..color = const Color(0xFF11142C));
-    canvas.drawCircle(at, r * 0.92, stroke(r * 0.13, _line));
+  void label(Canvas canvas, RRect shape, Resource? resource) {
+    final wide = shape.width;
+    canvas.drawRRect(shape, Paint()..color = const Color(0xFF11142C));
+    canvas.drawRRect(shape.deflate(wide * 0.04), stroke(wide * 0.065, _line));
   }
 
   @override

@@ -331,13 +331,10 @@ abstract class IllustratedLook extends Look {
   }
 
   @override
-  void label(Canvas canvas, Size size, Resource? resource) {
-    final box = Offset.zero & size;
-    canvas.drawOval(box, Paint()..color = ink);
-    canvas.drawOval(
-      box.deflate(size.width * 0.035),
-      line(trim, size.width * 0.07),
-    );
+  void label(Canvas canvas, RRect shape, Resource? resource) {
+    final wide = shape.width;
+    canvas.drawRRect(shape, Paint()..color = ink);
+    canvas.drawRRect(shape.deflate(wide * 0.035), line(trim, wide * 0.07));
   }
 
   @override

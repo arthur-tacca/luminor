@@ -68,7 +68,6 @@ void main() {
             wild: vessels.statureOf(null)!,
             wildFooting: vessels.wildFooting,
           ),
-    deckCountShape: vessels?.deckLabelShape ?? 1,
   );
 
   /// How high the buttons in the corner are on such a screen while it is on its side.
@@ -2252,10 +2251,7 @@ void main() {
     /// how wide it is.
     Path labelOf(BoardLayout layout, int tier, [double edge = 0]) {
       final label = layout.deckCountAt(tier);
-      final inside = label.deflate(label.width * edge);
-      return layout.deckCountShape == 1
-          ? (Path()..addOval(inside))
-          : (Path()..addRect(inside));
+      return Path()..addRect(label.deflate(label.width * edge));
     }
 
     /// Whether more than its edge is over the pile.
@@ -2269,10 +2265,7 @@ void main() {
         for (var tier = 1; tier <= tierCount; tier++) {
           final label = layout.deckCountAt(tier);
           final reason = '$on: that of tier $tier';
-          expect(
-            label.width,
-            closeTo(label.height * layout.deckCountShape, 0.001),
-          );
+          expect(label.width, closeTo(label.height * cardShape, 0.001));
           expect(
             label.width,
             greaterThan(max(12.99, layout.card.width * far * 0.279)),
@@ -2391,15 +2384,20 @@ void main() {
             for (final (i, cards) in fullDecks.indexed)
               i == tier - 1 ? 0 : cards,
           ]);
-          // All round just within its edge, and in the corners if it has any.
+          // In the middle, and all round just within its edge.
           final points = [
-            label.center,
-            for (var i = 0; i < 8; i++)
-              label.center +
-                  Offset.fromDirection(i * pi / 4, label.width * 0.47),
-            if (layout.deckCountShape != 1)
-              for (final (x, y) in const [(-1, -1), (1, -1), (1, 1), (-1, 1)])
-                label.center + Offset(x * label.width, y * label.height) * 0.47,
+            for (final (x, y) in const [
+              (0, 0),
+              (-1, 0),
+              (-1, -1),
+              (0, -1),
+              (1, -1),
+              (1, 0),
+              (1, 1),
+              (0, 1),
+              (-1, 1),
+            ])
+              label.center + Offset(x * label.width, y * label.height) * 0.47,
           ].map(layout.camera.unproject).toList();
           for (var other = 1; other <= tierCount; other++) {
             final reason = '$on: tier $tier, and the pile of tier $other';
@@ -2413,7 +2411,7 @@ void main() {
             expect(full[other - 1].contains(pile), other == tier);
           }
           expect(
-            without[tier - 1].contains(points[1 + 4]),
+            without[tier - 1].contains(points[1]),
             isFalse,
             reason: '$on: tier $tier is empty',
           );

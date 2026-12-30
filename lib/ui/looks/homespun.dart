@@ -800,11 +800,12 @@ class Homespun extends Look {
   }
 
   @override
-  void label(Canvas canvas, Size size, Resource? resource) {
-    final at = size.center(Offset.zero);
-    final r = size.shortestSide / 2;
-    canvas.drawCircle(at, r, Paint()..color = _thread);
-    canvas.drawCircle(at, r * 0.88, Paint()..color = _white);
+  void label(Canvas canvas, RRect shape, Resource? resource) {
+    canvas.drawRRect(shape, Paint()..color = _thread);
+    canvas.drawRRect(
+      shape.deflate(shape.width * 0.06),
+      Paint()..color = _white,
+    );
   }
 
   @override

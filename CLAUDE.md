@@ -152,20 +152,17 @@ to the visual design.
   are in the middle of that, are partly in the slot. All of that was asked for, and for
   every theme. Before, there were other dots on the piles, that were stretched to make up
   for how much aslant they are seen, and those looked odd.
-- A round label by each draw pile says how many cards are in it. That was asked for, and
-  it was chosen out of four: one of the others lay on top of the pile, and two were plates
-  at its end. It is to the left of the near end of the pile and off the cards, or nearly
-  off them, which was asked for as well. It is as large as the numbers in what a card
-  costs, and in the same place however many cards there are. When there are none it is
-  gone. A tap anywhere on it is one on the pile.
-- In Plunder it has the shape of a card instead, which was asked for. It is as wide as the
-  round ones, and its middle is where that of those is.
+- A label by each draw pile says how many cards are in it, and has the shape of one. Both
+  were asked for. It was round at first, and was chosen out of four then: one of the others
+  lay on top of the pile, and two were plates at its end. It is to the left of the near end
+  of the pile and off the cards, or nearly off them, which was asked for as well. It is as
+  wide as the numbers in what a card costs, and in the same place however many cards there
+  are. When there are none it is gone. A tap anywhere on it is one on the pile.
 - Nothing is any smaller for those labels. The width that is to spare goes to them first,
   and moves the market to the right. Where there is too little of that, the nearest lies
-  over a corner of its pile. They hide next to nothing else, though on some screens they
-  touch the next pile. Those in Plunder are higher, and lie over a corner of that on most
-  phones on their side. They were tried further up, where they did not. Then it was asked
-  for that they stay where they were.
+  over a corner of its pile. On most phones on their side they lie over a corner of the
+  next pile as well. They were tried further up, where they did not. Then it was asked for
+  that their middle stays where it was when they were round.
 - A pile of tokens is a stack of chips with a small label saying how many.
 - Where a theme has vessels instead of chips, as Plunder and Bazaar do, they are
   not in piles but in clusters. That is the one thing that is laid out otherwise in
@@ -593,9 +590,9 @@ piles, and vessels stand in clusters.
 - The backs of the cards have a colour for each tier, and dots that count it.
   They have nothing to do with the resources, and are not to be taken for them.
   The fronts are to stand out more than the backs.
-- The number by a draw pile is on the same label as those of the tokens, but for its shape
-  in Plunder. Where these have the colours of the resources, as in Plunder and Bazaar, it
-  has that of the backs of its cards.
+- The number by a draw pile is on the same label as those of the tokens, but for its shape.
+  Where these have the colours of the resources, as in Plunder and Bazaar, it has that of
+  the backs of its cards.
 - What a card costs and what it gives are what it is for. A picture on it is
   quiet, and leaves the left edge and the strip along the top to them.
 - Whatever is of a resource can be told from what it is on. So the black one
@@ -840,10 +837,9 @@ token is the thing itself and no picture of it on a chip.
   behind it. As it lies over barrels of the same colour, there is a pale line round it. It
   was left open whether the colour is to be behind it or round it. With only a line in
   the colour round something dark it was not told as quickly.
-- The numbers by the draw piles are on small cards, which was asked for. All that count
-  resources, by the stacks, on the cards and in the hands, were tried in the shapes of
-  those and as small barrels at the same time. Then it was asked for that nothing is
-  changed but the ones by the draw piles.
+- All the numbers that count resources, by the stacks, on the cards and in the hands, were
+  tried in the shapes of those, and as small barrels as well. Then it was asked for that
+  nothing is changed but the ones by the draw piles, which have the shape of a card.
 - A barrel is only 5 mm across on a phone, and what is in it is to be told there. So
   there are a few large things in each, and nothing that is small. There were
   pearls and cakes of indigo at first, and nobody could make those out.
@@ -1323,8 +1319,8 @@ was, for looking at the game with nothing printed on it.
 - The number by a draw pile is where `BoardLayout.deckCountAt` says. All three are the same
   way from their piles, and how far that is goes by how much room there is for the nearest.
   It is a part of what is tapped for the pile (`BoardLayout.deckReaches`). A look draws it
-  as it does the others unless it says how else (`Look.deckLabel`). It also says what shape
-  it has (`Look.deckLabelShape`), which the layout is told.
+  as it does the others, in the shape that it is given, unless it says how else
+  (`Look.deckLabel`).
 - Where one can look into the slots, as in Plunder, the look says in which part of the
   screen that is (`Look.slotOpening`). `DrawPile` then draws the rest of the cards in there
   as well. In the other themes a slot is only a dark gap, and nothing is drawn below the

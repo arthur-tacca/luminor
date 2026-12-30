@@ -308,18 +308,16 @@ abstract class Look {
   void anyTokens(Canvas canvas, Size size);
 
   /// The label with the number of tokens of a resource that there are in the supply, or of
-  /// the wild ones. It is on their pile, or by their stack.
-  void label(Canvas canvas, Size size, Resource? resource);
+  /// the wild ones. It is on their pile, or by their stack, and its [shape] is round.
+  void label(Canvas canvas, RRect shape, Resource? resource);
   Lettering labelInk(Resource? resource);
 
   /// The label with the number of cards that there are in the draw pile of a tier, by that
-  /// pile. It is like those of the tokens, unless there each kind has another colour.
-  void deckLabel(Canvas canvas, Size size, int tier) =>
-      label(canvas, size, null);
+  /// pile. Its [shape] is that of a card. Otherwise it is like those of the tokens, unless
+  /// there each kind has another colour.
+  void deckLabel(Canvas canvas, RRect shape, int tier) =>
+      label(canvas, shape, null);
   Lettering deckLabelInk(int tier) => labelInk(null);
-
-  /// The shape of that one: its width over its height. It is round if that is 1.
-  double get deckLabelShape => 1;
 
   // ---- the hands
 

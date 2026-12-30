@@ -486,31 +486,25 @@ abstract class VesselLook extends Look {
   /// It looks like what a card costs. As it lies over vessels of the same colour, there is
   /// a pale line round it, and a thin dark one round that.
   @override
-  void label(Canvas canvas, Size size, Resource? resource) =>
-      _label(canvas, size, wareOf(resource).main);
+  void label(Canvas canvas, RRect shape, Resource? resource) =>
+      _label(canvas, shape, wareOf(resource).main);
 
   @override
   Lettering labelInk(Resource? resource) => count(resource, lit: true);
 
-  /// The same in the colour that the backs of those cards have. If it is not round, its
-  /// corners are.
+  /// The same in the colour that the backs of those cards have.
   @override
-  void deckLabel(Canvas canvas, Size size, int tier) => _label(
-    canvas,
-    size,
-    backs[tier - 1],
-    corner: size.width * (deckLabelShape == 1 ? 0.5 : 0.2),
-  );
+  void deckLabel(Canvas canvas, RRect shape, int tier) =>
+      _label(canvas, shape, backs[tier - 1]);
 
   @override
   Lettering deckLabelInk(int tier) => (colour: finish.words, line: null);
 
-  void _label(Canvas canvas, Size size, Color colour, {double? corner}) {
-    final wide = size.width;
-    final all = rounded(Offset.zero & size, corner ?? wide / 2);
-    canvas.drawRRect(all, Paint()..color = finish.shade);
-    canvas.drawRRect(all.deflate(wide * 0.03), Paint()..color = finish.words);
-    _face(canvas, all.deflate(wide * 0.085), colour);
+  void _label(Canvas canvas, RRect shape, Color colour) {
+    final wide = shape.width;
+    canvas.drawRRect(shape, Paint()..color = finish.shade);
+    canvas.drawRRect(shape.deflate(wide * 0.03), Paint()..color = finish.words);
+    _face(canvas, shape.deflate(wide * 0.085), colour);
   }
 
   // ---- the hands

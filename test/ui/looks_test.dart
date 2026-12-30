@@ -554,9 +554,6 @@ void main() {
       for (final MapEntry(key: id, value: make) in fresh.entries) {
         final look = make();
         await fetchedBy(tester, look);
-        // They are round, but in Plunder each is on a small card.
-        final shape = look.deckLabelShape;
-        expect(shape, look is Plunder ? cardShape : 1, reason: id);
         for (var tier = 1; tier <= tierCount; tier++) {
           final (:colour, :line) = look.deckLabelInk(tier);
           expect(line, isNull);
@@ -565,7 +562,7 @@ void main() {
             look,
             (look, canvas, size) => look.deckLabel(
               canvas,
-              Size(size.width, size.width / shape),
+              rounded(Offset.zero & size, size.width * 0.2),
               tier,
             ),
             (id, tier),

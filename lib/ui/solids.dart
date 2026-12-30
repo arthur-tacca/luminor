@@ -357,7 +357,7 @@ class _ShadowPainter extends CustomPainter {
 
 /// A small label with a number: how many tokens there are of a resource in the supply, or
 /// of the wild ones, or how many cards there are in the draw pile of a tier. The first are
-/// round, and the last can have another shape ([Look.deckLabelShape]).
+/// round, and the last is like a small card.
 class CountBadge extends StatelessWidget {
   const CountBadge(
     this.count, {
@@ -388,9 +388,15 @@ class CountBadge extends StatelessWidget {
       builder: (context, constraints) {
         final size = constraints.biggest.shortestSide;
         return Drawn(
-          (look, canvas, size) => tier == null
-              ? look.label(canvas, size, resource)
-              : look.deckLabel(canvas, size, tier),
+          (look, canvas, size) {
+            final shape = RRect.fromRectAndRadius(
+              Offset.zero & size,
+              Radius.circular(size.width * (tier == null ? 0.5 : 0.2)),
+            );
+            tier == null
+                ? look.label(canvas, shape, resource)
+                : look.deckLabel(canvas, shape, tier);
+          },
           of: (resource, tier),
           child: Center(
             child: Padding(
