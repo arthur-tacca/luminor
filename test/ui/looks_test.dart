@@ -243,8 +243,8 @@ void main() {
     });
   }
 
-  testWidgets('only the penguin and the octopus go over their rings in '
-      'Plunder', (tester) async {
+  testWidgets('only the dog, the octopus and the penguin go over their rings '
+      'in Plunder', (tester) async {
     final look = Plunder();
     await fetchedBy(tester, look);
     final over = <String>{}, beyond = <String>{};
@@ -267,9 +267,9 @@ void main() {
       // The middle of the ring itself is all of one colour.
       if (ring.length > 1) over.add(name);
     }
-    expect(over, {'penguin', 'octopus'});
+    expect(over, {'dog', 'octopus', 'penguin'});
     // They go a little further than the ring does.
-    expect(beyond, {'penguin', 'octopus'});
+    expect(beyond, {'dog', 'octopus', 'penguin'});
   });
 
   group('the pictures that Ultraviolet has in the place of those of '

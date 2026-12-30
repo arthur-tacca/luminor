@@ -124,26 +124,44 @@ portholes.names = ['marked']
 def avatars(name):
     size = 320
     a = finish.load(raw(f'captain-{name}'))
-    # In the porthole there is only so much of it to be seen. The smaller heads are
-    # seen from nearer.
-    near = {'penguin': 1.24, 'rat': 1.17, 'cat': 1.16, 'puffin': 1.12, 'shark': 1.12, 'bones': 1.07}.get(name, 1.04)
-    across = round(size * crew.ACROSS * 1.2 / (crew.ACROSS * 0.99) * near)
+    up, down_to = LEANING.get(name, (0, None))
+    across = round(size * crew.ACROSS * 1.2 / (crew.ACROSS * 0.99) * NEAR.get(name, 1.04))
 
     def there(a, more=0):
         """[a] in its place, on a canvas that goes so much further to every side."""
-        return grounds.placed(a, (size + 2 * more,) * 2, across, (round((size - across) / 2) + more, round(size * 0.48 - across * 0.458) + more))
+        return grounds.placed(a, (size + 2 * more,) * 2, across, (round((size - across) / 2) + more, round(size * (0.48 - 0.5 / 0.92 * up) - across * 0.458) + more))
     one = there(a)
     picture = grounds.over(shaded(ashore.behind(size, BEFORE[name]), one), one)
     # The rim of the porthole throws its shade on it.
     x, y = grounds.field(size, size)
-    picture = picture * (1 - 0.32 * grounds.smooth(0.44, 0.5, np.hypot(x - 0.512, y - 0.518)))[..., None]
+    shade = 0.32 * grounds.smooth(0.44, 0.5, np.hypot(x - 0.512, y - 0.518))
+    # What goes over the ring, on a canvas that goes further than that.
+    more = round(size * (OVER / 0.92 - 1) / 2)
+    over = None
+    if down_to:
+        y = grounds.field(*a.shape[:2])[1]
+        over = there(a * grounds.smooth(-0.005, 0.005, down_to - y)[..., None], more)
+        # All of that is before the rim, and none of it is in the shade.
+        shade = shade * (1 - over[more:-more, more:-more, 3])
+    elif os.path.exists(raw(f'over-{name}')):
+        over = there(finish.load(raw(f'over-{name}')), more)
+    picture = picture * (1 - shade)[..., None]
     finish.save(np.dstack([picture, np.ones((size, size))]), out(f'avatar-{name}'), None, 88)
-    if os.path.exists(raw(f'over-{name}')):
-        more = round(size * (OVER / 0.92 - 1) / 2)
-        finish.save(over_ring(there(finish.load(raw(f'over-{name}')), more)), out(f'over-{name}'), None, 90)
+    if over is not None:
+        finish.save(over_ring(over), out(f'over-{name}'), None, 90)
 
 
 avatars.names = captains.names
+
+# In the porthole there is only so much of a captain to be seen, so the smaller heads are
+# seen from nearer. The dog is as well, for his hat to come over the ring.
+NEAR = {'penguin': 1.24, 'rat': 1.17, 'cat': 1.16, 'dog': 1.14, 'puffin': 1.12, 'shark': 1.12, 'bones': 1.07}
+
+# Who leans out of the porthole: how far up they are for it, as a share of what it is from
+# the middle to the outside of the ring, and down to where in their own picture they are
+# before that. (The arms of the octopus and the plumes of the penguin are marked in the
+# models instead, as `crew.OVER_RING`.)
+LEANING = {'dog': (0.2, 0.52)}
 
 # How far the picture of what goes over the ring of an avatar reaches, from its middle,
 # when a player has a circle of 1 for it.
