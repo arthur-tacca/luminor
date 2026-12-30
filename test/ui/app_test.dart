@@ -345,6 +345,18 @@ Future<void> holdCog(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// Uses the cog while a move is still being carried out: with a tap, for the
+/// menu, or [held] down, for the looks. Either is over at once here, so that
+/// the move is no further on when what the cog leads to has come up.
+Future<void> useCogMeanwhile(WidgetTester tester, {required bool held}) async {
+  const from = Duration(seconds: 9);
+  final finger = await tester.createGesture();
+  await finger.down(tester.getCenter(labelled('Menu')), timeStamp: from);
+  await finger.up(timeStamp: from + Duration(milliseconds: held ? 700 : 100));
+  await tester.pump();
+  expect(find.byType(held ? LooksSheet : MenuSheet), findsOneWidget);
+}
+
 /// A new game with [names], the first of them to play, and then whatever
 /// [change] does to it.
 GameState game(
@@ -2983,6 +2995,70 @@ void main() {
     handle.dispose();
   });
 
+  /// Ann has the bonuses for every patron on the table, and so a choice of
+  /// them after whatever she does next. She takes three tokens, and the cog is
+  /// used while those are still on their way: with a tap, or [held] down.
+  Future<void> takeAndUseCog(WidgetTester tester, {required bool held}) async {
+    final start = game(['Ann', 'Bob'], (state) {
+      final cards = [for (final r in Resource.values) ...cardsOf(r, 4)];
+      return state.withCurrentPlayer(
+        state.currentPlayer.copyWith(cards: cards),
+      );
+    });
+    await pumpApp(tester, savedGame: start);
+    await tester.pumpAndSettle();
+    for (final name in ['white', 'blue', 'green']) {
+      await tapLabel(tester, RegExp('^Supply: 4 $name'));
+    }
+    await tester.tap(labelled('Take'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await useCogMeanwhile(tester, held: held);
+    expect(find.byType(ChoosePatronSheet), findsNothing);
+  }
+
+  for (final held in [false, true]) {
+    final what = held ? 'the looks' : 'the menu';
+    testWidgets('the choice of a patron takes the place of $what, brought up '
+        'while the move was carried out, and that does not come back', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await takeAndUseCog(tester, held: held);
+      await tester.pumpAndSettle();
+      expect(find.byType(ChoosePatronSheet), findsOneWidget);
+      expect(find.byType(held ? LooksSheet : MenuSheet), findsNothing);
+
+      // When she has chosen it is Bob's turn, with nothing over the game.
+      await tapLabel(tester, RegExp(r'^Choose patron: '));
+      await tapLabel(tester, 'Take patron');
+      expect(labelled(RegExp(r'^Bob, to play:')), findsOneWidget);
+      expect(find.byType(Sheet), findsNothing);
+
+      // The cog is as it ever was.
+      await tapLabel(tester, 'Menu');
+      expect(canTap(tester, 'Undo last move'), isTrue);
+      await tapLabel(tester, 'Back to game');
+      expect(find.byType(Sheet), findsNothing);
+      expect(tester.takeException(), isNull);
+      handle.dispose();
+    });
+  }
+
+  testWidgets('a move can be taken back from the menu while it is still being '
+      'carried out, and then there is no patron to choose', (tester) async {
+    final handle = tester.ensureSemantics();
+    await takeAndUseCog(tester, held: false);
+    await tester.tap(labelled('Undo last move'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Sheet), findsNothing);
+    expect(labelled(RegExp(r'^Ann, to play: 0 points, 0 tokens')), findsOne);
+    for (final name in ['white', 'blue', 'green']) {
+      expect(labelled('Supply: 4 $name'), findsOneWidget);
+    }
+    expect(tester.takeException(), isNull);
+    handle.dispose();
+  });
+
   testWidgets('a player with no possible move skips their turn', (
     tester,
   ) async {
@@ -3157,6 +3233,40 @@ void main() {
       expect(tester.takeException(), isNull);
       handle.dispose();
     });
+
+    for (final held in [false, true]) {
+      final what = held ? 'the looks' : 'the menu';
+      testWidgets('is said in the place of $what, brought up while the last '
+          'move was carried out, and that does not come back', (tester) async {
+        final handle = tester.ensureSemantics();
+        final (start, cheap) = ending();
+        await pumpApp(tester, savedGame: start);
+        await tester.pumpAndSettle();
+        await tapLabel(tester, 'Market: ${describeCard(cheap)}');
+
+        // The cog is used while the card is still on its way to Ann.
+        await tester.tap(labelled('Buy'));
+        await tester.pump(const Duration(milliseconds: 100));
+        await useCogMeanwhile(tester, held: held);
+        expect(find.text('Game over'), findsNothing);
+        await tester.pumpAndSettle();
+        expect(find.text('Game over'), findsOneWidget);
+        expect(find.byType(held ? LooksSheet : MenuSheet), findsNothing);
+
+        // Back in the game there is the table to look at, with nothing over it.
+        await tapLabel(tester, 'Back to game');
+        expect(find.byType(Sheet), findsNothing);
+        expect(labelled(RegExp(r'^Ann, 1st: 1\d points')), findsOneWidget);
+
+        // The cog is as it ever was.
+        await tapLabel(tester, 'Menu');
+        expect(canTap(tester, 'Undo last move'), isTrue);
+        await tapLabel(tester, 'Back to game');
+        expect(find.byType(Sheet), findsNothing);
+        expect(tester.takeException(), isNull);
+        handle.dispose();
+      });
+    }
 
     for (final size in const [Size(780, 360), Size(412, 915)]) {
       testWidgets('there are no secrets left: a tap gets out the reserved '

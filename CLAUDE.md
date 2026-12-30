@@ -344,6 +344,12 @@ to the visual design.
   taken back, nothing more can be until a move is made again: the button is
   still there, and cannot be pressed. What it takes back to is saved with
   the game, so a reload changes nothing about it.
+- The cog can be used while a move is still being carried out, and that move
+  taken back at once. If the rules then call for a sheet, the choice of a
+  patron or the end of the game, that takes the place of the menu, or of the
+  themes, and neither comes back when the players have answered it. At first
+  it did, by itself: on the next player's turn, or back in a game that was
+  over.
 
 ### Points and the end of the game
 
@@ -1379,6 +1385,10 @@ was, for looking at the game with nothing printed on it.
   patron, the end of the game, the menu and the choice of a theme. Each is
   laid out in the one `Sheet`, which fills its share of the screen or keeps a
   shape of its own.
+- One of them is up at the most (`_sheet` in `game_screen.dart`). What the
+  rules call for (`_calledFor`) comes before what the cog has brought up, and
+  puts that away as well. Were it only hidden meanwhile, it would be there
+  again once the players have answered.
 - Everything that can be tapped is a `Tappable` with a spoken label. The widget
   tests and `tool/browser_check.js` find things by those labels, so keep them
   meaningful, and change the tests when a label changes.

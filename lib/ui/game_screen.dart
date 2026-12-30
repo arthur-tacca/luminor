@@ -684,32 +684,19 @@ class _GameScreenState extends State<GameScreen>
 
   /// The sheet on top of the board, if any. What the rules are waiting for
   /// comes first, once the last move has been carried out on the table;
-  /// otherwise it is the menu, when open.
+  /// otherwise it is what the cog has brought up: the looks, or the menu.
+  ///
+  /// The cog can be used while that move is still being carried out. What the
+  /// rules are waiting for then takes the place of what it brought up, and
+  /// for good. Were that only hidden, it would be there again once the
+  /// players have answered, as if somebody had asked for it.
   Widget? _sheet(GameState state) {
-    final player = state.currentPlayer;
-    if (!_motion.isResolving) {
-      switch (state.phase) {
-        case Phase.gameOver:
-          if (_lookingBack) break;
-          return GameOverSheet(
-            winners: [
-              for (final i in _rules.winners(state)) state.players[i].name,
-            ],
-            onExit: widget.onLeave,
-            onBack: () => setState(() => _lookingBack = true),
-          );
-        case Phase.choosePatron:
-          return ChoosePatronSheet(
-            player: player,
-            patrons: [
-              for (final id in _rules.qualifyingPatrons(state))
-                _rules.data.patron(id),
-            ],
-            onConfirm: (id) => _game.play(ChoosePatron(id)),
-          );
-        case Phase.action || Phase.returnTokens:
-          break;
-      }
+    final called = _motion.isResolving ? null : _calledFor(state);
+    if (called != null) {
+      // Neither is on show, so nothing has to be built again for this.
+      _menuOpen = false;
+      _looksOpen = false;
+      return called;
     }
     if (_looksOpen) {
       return LooksSheet(
@@ -731,6 +718,34 @@ class _GameScreenState extends State<GameScreen>
       onLeave: widget.onLeave,
       onClose: close,
     );
+  }
+
+  /// The sheet for what the rules are waiting for, if that is something to
+  /// be answered on one: which patron to take, or that the game is over,
+  /// until the players have come back to the table from that.
+  Widget? _calledFor(GameState state) {
+    switch (state.phase) {
+      case Phase.gameOver:
+        if (_lookingBack) return null;
+        return GameOverSheet(
+          winners: [
+            for (final i in _rules.winners(state)) state.players[i].name,
+          ],
+          onExit: widget.onLeave,
+          onBack: () => setState(() => _lookingBack = true),
+        );
+      case Phase.choosePatron:
+        return ChoosePatronSheet(
+          player: state.currentPlayer,
+          patrons: [
+            for (final id in _rules.qualifyingPatrons(state))
+              _rules.data.patron(id),
+          ],
+          onConfirm: (id) => _game.play(ChoosePatron(id)),
+        );
+      case Phase.action || Phase.returnTokens:
+        return null;
+    }
   }
 }
 
