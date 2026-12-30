@@ -9,6 +9,8 @@ class LastVisit {
   const LastVisit({
     this.names = const [],
     this.avatars = const [],
+    this.otherNames = const [],
+    this.otherAvatars = const [],
     this.game,
     this.look,
     this.pulse,
@@ -21,6 +23,12 @@ class LastVisit {
   /// had.
   final List<String> names;
   final List<int> avatars;
+
+  /// What those had typed for a name who sat that game out, row by row from
+  /// the first of them, and the avatars that they had. One who had typed
+  /// nothing is here with no name.
+  final List<String> otherNames;
+  final List<int> otherAvatars;
 
   /// The game as it was left, if there was one: unfinished, or over. With
   /// it is how it stood before its last turn, if that can be taken back.
@@ -64,6 +72,8 @@ class Kept {
   /// keep things of their own there.
   static const String _namesKey = 'luminor.names';
   static const String _avatarsKey = 'luminor.avatars';
+  static const String _otherNamesKey = 'luminor.otherNames';
+  static const String _otherAvatarsKey = 'luminor.otherAvatars';
   static const String _gameKey = 'luminor.game';
   static const String _lookKey = 'luminor.look';
   static const String _pulseKey = 'luminor.pulse';
@@ -82,6 +92,11 @@ class Kept {
     return LastVisit(
       names: names,
       avatars: avatars,
+      otherNames: await _list(_otherNamesKey, (name) => name as String),
+      otherAvatars: await _list(
+        _otherAvatarsKey,
+        (avatar) => (avatar as num).toInt(),
+      ),
       game: restoreGame(_rules, await _storage.read(_gameKey)),
       look: await _storage.read(_lookKey),
       pulse: await _storage.read(_pulseKey),
@@ -121,6 +136,14 @@ class Kept {
   /// Keeps the avatars of those playing, in the same order as their names.
   Future<void> keepAvatars(List<int> avatars) =>
       _storage.write(_avatarsKey, jsonEncode(avatars));
+
+  /// Keeps what those have who sit the game out, for when they join again:
+  /// the [names] that they have typed, row by row from the first of them, and
+  /// their [avatars].
+  Future<void> keepOthers(List<String> names, List<int> avatars) => [
+    _storage.write(_otherNamesKey, jsonEncode(names)),
+    _storage.write(_otherAvatarsKey, jsonEncode(avatars)),
+  ].wait;
 
   /// Keeps the game as it now is, in place of how it was, and with it how
   /// it stood [before] the last turn, while that can be taken back. Both

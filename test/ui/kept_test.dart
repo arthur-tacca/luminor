@@ -22,6 +22,8 @@ void main() {
     final last = await Kept(MemoryStorage(), rules).read();
     expect(last.names, isEmpty);
     expect(last.avatars, isEmpty);
+    expect(last.otherNames, isEmpty);
+    expect(last.otherAvatars, isEmpty);
     expect(last.game, isNull);
     expect(last.look, isNull);
     expect(last.pulse, isNull);
@@ -35,6 +37,7 @@ void main() {
     final kept = Kept(storage, rules);
     await kept.keepNames(['Ann', 'Bob']);
     await kept.keepAvatars([4, 0]);
+    await kept.keepOthers(['', 'Di'], [7, 2]);
     await kept.keepGame(left());
     await kept.keepLook('prototype');
     await kept.keepPulse('rarely');
@@ -45,6 +48,8 @@ void main() {
     final last = await Kept(storage, rules).read();
     expect(last.names, ['Ann', 'Bob']);
     expect(last.avatars, [4, 0]);
+    expect(last.otherNames, ['', 'Di']);
+    expect(last.otherAvatars, [7, 2]);
     expect(last.look, 'prototype');
     expect(last.pulse, 'rarely');
     expect(last.reach, (least: 35, most: 90));
@@ -61,6 +66,7 @@ void main() {
     final kept = Kept(storage, rules);
     await kept.keepNames(['Ann', 'Bob']);
     await kept.keepAvatars([4, 0]);
+    await kept.keepOthers(['', 'Di'], [7, 2]);
     await kept.keepGame(left());
     await kept.keepLook('prototype');
     await kept.keepPulse('rarely');
@@ -70,6 +76,8 @@ void main() {
     expect(storage.entries, {
       'luminor.names': '["Ann","Bob"]',
       'luminor.avatars': '[4,0]',
+      'luminor.otherNames': '["","Di"]',
+      'luminor.otherAvatars': '[7,2]',
       'luminor.game': saveGame(rules, left()),
       'luminor.look': 'prototype',
       'luminor.pulse': 'rarely',
@@ -218,5 +226,37 @@ void main() {
     final last = await Kept(storage, rules).read();
     expect(last.names, ['Ann', 'Bob']);
     expect(last.avatars, isEmpty);
+  });
+
+  test('what those had who sat the last game out is read by itself as well: '
+      'what cannot be read of it is forgotten, and the rest is read', () async {
+    final storage = MemoryStorage({
+      'luminor.names': '["Ann","Bob"]',
+      'luminor.avatars': '[4,0]',
+      'luminor.otherNames': '[3, 4]',
+      'luminor.otherAvatars': '[7, 2]',
+    });
+    var last = await Kept(storage, rules).read();
+    expect(last.names, ['Ann', 'Bob']);
+    expect(last.avatars, [4, 0]);
+    expect(last.otherNames, isEmpty);
+    expect(last.otherAvatars, [7, 2]);
+
+    storage.entries['luminor.otherNames'] = '["Cy","Di"]';
+    storage.entries['luminor.otherAvatars'] = 'not a list';
+    last = await Kept(storage, rules).read();
+    expect(last.otherNames, ['Cy', 'Di']);
+    expect(last.otherAvatars, isEmpty);
+    expect(last.names, ['Ann', 'Bob']);
+
+    // A visit from before any of that was kept left none of it.
+    storage.entries
+      ..remove('luminor.otherNames')
+      ..remove('luminor.otherAvatars');
+    last = await Kept(storage, rules).read();
+    expect(last.otherNames, isEmpty);
+    expect(last.otherAvatars, isEmpty);
+    expect(last.names, ['Ann', 'Bob']);
+    expect(last.avatars, [4, 0]);
   });
 }

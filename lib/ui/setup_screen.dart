@@ -39,6 +39,8 @@ class SetupScreen extends StatefulWidget {
     required this.playerCounts,
     required this.names,
     required this.avatars,
+    this.otherNames = const [],
+    this.otherAvatars = const [],
     required this.buildStamp,
     required this.onStart,
     this.onFullScreen,
@@ -55,13 +57,28 @@ class SetupScreen extends StatefulWidget {
   /// The avatars those players had, in the same order.
   final List<int> avatars;
 
+  /// What those had typed for a name who sat that game out, row by row from
+  /// the first that did not play, and the avatars that they had. They are in
+  /// their rows again, for when they join.
+  final List<String> otherNames;
+  final List<int> otherAvatars;
+
   /// Identifies the build, so that it is plain which version is running.
   final String buildStamp;
 
   /// Starts a game for [names], in turn order, each with the one of
   /// [avatars] at the same place. [first] is the place in that list of the
   /// player chosen to go first, or null where that is to be drawn at random.
-  final void Function(List<String> names, int? first, List<int> avatars)
+  ///
+  /// It is told of those who sit the game out as well: what each has typed
+  /// for a name, row by row from the first of them, and the avatar of each.
+  final void Function(
+    List<String> names,
+    int? first,
+    List<int> avatars,
+    List<String> otherNames,
+    List<int> otherAvatars,
+  )
   onStart;
 
   /// Makes the page full screen. Null while that is not on offer: this is
@@ -81,19 +98,16 @@ class _SetupScreenState extends State<SetupScreen> {
 
   late final List<TextEditingController> _names = [
     for (var i = 0; i < widget.playerCounts.last; i++)
-      TextEditingController(
-        text: i < widget.names.length && !_noName.hasMatch(widget.names[i])
-            ? widget.names[i]
-            : '',
-      ),
+      TextEditingController(text: _nameAtFirst(i)),
   ];
 
   /// The avatar of every player there can be, playing or not. All of them are
-  /// different until somebody picks one that another has.
-  late final List<int> _avatars = avatarsFor(
-    widget.avatars,
-    widget.playerCounts.last,
-  );
+  /// different until somebody picks one that another has. Those who sat the
+  /// last game out have the ones that they had.
+  late final List<int> _avatars = avatarsFor([
+    ...avatarsFor(widget.avatars, widget.names.length),
+    ...widget.otherAvatars,
+  ], widget.playerCounts.last);
 
   /// The player whose avatar is being picked, while the picker is up.
   int? _picking;
@@ -153,6 +167,19 @@ class _SetupScreenState extends State<SetupScreen> {
     });
   }
 
+  /// What is in the box of the player at [index] when the screen comes up:
+  /// the name that they had in the last game or, for one who sat that out,
+  /// whatever they had typed.
+  String _nameAtFirst(int index) {
+    final played = widget.names.length;
+    if (index < played) {
+      final name = widget.names[index];
+      return _noName.hasMatch(name) ? '' : name;
+    }
+    final others = widget.otherNames;
+    return index - played < others.length ? others[index - played] : '';
+  }
+
   /// What the player at [index] is called: the name typed, or "Player 2".
   String _nameOf(int index) => _names[index].text.trim().isEmpty
       ? 'Player ${index + 1}'
@@ -163,6 +190,8 @@ class _SetupScreenState extends State<SetupScreen> {
       [for (var i = 0; i < _count; i++) _nameOf(i)],
       _first,
       _avatars.sublist(0, _count),
+      [for (var i = _count; i < _names.length; i++) _names[i].text.trim()],
+      _avatars.sublist(_count),
     );
   }
 

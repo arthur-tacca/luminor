@@ -249,6 +249,10 @@ class _FlowState extends State<_Flow> {
   late final Random _random = widget.app.random ?? Random();
   late List<String> _names = widget.app.last.names;
   late List<int> _avatars = widget.app.last.avatars;
+
+  /// What those have who sat the last game out, for when they join again.
+  late List<String> _otherNames = widget.app.last.otherNames;
+  late List<int> _otherAvatars = widget.app.last.otherAvatars;
   GameController? _game;
 
   late _Stage _stage;
@@ -289,14 +293,22 @@ class _FlowState extends State<_Flow> {
 
   /// Deals a new game for [names]. The player at [first] in that list goes
   /// first; without one, who goes first is drawn at random. The [avatars]
-  /// the players chose are kept for next time, like their names.
-  void _start(List<String> names, [int? first, List<int>? avatars]) {
+  /// the players chose are kept for next time, like their names, and so is
+  /// what those have who sit this game out.
+  void _start(
+    List<String> names,
+    int? first,
+    List<int> avatars,
+    List<String> otherNames,
+    List<int> otherAvatars,
+  ) {
     _names = names;
     _kept.keepNames(names);
-    if (avatars != null) {
-      _avatars = avatars;
-      _kept.keepAvatars(avatars);
-    }
+    _avatars = avatars;
+    _kept.keepAvatars(avatars);
+    _otherNames = otherNames;
+    _otherAvatars = otherAvatars;
+    _kept.keepOthers(otherNames, otherAvatars);
     _play(_rules.newGame(names: names, random: _random, firstPlayer: first));
   }
 
@@ -356,6 +368,8 @@ class _FlowState extends State<_Flow> {
       playerCounts: _rules.data.playerCounts,
       names: _names,
       avatars: _avatars,
+      otherNames: _otherNames,
+      otherAvatars: _otherAvatars,
       buildStamp: buildStamp,
       onStart: _start,
       onFullScreen: _immersive.offersFullScreen ? _immersive.enter : null,

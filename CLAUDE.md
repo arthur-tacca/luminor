@@ -480,6 +480,13 @@ to the visual design.
   one that another player has, and nothing there marks those. That was asked for: at
   first no two players could have the same. Until they pick, each has a different
   one, and so has whoever joins. They are kept between visits with the names.
+- Whoever sits a game out is not forgotten. The name that they have typed and their avatar
+  are in their row again when that game is left, faint as the row is, and on the next visit
+  as well, for when they join again. That was asked for: before, both were gone as soon as
+  a game was started without them. It was chosen out of two. In the other they were only
+  remembered for as long as the page was open, and a page is opened anew more often than
+  anybody asks for. A name stays there until somebody changes it, for which that player has
+  to be among those who play.
 - A name has eight letters at most, so that it can be read over the avatar.
 - A player who types no name is called "Player 2" in the game, and has an
   empty box again the next time. Nobody types that as a name, so a name like
@@ -1499,10 +1506,11 @@ was, for looking at the game with nothing printed on it.
 - The platform only keeps pieces of text, each under a name (`Storage`).
   `Kept`, in `lib/ui/kept.dart`, is the one place that says which names
   there are and how each thing is written down: the players' names and
-  avatars, the game, which look was chosen, how its lights go, how far, how
-  quickly they flicker, and whether those on the cards do. Something new to keep
-  is added there. Its tests spell the names and the forms out, because players
-  already have things kept under them.
+  avatars, those of whoever sat the last game out, the game, which look was
+  chosen, how its lights go, how far, how quickly they flicker, and whether
+  those on the cards do. Something new to keep is added there. Its tests spell
+  the names and the forms out, because players already have things kept under
+  them.
 - The game is kept with how it stood when its last turn began
   (`SavedGame`, in `lib/game/save.dart`), the two under the one name, so
   that neither is ever kept without the other. That part may be missing,
@@ -1513,6 +1521,11 @@ was, for looking at the game with nothing printed on it.
   kept beside it when a game starts, in the order of its players, so those
   that are there always belong to the game that is there. Where any are
   missing, the players are given the first that nobody has (`avatarsFor`).
+- What those have who sit a game out is kept when it starts as well, but under names of
+  its own (`Kept.keepOthers`): what they have typed, row by row from the first of them, and
+  their avatars. So what is kept of the players means what it always did, and how many
+  played is still how many names there are. The set-up screen is handed both
+  (`SetupScreen.otherNames`), and hands both on when a game starts.
 - Every one of those names begins with `luminor.`, as the game had that name
   when players began to have something kept. That is to stay. A browser keeps such
   things for a whole site, not for one page of it, and every project on

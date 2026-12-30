@@ -1142,6 +1142,114 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('those who sit a game out have their names and avatars again '
+        'when it is left, and play with them when they join', (tester) async {
+      final handle = tester.ensureSemantics();
+      final storage = await pumpApp(tester, names: ['Ann', 'Bob', 'Cy']);
+      // The third has an avatar of their own choosing, and the fourth a name.
+      await tapLabel(tester, 'Avatar for Player 3');
+      await tapLabel(tester, 'Avatar 9');
+      await tapLabel(tester, '4 players');
+      await tester.enterText(find.byType(TextField).at(3), ' Di ');
+      await tapLabel(tester, '2 players');
+      await tapLabel(tester, 'Start game');
+      expect(inHands(tester), [0, 1]);
+      // They are kept as well, beside those who play.
+      expect(jsonDecode(storage.entries['luminor.names']!), ['Ann', 'Bob']);
+      expect(jsonDecode(storage.entries['luminor.avatars']!), [0, 1]);
+      expect(jsonDecode(storage.entries['luminor.otherNames']!), ['Cy', 'Di']);
+      expect(jsonDecode(storage.entries['luminor.otherAvatars']!), [8, 3]);
+
+      // Back from that game two are to play, as in it, and the other two
+      // are as they were.
+      await tapLabel(tester, 'Menu');
+      await tapLabel(tester, 'New game');
+      await tapLabel(tester, 'Abandon game');
+      expect(find.byType(TextField).hitTestable(), findsNWidgets(2));
+      expect(find.text('Cy'), findsOneWidget);
+      expect(find.text('Di'), findsOneWidget);
+      await tapLabel(tester, '4 players');
+      expect(shows(3, 8), findsOneWidget);
+      expect(shows(4, 3), findsOneWidget);
+      await tapLabel(tester, 'Start game');
+      expect(inHands(tester), [0, 1, 8, 3]);
+      expect(labelled(RegExp(r'^Cy.*: 0 points')), findsOneWidget);
+      expect(labelled(RegExp(r'^Di.*: 0 points')), findsOneWidget);
+      // Nobody sits that one out.
+      expect(jsonDecode(storage.entries['luminor.otherNames']!), isEmpty);
+      expect(jsonDecode(storage.entries['luminor.otherAvatars']!), isEmpty);
+      handle.dispose();
+    });
+
+    testWidgets('they have them on the next visit as well, also where a game '
+        'was left', (tester) async {
+      final handle = tester.ensureSemantics();
+      // The third had typed no name.
+      final storage = MemoryStorage({
+        'luminor.names': '["Ann","Bob"]',
+        'luminor.avatars': '[4,0]',
+        'luminor.otherNames': '["","Di"]',
+        'luminor.otherAvatars': '[7,2]',
+      });
+      Future<void> seeThem() async {
+        expect(find.byType(TextField).hitTestable(), findsNWidgets(2));
+        expect(find.text('Di'), findsOneWidget);
+        await tapLabel(tester, '4 players');
+        for (final (i, avatar) in [4, 0, 7, 2].indexed) {
+          expect(shows(i + 1, avatar), findsOneWidget);
+        }
+        final names = tester.widgetList<TextField>(find.byType(TextField));
+        expect(
+          [for (final name in names) name.controller!.text],
+          ['Ann', 'Bob', '', 'Di'],
+        );
+      }
+
+      await pumpTab(tester, lock: const NoGameLock(), storage: storage);
+      await seeThem();
+
+      await tester.pumpWidget(const SizedBox());
+      storage.entries['luminor.game'] = saveGame(rules, game(['Ann', 'Bob']));
+      await pumpTab(tester, lock: const NoGameLock(), storage: storage);
+      expect(inHands(tester), [4, 0]);
+      await tapLabel(tester, 'Menu');
+      await tapLabel(tester, 'New game');
+      await tapLabel(tester, 'Abandon game');
+      await seeThem();
+      handle.dispose();
+    });
+
+    testWidgets('what was kept of those who sat out is made the best of '
+        'where it does not fit', (tester) async {
+      final handle = tester.ensureSemantics();
+      // More of them than there are rows, one with an avatar that there is
+      // not, and one with the avatar of somebody who played.
+      await pumpTab(
+        tester,
+        lock: const NoGameLock(),
+        storage: MemoryStorage({
+          'luminor.names': '["Ann","Bob"]',
+          'luminor.avatars': '[4,0]',
+          'luminor.otherNames': '["Di","Ed","Flo"]',
+          'luminor.otherAvatars': '[99,4]',
+        }),
+      );
+      expect(tester.takeException(), isNull);
+      await tapLabel(tester, '4 players');
+      final names = tester.widgetList<TextField>(find.byType(TextField));
+      expect(
+        [for (final name in names) name.controller!.text],
+        ['Ann', 'Bob', 'Di', 'Ed'],
+      );
+      // The third has the first that nobody has. The fourth keeps the one
+      // that was kept, as two have the same if they were given it.
+      for (final (i, avatar) in [4, 0, 1, 4].indexed) {
+        expect(shows(i + 1, avatar), findsOneWidget);
+      }
+      expect(tester.takeException(), isNull);
+      handle.dispose();
+    });
+
     test('whoever has none is given the first that nobody has', () {
       expect(avatarsFor([], 4), [0, 1, 2, 3]);
       expect(avatarsFor([5, 3], 4), [5, 3, 0, 1]);
