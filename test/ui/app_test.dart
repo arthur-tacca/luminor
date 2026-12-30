@@ -3889,8 +3889,8 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('players who share the win are both first, and the next is '
-        'third', (tester) async {
+    testWidgets('players who share the first place have drawn: both are '
+        'first, and the next is third', (tester) async {
       final handle = tester.ensureSemantics();
       final start = game(['Ann', 'Bob', 'Cat']);
       // As many points as each other, on as many cards.
@@ -3917,7 +3917,7 @@ void main() {
       );
       await pumpApp(tester, savedGame: three);
       await tester.pumpAndSettle();
-      expect(find.text('Ann and Bob share the win'), findsOneWidget);
+      expect(find.text('Ann and Bob draw'), findsOneWidget);
       await tapLabel(tester, 'Back to game');
       expect(
         [for (var i = 0; i < 3; i++) signOf(tester, i)],
@@ -3925,6 +3925,65 @@ void main() {
       );
       handle.dispose();
     });
+
+    /// A game that is over, in which the first [level] of those called
+    /// [names] have as many points as each other, on as many cards, and the
+    /// others have none.
+    GameState drawn(List<String> names, int level) {
+      final start = game(names);
+      final alike = start.decks[2]
+          .where((id) => rules.data.card(id).points == 4)
+          .take(level)
+          .toList();
+      return start.copyWith(
+        phase: Phase.gameOver,
+        finalRound: true,
+        players: [
+          for (final (i, player) in start.players.indexed)
+            i < level ? player.copyWith(cards: [alike[i]]) : player,
+        ],
+        decks: [
+          start.decks[0],
+          start.decks[1],
+          [
+            for (final id in start.decks[2])
+              if (!alike.contains(id)) id,
+          ],
+        ],
+      );
+    }
+
+    // Between all who played a draw names nobody, and between two of them
+    // it is no more than the word.
+    for (final (names, level, news) in [
+      (['Ann', 'Bob'], 2, 'Draw'),
+      (['Ann', 'Bob', 'Cat'], 3, 'Everyone draws'),
+      (['Ann', 'Bob', 'Cat', 'Dan'], 4, 'Everyone draws'),
+      (['Ann', 'Bob', 'Cat'], 2, 'Ann and Bob draw'),
+      (['Ann', 'Bob', 'Cat', 'Dan'], 2, 'Ann and Bob draw'),
+      (['Ann', 'Bob', 'Cat', 'Dan'], 3, 'Ann, Bob and Cat draw'),
+    ]) {
+      testWidgets('a draw between $level of ${names.length} players is told '
+          'as "$news"', (tester) async {
+        final handle = tester.ensureSemantics();
+        final over = drawn(names, level);
+        expect(rules.winners(over), [for (var i = 0; i < level; i++) i]);
+        await pumpApp(tester, savedGame: over);
+        await tester.pumpAndSettle();
+        // That is all that is said there, on one line under "Game over".
+        expect(
+          spoken(tester).where((label) => label != 'Dimmed board'),
+          unorderedEquals(['Game over', news, 'Exit', 'Back to game']),
+        );
+        expect(find.text(news), findsOneWidget);
+        // Back in the game each of them is first.
+        await tapLabel(tester, 'Back to game');
+        for (var i = 0; i < names.length; i++) {
+          expect(signOf(tester, i) == '1st', i < level);
+        }
+        handle.dispose();
+      });
+    }
   });
 
   group('the scores', () {

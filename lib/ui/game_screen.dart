@@ -733,6 +733,7 @@ class _GameScreenState extends State<GameScreen>
           winners: [
             for (final i in _rules.winners(state)) state.players[i].name,
           ],
+          players: state.players.length,
           onExit: widget.onLeave,
           onBack: () => setState(() => _lookingBack = true),
         );

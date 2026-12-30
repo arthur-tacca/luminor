@@ -739,7 +739,7 @@ async function main() {
     const seen = { buys: 0, buysFromMarket: 0, buysFromReserve: 0, reserves: 0, reservedThoughAffordable: 0, handBacks: 0, patronChoices: 0, skips: 0, finalRound: false, scores: false };
     for (let step = 0; step < 2500 && !finished; step++) {
       const all = await labels();
-      finished = all.find((label) => /( wins| share the win)$/.test(label)) || null;
+      finished = all.find((label) => /( wins| draws?)$|^Draw$/.test(label)) || null;
       if (finished) break;
       if (!seen.finalRound && all.some((label) => /, finished: /.test(label))) {
         // Whoever reached the target was not the last in the turn order.
@@ -868,7 +868,12 @@ async function main() {
     const placed = (await labels()).map((label) => label.match(/^(.*), (\d)(?:st|nd|rd|th): (\d+) points/)).filter(Boolean)
       .map(([, name, place, points]) => ({ name, place: Number(place), points: Number(points) }));
     const winners = placed.filter((player) => player.place === 1);
-    expect(placed.length === players && winners.length > 0 && winners.every((player) => finished.includes(player.name))
+    // A first place that is shared is a draw, and one between all who played names nobody.
+    const first = winners.map((player) => player.name);
+    const saysWho = first.length === 1 ? finished === `${first[0]} wins`
+      : first.length === players ? finished === (players === 2 ? 'Draw' : 'Everyone draws')
+      : / draw$/.test(finished) && first.every((name) => finished.includes(name));
+    expect(placed.length === players && winners.length > 0 && saysWho
         && placed.every((one) => placed.every((other) => one.points <= other.points || one.place <= other.place)),
       `back in the game, each player has their place: ${placed.map((player) => `${player.name} ${player.place} with ${player.points}`).join(', ')}`);
     await checkScores('when the game is over', '13-final-scores');

@@ -250,21 +250,34 @@ class GameOverSheet extends StatelessWidget {
   const GameOverSheet({
     super.key,
     required this.winners,
+    required this.players,
     required this.onExit,
     required this.onBack,
   });
 
-  /// The names of those who won: more than one if they share it.
+  /// The names of those who won: more than one if they share the first place,
+  /// which is a draw between them.
   final List<String> winners;
+
+  /// How many played.
+  final int players;
   final VoidCallback onExit;
   final VoidCallback onBack;
 
+  /// Who won, in a few words. A draw between all who played names nobody:
+  /// between two there is nothing else to say of it, and four names in a line
+  /// could hardly be read.
+  String get _news {
+    if (winners.length == 1) return '${winners.single} wins';
+    if (winners.length == players) {
+      return players == 2 ? 'Draw' : 'Everyone draws';
+    }
+    final others = winners.sublist(0, winners.length - 1).join(', ');
+    return '$others and ${winners.last} draw';
+  }
+
   @override
   Widget build(BuildContext context) {
-    final news = winners.length == 1
-        ? '${winners.single} wins'
-        : '${winners.sublist(0, winners.length - 1).join(', ')} and '
-              '${winners.last} share the win';
     return Sheet(
       width: 0.9,
       height: 0.54,
@@ -281,7 +294,7 @@ class GameOverSheet extends StatelessWidget {
               bold: true,
             ),
           ),
-          Expanded(flex: 3, child: FitText(news, size: unit * 20, bold: true)),
+          Expanded(flex: 3, child: FitText(_news, size: unit * 20, bold: true)),
           SizedBox(height: unit * 4),
           _Buttons(unit, height: 24, [
             BoardButton(label: 'Exit', onTap: onExit),

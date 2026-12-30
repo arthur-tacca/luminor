@@ -396,6 +396,11 @@ to the visual design.
   avatar, where "Finished" was. Players who are level in both points and
   cards share a place, and the next place is left out. From there "Exit" is
   in the menu, in the place of "New game".
+- Who won is one line under "Game over": "Ann wins". A first place that is shared is a
+  draw. Between two players the line is only "Draw". Between all of three or four it is
+  "Everyone draws", and between some of them it names those: "Ann and Bob draw". That was
+  asked for: at first it was "Ann and Bob share the win" however many they were, and four
+  long names in that line could hardly be read.
 - Back in a game that is over there are no secrets. The reserved cards stay face down in
   the hands, but tapping any player's hand shows theirs over the middle of the table, as
   during the game. Tapping a deck shows the cards that were left in it. They come up out
