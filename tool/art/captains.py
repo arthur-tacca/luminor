@@ -591,7 +591,8 @@ def penguin():
             k = i / 4
             f.add(limb([(s * 0.1, -0.545, 0.815 + 0.03 * k), (s * 0.3, -0.44, 0.885 + 0.045 * k), (s * 0.56, -0.22, 0.915 + 0.09 * k),
                         (s * (0.6 + out) / 2, -0.14, 0.93 + 0.09 * k + (up - 0.95) * 0.35), (s * out, -0.08, up)], [0.03, 0.075, 0.075, 0.0555, 0.027]), None, 0.016)
-        f.mesh(clay(rough_=0.55, coat=0.1), FINE)[OVER_RING] = True
+        plume = f.mesh(clay(rough_=0.55, coat=0.1), FINE)
+        plume[OVER_RING] = plume[LINED] = True
     scarf(lump((0, 0.08, 0.66), (0.645, 0.6, 0.59)), '#b8322c', '#f6ead2', z=0.955, lean=2, knot=1)
     group([o for o in bpy.data.objects if o not in before], (0, 0, -down), (0, 0, way))
     c.mesh(clay(rough_=0.52, coat=0.1), FINE)

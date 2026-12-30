@@ -887,19 +887,20 @@ token is the thing itself and no picture of it on a chip.
   of the dog, the skeleton, the walrus, the puffin, the parrot and the turtle, with the
   plumes on the last two, the ears of the cat and of the rat, with the headscarf of that,
   and the fin of the shark go over it at the top. All of those nine are further up than at
-  first, the walrus only a little, for its tusks to reach the ring. The dog, the parrot and
-  the rat are about 10% larger than they were, the cat and the walrus 15%, the shark, the
-  turtle and the puffin about 20%, and the crab and the skeleton 5%. The claws of the crab
-  are a little larger again, and the tusks of the walrus a third longer. All of that was
-  asked for. The plumes of the penguin were tried cut off by the ring as well, the octopus
-  with only its upper two arms over that, the rat with a tail that curled over it, and the
-  others up to 38% larger, or with only the hat, the ears, the claws, the plume, the scarf,
-  the tusks or the fin larger.
+  first, the walrus only a little, for its tusks to reach the ring. The dog, the parrot, the
+  rat and the penguin are about 10% larger than they were, the cat and the walrus 15%, the
+  shark, the turtle and the puffin about 20%, and the crab and the skeleton 5%. The claws of
+  the crab are a little larger again, and the tusks of the walrus a third longer. All of
+  that was asked for. The plumes of the penguin were tried cut off by the ring as well, the
+  octopus with only its upper two arms over that, the rat with a tail that curled over it,
+  and the others up to 38% larger, or with only the hat, the ears, the claws, the plumes,
+  the scarf, the tusks or the fin larger.
 - The plume of the parrot has a thin black line round it, which was asked for as well, as it
   is nearly of the same yellow as the ring of the player to move. It was chosen out of three
-  widths. Where the parrot went first, the tag that says so hides some of it. The turtle has
-  a new plume, a curled white one, with the same line. That is at the right of its hat,
-  where no tag hides it. It was tried at the left as well.
+  widths. Those of the penguin have such a line too, half as thick. Where the parrot went
+  first, the tag that says so hides some of its plume. The turtle has a new one, a curled
+  white one, with the line of the parrot. That is at the right of its hat, where no tag
+  hides it. It was tried at the left as well.
 - The whiskers of the cat are twice as thick as they were at first, which was asked for as
   well. Before that they could hardly be seen on a phone.
 - The patrons are ten of them before the harbour that welcomes them, which is out of
