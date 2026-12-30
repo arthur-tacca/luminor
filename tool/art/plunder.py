@@ -9,7 +9,7 @@ little different.
 """
 import sys
 
-from scipy.ndimage import gaussian_filter, grey_dilation, map_coordinates
+from scipy.ndimage import distance_transform_edt, gaussian_filter, grey_dilation, map_coordinates
 
 import ashore
 import barrels
@@ -85,12 +85,13 @@ def captains(name):
     crew.CAPTAINS[name]()
     crew.seen()
     shoot(raw(f'captain-{name}'))
-    # What goes over the ring is there once more by itself. All the rest is only there to
-    # hide what is behind it.
-    if any(crew.OVER_RING in o for o in bpy.data.objects):
-        for o in bpy.data.objects:
-            o.is_holdout = o.type in ('MESH', 'CURVE') and crew.OVER_RING not in o
-        shoot(raw(f'over-{name}'))
+    # What goes over the ring is there once more by itself, and so is what has a line round
+    # it. All the rest is only there to hide what is behind it.
+    for mark, kind in ((crew.OVER_RING, 'over'), (crew.LINED, 'lined')):
+        if any(mark in o for o in bpy.data.objects):
+            for o in bpy.data.objects:
+                o.is_holdout = o.type in ('MESH', 'CURVE') and mark not in o
+            shoot(raw(f'{kind}-{name}'))
 
 
 captains.names = list(crew.CAPTAINS)
@@ -124,6 +125,8 @@ portholes.names = ['marked']
 def avatars(name):
     size = 320
     a = finish.load(raw(f'captain-{name}'))
+    if os.path.exists(raw(f'lined-{name}')):
+        a = lined(a, finish.load(raw(f'lined-{name}'))[..., 3])
     up, down_to = LEANING.get(name, (0, None))
     across = round(size * crew.ACROSS * 1.2 / (crew.ACROSS * 0.99) * NEAR.get(name, 1.04))
 
@@ -155,17 +158,23 @@ avatars.names = captains.names
 
 # In the porthole there is only so much of a captain to be seen, so the smaller heads are
 # seen from nearer. So are those who lean out, for more of them to come over the ring.
-NEAR = {'cat': 1.334, 'penguin': 1.24, 'rat': 1.17, 'dog': 1.14, 'puffin': 1.12, 'shark': 1.12, 'crab': 1.092, 'bones': 1.07}
+NEAR = {'cat': 1.334, 'penguin': 1.24, 'rat': 1.17, 'dog': 1.14, 'parrot': 1.14, 'puffin': 1.12, 'shark': 1.12, 'crab': 1.092, 'bones': 1.07}
 
 # Who leans out of the porthole: how far up they are for it, as a share of what it is from
 # the middle to the outside of the ring, and down to where in their own picture they are
 # before that, which is all the way for the crab. (The arms of the octopus and the plumes of
 # the penguin are marked in the models instead, as `crew.OVER_RING`.)
-LEANING = {'cat': (0.2, 0.6), 'crab': (0, 1.1), 'dog': (0.2, 0.52)}
+LEANING = {'cat': (0.2, 0.6), 'crab': (0, 1.1), 'dog': (0.2, 0.52), 'parrot': (0.2, 0.45)}
 
 # How far the picture of what goes over the ring of an avatar reaches, from its middle,
 # when a player has a circle of 1 for it.
 OVER = 1.3
+
+
+def lined(a, what):
+    """[a] with a thin dark line round [what] there is in it. The line is behind all of [a]."""
+    line = 1 - grounds.smooth(8, 10, distance_transform_edt(what < 0.5))[..., None]
+    return np.dstack([grounds.hexed('#140d08') * line, line]) * (1 - a[..., 3:]) + a
 
 
 def over_ring(a):

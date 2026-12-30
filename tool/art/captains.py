@@ -95,7 +95,7 @@ def on(area_, bend, at, mat_, out=0.02, thick=0.03, turn=(0, 0, 0)):
     return made
 
 
-def pirate_hat(z=1.0, colour='#1d1a20', trim=GOLD, wide=1.12, high=0.62, sign='skull', lean=0, y=0.0, plume=None, skull_=LINEN, size=0.36):
+def pirate_hat(z=1.0, colour='#1d1a20', trim=GOLD, wide=1.12, high=0.62, sign='skull', lean=0, y=0.0, plume=None, lined=False, skull_=LINEN, size=0.36):
     """With its front turned up, wide and pointed at both ends."""
     c = Clay(colour)
     bend = bent(0.62, 0.36 / wide ** 2 * 1.2)
@@ -116,11 +116,11 @@ def pirate_hat(z=1.0, colour='#1d1a20', trim=GOLD, wide=1.12, high=0.62, sign='s
     if sign == 'skull':
         made += on(skull_and_bones(size), bend, (0, 0, z + high * 0.4), mat('bone ' + skull_, lambda: paint(skull_, rough=0.6, coat=0.1)), 0.03, 0.03)
     if plume:
-        made += feather((-0.42, 0.1, z + 0.25), plume)
+        made += feather((-0.42, 0.1, z + 0.25), plume, lined=lined)
     return group(made, (0, y, 0), (0, lean, 0))
 
 
-def feather(at, colour, long=0.95, turn=(18, -34, 0)):
+def feather(at, colour, long=0.95, turn=(18, -34, 0), lined=False):
     """A plume that bends over."""
     c = Clay(colour)
     spine = [(0, 0, 0), (0.02, 0, 0.3 * long), (-0.06, 0.02, 0.62 * long), (-0.26, 0.05, 0.86 * long), (-0.5, 0.08, 0.9 * long)]
@@ -128,6 +128,8 @@ def feather(at, colour, long=0.95, turn=(18, -34, 0)):
     c.worked(lambda p: 0.013 * np.sin((p[:, 0] * 1.3 + p[:, 2]) * 66) - 0.02 * np.clip(1 - np.abs(p[:, 1]) / 0.03, 0, 1) * 0)
     o = c.mesh(cloth(), FINE * 1.3)
     o.scale = (1, 0.45, 1)
+    if lined:
+        o[LINED] = True
     return [group([o], at, turn)]
 
 
@@ -271,6 +273,9 @@ class Mouth:
 
 # Whatever is marked with this goes over the ring that a captain is seen in.
 OVER_RING = 'over-ring'
+
+# And whatever is marked with this gets a thin dark line round it.
+LINED = 'lined'
 
 
 def dog():
@@ -439,7 +444,7 @@ def parrot():
     b.mesh(clay(rough_=0.22, coat=0.8, wash=0.4, edge=0.12), FINE)
     for s in (-1, 1):
         eye((s * 0.33, -0.43, 0.74), 0.118, '#f2c01e', pupil=0.42, wide=0.9)
-    pirate_hat(1.06, '#4b2a5a', GOLD, 1.0, 0.5, sign=None, plume='#f0a21c')
+    pirate_hat(1.06, '#4b2a5a', GOLD, 1.0, 0.5, sign=None, plume='#f0a21c', lined=True)
     on(circle(0.14).difference(circle(0.1)).union(star(5, 0.085, 0.036)), bent(0.62, 0.43), (0, 0, 1.28), gold(), 0.03, 0.03)
     coat('#22303f', '#d8a43c')
 

@@ -881,14 +881,18 @@ token is the thing itself and no picture of it on a chip.
   phone. Teeth are in a mouth that is really open, and come out from behind its lips
   (`Mouth` in `tool/art/captains.py`). Laid on the face, as they were at first, they
   looked stuck on.
-- Five of them come out of their porthole. The yellow plumes of the penguin go over the
-  ring and a little beyond it, and so do the six arms of the octopus and the claws of the
-  crab. The hat of the dog and the ears of the cat go over it at the top, as those two are
-  further up than at first. The dog is 10% larger than it was, the cat 15% and the crab 5%,
-  and the claws of that are a little larger again. All of that was asked for. The plumes
-  were tried cut off by the ring as well, the octopus with only its upper two arms over
-  that, and the others up to a third larger, or with only the hat, the ears or the claws
-  larger. With all the rest nothing goes over it.
+- Six of them come out of their porthole. The yellow plumes of the penguin go over the ring
+  and a little beyond it, and so do the six arms of the octopus and the claws of the crab.
+  The hat of the dog, the ears of the cat and the hat and plume of the parrot go over it at
+  the top, as those three are further up than at first. The dog and the parrot are 10%
+  larger than they were, the cat 15% and the crab 5%, and the claws of that are a little
+  larger again. All of that was asked for. The plumes were tried cut off by the ring as
+  well, the octopus with only its upper two arms over that, and the others up to a third
+  larger, or with only the hat, the ears, the claws or the plume larger. With all the rest
+  nothing goes over it.
+- The plume of the parrot has a thin black line round it, which was asked for as well, as it
+  is nearly of the same yellow as the ring of the player to move. It was chosen out of three
+  widths. Where the parrot went first, the tag that says so hides some of it.
 - The whiskers of the cat are twice as thick as they were at first, which was asked for as
   well. Before that they could hardly be seen on a phone.
 - The patrons are ten of them before the harbour that welcomes them, which is out of
