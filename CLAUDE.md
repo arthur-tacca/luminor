@@ -1682,6 +1682,14 @@ was, for looking at the game with nothing printed on it.
   drawn, and the player sees black. So whatever takes typing has to be moved
   into the strip (`SetupScreen` does it for the name in hand), and kept the
   same widget when the layout around it changes, or the keyboard goes away.
+- Two things say whether the page is full screen: that it asked for it
+  (`fullscreenElement`), and the display mode, which is all there is when it was opened
+  from the home screen. The browser changes them one after the other, and tells of each by
+  itself. So whatever goes by both has to hear of both (`_BrowserImmersive`). Before, it
+  heard only of the first, and on a phone the invitation came back only when something else
+  had the screen built again. That is just what happens when the display mode is late. It
+  was not seen on a phone that it is: in the cloud environment both change at once, so the
+  browser check has a stand-in for the display mode that is late.
 - Flutter takes the viewport tag of `web/index.html` away when it starts and
   writes its own, keeping only `viewport-fit` from ours. Anything else put
   there is lost, so the browser cannot be told through that tag how to treat

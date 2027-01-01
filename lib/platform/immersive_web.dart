@@ -9,11 +9,20 @@ Immersive createImmersive() => _BrowserImmersive();
 
 class _BrowserImmersive extends ChangeNotifier implements Immersive {
   _BrowserImmersive() {
-    web.document.addEventListener(
-      'fullscreenchange',
-      ((web.Event _) => notifyListeners()).toJS,
-    );
+    // Both of what [isActive] goes by, as the browser changes one after the
+    // other. When full screen is left on a phone, [_display] may still say
+    // that it is on at the time of the first of these events.
+    final changed = ((web.Event _) => notifyListeners()).toJS;
+    web.document.addEventListener('fullscreenchange', changed);
+    _display.addEventListener('change', changed);
   }
+
+  /// Whether the page is shown without the bars of the browser. That is so
+  /// when it was opened from the home screen, and in most browsers also while
+  /// it is full screen because it asked for that.
+  final web.MediaQueryList _display = web.window.matchMedia(
+    '(display-mode: fullscreen), (display-mode: standalone)',
+  );
 
   @override
   bool get isHandheld =>
@@ -25,11 +34,7 @@ class _BrowserImmersive extends ChangeNotifier implements Immersive {
 
   @override
   bool get isActive =>
-      web.document.fullscreenElement != null ||
-      // Opened from the home screen, the page has no browser bars to begin with.
-      web.window
-          .matchMedia('(display-mode: fullscreen), (display-mode: standalone)')
-          .matches;
+      web.document.fullscreenElement != null || _display.matches;
 
   @override
   Future<void> enter() async {

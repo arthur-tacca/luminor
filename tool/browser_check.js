@@ -1015,6 +1015,52 @@ async function main() {
     await phone.close();
   }
 
+  // ---- on a phone where full screen is left with the browser's own way back,
+  // and the invitation to it has not been turned down. Two things say whether
+  // the page is full screen, and a phone may change the second of them, the
+  // display mode, a while after the first. Here they change at once, so there
+  // is a stand-in for the second that is late.
+  {
+    const phone = await browser.newContext({ ...devices['Pixel 7 landscape'] });
+    await phone.addInitScript(chosenBefore, look);
+    await phone.addInitScript(() => {
+      window.firstFrame = false;
+      window.addEventListener('flutter-first-frame', () => { window.firstFrame = true; });
+      const real = window.matchMedia.bind(window);
+      const late = Object.assign(new EventTarget(), { matches: false });
+      window.matchMedia = (query) => (query.includes('display-mode') ? late : real(query));
+      document.addEventListener('fullscreenchange', () => setTimeout(() => {
+        late.matches = document.fullscreenElement !== null;
+        late.dispatchEvent(new Event('change'));
+      }, 300));
+    });
+    const held = await phone.newPage();
+    held.on('pageerror', (error) => problems.push('page error on the phone: ' + error.message.slice(0, 300)));
+    await held.goto(url);
+    await open(held);
+    const touch = async (pattern) => {
+      const target = await find(pattern, held);
+      if (!target) throw new Error('nothing on the phone is labelled ' + pattern + '\n  On screen: ' + (await labels(held)).join(' | '));
+      await held.touchscreen.tap(target.x, target.y);
+      await sleep(900);
+    };
+    const invited = (await labels(held)).join(' | ');
+    const leave = async () => {
+      await held.evaluate(() => document.exitFullscreen());
+      await sleep(900);
+      return (await labels(held)).join(' | ');
+    };
+    await touch(/^Full screen$/);
+    expect((await labels(held)).includes('Start game'), 'the invitation is gone once the page is full screen');
+    expect((await leave()) === invited, 'when full screen is left the invitation is back at once, over the set-up screen');
+    await touch(/^Full screen$/);
+    await touch(/^Start game$/);
+    for (let waited = 0; waited < 8000 && !(await labels(held)).some((label) => /, to play:/.test(label)); waited += 200) await sleep(200);
+    expect((await leave()) === invited, 'and over the game');
+    if (shots) await held.screenshot({ path: path.join(shots, `21-phone-invited-again-${tag}.png`) });
+    await phone.close();
+  }
+
   // ---- on a tablet that is not an Android one, which has no use for the app
   {
     const tablet = await browser.newContext({ ...devices['iPad (gen 7) landscape'] });
