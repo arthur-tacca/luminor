@@ -135,6 +135,97 @@ int? _serialOf(Positioned piece) => switch (piece.key) {
 };
 
 void main() {
+  test('a card is held up over the dimmed table, and on its way there and '
+      'back', () {
+    const held = HeldReserved(0, 1, 3);
+    const shown = OnShow(1, 3);
+    const staged = OnStage(0, faceUp: true);
+    const slot = InMarket(2, 3);
+    const deck = OnDeck(2, 30);
+    const off = OffDeck(2, 30, 0, 4);
+    const bought = HeldCards(0, Resource.red);
+    const scored = OnScores(0, 1, 0, ScoreSpread([]));
+    for (final (from, to, heldUp) in const [
+      (held, shown, true),
+      (shown, shown, true),
+      (shown, held, true),
+      (Midway(held, shown, 0.4), held, true),
+      (bought, scored, true),
+      (scored, bought, true),
+      (deck, off, true),
+      (off, deck, true),
+      // What is staged lies where nothing is dimmed, like the market.
+      (shown, staged, false),
+      (Midway(shown, staged, 0.4), held, false),
+      (shown, slot, false),
+      (held, staged, false),
+      (staged, held, false),
+      (staged, bought, false),
+      (slot, staged, false),
+      (deck, slot, false),
+      (slot, slot, false),
+    ]) {
+      expect(isHeldUp(from, to), heldUp, reason: '$from -> $to');
+    }
+  });
+
+  testWidgets('a reserved card that is looked at is drawn as one that is held '
+      'up until it is staged', (tester) async {
+    final game = GameController(
+      rules,
+      rules.newGame(names: ['A', 'B', 'C', 'D'], random: Random(1)),
+    );
+    final motion = Motion((_, _, _) => 0)..show(Arrangement.of(game));
+    addTearDown(motion.dispose);
+    addTearDown(game.dispose);
+    var now = Duration.zero;
+
+    /// Whether the cards that a layer draws face up are held up, that long after the game
+    /// has changed.
+    Future<Set<bool>> heldUp(PieceGroup group, {required int after}) async {
+      motion
+        ..show(Arrangement.of(game))
+        ..advance(now += Duration(milliseconds: after));
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: PieceLayer(
+            motion: motion,
+            layout: layoutFor(screens.first),
+            data: rules.data,
+            group: group,
+          ),
+        ),
+      );
+      return {
+        for (final piece in tester.widgetList<CardPiece>(
+          find.byType(CardPiece),
+        ))
+          if (piece.card != null) piece.heldUp,
+      };
+    }
+
+    const atRest = 20000;
+    motion.advance(now += const Duration(milliseconds: atRest));
+    for (var turn = 0; turn < 4; turn++) {
+      game
+        ..stage(const StagedFromMarket(1, 0))
+        ..play(game.reserveMove!);
+    }
+    expect(await heldUp(PieceGroup.onTable, after: atRest), {false});
+    game.showReserved(game.state.current);
+    expect(await heldUp(PieceGroup.moving, after: 330), {true});
+    expect(await heldUp(PieceGroup.onShow, after: atRest), {true});
+    game.putAway();
+    expect(await heldUp(PieceGroup.moving, after: 50), {true});
+    // It turns round on its way, and is then staged before it has arrived.
+    game.showReserved(game.state.current);
+    expect(await heldUp(PieceGroup.moving, after: 350), {true});
+    game.stage(const StagedFromReserve(0));
+    expect(await heldUp(PieceGroup.moving, after: 10), {false});
+    expect(await heldUp(PieceGroup.staged, after: atRest), {false});
+  });
+
   for (final size in screens) {
     final name = '${size.width.round()}x${size.height.round()}';
     final layout = layoutFor(size);

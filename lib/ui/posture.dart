@@ -59,6 +59,17 @@ double _flat(Place place) => switch (place) {
 bool _isStaged(Place place) =>
     place is OnStage || place is AmongStaged || place is WithStaged;
 
+/// Whether a card that is on its way [from] one place [to] another, or already there, is
+/// over the dimmed table or will be. Into a hand or a deck it goes as it was before.
+bool isHeldUp(Place from, Place to) =>
+    _isShown(to) || to is! OnStage && to is! InMarket && _isShown(from);
+
+bool _isShown(Place place) => switch (place) {
+  OnShow() || OnScores() || OffDeck() => true,
+  Midway(:final from, :final to) => isHeldUp(from, to),
+  _ => false,
+};
+
 double _ease(double t) => t < 0.5 ? 4 * t * t * t : 1 - pow(-2 * t + 2, 3) / 2;
 
 /// How far open a token is, if it is one of those that can be shut. That is in fifths, as

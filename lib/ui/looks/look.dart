@@ -187,6 +187,10 @@ abstract class Look {
   /// what it costs. A strip along the top [strip] high has the first two.
   void cardFace(Canvas canvas, Size size, GameCard card, double strip);
 
+  /// The line round the face of a card, in a look where that goes by where the card is. One
+  /// that is [heldUp] is over the dimmed table, or on its way there or back.
+  void cardLine(Canvas canvas, Size size, {required bool heldUp}) {}
+
   /// The back of a card, with the dots of its tier. They are one above another in its left
   /// half, as that is all that is seen of it in a draw pile.
   void cardBack(Canvas canvas, Size size, int tier);

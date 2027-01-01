@@ -47,6 +47,10 @@ abstract class VesselLook extends Look {
   /// The plain colour nearest to the back of a card, by its tier.
   List<Color> get backs;
 
+  /// The colour of the line round the cards on the table. Over the dimmed table they all
+  /// have that of the black ones, which could not be told from what is dark without it.
+  Color get cardEdge => wareOf(Resource.black).edge;
+
   /// The names of the pictures that only this one has.
   List<String> get ownPictures => const [];
 
@@ -302,8 +306,17 @@ abstract class VesselLook extends Look {
       Rect.fromLTWH(0, foot - line, w, line),
       Paint()..color = finish.metal,
     );
-    final edge = max(0.75, w * 0.012);
-    canvas.drawRRect(shape.deflate(edge / 2), stroke(edge, ware.edge));
+  }
+
+  /// It is the same whatever the cards give, or some would look odd among the others.
+  @override
+  void cardLine(Canvas canvas, Size size, {required bool heldUp}) {
+    final w = size.width;
+    final line = max(0.75, w * 0.012);
+    canvas.drawRRect(
+      rounded(Offset.zero & size, w * CardPiece.roundness).deflate(line / 2),
+      stroke(line, heldUp ? wareOf(Resource.black).edge : cardEdge),
+    );
   }
 
   @override
@@ -759,7 +772,7 @@ class Ware {
   });
 
   /// Its own colour, the same but light enough to be seen on something dark,
-  /// and the line round a symbol or a card.
+  /// and the line round a symbol.
   final Color main, pale, edge;
 
   /// A figure on it, and the line round that.

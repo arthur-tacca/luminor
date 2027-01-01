@@ -928,6 +928,14 @@ token is the thing itself and no picture of it on a chip.
   there is out at sea (a galleon, a kraken, an island like a skull, a fort). There is
   a picture of each in the colour of every resource. A card has the one that its id
   gives it. What it gives is shown by the barrel, seen from straight above.
+- On the table all the cards have a thin black line round them, whichever resource they are
+  of, and where they are held up over the dimmed table a pale one. That was asked for. Black
+  is the clearest on the planks, but a black card could not be told from the dimmed table
+  without the pale one. At first the black ones had that everywhere, and each of the others
+  a dark one of its own colour, which looked odd where a player's reserved cards are side by
+  side. All of them were tried with the pale one everywhere, and with the black one. A card
+  that is staged has that of the table, and the scores and a deck that is looked through
+  have the pale one.
 - The backs are of leather with a pattern pressed into it: teal with waves for the
   first tier, brown with a net for the second and aubergine with the stars of a
   compass for the third. The dots are studs of brass.
@@ -1068,7 +1076,8 @@ token is the thing itself: a basket of what they trade in.
   of the game on it), and in the third where the road leads (a caravan, a harbour, a
   palace, a market at night). There is a picture of each in the colour of every
   resource. A card has the one that its id gives it. What it gives is shown by the
-  basket, seen from straight above.
+  basket, seen from straight above. All have the same pale line round them, wherever they
+  are.
 - The backs are glazed tiles: teal with stars of eight points for the first tier,
   terracotta with stars of six for the second and plum with scales for the third. The
   dots are studs of ivory in brass, in the middle of a star or a scale.
@@ -1433,6 +1442,11 @@ was, for looking at the game with nothing printed on it.
   (`AirShades`): one layer of them is on the table, and one on the draw piles, going up
   the side of those. How a piece is held at some moment, for whatever draws it or its
   shadow, is in `posture.dart`.
+- In a `VesselLook` the line round a card goes by whether that is held up over the dimmed
+  table (`isHeldUp`, also in `posture.dart`), so it is drawn by itself (`Look.cardLine`). On
+  its way back into a hand or a deck a card keeps the one that it had. One that is tapped to
+  be staged has the other from when it sets off. In all other looks the line is a part of
+  the face of a card (`Look.cardFace`), and is the same wherever that is.
 - The shadow of something solid is a `Shade` (`shade.dart`), which goes by the corners of
   the thing and how high they are. It is made of triangles, so nothing is blurred for
   it. How dark all shadows are, those of the cards too, is `Shade.darkness`. A look says

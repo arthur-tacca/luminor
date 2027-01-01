@@ -101,6 +101,7 @@ class CardPiece extends StatelessWidget {
     required this.tier,
     required this.thickness,
     this.light,
+    this.heldUp = false,
     this.inAir = false,
     this.asInPile = 0,
     this.out = 1,
@@ -115,6 +116,9 @@ class CardPiece extends StatelessWidget {
 
   /// The number of the light on it, as in [CardFace.light].
   final int? light;
+
+  /// As in [Look.cardLine].
+  final bool heldUp;
 
   /// As in [Slab.inAir].
   final bool inAir;
@@ -133,7 +137,7 @@ class CardPiece extends StatelessWidget {
       sideColour: lookOf(context).cardSide,
       inAir: inAir,
       child: card != null
-          ? CardFace(card, light: light)
+          ? CardFace(card, light: light, heldUp: heldUp)
           : asInPile == 0
           ? CardBack(tier: tier)
           : _backInPile(),

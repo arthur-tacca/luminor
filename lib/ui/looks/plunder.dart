@@ -124,6 +124,10 @@ class Plunder extends VesselLook {
     Color(0xFF573560),
   ];
 
+  /// The planks are so light that this is the clearest there.
+  @override
+  Color get cardEdge => const Color(0xFF000000);
+
   @override
   Ware wareOf(Resource? resource) => _wares[resource]!;
 

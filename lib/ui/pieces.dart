@@ -166,13 +166,16 @@ class BonusChip extends StatelessWidget {
 /// cost goes up the left side, and the rest is kept clear for a picture. The
 /// look draws all that is under them.
 class CardFace extends StatelessWidget {
-  const CardFace(this.card, {super.key, this.light});
+  const CardFace(this.card, {super.key, this.light, this.heldUp = false});
 
   final GameCard card;
 
   /// The number of the light on it ([Place.light]), if there are other cards
   /// beside it.
   final int? light;
+
+  /// As in [Look.cardLine].
+  final bool heldUp;
 
   /// How large each token of the cost is, the space between two and how far
   /// they are from the edges, as shares of the width of the card. Three go
@@ -200,8 +203,11 @@ class CardFace extends StatelessWidget {
             TokenDot(r, size: w * _cost, text: '${card.cost[r]}', filled: true);
 
         return Drawn(
-          (look, canvas, size) => look.cardFace(canvas, size, card, band),
-          of: (card, band),
+          (look, canvas, size) {
+            look.cardFace(canvas, size, card, band);
+            look.cardLine(canvas, size, heldUp: heldUp);
+          },
+          of: (card, band, heldUp),
           child: Padding(
             // Room for a line round the card.
             padding: EdgeInsets.all(max(1, w * 0.015)),

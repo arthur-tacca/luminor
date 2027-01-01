@@ -691,6 +691,7 @@ class PieceLayer extends StatelessWidget {
         // The face of a card lying face down is not drawn at all.
         final face = showsFace(layout.camera, pose) ? card : null;
         final thickness = layout.deckThickness(cards);
+        final heldUp = isHeldUp(sprite.from, sprite.to);
         final asInPile = face == null ? _asInPile(sprite, pose) : 0.0;
         final out = ((1 - pose.sunk / layout.card.width) * 16).round() / 16;
         return flat(
@@ -704,12 +705,13 @@ class PieceLayer extends StatelessWidget {
             size: layout.card,
             thickness: thickness,
             child: Lasting(
-              of: (face, thickness, sprite.light, inAir, asInPile, out),
+              of: (face, thickness, sprite.light, heldUp, inAir, asInPile, out),
               builder: () => CardPiece(
                 card: face,
                 tier: card.tier,
                 thickness: thickness,
                 light: sprite.light,
+                heldUp: heldUp,
                 inAir: inAir,
                 asInPile: asInPile,
                 out: out,

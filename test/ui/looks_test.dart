@@ -768,6 +768,33 @@ void main() {
     },
   );
 
+  testWidgets('all cards beside vessels have the same line round them', (
+    tester,
+  ) async {
+    Future<int> lineOf(Look look, {required bool heldUp}) async {
+      final lines = <int>{};
+      for (final resource in Resource.values) {
+        final card = data.cards.firstWhere((card) => card.bonus == resource);
+        final face = CardFace(card, heldUp: heldUp);
+        final pixels = await seen(tester, look, face);
+        // The first and the last point of a row half way down.
+        lines.addAll([pixels[60 * 90], pixels[60 * 90 + 89]]);
+      }
+      expect(lines, hasLength(1), reason: '${look.name}, held up: $heldUp');
+      return lines.first;
+    }
+
+    for (final make in fresh.values) {
+      final look = make();
+      if (look is! VesselLook) continue;
+      final onTable = await lineOf(look, heldUp: false);
+      final heldUp = await lineOf(look, heldUp: true);
+      // Over the dimmed table it is a pale one, and on the planks it is black.
+      expect(heldUp & 0xFF, greaterThan(0xA0), reason: look.name);
+      expect(onTable, look is Plunder ? 0xFF000000 : heldUp, reason: look.name);
+    }
+  });
+
   testWidgets('a draw pile shows all the dots of its tier', (tester) async {
     // It stands on its right edge with half of it in the table. So the dots are in the left
     // half of a back, one above another.
