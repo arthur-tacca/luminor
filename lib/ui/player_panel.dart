@@ -285,6 +285,11 @@ class PlayerPanel extends StatelessWidget {
     ];
     final top = spots.fold(double.infinity, (y, spot) => min(y, spot.top));
     final bottom = spots.fold(0.0, (y, spot) => max(y, spot.bottom));
+    // Tapping the only one there is when it is staged does nothing.
+    bool canTap(int slot) =>
+        onTap != null &&
+        (isTurn || state.isOver) &&
+        !(slot == stagedSlot && count == 1);
     return [
       for (final (i, (:id, :landed)) in held.indexed)
         // A card still on its way here is the player's already, and can be
@@ -315,10 +320,14 @@ class PlayerPanel extends StatelessWidget {
               ),
             );
           }(),
+      // These are for a screen reader alone. A finger that is on one of them taps
+      // the hand that they are in, which does the same.
       for (final (slot, spot) in spots.indexed)
         Positioned.fromRect(
           rect: Rect.fromLTRB(spot.left, top, spot.right, bottom),
-          child: Tappable(
+          child: Semantics(
+            container: true,
+            button: canTap(slot),
             label:
                 '${player.name}: reserved card ${slot + 1}, '
                 '${slot == stagedSlot
@@ -328,11 +337,7 @@ class PlayerPanel extends StatelessWidget {
                     : _affordable(slot, isTurn)
                     ? 'face down, can be bought'
                     : 'face down'}',
-            // Tapping the only one there is when it is staged does nothing.
-            onTap:
-                (isTurn || state.isOver) && !(slot == stagedSlot && count == 1)
-                ? onTap
-                : null,
+            onTap: canTap(slot) ? onTap : null,
             child: const SizedBox.expand(),
           ),
         ),

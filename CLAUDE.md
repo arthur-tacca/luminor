@@ -1515,6 +1515,8 @@ was, for looking at the game with nothing printed on it.
 - Everything that can be tapped is a `Tappable` with a spoken label. The widget
   tests and `tool/browser_check.js` find things by those labels, so keep them
   meaningful, and change the tests when a label changes.
+- Only a hand is otherwise. All of it can be tapped, and no screen reader is told of that.
+  What is told is each reserved card in it, which does the same and is for nobody else.
 - What every screen uses is in `controls.dart`: `Tappable`, what is behind
   everything (`Backdrop`), text that shrinks to fit (`FitText`) and the button
   (`BoardButton`). `pieces.dart` has only
@@ -1801,8 +1803,7 @@ was, for looking at the game with nothing printed on it.
   taps it.
 - In a widget test, a tap that does not reach what it names fails the test
   (`flutter_test_config.dart`), where Flutter would only warn of it. The reserved cards in
-  a hand are the exception (`tapReserved`): the next card may lie over the middle of one,
-  and a tap on that does the same.
+  a hand are the exception (`tapReserved`), as a finger that is on one taps the hand.
 - A widget test that taps and then pumps once sees the game changed but the
   pieces not yet moved. Use `pumpAndSettle` to see the table at rest. The
   browser check waits for a move to be carried out by watching for the mark of

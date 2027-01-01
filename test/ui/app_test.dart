@@ -335,9 +335,8 @@ Future<void> tapLabel(WidgetTester tester, Pattern label) async {
   await tester.pumpAndSettle();
 }
 
-/// Taps the reserved card labelled [label] in a hand, like [tapLabel]. In the
-/// fan the next card may lie over the middle of it. That is meant to make no
-/// difference, as a tap anywhere on the hand gets all of them out.
+/// Taps the reserved card labelled [label] in a hand, like [tapLabel]. What has
+/// that label is only for a screen reader: the tap is one on the hand.
 Future<void> tapReserved(WidgetTester tester, Pattern label) async {
   await tester.tap(labelled(label).first, warnIfMissed: false);
   await tester.pumpAndSettle();
@@ -2543,9 +2542,9 @@ void main() {
     );
 
     // So does tapping the places they came from.
-    await tapLabel(tester, 'Ann: reserved card 3, face down');
+    await tapReserved(tester, 'Ann: reserved card 3, face down');
     expect(find.byType(CardFace), findsNWidgets(cardsShown + 3));
-    await tapLabel(tester, 'Ann: reserved card 3, out to look at');
+    await tapReserved(tester, 'Ann: reserved card 3, out to look at');
     expect(find.byType(CardFace), findsNWidgets(cardsShown));
 
     // Nobody can get another player's cards out, however long they press.
@@ -2807,6 +2806,25 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('a screen reader gets the reserved cards out by any of them', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final (start, _, _) = withReserved();
+    await pumpApp(tester, savedGame: start);
+    await tester.pumpAndSettle();
+    for (var card = 1; card <= 3; card++) {
+      for (final out in [3, 0]) {
+        tester.semantics.tap(
+          find.semantics.byLabel(RegExp('^Ann: reserved card $card, ')),
+        );
+        await tester.pumpAndSettle();
+        expect(labelled(RegExp(r'^Reserved: ')), findsNWidgets(out));
+      }
+    }
+    handle.dispose();
+  });
+
   testWidgets('a reserved card the player can afford is picked and bought', (
     tester,
   ) async {
@@ -2920,7 +2938,7 @@ void main() {
     await pumpApp(tester, savedGame: start);
     await tester.pumpAndSettle();
     expect(canTap(tester, 'Bob: reserved card 1, face down'), isFalse);
-    await tapLabel(tester, 'Bob: reserved card 1, face down');
+    await tapReserved(tester, 'Bob: reserved card 1, face down');
     expect(labelled(RegExp(r'^(Staged|Reserved): ')), findsNothing);
     handle.dispose();
   });
@@ -4664,7 +4682,7 @@ void main() {
           await pumpApp(tester, size: size, look: look.id, savedGame: playing);
           await tester.pumpAndSettle();
           take('the game');
-          await tapLabel(tester, RegExp(': reserved card 1, face down'));
+          await tapReserved(tester, RegExp(': reserved card 1, face down'));
           take('reserved cards');
           await tapLabel(tester, RegExp(r'^Reserved: '));
           take('a card staged');
