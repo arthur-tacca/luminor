@@ -360,6 +360,12 @@ to the visual design.
   taken back, nothing more can be until a move is made again: the button is
   still there, and cannot be pressed. What it takes back to is saved with
   the game, so a reload changes nothing about it.
+- The words on the buttons of the menu are all as large, also on those that ask whether
+  the game is to be abandoned. That was asked for: on an upright screen each was as large
+  as its own button let it be, and the shortest were the largest. The menu is wide and low
+  there now, as it is on a screen on its side. At first it was high and narrow, and its
+  buttons were nearly as high as they were wide. That was chosen out of three: in one of
+  the others only the words were changed, and in one the menu was as narrow as before.
 - The cog can be used while a move is still being carried out, and that move
   taken back at once. If the rules then call for a sheet, the choice of a
   patron or the end of the game, that takes the place of the menu, or of the
@@ -1541,6 +1547,8 @@ was, for looking at the game with nothing printed on it.
   rules call for (`_calledFor`) comes before what the cog has brought up, and
   puts that away as well. Were it only hidden meanwhile, it would be there
   again once the players have answered.
+- Words shrink to fit, each by themselves. Where those on several buttons are to be
+  equally large, each of these is told of the words on all of them (`BoardButton.alike`).
 - Everything that can be tapped is a `Tappable` with a spoken label. The widget
   tests and `tool/browser_check.js` find things by those labels, so keep them
   meaningful, and change the tests when a label changes.

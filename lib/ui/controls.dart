@@ -142,10 +142,15 @@ class FitText extends StatelessWidget {
     this.figures = false,
     this.onBackdrop = false,
     this.alignment = Alignment.center,
+    this.alike = const [],
   });
 
   final String text;
   final double size;
+
+  /// Other words that are to come out as large as these where each has as much
+  /// room. All of them then shrink as the longest has to.
+  final List<String> alike;
 
   /// That of all other words, if it has none of its own.
   final Color? colour;
@@ -173,32 +178,41 @@ class FitText extends StatelessWidget {
   Widget build(BuildContext context) {
     final look = lookOf(context);
     final outline = this.outline;
+    Widget written(String words) => Text(
+      words,
+      maxLines: 1,
+      style: TextStyle(
+        fontSize: size,
+        height: figures ? look.figureHeight : 1.1,
+        leadingDistribution: figures ? TextLeadingDistribution.even : null,
+        color: colour ?? look.words,
+        shadows: outline == null
+            ? (onBackdrop ? haloOf(look, size) : null)
+            : [
+                for (var i = 0; i < _outlineSteps; i++)
+                  Shadow(
+                    color: outline,
+                    offset: Offset.fromDirection(
+                      2 * pi * i / _outlineSteps,
+                      size * _outlineWidth,
+                    ),
+                  ),
+              ],
+        fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
+      ),
+    );
     return FittedBox(
       fit: BoxFit.scaleDown,
       alignment: alignment,
-      child: Text(
-        text,
-        maxLines: 1,
-        style: TextStyle(
-          fontSize: size,
-          height: figures ? look.figureHeight : 1.1,
-          leadingDistribution: figures ? TextLeadingDistribution.even : null,
-          color: colour ?? look.words,
-          shadows: outline == null
-              ? (onBackdrop ? haloOf(look, size) : null)
-              : [
-                  for (var i = 0; i < _outlineSteps; i++)
-                    Shadow(
-                      color: outline,
-                      offset: Offset.fromDirection(
-                        2 * pi * i / _outlineSteps,
-                        size * _outlineWidth,
-                      ),
-                    ),
-                ],
-          fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
-        ),
-      ),
+      child: alike.isEmpty
+          ? written(text)
+          // Only the first is seen, but it has the room of the longest.
+          : IndexedStack(
+              alignment: alignment,
+              children: [
+                for (final words in [text, ...alike]) written(words),
+              ],
+            ),
     );
   }
 }
@@ -214,6 +228,7 @@ class BoardButton extends StatelessWidget {
     this.content,
     this.strong = false,
     this.low = false,
+    this.alike = const [],
   });
 
   /// What the button does, for screen readers and tests.
@@ -233,6 +248,10 @@ class BoardButton extends StatelessWidget {
 
   /// Whether it is so low that what is on it is to have nearly all of its height.
   final bool low;
+
+  /// What is on other buttons of the same size, where the words on all of them
+  /// are to be equally large.
+  final List<String> alike;
 
   /// Room for a line round the button.
   static const double _line = 1.5;
@@ -276,6 +295,7 @@ class BoardButton extends StatelessWidget {
                           size: h * (low ? 0.53 : 0.42),
                           colour: ink,
                           bold: true,
+                          alike: alike,
                         ),
                 ),
               ),

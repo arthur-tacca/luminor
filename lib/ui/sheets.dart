@@ -332,69 +332,70 @@ class MenuSheet extends StatefulWidget {
 class _MenuSheetState extends State<MenuSheet> {
   bool _leaving = false;
 
+  static const _back = 'Back to game';
+  static const _undo = 'Undo last move';
+  static const _new = 'New game';
+  static const _abandon = 'Abandon game';
+  static const _keep = 'Keep playing';
+
   @override
-  Widget build(BuildContext context) {
-    return Sheet(
-      onDismiss: widget.onClose,
-      width: 0.62,
-      height: 0.68,
-      builder: (context, unit) {
-        Widget button(Widget child) => Padding(
-          padding: EdgeInsets.symmetric(vertical: unit * 2.5),
-          child: SizedBox(height: unit * 21, child: child),
-        );
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: _leaving
-              ? [
-                  SizedBox(
-                    height: unit * 18,
-                    child: FitText(
-                      'Abandon this game?',
-                      size: unit * 10,
-                      bold: true,
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      // On an upright screen it is wider, and only as high as goes with that.
+      // With its share of the height the buttons would be nearly as high as
+      // they are wide.
+      final upright = constraints.maxHeight > constraints.maxWidth;
+      return Sheet(
+        onDismiss: widget.onClose,
+        width: upright ? 0.86 : 0.62,
+        height: 0.68,
+        shape: upright ? 1.3 : null,
+        builder: (context, unit) {
+          Widget button(
+            String label,
+            VoidCallback? onTap, {
+            bool strong = false,
+          }) => Padding(
+            padding: EdgeInsets.symmetric(vertical: unit * 2.5),
+            child: SizedBox(
+              height: unit * 21,
+              child: BoardButton(
+                label: label,
+                strong: strong,
+                onTap: onTap,
+                alike: const [_back, _undo, _new, _abandon, _keep],
+              ),
+            ),
+          );
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: _leaving
+                ? [
+                    SizedBox(
+                      height: unit * 18,
+                      child: FitText(
+                        'Abandon this game?',
+                        size: unit * 10,
+                        bold: true,
+                      ),
                     ),
-                  ),
-                  SizedBox(height: unit * 4),
-                  button(
-                    BoardButton(
-                      label: 'Abandon game',
-                      strong: true,
-                      onTap: widget.onLeave,
-                    ),
-                  ),
-                  button(
-                    BoardButton(
-                      label: 'Keep playing',
-                      onTap: () => setState(() => _leaving = false),
-                    ),
-                  ),
-                ]
-              : [
-                  button(
-                    BoardButton(
-                      label: 'Back to game',
-                      strong: true,
-                      onTap: widget.onClose,
-                    ),
-                  ),
-                  button(
-                    BoardButton(label: 'Undo last move', onTap: widget.onUndo),
-                  ),
-                  button(
+                    SizedBox(height: unit * 4),
+                    button(_abandon, widget.onLeave, strong: true),
+                    button(_keep, () => setState(() => _leaving = false)),
+                  ]
+                : [
+                    button(_back, widget.onClose, strong: true),
+                    button(_undo, widget.onUndo),
                     widget.over
-                        ? BoardButton(label: 'Exit', onTap: widget.onLeave)
-                        : BoardButton(
-                            label: 'New game',
-                            onTap: () => setState(() => _leaving = true),
-                          ),
-                  ),
-                ],
-        );
-      },
-    );
-  }
+                        ? button('Exit', widget.onLeave)
+                        : button(_new, () => setState(() => _leaving = true)),
+                  ],
+          );
+        },
+      );
+    },
+  );
 }
 
 /// The looks there are, each shown by a few pieces drawn in it. The one that

@@ -4246,6 +4246,40 @@ void main() {
     handle.dispose();
   });
 
+  group('the buttons of the menu', () {
+    for (final size in const [
+      Size(412, 915),
+      Size(360, 660),
+      Size(780, 360),
+      Size(820, 1180),
+      Size(1280, 800),
+    ]) {
+      testWidgets('have words that are all as large, on a screen of '
+          '${size.width.toInt()}x${size.height.toInt()}', (tester) async {
+        final handle = tester.ensureSemantics();
+        await pumpApp(tester, size: size, savedGame: game(['Ann', 'Bob']));
+        await tapLabel(tester, 'Menu');
+        final heights = <double>[];
+        void measure(List<String> labels) {
+          for (final label in labels) {
+            heights.add(tester.getRect(find.text(label)).height);
+            final button = tester.getSize(labelled(label));
+            expect(button.width, greaterThan(button.height * 3), reason: label);
+          }
+        }
+
+        measure(['Back to game', 'Undo last move', 'New game']);
+        await tapLabel(tester, 'New game');
+        measure(['Abandon game', 'Keep playing']);
+        for (final height in heights) {
+          expect(height, closeTo(heights.first, 0.01));
+        }
+        expect(tester.takeException(), isNull);
+        handle.dispose();
+      });
+    }
+  });
+
   testWidgets('on a phone the invitation comes first, and then the game '
       'that was left', (tester) async {
     final handle = tester.ensureSemantics();
