@@ -135,6 +135,44 @@ int? _serialOf(Positioned piece) => switch (piece.key) {
 };
 
 void main() {
+  test('a card turns over sideways, whichever way it is going', () {
+    final layout = layoutFor(const Size(1280, 800));
+    Pose at(Offset steps, {required bool faceUp}) => Pose(
+      layout.table.center + steps * layout.card.width,
+      turned: faceUp ? 0 : 1,
+    );
+    for (final (way, faceUp, leftFirst) in const [
+      // Across, it rolls the way it is going.
+      (Offset(2, 1), true, true),
+      (Offset(2, -1), false, true),
+      (Offset(-2, 1), true, false),
+      (Offset(-2, -1), false, false),
+      // Up or down, its left edge comes up first if it is to be face up, and its right
+      // edge if it is to be face down.
+      (Offset(1, 2), true, true),
+      (Offset(-1, 2), true, true),
+      (Offset(1, -2), true, true),
+      (Offset(-1, -2), true, true),
+      (Offset(1, 2), false, false),
+      (Offset(-1, 2), false, false),
+      (Offset(1, -2), false, false),
+      (Offset(-1, -2), false, false),
+    ]) {
+      final pose = Pose.between(
+        at(Offset.zero, faceUp: !faceUp),
+        at(way, faceUp: faceUp),
+        0.38,
+        hop: layout.hopOf(PieceType.card),
+      );
+      final edges = edgesOf(layout, pose);
+      expect(
+        leftFirst ? edges.left / edges.right : edges.right / edges.left,
+        greaterThan(1.01),
+        reason: 'going $way to be face ${faceUp ? 'up' : 'down'}',
+      );
+    }
+  });
+
   test('a card is held up over the dimmed table, and on its way there and '
       'back', () {
     const held = HeldReserved(0, 1, 3);
@@ -234,8 +272,8 @@ void main() {
     Pose onTheWay(Place from, Place to, double progress) =>
         layout.poseBetween(PieceType.card, from, to, progress);
 
-    test('whenever a card turns over on its way, the edge furthest from where '
-        'it is going comes up first, on $name', () {
+    test('a card that turns over on its way goes over sideways, with the right '
+        'edge first or the left as it should be, on $name', () {
       final moves = <(Place, Place)>[
         for (var tier = 1; tier <= tierCount; tier++)
           for (var slot = 0; slot < marketSize; slot++) ...[
@@ -269,10 +307,14 @@ void main() {
       for (final (from, to) in moves) {
         final way = seen(to) - seen(from);
         final slope = way.dx.abs() / way.dy.abs();
-        // Going cornerwise, two edges are about as far.
-        if (slope > 0.75 && slope < 1.33) continue;
         final early = onTheWay(from, to, 0.38);
         final late = onTheWay(from, to, 0.62);
+        // Up or down, it is as if a card went to the right to be face up, and to the
+        // left to be face down. Going cornerwise, it may be either.
+        final faceUp = late.turned < early.turned;
+        if (slope > 0.75 && slope < 1.33 && (way.dx > 0) != faceUp) continue;
+        final across = slope > 1;
+        final toRight = across ? way.dx > 0 : faceUp;
         // In a draw pile a card is half turned over. The rest of the way round is all
         // that there is for one that comes from there or goes back.
         final (fromPile, toPile) = (from is OnDeck, to is OnDeck);
@@ -284,14 +326,10 @@ void main() {
           if (!toPile) (late, false),
         ]) {
           final edges = edgesOf(layout, pose);
-          final (furthest, nearest, which) = slope > 1
-              ? way.dx > 0
-                    ? (edges.left, edges.right, 'left')
-                    : (edges.right, edges.left, 'right')
-              : way.dy > 0
-              ? (edges.top, edges.bottom, 'top')
-              : (edges.bottom, edges.top, 'bottom');
-          ways.add(which);
+          final (furthest, nearest, which) = toRight
+              ? (edges.left, edges.right, 'left')
+              : (edges.right, edges.left, 'right');
+          ways.add('$which, going ${across ? 'across' : 'up or down'}');
           // Over the top, that edge is the one in front, coming down.
           expect(
             first ? furthest / nearest : nearest / furthest,
@@ -300,8 +338,13 @@ void main() {
           );
         }
       }
-      expect(ways, containsAll(['left', 'right']));
-      if (layout.handsBelow) expect(ways, containsAll(['top', 'bottom']));
+      expect(ways, containsAll(['left, going across', 'right, going across']));
+      if (layout.handsBelow) {
+        expect(
+          ways,
+          containsAll(['left, going up or down', 'right, going up or down']),
+        );
+      }
     });
 
     test('a card that a finger draws off its deck turns over like any that is '

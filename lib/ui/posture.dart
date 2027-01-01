@@ -18,7 +18,7 @@ bool showsFace(Camera camera, Pose pose) {
   if (!pose.isOnEdge) return pose.turned <= 0;
   final angle = pi * pose.turned;
   final lean = camera.leanAt(pose.centre) * (1 - pose.facing);
-  final towards = pose.over.dx * lean.dx + pose.over.dy * lean.dy;
+  final towards = pose.over * lean.dx;
   return cos(angle) > sin(angle) * towards;
 }
 

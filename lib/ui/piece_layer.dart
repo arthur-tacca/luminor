@@ -41,9 +41,7 @@ Widget solid({
   final turn = turning
       ? pi * (showsFace(camera, pose) ? pose.turned : pose.turned - 1)
       : 0.0;
-  void turnOver(Matrix4 matrix) => matrix
-    ..rotateY(turn * pose.over.dx)
-    ..rotateX(-turn * pose.over.dy);
+  void turnOver(Matrix4 matrix) => matrix.rotateY(turn * pose.over);
   final toMiddle = _toMiddle(size);
 
   // Lying on the table, the thing is drawn by its top, which is its
@@ -81,7 +79,7 @@ Widget solid({
     // The lower edge of a card in a draw pile is out of sight. That is on the right
     // of its back, and on the left of its face.
     final hidden = pose.sunk / scale;
-    final rightIsLower = sin(turn * pose.over.dx) > 0;
+    final rightIsLower = sin(turn * pose.over) > 0;
     child = ClipRect(
       clipper: _Out(
         left: rightIsLower ? null : hidden,
@@ -121,12 +119,8 @@ Widget shadowOf({
   final narrowed = _isTurning(pose)
       ? max(0.05, cos(pi * pose.turned).abs())
       : 1.0;
-  final sideways = pose.over.dy == 0;
-  final shape = Matrix4.diagonal3Values(
-    sideways ? narrowed : 1,
-    sideways ? 1 : narrowed,
-    1,
-  )..multiply(_toMiddle(size));
+  final shape = Matrix4.diagonal3Values(narrowed, 1, 1)
+    ..multiply(_toMiddle(size));
 
   final Matrix4 where;
   final double scale;

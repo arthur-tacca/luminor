@@ -425,14 +425,19 @@ to the visual design.
 - Pieces travel when they change place, and turn over in the air when they
   have to. A piece that goes into a hand shrinks into the symbol it joins,
   and the number there changes when it lands.
-- A card turns over the way it is going, as a wheel rolls: the edge furthest
-  from where it is going comes up first (`Pose.over`). Going down into a hand on
-  an upright screen, that is the top one. In a draw pile a card is half way round
-  already. It is drawn straight up out of that before it does anything else, and has
-  only the rest of the way to roll. What is held up off the table is seen straight on, but
-  a card that turns over there is given a perspective of its own: without it
-  nothing shows which edge is the nearer, and it looks as if it turned the
-  wrong way.
+- A card always turns over sideways, never end over end. It does so the way it is going, as
+  a wheel rolls: the edge furthest from where it is going comes up first (`Pose.over`). One
+  that goes up or down the screen more than across turns as those do that come out of a draw
+  pile or go into one: its left edge comes up first if it is to be face up, and its right
+  one if it is to be face down. All of that was asked for. For a while such a card turned
+  end over end, as every one did that went into a hand on an upright screen. Nobody had
+  meant that, and the back of a real one would be upside down after it, with its dots at the
+  right.
+- In a draw pile a card is half way round already. It is drawn straight up out of that
+  before it does anything else, and has only the rest of the way to roll.
+- What is held up off the table is seen straight on, but a card that turns over there is
+  given a perspective of its own: without it nothing shows which edge is the nearer, and it
+  looks as if it turned the wrong way.
 - Of two pieces in the air, the higher is drawn over the other.
 - Whatever crosses a draw pile on its way goes over it, and its shadow goes up the side
   of the pile and across the top. That was asked for: when the pieces were as low as

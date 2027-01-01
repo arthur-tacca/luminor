@@ -2260,7 +2260,7 @@ void main() {
             // The first card stands there on its edge, with its back to the market.
             final pose = layout.poseOf(OnDeck(tier, cards), PieceType.card);
             expect(pose.centre, pile.centerRight);
-            expect((pose.turned, pose.over), (0.5, const Offset(-1, 0)));
+            expect((pose.turned, pose.over), (0.5, -1.0));
             expect(pose.isOnEdge, isTrue);
             // It is as high as the pile, and the rest of it is out of sight.
             expect(

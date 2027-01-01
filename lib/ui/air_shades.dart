@@ -136,9 +136,8 @@ class _AirPainter extends CustomPainter {
 
   /// Those of a card or a tile, however it is turned, from its middle.
   static List<Corner> _corners(Size size, Pose pose) {
-    final turn = pi * pose.turned;
-    final (cosY, sinY) = (cos(turn * pose.over.dx), sin(turn * pose.over.dx));
-    final (cosX, sinX) = (cos(turn * pose.over.dy), -sin(turn * pose.over.dy));
+    final turn = pi * pose.turned * pose.over;
+    final (across, up) = (cos(turn), -sin(turn));
     final (cosT, sinT) = (cos(pose.tilt), sin(pose.tilt));
     final Size(:width, :height) = size * pose.scale;
     return [
@@ -148,9 +147,11 @@ class _AirPainter extends CustomPainter {
           () {
             final x = right * (width / 2 - inX * width);
             final y = down * (height / 2 - inY * width);
-            final (y1, z1) = (cosX * y, sinX * y);
-            final (x2, z2) = (cosY * x + sinY * z1, cosY * z1 - sinY * x);
-            return (Offset(cosT * x2 - sinT * y1, sinT * x2 + cosT * y1), z2);
+            final seen = across * x;
+            return (
+              Offset(cosT * seen - sinT * y, sinT * seen + cosT * y),
+              up * x,
+            );
           }(),
     ];
   }

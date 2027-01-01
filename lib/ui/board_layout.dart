@@ -27,7 +27,7 @@ class Pose {
     this.centre, {
     this.scale = 1,
     this.turned = 0,
-    this.over = const Offset(1, 0),
+    this.over = 1,
     this.tilt = 0,
     this.lift = 0,
     this.sunk = 0,
@@ -46,10 +46,10 @@ class Pose {
   /// over. In a draw pile it is half way, and stands on its edge.
   final double turned;
 
-  /// Which way it goes over in turning from face up to face down: one step to
-  /// the right, to the left, towards the viewer or away. The edge on the other
-  /// side comes up first. Turning face up again, it goes back the same way.
-  final Offset over;
+  /// Which way it goes over in turning from face up to face down: 1 is to the
+  /// right and -1 to the left. The edge on the other side comes up first.
+  /// Turning face up again, it goes back the same way.
+  final double over;
 
   /// How far it is turned on the table, in radians.
   final double tilt;
@@ -155,17 +155,19 @@ class Pose {
     );
   }
 
-  /// A card turns over the way it is going, as a wheel rolls: the edge that
-  /// is furthest from where it is going comes up first. One that is turning
-  /// over already when it is sent somewhere else goes on as it was, and one that is to
-  /// stand on its edge gets there the right way round.
-  static Offset _over(Pose a, Pose b) {
+  /// A card turns over sideways, and the way it is going, as a wheel rolls: the
+  /// edge that is furthest from where it is going comes up first. If that is up
+  /// or down rather than across, it turns as if it went to the right to be face
+  /// up, and to the left to be face down, as it does out of a draw pile and back.
+  ///
+  /// One that is turning over already when it is sent somewhere else goes on as it
+  /// was, and one that is to stand on its edge gets there the right way round.
+  static double _over(Pose a, Pose b) {
     if (a.isOnEdge) return a.over;
     if (b.isOnEdge) return b.over;
     final Offset(:dx, :dy) = b.centre - a.centre;
-    final going = dx.abs() >= dy.abs()
-        ? Offset(dx < 0 ? -1 : 1, 0)
-        : Offset(0, dy < 0 ? -1 : 1);
+    if (dx.abs() < dy.abs()) return -1;
+    final going = dx < 0 ? -1.0 : 1.0;
     return b.turned < a.turned ? -going : going;
   }
 
@@ -1315,7 +1317,7 @@ class BoardLayout {
         return Pose(
           front.centerRight,
           turned: 0.5,
-          over: const Offset(-1, 0),
+          over: -1,
           lift: card.width * (deckOut - 0.5) - cardThickness,
           sunk: card.width * (1 - deckOut),
         );
