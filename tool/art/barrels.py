@@ -464,37 +464,36 @@ GOLD = {'Metallic': 0.45, 'Roughness': 0.32, 'Specular_IOR_Level': 0.2, 'Emissio
 # and has a sky that is warm.
 MIRROR = {**GOLD, 'Metallic': 0.85, 'Roughness': 0.3}
 WARM = ('#fff6e6', '#cf9440')
-# What a doubloon is struck of: the colours of what stands out on it, of what is between, of
-# its edge and of a fine line round whatever stands out, how strong that line is, and the
-# metal. Without the line the skull is lost at the size of a phone, as all the rest is so
-# bright. The first are those in the chests, and the second is the one on the icons.
-LOOSE = ('#ffe828', '#ffc200', '#ffd208', '#c25c00'), 0.6, GOLD
-LARGE = ('#ffe31c', '#ffb800', '#ffc80a', '#b85200'), 0.8, {**MIRROR, 'Emission_Strength': 0.03}
 
 
-def coin(far, thick, draft=False, stamp=None, of=LOOSE):
-    """A doubloon: both of its faces and its edge. There is a skull on them, or else what
-    [stamp] has, in units of [far]: what stands out, and the holes in it, which are dark."""
-    (raised, field, edge, lined), strong, gold = of
-    n = 150 if draft else 420 if stamp else 260
-    bone, holes = stamp or (affinity.scale(skull(), 0.58, 0.58, origin=(0, 0)), None)
+def coin(far, thick, draft=False):
+    """A doubloon from one of the chests: both of its faces and its edge. There is a skull on
+    them. The one on the icons is `large_coin` in plunder.py."""
+    # The colours of what stands out on it, of what is between, of its edge and of a fine line
+    # round whatever stands out. Without the line the skull is lost at the size of a phone, as
+    # all the rest is so bright.
+    raised, field, edge, lined = '#ffe828', '#ffc200', '#ffd208', '#c25c00'
+    n = 150 if draft else 260
     line = np.linspace(-far, far, n)
     u, v = np.meshgrid(line, line[::-1])
     d = np.hypot(u, v)
     from scipy.ndimage import gaussian_filter
-    face = gaussian_filter(mask(bone, n, 1), n / 220)
+    face = gaussian_filter(mask(affinity.scale(skull(), 0.58, 0.58, origin=(0, 0)), n, 1), n / 220)
     z = thick / 2 + far * (0.1 * face + 0.075 * np.clip((d - far * 0.86) / (far * 0.03), 0, 1) - 0.03 * np.clip((d - far * 0.955) / (far * 0.04), 0, 1))
-    if holes:
-        hollow = gaussian_filter(mask(holes, n, 1), n / 220)
-        z -= far * 0.05 * hollow
-    keep = d < far * 0.997
-    struck = mat('struck', lambda: shaded(nodes('struck', Base_Color=(1, 1, 1, 1), **gold)[0]))
-    up, down = relief(z, far, struck, (0, 0, -9), keep=keep), relief(z, far, struck, (0, 0, -9), keep=keep)
     light = np.clip(face * 1.4 + np.clip((d - far * 0.85) / (far * 0.02), 0, 1), 0, 1)[..., None]
     tone = lin(raised) * light + lin(field) * (1 - light)
-    tone += (lin(lined) - tone) * strong * np.clip(4 * light * (1 - light), 0, 1)
-    if holes:
-        tone += (lin('#5a2806') - tone) * hollow[..., None]
+    tone += (lin(lined) - tone) * 0.6 * np.clip(4 * light * (1 - light), 0, 1)
+    return struck(z, tone, far, thick, edge, GOLD)
+
+
+def struck(z, tone, far, thick, edge, gold):
+    """A coin of such [gold] with the same on both of its faces: how high it is at every point
+    of one, and which colour it has there. Its [edge] has one colour all round."""
+    n = len(z)
+    line = np.linspace(-far, far, n)
+    keep = np.hypot(*np.meshgrid(line, line[::-1])) < far * 0.997
+    face = mat('struck', lambda: shaded(nodes('struck', Base_Color=(1, 1, 1, 1), **gold)[0]))
+    up, down = relief(z, far, face, (0, 0, -9), keep=keep), relief(z, far, face, (0, 0, -9), keep=keep)
     for o in (up, down):
         a = o.data.color_attributes.new('tone', 'FLOAT_COLOR', 'POINT')
         c = np.ones((n * n, 4), np.float32)

@@ -369,15 +369,17 @@ def icons(name):
     begin(96, (size, size))
     if name == 'tab':
         vessels.lit(barrels.WARM, strength=0.8, sun=2.1, soft=9)
-        barrels.set_down(barrels.coin(1.0, 0.12, bench.draft, small_skull(), barrels.LARGE), (0, 0, 0))
+        barrels.set_down(large_coin(1.0, *small_skull()), (0, 0, 0))
     else:
         vessels.lit(barrels.WARM, strength=0.8, sun=2.3, soft=9)
         # For it to gleam with.
         area((-3.2, 3.4, 3.0), (0, 0, 0), 1.6, 120, '#fff4dc')
-        barrels.set_down(barrels.coin(0.62, 0.12, bench.draft, large_skull(), barrels.LARGE), (0, 0, 0.16), (9, -6, -8))
+        barrels.set_down(large_coin(0.695, *large_skull()), (0, 0, 0.16), (9, -6, -8))
+        # Right against the coin, which can be the larger for it: the rope has to end within
+        # the middle 80% of the picture (`BEYOND`).
         turn = np.linspace(0, TAU, 1200, endpoint=False)
         out_ = np.column_stack([np.cos(turn), np.sin(turn)])
-        ashore.rope(0.728 * out_, out_, 17, 0.026, 0.055)
+        ashore.rope(0.745 * out_, out_, 19, 0.0235, 0.055)
     camera((0, 0, 8), ortho=2.0 * (BEYOND if name == 'app' else 1))
     shoot(raw(f'icon-{name}'))
     a = finish.load(raw(f'icon-{name}'))
@@ -385,7 +387,7 @@ def icons(name):
     folder = os.path.join(bench.folder, bench.look, 'icons') if bench.draft else os.path.join(ROOT, *folder)
     os.makedirs(folder, exist_ok=True)
     if name == 'tab':
-        for_tab(a, os.path.join(folder, 'Icon-tab-gold-'))
+        for_tab(a, os.path.join(folder, 'Icon-tab-lined-'))
     elif name == 'app':
         for_app(afloat(a, 1 / BEYOND), os.path.join(folder, 'ic_launcher'))
     else:
@@ -397,11 +399,59 @@ def icons(name):
 BEYOND = 0.8 / (66 / 108)
 
 
+def large_coin(far, bone, holes):
+    """The doubloon on the icons, which is seen by itself, and small. On it is a skull: its
+    [bone] and the [holes] in that, in units of [far].
+
+    With only the fine line round it that it has in the game, two eyes and some teeth were all
+    that was seen of it at that size, as the rest is gold on gold. So it has a wide dark line
+    round it, the gold beside that is darker, and the skull is paler than all the rest."""
+    n = 260 if bench.draft else 600
+    line = np.linspace(-far, far, n)
+    d = np.hypot(*np.meshgrid(line, line)) / far
+    whole, wide = unary_union([bone, holes]), 0.055
+
+    def seen(area_):
+        return gaussian_filter(mask(area_, n, 1), n / 260)
+
+    def inside(area_):
+        """From 0 at the edge of it to 1 well inside, as if it were blown up."""
+        t = np.clip(distance_transform_edt(mask(area_, n, 1) > 0.5) * 2 / n / 0.22, 0, 1)
+        return gaussian_filter(np.sqrt(1 - (1 - t) ** 2), n / 104)
+
+    skull, hollow, groove = seen(whole), seen(holes), seen(whole.buffer(wide).difference(whole))
+    rim = np.clip((d - 0.86) / 0.03, 0, 1)
+    # The skull swells, for the light to fall on it as it does on what is struck.
+    swell = seen(bone) * (0.4 + 0.42 * inside(whole) + 0.18 * inside(bone))
+    z = 0.06 + far * (0.13 * swell + 0.075 * rim - 0.03 * np.clip((d - 0.955) / 0.04, 0, 1) - 0.05 * hollow - 0.035 * groove)
+
+    beside = np.maximum(distance_transform_edt(mask(whole, n, 1) < 0.5) * 2 / n - wide, 0)
+    tone, dark = np.broadcast_to(lin('#ffb800'), (n, n, 3)).copy(), '#8a3a00'
+    # Each of them over the ones before it.
+    for colour, much in (
+        (dark, 0.4 * np.exp(-(beside / 0.14) ** 2)),
+        ('#ffe31c', rim),
+        (dark, 3.2 * rim * (1 - rim)),
+        (dark, 1.5 * groove),
+        (dark, 4 * skull * (1 - skull)),
+        ('#ffee5a', 1.6 * skull - 0.45),
+        ('#3a1804', 1.15 * hollow),
+    ):
+        tone += (lin(colour) - tone) * np.clip(much, 0, 1)[..., None]
+    return barrels.struck(z, tone, far, 0.12, '#ffc80a', {**barrels.MIRROR, 'Emission_Strength': 0.03})
+
+
 def large_skull():
-    """What is on the doubloon: larger than on those in the game, for it to be told on a phone."""
-    bone = moved(affinity.scale(barrels.skull(), 0.66, 0.66, origin=(0, 0)), 0, 0.02)
-    whole = Polygon(max(parts(bone), key=lambda p: p.area).exterior).buffer(0.04).buffer(-0.04)
-    return bone, whole.difference(bone)
+    """The one that is on the coin of the loading screen, in the measure of that
+    (`web/index.html`). It has what is left of a skull when that is small: a jaw that is well
+    narrower than the head, eyes that are apart, and two wide gaps between its teeth."""
+    top = moved(affinity.scale(circle(9), 1, 8 / 9, origin=(0, 0)), 0, 1.8)
+    cheek = [(9, 1.8), (8.87, 0.3), (8.1, -1.4), (5.58, -3.3)]
+    jaw = rect(-5.58, -8.6, 5.58, 0).buffer(-0.45).buffer(0.45)
+    head = unary_union([top, Polygon(cheek + [(-x, y) for x, y in reversed(cheek)]), jaw]).buffer(0.27).buffer(-0.27)
+    nose = Polygon([(0, -1.4), (1.7, -4.4), (-1.7, -4.4)]).buffer(-0.18).buffer(0.18)
+    holes = unary_union([circle(2.7, s * 4.3, 1.6) for s in (-1, 1)] + [nose] + [rect(x - 0.68, -9, x + 0.68, -5.8) for x in (-2.1, 2.1)])
+    return [affinity.scale(moved(a, 0, 0.27), 0.071, 0.071, origin=(0, 0)) for a in (head.difference(holes), holes.intersection(head))]
 
 
 def small_skull():

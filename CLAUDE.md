@@ -1023,9 +1023,17 @@ token is the thing itself and no picture of it on a chip.
 - The icon of the game and what is shown while the page loads go with this theme,
   whichever is chosen.
 - The icon is a doubloon in a ring of rope, over clear water. The skull on it is larger
-  than on those in the game, and the holes in that are dark, for it to be told when it
-  is small. In the tab of a browser the doubloon is by itself, and the skull is drawn to
-  be sharp at 16 points across.
+  than on those in the game. It is paler than the gold round it, has dark holes and a wide
+  dark line round it, and the gold is darker beside that. It has the shape of the one that
+  is there while the page loads, with two wide gaps between its teeth. The rope lies right
+  against the coin, which is the larger for it. That was asked for: at first there was only
+  the fine line that those in the game have, and two eyes and some teeth were all that one
+  could make out of the skull when it was small. It was chosen out of four. In one of the
+  others nothing was any larger, one had no rope, and one had a skull of bone on orange.
+  A coin with a dark brown middle was tried as well, there and on the loading screen. It was
+  the clearest of all, but the gold was preferred, and the loading screen stays as it is.
+- In the tab of a browser the doubloon is by itself. It is made in the same way, and the
+  skull on it is drawn to be sharp at 16 points across.
 - While the page loads, the barrels float on the sea, simply drawn, and a wave goes along
   under them: those of the resources, in their order, and then a doubloon for the wild
   token. Their rims are narrower there than in the game, with wood to be seen inside, and
