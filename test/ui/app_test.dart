@@ -335,6 +335,14 @@ Future<void> tapLabel(WidgetTester tester, Pattern label) async {
   await tester.pumpAndSettle();
 }
 
+/// Taps the reserved card labelled [label] in a hand, like [tapLabel]. In the
+/// fan the next card may lie over the middle of it. That is meant to make no
+/// difference, as a tap anywhere on the hand gets all of them out.
+Future<void> tapReserved(WidgetTester tester, Pattern label) async {
+  await tester.tap(labelled(label).first, warnIfMissed: false);
+  await tester.pumpAndSettle();
+}
+
 /// Taps the last card of the near row of the market where it is seen,
 /// whatever may be over it.
 Future<void> tapTable(WidgetTester tester) async {
@@ -2486,7 +2494,7 @@ void main() {
 
     // Ann taps one of hers: all of them are held up over the table, side by
     // side, face up and as large as the cards on it.
-    await tapLabel(tester, 'Ann: reserved card 2, face down');
+    await tapReserved(tester, 'Ann: reserved card 2, face down');
     expect(find.byType(CardFace), findsNWidgets(cardsShown + 3));
     final out = [
       for (final card in anns)
@@ -2787,7 +2795,7 @@ void main() {
     }
 
     expectFan(3);
-    await tapLabel(tester, 'Ann: reserved card 2, face down');
+    await tapReserved(tester, 'Ann: reserved card 2, face down');
     expect(backs, findsNothing);
     await tapLabel(tester, 'Reserved: ${describeCard(anns[1])}');
     expectFan(2);
@@ -2810,7 +2818,7 @@ void main() {
     final first = 'Reserved: ${describeCard(anns[0])}';
 
     // Picking it stages it, and the others go back into her hand.
-    await tapLabel(tester, RegExp(r'^Ann: reserved card 1, face down'));
+    await tapReserved(tester, RegExp(r'^Ann: reserved card 1, face down'));
     await tapLabel(tester, first);
     expect(labelled('Staged: ${describeCard(anns[0])}'), findsOneWidget);
     expect(labelled('Ann: reserved card 1, staged'), findsOneWidget);
@@ -2829,7 +2837,7 @@ void main() {
       findsNWidgets(3),
     );
 
-    await tapLabel(tester, RegExp(r'^Ann: reserved card 1, face down'));
+    await tapReserved(tester, RegExp(r'^Ann: reserved card 1, face down'));
     await tapLabel(tester, first);
     await tapLabel(tester, 'Buy');
     expect(
@@ -2850,7 +2858,7 @@ void main() {
     await pumpApp(tester, savedGame: start);
     await tester.pumpAndSettle();
 
-    await tapLabel(tester, 'Ann: reserved card 2, face down');
+    await tapReserved(tester, 'Ann: reserved card 2, face down');
     await tapLabel(tester, 'Reserved: ${describeCard(anns[1])}');
     expect(labelled('Staged: ${describeCard(anns[1])}'), findsOneWidget);
     expect(labelled(RegExp(r'^Staged: ')), findsOneWidget);
@@ -2859,7 +2867,7 @@ void main() {
     expect(canTap(tester, 'Cancel move'), isTrue);
 
     // The others can still be looked at, and picked in its place.
-    await tapLabel(tester, 'Ann: reserved card 2, staged');
+    await tapReserved(tester, 'Ann: reserved card 2, staged');
     expect(labelled(RegExp(r'^Reserved: ')), findsNWidgets(2));
     expect(labelled('Staged: ${describeCard(anns[1])}'), findsOneWidget);
     await tapLabel(tester, 'Reserved: ${describeCard(anns[0])}');
@@ -2879,7 +2887,7 @@ void main() {
     await tapLabel(tester, 'Supply: 4 white');
     await tapLabel(tester, 'Supply: 4 red');
 
-    await tapLabel(tester, 'Ann: reserved card 2, face down');
+    await tapReserved(tester, 'Ann: reserved card 2, face down');
     // The buttons are dimmed with the table, and cannot be pressed.
     expect(spoken(tester), isNot(contains('Cancel move')));
     await tapTable(tester);
@@ -2888,7 +2896,7 @@ void main() {
     expect(spoken(tester), contains('Cancel move'));
 
     // Picking a card puts the tokens back, as staging any other card does.
-    await tapLabel(tester, 'Ann: reserved card 2, face down');
+    await tapReserved(tester, 'Ann: reserved card 2, face down');
     await tapLabel(tester, 'Reserved: ${describeCard(anns[1])}');
     expect(labelled(RegExp(r'^Staged: ')), findsOneWidget);
     handle.dispose();
@@ -6749,7 +6757,7 @@ void main() {
           // And each reserved card, picked from all of them held up over
           // the table.
           for (var slot = 0; slot < 3; slot++) {
-            await tapLabel(tester, RegExp(': reserved card 1, face down'));
+            await tapReserved(tester, RegExp(': reserved card 1, face down'));
             expect(tester.takeException(), isNull);
             await tester.tap(labelled(RegExp(r'^Reserved: ')).at(slot));
             await tester.pumpAndSettle();
