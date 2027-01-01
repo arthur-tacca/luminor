@@ -768,6 +768,54 @@ void main() {
     },
   );
 
+  testWidgets('a draw pile shows all the dots of its tier', (tester) async {
+    // It stands on its right edge with half of it in the table. So the dots are in the left
+    // half of a back, one above another.
+    expect(BoardLayout.deckOut, 0.5);
+    for (final MapEntry(key: id, value: make) in fresh.entries) {
+      final look = make();
+      for (final ready in [false, true]) {
+        if (ready) await tester.runAsync(() => look.ready);
+        for (var tier = 1; tier <= tierCount; tier++) {
+          final pixels = await seen(tester, look, CardBack(tier: tier));
+          // How light it is about a place that is so many dots [down] from the middle, where
+          // they are or [across] from there.
+          double light(double down, {bool across = false}) {
+            final x = across ? 65 : 24;
+            final y = 60 + (down * 22).round();
+            var sum = 0.0;
+            for (var i = -4; i <= 4; i++) {
+              for (var j = -4; j <= 4; j++) {
+                final bits = pixels[(y + j) * 90 + x + i];
+                sum += Color.fromARGB(
+                  255,
+                  bits & 0xff,
+                  bits >> 8 & 0xff,
+                  bits >> 16 & 0xff,
+                ).computeLuminance();
+              }
+            }
+            return sum / 81;
+          }
+
+          final places = [for (var i = 0; i < tier; i++) i - (tier - 1) / 2];
+          final dots = places.map(light);
+          final others = [
+            for (final place in places) light(place, across: true),
+            // There are no more of them above or below those.
+            light(places.first - 1),
+            light(places.last + 1),
+          ];
+          expect(
+            dots.reduce(min),
+            greaterThan(others.reduce(max) * 1.5),
+            reason: '$id, tier $tier, ${ready ? 'with' : 'without'} pictures',
+          );
+        }
+      }
+    }
+  });
+
   testWidgets('a look that has all it draws with is not waited for, and one '
       'that is stuck not for ever', (tester) async {
     final late_ = Late();

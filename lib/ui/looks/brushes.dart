@@ -23,6 +23,20 @@ Paint downward(Rect place, Color top, Color foot) => Paint()
     foot,
   ]);
 
+/// The dots that count the [tier] on the back of a card, each [dot] wide. They are one
+/// above another in its left half. The other half is out of sight in a draw pile, and may
+/// be under another card in a hand.
+void tierDots(Canvas canvas, Size card, int tier, double dot, Color colour) {
+  final w = card.width;
+  for (var i = 0; i < tier; i++) {
+    canvas.drawCircle(
+      Offset(w * 0.29, card.height / 2 + (i - (tier - 1) / 2) * w * 0.26),
+      dot / 2,
+      Paint()..color = colour,
+    );
+  }
+}
+
 /// A slot in the table for a draw pile to stand in, seen from straight above, where a card
 /// is one [unit] wide. It is dark [inside], and has a line round it.
 void slot(

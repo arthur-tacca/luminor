@@ -179,6 +179,12 @@ def Outline_(points, r):
 LEATHER = {1: ('#2d6f70', '#8fc7bd'), 2: ('#8f5a34', '#e6b982'), 3: ('#573560', '#c39acb')}
 
 
+# How far the studs on the back of a card are from its left edge, and from each other, for a
+# card that is 1 wide. They are in the half of it that is seen in a draw pile, and where the
+# dots of one that is in a hand are.
+STUDS = 0.29, 0.273
+
+
 def _marks(tier, w):
     """What is pressed into the leather, from 0 to 1, for a card [w] wide."""
     h = round(w * HIGH)
@@ -210,11 +216,12 @@ def _marks(tier, w):
                 q = 0.026 * s
                 d.ellipse((x - q, y - q, x + q, y + q), fill=255)
     else:
+        # Stars, with one under each of the studs.
         a = 0.25 * s
-        for j in range(-1, 14):
-            for i in range(-1, 7):
-                x, y = (i + 0.5 * (j % 2)) * a, (j * 0.5 + 0.28) * a * 1.0
-                for turn, far, near in ((45, 0.21, 0.07), (0, 0.4, 0.085)):
+        for j in range(-8, 9):
+            for i in range(-3, 4):
+                x, y = (0.5 + (i + 0.5 * (j % 2)) * (0.5 - STUDS[0])) * s, (HIGH + j * STUDS[1]) / 2 * s
+                for turn, far, near in ((45, 0.19, 0.07), (0, 0.36, 0.085)):
                     pts = []
                     for m in range(8):
                         t = math.radians(turn + 45 * m)
@@ -257,11 +264,11 @@ def back(tier):
         s = np.linspace(0, line.total, 240, endpoint=False)
         pts = [(*p, 0.004) for p in line.at(s)]
         strands([pts + pts[:1]], gilt, t, smooth=False)
-    # The studs.
-    apart = 0.46
+    # The studs, one under another in the left half, which is what is seen of a back in a draw pile.
+    x0, apart = STUDS
     for i in range(tier):
-        x0 = (i - (tier - 1) / 2) * apart
-        lathe([(0.0, 0.13), (0.07, 0.122), (0.12, 0.095), (0.15, 0.05), (0.158, 0.03), (0.2, 0.028), (0.21, 0.0)], (x0, 0, 0), brass('#f6bd4d', 0.22), steps=72)
+        y0 = (i - (tier - 1) / 2) * apart * 2
+        lathe([(0.0, 0.13), (0.07, 0.122), (0.12, 0.095), (0.15, 0.05), (0.158, 0.03), (0.2, 0.028), (0.21, 0.0)], (-1 + 2 * x0, y0, 0), brass('#f6bd4d', 0.22), steps=72)
     camera((0, 0, 9), ortho=2 * HIGH)
 
 

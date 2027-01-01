@@ -281,12 +281,16 @@ abstract class IllustratedLook extends Look {
     pips(canvas, size, tier, held: true);
   }
 
+  /// How far the dots on the back of a card are to the left of its middle, as a share of its
+  /// width. They are in the half of it that is seen in a draw pile.
+  static const double pipsAside = 0.228;
+
   void pips(Canvas canvas, Size size, int tier, {bool held = false}) {
     final w = size.width;
     final r = w * (held ? 0.103 : 0.079);
     for (var i = 0; i < tier; i++) {
       final d = (i - (tier - 1) / 2) * 2.65 * r;
-      final pos = size.center(held ? Offset(-0.29 * w, d) : Offset(d, 0));
+      final pos = size.center(Offset(-w * (held ? 0.29 : pipsAside), d));
       canvas.drawCircle(pos, r * 1.23, Paint()..color = ink);
       canvas.drawCircle(pos, r, Paint()..color = paper);
     }

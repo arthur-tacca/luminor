@@ -598,17 +598,8 @@ class Homespun extends Look {
       shape.deflate(line / 2),
       stroke(line, _shade.withValues(alpha: 0.35)),
     );
-    if (picture != null) return;
-    final dot = size.width * 0.2;
-    for (var i = 0; i < tier; i++) {
-      canvas.drawCircle(
-        Offset(
-          size.width / 2 + (i - (tier - 1) / 2) * dot * 1.3,
-          size.height / 2,
-        ),
-        dot / 2,
-        Paint()..color = _cream,
-      );
+    if (picture == null) {
+      tierDots(canvas, size, tier, size.width * 0.2, _cream);
     }
   }
 
@@ -621,17 +612,7 @@ class Homespun extends Look {
     final line = max(1.0, w * 0.06);
     canvas.drawRRect(shape, Paint()..color = wool);
     canvas.drawRRect(shape.deflate(line / 2), stroke(line, pale));
-    final dot = w * 0.2;
-    for (var i = 0; i < tier; i++) {
-      canvas.drawCircle(
-        Offset(
-          line + w * 0.1 + dot * 0.65,
-          size.height / 2 + (i - (tier - 1) / 2) * dot * 1.3,
-        ),
-        dot / 2,
-        Paint()..color = _white,
-      );
-    }
+    tierDots(canvas, size, tier, w * 0.2, _white);
   }
 
   @override

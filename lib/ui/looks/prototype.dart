@@ -223,14 +223,7 @@ class Prototype extends Look {
         ),
       ),
     );
-    final dot = size.width * 0.16;
-    for (var i = 0; i < tier; i++) {
-      canvas.drawCircle(
-        size.center(Offset((i - (tier - 1) / 2) * dot * 1.3, 0)),
-        dot / 2,
-        Paint()..color = _white,
-      );
-    }
+    tierDots(canvas, size, tier, size.width * 0.16, _white);
   }
 
   @override
@@ -245,17 +238,7 @@ class Prototype extends Look {
         border: Border.all(color: _heldLine, width: line),
       ),
     );
-    final dot = size.width * 0.2;
-    for (var i = 0; i < tier; i++) {
-      canvas.drawCircle(
-        Offset(
-          line + size.width * 0.1 + dot * 0.65,
-          size.height / 2 + (i - (tier - 1) / 2) * dot * 1.3,
-        ),
-        dot / 2,
-        Paint()..color = _white,
-      );
-    }
+    tierDots(canvas, size, tier, size.width * 0.2, _white);
   }
 
   @override

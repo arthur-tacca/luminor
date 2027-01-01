@@ -51,16 +51,17 @@ def back(tier):
     slab(_rounded(1.76, HIGH - 0.24, 0.2), 0.07, at=(0, 0, 0.09), mat=steel, round=0.025, holes=[_rounded(1.64, HIGH - 0.36, 0.15)[::-1]])
 
     # Cells fill the well, sinking towards its edge. As many as the tier are
-    # lit, side by side in the middle.
+    # lit, one above another in the left half, which is what is seen of a back
+    # in a draw pile. The cells of every other row are right above each other.
     for row in range(-6, 7):
         for col in range(-4, 5):
             x, y = (col + (row % 2) / 2) * ACROSS, row * DOWN
-            if tier % 2 == 0:
+            if tier % 2 == 1:
                 x += ACROSS / 2
             if abs(x) > 0.9 or abs(y) > HIGH / 2 - 0.1:
                 continue
             high = 0.05 + 0.08 * max(0, 1 - math.hypot(x, y * 0.72) / 0.95)
-            if row == 0 and abs(x) < tier * ACROSS / 2:
+            if row in range(1 - tier, tier, 2) and abs(x + 1.5 * ACROSS) < 0.01:
                 slab(_hexagon(CELL * 0.94, x, y), high + 0.02, mat=dark, round=0.014, segments=2)
                 ball(CELL * 0.72, at=(x, y, high + 0.02), mat=paint('#ffffff', rough=0.1, coat=1, glow='#ffffff', power=0.8), scale=(1, 1, 0.45))
             else:

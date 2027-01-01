@@ -318,18 +318,7 @@ abstract class VesselLook extends Look {
       shape.deflate(line / 2),
       stroke(line, finish.shade.withValues(alpha: 0.45)),
     );
-    if (picture != null) return;
-    _dots(canvas, size.center(Offset.zero), const Offset(1, 0), w * 0.2, tier);
-  }
-
-  void _dots(Canvas canvas, Offset middle, Offset way, double dot, int count) {
-    for (var i = 0; i < count; i++) {
-      canvas.drawCircle(
-        middle + way * ((i - (count - 1) / 2) * dot * 1.3),
-        dot / 2,
-        Paint()..color = finish.stud,
-      );
-    }
+    if (picture == null) tierDots(canvas, size, tier, w * 0.2, finish.stud);
   }
 
   @override
@@ -339,14 +328,7 @@ abstract class VesselLook extends Look {
     final line = max(1.0, w * 0.06);
     canvas.drawRRect(shape, Paint()..color = backs[tier - 1]);
     canvas.drawRRect(shape.deflate(line / 2), stroke(line, finish.metal));
-    final dot = w * 0.2;
-    _dots(
-      canvas,
-      Offset(line + w * 0.1 + dot * 0.65, size.height / 2),
-      const Offset(0, 1),
-      dot,
-      tier,
-    );
+    tierDots(canvas, size, tier, w * 0.2, finish.stud);
   }
 
   @override

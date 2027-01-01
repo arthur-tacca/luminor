@@ -167,22 +167,30 @@ class Afterglow extends IllustratedLook with AfterglowLights {
         ink,
       ]),
     );
-    // A striped sunset reflected in the tracks of a circuit board.
+    // A striped sunset behind a chip, which has the dots, and the tracks of its circuit.
     canvas.save();
     canvas.translate(w / 2, size.height / 2);
     canvas.scale(w);
+    final chip = Rect.fromCenter(
+      center: const Offset(-IllustratedLook.pipsAside, 0),
+      width: 0.25,
+      height: 0.72,
+    );
     final traces = Path();
-    for (final side in [-1, 1]) {
+    for (final end in [-1, 1]) {
+      // Those on the left lead to the chip, and the others end before the sun.
+      for (var i = -1; i <= 1; i++) {
+        traces
+          ..moveTo(chip.center.dx + i * 0.075, 0.59 * end)
+          ..relativeLineTo(0, -0.3 * end);
+      }
       for (var i = 0; i < 5; i++) {
-        final x = (0.08 + i * 0.075) * side;
+        final x = 0.08 + i * 0.075;
         final y = 0.36 - i * 0.032;
         traces
-          ..moveTo(x, -0.59)
-          ..lineTo(x, -y - 0.09)
-          ..relativeLineTo(-0.06 * side, 0.06)
-          ..moveTo(x, 0.59)
-          ..lineTo(x, y + 0.09)
-          ..relativeLineTo(-0.06 * side, -0.06);
+          ..moveTo(x, 0.59 * end)
+          ..lineTo(x, (y + 0.09) * end)
+          ..relativeLineTo(-0.06, -0.06 * end);
       }
     }
     canvas.drawPath(traces, IllustratedLook.line(colour, 0.013));
@@ -198,13 +206,7 @@ class Afterglow extends IllustratedLook with AfterglowLights {
         ),
       );
     }
-    canvas.drawRRect(
-      IllustratedLook.rounded(
-        const Rect.fromLTRB(-0.39, -0.125, 0.39, 0.125),
-        0.1,
-      ),
-      Paint()..color = ink,
-    );
+    canvas.drawRRect(IllustratedLook.rounded(chip, 0.1), Paint()..color = ink);
     canvas.restore();
     canvas.drawRRect(
       face.deflate(w * 0.025),

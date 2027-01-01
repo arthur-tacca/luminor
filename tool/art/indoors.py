@@ -259,13 +259,13 @@ def _tiles(tier, w):
                 e.ellipse((x - q, y - q, x + q, y + q), outline=255, width=round(line * 0.8))
     elif tier == 2:
         # Six-sided ones, with stars in them, and small ones between.
-        r = 0.158 * W
-        for j in range(-1, int(H / (r * 1.5)) + 2):
-            for i in range(-1, 6):
-                x, y = W / 2 + (i - 2 + 0.5 * (j % 2)) * r * math.sqrt(3), H / 2 + (j - 3) * r * 1.5
-                hexagon = [(x + r * math.sin(TAU * m / 6), y - r * math.cos(TAU * m / 6)) for m in range(6)]
+        r = W / 6
+        for i in range(-2, 3):
+            for j in range(-4, 5):
+                x, y = W / 2 + i * r * 1.5, H / 2 + (j + 0.5 * (i % 2)) * r * math.sqrt(3)
+                hexagon = [(x + r * math.cos(TAU * m / 6), y + r * math.sin(TAU * m / 6)) for m in range(6)]
                 e.line(hexagon + hexagon[:2], fill=255, width=line, joint='curve')
-                pts = [(x + r * f * math.sin(TAU * m / 12 + TAU / 12), y - r * f * math.cos(TAU * m / 12 + TAU / 12)) for m in range(12) for f in ((0.866 if m % 2 == 0 else 0.5),)]
+                pts = [(x + r * f * math.cos(TAU * m / 12 + TAU / 12), y + r * f * math.sin(TAU * m / 12 + TAU / 12)) for m in range(12) for f in ((0.866 if m % 2 == 0 else 0.5),)]
                 d.polygon(pts, fill=255)
                 e.line(pts + pts[:2], fill=255, width=round(line * 0.9), joint='curve')
     else:
@@ -318,10 +318,11 @@ def back(tier):
         s = np.linspace(0, line.total, 240, endpoint=False)
         pts = [(*p, 0.004) for p in line.at(s)]
         strands([pts + pts[:1]], gilt, t, smooth=False)
-    # They are in the middle of the stars and the leaves.
-    apart = {1: 0, 2: 0.316 * math.sqrt(3), 3: 0.5}[tier]
+    # They are in the middle of the stars and the leaves, one above another in the left half:
+    # that is what is seen of a back in a draw pile.
+    apart = {1: 0, 2: math.sqrt(3) / 3, 3: 0.5}[tier]
     for i in range(tier):
-        at = ((i - (tier - 1) / 2) * apart, 0, 0)
+        at = (-0.5, (i - (tier - 1) / 2) * apart, 0)
         lathe([(0.0, 0.05), (0.13, 0.05), (0.15, 0.07), (0.172, 0.07), (0.19, 0.045), (0.2, 0.0)], at, brass('#ffcf6a', 0.3), steps=72)
         lathe([(0.0, 0.14), (0.05, 0.135), (0.1, 0.112), (0.13, 0.075), (0.138, 0.04)], at, mat('ivory', lambda: paint('#f4e8cc', rough=0.3, coat=0.5)), steps=72)
     camera((0, 0, 9), ortho=2 * HIGH)

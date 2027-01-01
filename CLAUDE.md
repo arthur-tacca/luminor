@@ -157,13 +157,15 @@ to the visual design.
   smaller to go one above another. On a patron tile the bonuses that it
   requires go up the left side in the same way, and its points are in the
   bottom right corner.
-- A draw pile stands on its long edge, with its back towards the market, so that it
-  takes hardly any room beside that. That was asked for: at first it lay flat. It is as
-  thick as the cards in it. It stands in a slot in the table, which hides half of it, and
-  its back is the one that the cards of that tier have anywhere else. So the dots, which
-  are in the middle of that, are partly in the slot. All of that was asked for, and for
-  every theme. Before, there were other dots on the piles, that were stretched to make up
-  for how much aslant they are seen, and those looked odd.
+- A draw pile stands on its long edge, with its back towards the market, so that it takes
+  hardly any room beside that. That was asked for: at first it lay flat. It is as thick as
+  the cards in it. It stands in a slot in the table, which hides half of it, and its back is
+  the one that the cards of that tier have anywhere else. The dots that count the tier are
+  in the left half of that, one above another, as the other half is in the slot. They are in
+  the same place on a card in a hand. All of that was asked for, and for every theme. For a
+  while the dots were in a row in the middle, and no more than two of three could be seen.
+  Before, there were other dots on the piles, that were stretched to make up for how much
+  aslant they are seen, and those looked odd.
 - A label by each draw pile says how many cards are in it, and has the shape of one. Both
   were asked for. It was round at first, and was chosen out of four then: one of the others
   lay on top of the pile, and two were plates at its end. It is to the left of the near end
@@ -743,7 +745,7 @@ has in it, and is meant to be fun.
   id gives it (`Starlight._pictureOf`).
 - The backs are plain: a panel of six-sided cells, teal for the first tier,
   copper for the second and violet for the third. The dots are as many of the
-  cells with a lamp in them, in the middle.
+  cells with a lamp in them.
 - The avatars are twelve robots, each on a dark ground of its own that is none
   of the colours of the resources. The patrons are ten of the same robots, seen
   closer. Which one is on which tile is fixed (`VISITORS` in
@@ -845,6 +847,10 @@ independent of the players. Two sheets of card illustrations have three
 rows each, one per tier, with three pictures in a row. The look colours
 the print for the resource, and the same card always has the same picture.
 The backdrop has a separate version for upright screens.
+
+The dots on the backs of their cards have a frame of their own: in
+Afterglow a chip on a circuit board, with a striped sun behind it, and in
+Bramble an oval in the woodcut.
 
 ### Plunder
 
@@ -1439,12 +1445,16 @@ was, for looking at the game with nothing printed on it.
   the level of its rim, so its foot is seen a little larger than it is (`footSize` in
   `posture.dart`).
 - How far the draw piles stand out of the table is `BoardLayout.deckOut`, which is the same
-  for every look. Their slots are a part of the table (`Look.table`), each in the place
-  that `BoardLayout.deckSlot` gives it. The back of a pile is `Look.deckFace`. That is
-  `Look.cardBack`, laid on three times a hair apart: so much aslant, a thin line on it
-  would come out as a row of dots. Over that is how the light falls on it
-  (`Look.deckLight`), which is darkest where the card goes into the slot, also while one
-  comes up out of there. It loses that as it turns over.
+  for every look. Their slots are a part of the table (`Look.table`), each in the place that
+  `BoardLayout.deckSlot` gives it. The back of a pile is `Look.deckFace`. That is
+  `Look.cardBack`, laid on three times a hair apart: so much aslant, a thin line on it would
+  come out as a row of dots. Over that is how the light falls on it (`Look.deckLight`),
+  which is darkest where the card goes into the slot, also while one comes up out of there.
+  It loses that as it turns over.
+- So no back of a card may have its dots anywhere but in its left half, which a test checks
+  for every look. Where a back is a picture they are a part of that. Those that are drawn
+  are mostly put there by `tierDots` (`brushes.dart`), which does the same for the cards in
+  a hand.
 - The number by a draw pile is where `BoardLayout.deckCountAt` says. All three are the same
   way from their piles, and how far that is goes by how much room there is for the nearest.
   It is a part of what is tapped for the pile (`BoardLayout.deckReaches`). A look draws it

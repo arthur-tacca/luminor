@@ -517,17 +517,8 @@ class Starlight extends Look {
       shape.deflate(line / 2),
       stroke(line, back.lamp.withValues(alpha: 0.45)),
     );
-    if (picture != null) return;
-    final dot = size.width * 0.13;
-    for (var i = 0; i < tier; i++) {
-      canvas.drawCircle(
-        Offset(
-          size.width / 2 + (i - (tier - 1) / 2) * dot * 1.3,
-          size.height / 2,
-        ),
-        dot / 2,
-        Paint()..color = _white,
-      );
+    if (picture == null) {
+      tierDots(canvas, size, tier, size.width * 0.13, _white);
     }
   }
 
@@ -540,17 +531,7 @@ class Starlight extends Look {
     final line = max(1.0, w * 0.05);
     canvas.drawRRect(shape, downward(face, back.light, back.dark));
     canvas.drawRRect(shape.deflate(line / 2), stroke(line, back.lamp));
-    final dot = w * 0.2;
-    for (var i = 0; i < tier; i++) {
-      canvas.drawCircle(
-        Offset(
-          line + w * 0.1 + dot * 0.65,
-          size.height / 2 + (i - (tier - 1) / 2) * dot * 1.3,
-        ),
-        dot / 2,
-        Paint()..color = _white,
-      );
-    }
+    tierDots(canvas, size, tier, w * 0.2, _white);
   }
 
   @override

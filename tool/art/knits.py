@@ -34,9 +34,9 @@ def _pattern(tier, col, row):
         # Diamonds.
         d = abs((col + 4) % 8 - 4) + abs(far - 5)
         return far in (0, 10) or d in (4, 1, 0)
-    # Stars.
-    x, y = abs((col + 5) % 10 - 5), abs(far - 5)
-    return far in (0, 10) or (x == y and x <= 3) or (x == 0 and y <= 3) or (y == 0 and x <= 3) or (x + y == 5 and x == 5)
+    # Stars, without the line that the others have: three buttons lie where that would be.
+    x, y = abs(col % 8 - 4), abs(far - 5)
+    return max(x, y) <= 3 and (x == y or x == 0 or y == 0)
 
 
 def back(tier):
@@ -44,8 +44,10 @@ def back(tier):
     of_main, of_pale = yarn(main), yarn(pale)
     slab([(-1.3, -1.7), (1.3, -1.7), (1.3, 1.7), (-1.3, 1.7)], 0.05, at=(0, 0, -0.06), mat=felt(main), round=0.01)
     knitted(9, 15, WIDE, UP, lambda x, y: True, lambda col, row: of_pale if _pattern(tier, col, row) else of_main, thick=0.03)
+    # The buttons are one above another in the left half, which is what is seen of a back in a
+    # draw pile. The patterns are the same on either side of the stitches that they are on.
     for i in range(tier):
-        plain_button((i - (tier - 1) / 2) * 0.52, 0.0, 0.2, plain, cotton)
+        plain_button(-4 * WIDE, (i - (tier - 1) / 2) * 0.5, 0.2, plain, cotton)
 
 
 def plain_button(x, y, r, colour, cotton, lift=0.03):
